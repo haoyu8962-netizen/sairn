@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { createAutoOrderId } from "@sairn/hl-core/auto-order-id";
-import { admitOrder, remainingUntil } from "./admission.ts";
+import { admitOrder, checkMode, remainingUntil } from "./admission.ts";
 import { ExchangeClock, type LocalClock, momentOf, systemClock } from "./clock.ts";
 import { withDeadline } from "./deadline.ts";
-import type { ExchangePort, PermissionSnapshot } from "./exchange-port.ts";
+import type { ActivitySnapshot, ApprovalSnapshot, ExchangePort } from "./exchange-port.ts";
 import { failureReason, isGone, readTextIfPresent } from "./journal/directory.ts";
 import { type FileOperations, JournalUnavailableError } from "./journal/journal-file.ts";
 import {
@@ -28,9 +28,10 @@ import {
 	SETTLE_TIMEOUT_MS,
 } from "./limits.ts";
 import { NETWORK_GATES } from "./network-gate.ts";
-import { findStale, named, type Readings, readForOrder, readPermissions, readTime } from "./readings.ts";
+import { findStale, named, type Readings, readEnd, readForOrder, readTime } from "./readings.ts";
 import { type Refusal, RefusedError, refusal, refuse } from "./refusal.ts";
 import { digestOf, type OrderRequest, readOrderRequest } from "./request.ts";
+import { findOtherTrades } from "./rules/activity.ts";
 import { waitUntilSettled } from "./rules/expiry.ts";
 import { judgeAnswer, judgeLookup, readLookup } from "./settlement.ts";
 import { shortLine } from "./short-line.ts";
@@ -159,6 +160,8 @@ export class Executor {
 	#stopCount = 0;
 	/** The last one that this process made or noticed. */
 	#lastStop: KnownStop | null = null;
+	/** The account of which the exchange has said to this process that it is used for nothing but spot trading. */
+	#dedicated: string | null = null;
 
 	private constructor(options: ExecutorOptions, store: Store) {
 		this.#port = options.port;
@@ -194,6 +197,11 @@ export class Executor {
 		return this.#store.repairedBytes;
 	}
 
+	get authorization(): Authorization | null {
+		const { authorization } = this.#store.ledger;
+		return authorization && { ...authorization };
+	}
+
 	/**
 	 * A copy that shares nothing with the executor. A stop that it finds is recorded, also when it then fails because
 	 * `config.json` cannot be used, as opening does.
@@ -214,9 +222,32 @@ export class Executor {
 		});
 	}
 
+	/** Why an account cannot be traded with here, as far as that shows before it has approved a key; null when nothing does. */
+	async checkAccount(input: string): Promise<Refusal | null> {
+		const answer = await this.#answer(() => this.#exclusive(null, () => this.#checkAccount(input)));
+		return answer?.refusal ?? null;
+	}
+
 	/** Starts, or after a stop restarts, buying with an agent that was never used here before. */
 	async authorize(input: AuthorizeInput): Promise<AuthorizeAnswer> {
 		return this.#answer(() => this.#exclusive(null, () => this.#authorize(input)));
+	}
+
+	/** What became of a request, asked at the exchange first when the journal does not know; null when it was never sent. */
+	async findOrder(requestId: string): Promise<OrderAttempt | null> {
+		const { ledger } = this.#store;
+		const known = ledger.latestAttempt(requestId);
+		// Not while another request is being handled: that one may be about to record the outcome itself.
+		if (known && isUnresolved(known) && !this.#closing && !this.#active) {
+			await this.#exclusive(null, () => this.#settleUnresolved());
+		}
+		const order = ledger.latestAttempt(requestId);
+		return order && { ...order };
+	}
+
+	/** Records that a person knows the trades which the journal does not explain, up to the last one they were shown. */
+	acceptOtherTrades(through: number): void {
+		this.#store.record("trades-accepted", { through });
 	}
 
 	/** Records what a person found out about an order that no lookup could settle. */
@@ -232,7 +263,10 @@ export class Executor {
 		return this.#stop(by === "person" ? by : "ai", reason);
 	}
 
-	/** Waits for the order that is being sent, so that its outcome is recorded, and gives the directory back. */
+	/**
+	 * Waits for the order that was handed to the exchange, so that its outcome is recorded, and gives the directory back.
+	 * One that is still being prepared is not sent any more.
+	 */
 	close(): Promise<void> {
 		this.#closing ??= this.#finish();
 		return this.#closing;
@@ -435,24 +469,25 @@ export class Executor {
 	}
 
 	/**
-	 * What the exchange says about the agent. An earlier end than the authorized one is written down at once, whatever
-	 * becomes of the order, and holds from then on. When it cannot be written down, this executor sends nothing any more
-	 * and the next one will not know it, so buying ends until a person authorizes again.
+	 * When the agent's approval ends, as the exchange lists it now; null when it is not listed. An earlier end than the
+	 * authorized one is written down at once, whatever becomes of the order, and holds from then on. When it cannot be
+	 * written down, this executor sends nothing any more and the next one will not know it, so buying ends until a person
+	 * authorizes again.
 	 */
-	async #readPermissions(authorization: Authorization, timeoutMs: number): Promise<PermissionSnapshot> {
-		const permissions = await named("permissions", () =>
-			withDeadline(this.#local, timeoutMs, (signal) => readPermissions(this.#port, authorization, signal)),
-		);
-		const { agentValidUntil } = permissions;
-		if (agentValidUntil !== null && agentValidUntil < authorization.validUntil) {
+	async #readAgentEnd({ account, agent, validUntil }: Authorization, timeoutMs: number): Promise<number | null> {
+		const end = await named("permissions", async () => {
+			const read = (signal: AbortSignal) => this.#port.readAgentEnd(account, agent, signal);
+			return readEnd(await withDeadline(this.#local, timeoutMs, read));
+		});
+		if (end !== null && end < validUntil) {
 			try {
-				this.#store.recordFact("shortened", { validUntil: agentValidUntil });
+				this.#store.recordFact("shortened", { validUntil: end });
 			} catch (error) {
 				this.#stop("executor", "end-not-recorded");
 				throw error;
 			}
 		}
-		return permissions;
+		return end;
 	}
 
 	/**
@@ -462,23 +497,56 @@ export class Executor {
 	 */
 	async #recheckEnd(): Promise<void> {
 		const { authorization } = this.#store.ledger;
-		if (authorization) await this.#readPermissions(authorization, SETTLE_TIMEOUT_MS).catch(() => undefined);
+		if (authorization) await this.#readAgentEnd(authorization, SETTLE_TIMEOUT_MS).catch(() => undefined);
+	}
+
+	/** Asked once in every process: what is found there is a person's to change, not something that happens by itself. */
+	async #requireDedicated(account: string): Promise<void> {
+		if (this.#dedicated === account) return;
+		const holdings = await named("holdings", () =>
+			withDeadline(this.#local, READ_TIMEOUT_MS, (signal) => this.#port.readHoldings(account, signal)),
+		);
+		if (holdings.length > 0) refuse("NOT_DEDICATED", { holdings: holdings.join(", ") });
+		this.#dedicated = account;
+	}
+
+	async #checkAccount(input: string): Promise<null> {
+		const account = readAddress("account", input);
+		await named("account", async () => {
+			const read = (signal: AbortSignal) => this.#port.readStanding(account, signal);
+			checkMode(await withDeadline(this.#local, READ_TIMEOUT_MS, read));
+		});
+		await this.#requireDedicated(account);
+		return null;
+	}
+
+	/** What rules out a buy before anything is asked. */
+	#requireBuying(): void {
+		const obstacle = this.#buyingObstacle();
+		if (obstacle) refuse(obstacle === "stopped" ? "STOPPED" : "PERMIT_UNREADABLE");
+		const { otherTrades } = this.#store.ledger;
+		if (otherTrades) refuse("OTHER_TRADES", { count: String(otherTrades.count) });
+		const wait = this.#port.waitForCapacity();
+		if (wait > 0) refuse("TOO_FREQUENT", { rule: "requests" }, wait);
+	}
+
+	/** Whether what was begun may still lead to an order. */
+	#requireUsable(): void {
+		if (this.#closing) refuse("CLOSED");
+		this.#store.check();
 	}
 
 	async #submit(request: OrderRequest): Promise<OrderAnswer> {
-		this.#store.check();
+		this.#requireUsable();
 		const { ledger } = this.#store;
 		const authorization = this.#requireAuthorization();
 		const digest = digestOf(request);
 		const known = ledger.latestAttempt(request.requestId);
 		if (known && known.digest !== digest) refuse("REQUEST_ID_REUSED", { requestId: request.requestId });
 		await this.#settleUnresolved();
-		this.#store.check();
+		this.#requireUsable();
 		if (known && known.state !== "not-sent") return repeated(known);
-		if (request.side === "buy") {
-			const obstacle = this.#buyingObstacle();
-			if (obstacle) refuse(obstacle === "stopped" ? "STOPPED" : "PERMIT_UNREADABLE");
-		}
+		if (request.side === "buy") this.#requireBuying();
 		const { network } = this.#port;
 		const { requestId } = request;
 		const { account } = authorization;
@@ -486,12 +554,16 @@ export class Executor {
 		const beganAt = momentOf(this.#local);
 		await this.#requireNewOrder(requestId, account, cloid);
 		const attempt = (known?.attempt ?? 0) + 1;
-		const permissions = request.side === "buy" ? await this.#readPermissions(authorization, READ_TIMEOUT_MS) : null;
 		if (request.side === "sell") await this.#recheckEnd();
-		this.#store.check();
+		else {
+			const end = await this.#readAgentEnd(authorization, READ_TIMEOUT_MS);
+			if (end === null) refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
+			await this.#requireDedicated(account);
+		}
+		this.#requireUsable();
 		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, account };
 		const quote = await named("exchange", () => readForOrder(context, request));
-		const readings: Readings = { ...quote, beganAt, permissions };
+		const readings: Readings = { ...quote, beganAt };
 		const judged = await named("exchange", () => this.#judge(request, readings));
 		return this.#send({ ...judged, digest, cloid, attempt }, readings);
 	}
@@ -503,13 +575,27 @@ export class Executor {
 		const stale = findStale(readings, this.#local, now);
 		if (stale) refuse("DATA_UNAVAILABLE", { source: stale });
 		const wallNow = this.#local.wallNow();
+		if (readings.buyer) this.#requireKnownTrades(readings.buyer.activity);
 		const limits = this.#limitsFor(request.side);
 		const { orders } = this.#store.ledger;
 		const admitted = admitOrder({ request, readings, authorization, orders, limits, now, wallNow });
 		const { requestId, side } = request;
 		const { id: market, assetId, coin, szDecimals: sizeDecimals } = readings.market;
 		const expiresAfter = Math.min(now + ACTION_LIFETIME_MS, authorization.validUntil);
-		return { requestId, market, assetId, coin, sizeDecimals, side, ...admitted, sentAt: now, expiresAfter };
+		// It is the nonce too, which has to be new also when the exchange's time reads earlier than it did.
+		const sentAt = Math.max(now, (orders.at(-1)?.sentAt ?? 0) + 1);
+		return { requestId, market, assetId, coin, sizeDecimals, side, ...admitted, sentAt, expiresAfter };
+	}
+
+	/**
+	 * Trades that no order of the journal explains end all buying until a person has looked at them: either somebody else
+	 * has the key, or the journal is not complete.
+	 */
+	#requireKnownTrades({ fills }: ActivitySnapshot): void {
+		const found = findOtherTrades(fills, this.#store.ledger);
+		if (!found) return;
+		this.#store.recordFact("other-trades", found);
+		refuse("OTHER_TRADES", { count: String(found.count) });
 	}
 
 	#requireTime(): number {
@@ -518,6 +604,7 @@ export class Executor {
 
 	/** Checked after the disk write, which may have taken long, and directly before signing. */
 	#lastObstacle(order: SendingRecord, readings: Readings): string | null {
+		if (this.#closing) return "closing";
 		if (!this.#store.isUsable) return "journal";
 		const obstacle = order.side === "buy" ? this.#buyingObstacle() : null;
 		if (obstacle) return obstacle;
@@ -544,10 +631,12 @@ export class Executor {
 
 	/** Hands the order to the exchange. Whatever goes wrong from here on, it may have executed. */
 	async #place(order: SendingRecord): Promise<OutcomeRecord> {
-		const { cloid, attempt, assetId, side, size, limitPrice, expiresAfter } = order;
+		const { cloid, attempt, assetId, side, size, limitPrice, sentAt, expiresAfter } = order;
+		const { agent } = this.#requireAuthorization();
+		const action = { agent, cloid, assetId, side, size, limitPrice, sentAt, expiresAfter };
 		try {
 			const answer = await withDeadline(this.#local, SEND_TIMEOUT_MS, (signal) =>
-				this.#port.placeSpotIoc({ cloid, assetId, side, size, limitPrice, expiresAfter }, signal),
+				this.#port.placeSpotIoc(action, signal),
 			);
 			return judgeAnswer(order, answer);
 		} catch (error) {
@@ -566,19 +655,39 @@ export class Executor {
 		}
 	}
 
-	/** When the agent's approval ends, as the exchange lists it. */
-	async #readApproval(account: string, agent: string): Promise<number> {
-		const { agentValidUntil } = await named("permissions", () =>
+	/** What the exchange has to say about an authorization before it can count. */
+	async #confirm(account: string, agent: string): Promise<Authorization> {
+		const authorization = await this.#readApproval(account, agent);
+		await this.#requireDedicated(account);
+		return authorization;
+	}
+
+	/** The authorization as the exchange confirms it: of this account, by name, with an end, and with no other agent. */
+	async #readApproval(account: string, agent: string): Promise<Authorization> {
+		const validUntil = await named("permissions", () =>
 			withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
 				await readTime(this.#port, this.#local, this.#exchange, signal);
-				return readPermissions(this.#port, { account, agent }, signal);
+				return this.#judgeApproval(account, await this.#port.readApproval(account, agent, signal));
 			}),
 		);
-		const validUntil = agentValidUntil ?? refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
-		if (remainingUntil(validUntil, this.#requireTime(), this.#local.wallNow()) <= 0) {
+		const authorizedAt = this.#requireTime();
+		if (remainingUntil(validUntil, authorizedAt, this.#local.wallNow()) <= 0) {
 			refuse("NOT_AUTHORIZED", { reason: "approval-ended" });
 		}
-		return validUntil;
+		return { account, agent, validUntil, authorizedAt };
+	}
+
+	/** The end of an approval that can be used. A key that another account has approved is never used here. */
+	#judgeApproval(account: string, { owner, isListed, validUntil, otherAgents }: ApprovalSnapshot): number {
+		if (owner !== null && owner !== account) refuse("NOT_AUTHORIZED", { reason: "other-account", owner });
+		if (owner === null) refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
+		// The exchange lists only agents that were given a name.
+		if (!isListed) refuse("NOT_AUTHORIZED", { reason: "agent-without-name" });
+		if (otherAgents.length > 0) {
+			const agents = otherAgents.map(({ name, address }) => shortLine(`${name} ${address}`)).join(", ");
+			refuse("NOT_AUTHORIZED", { reason: "other-agents", agents });
+		}
+		return readEnd(validUntil) ?? refuse("NOT_AUTHORIZED", { reason: "no-end" });
 	}
 
 	/**
@@ -607,12 +716,11 @@ export class Executor {
 			}
 		});
 		try {
-			const validUntil = await this.#readApproval(account, agent).finally(() => this.#readPermit());
+			const authorization = await this.#confirm(account, agent).finally(() => this.#readPermit());
 			// Another executor may have taken the directory over meanwhile, with a permit of its own.
 			if (this.#store.isOwned && !needPermit(() => permit.isInPlace())) this.#stop("outside", "permit-missing");
 			requireNoStop();
 			this.#store.check();
-			const authorization: Authorization = { account, agent, validUntil };
 			this.#replaceAuthorization(authorization, permit);
 			return { kind: "authorized", authorization, buying: buyingState(this.#buyingFacts()) };
 		} finally {

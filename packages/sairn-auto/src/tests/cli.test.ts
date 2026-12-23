@@ -52,7 +52,9 @@ const cli = (...args: string[]) => cliWith({}, ...args);
 function authorizedDirectory(home: string, network: DraftNetwork): string {
 	const directory = join(home, ".sairn-auto", network);
 	const store = Store.open(directory, { network, now: Date.now });
-	store.record("authorized", { account: ACCOUNT, agent: agent(1), validUntil: Date.now() + 30 * DAY, permit: PERMIT });
+	const authorizedAt = Date.now();
+	const validUntil = authorizedAt + 30 * DAY;
+	store.record("authorized", { account: ACCOUNT, agent: agent(1), validUntil, authorizedAt, permit: PERMIT });
 	writeFileSync(store.paths.permit, PERMIT, { mode: 0o600 });
 	store.close();
 	return directory;
@@ -189,6 +191,9 @@ describe("the command line", () => {
 		[["stop", "--directory", "/x", "--directory", "/y"]],
 		[["stop", "--directory", ""]],
 		[["status", "--directory", "x"]],
+		[["authorize", "--network", "mainnet"]],
+		[["run", "--network", "mainnet"]],
+		[["connect", "--network", "mainnet"]],
 	])("explains itself for %j", async (args) => {
 		const answer = await cli(...args);
 		expect(answer).toMatchObject({ code: 2, errors: "" });
@@ -272,6 +277,7 @@ describe("the texts", () => {
 			allowed: "可以买入",
 			"not-authorized": "还没有授权",
 			"waiting-for-outcome": "暂停买入：有订单结果不明",
+			"waiting-for-review": "暂停买入：账户里有不是执行器下的成交",
 			stopped: "已停止买入",
 			"permit-unreadable": "读不到买入许可文件，现在不能买入",
 			expiring: "授权只剩 24 小时以内，只能卖出",
@@ -308,7 +314,7 @@ describe("the texts", () => {
 	it("say what a person can do about each failure, and call every other one a bug", () => {
 		const failure = (error: unknown) => describeFailure(error, "/d");
 		const wayOut =
-			"为了安全，执行器不会自己修复它。处理方法：先到 Hyperliquid 网页删除这把 API 钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（24 小时额度会重新计算）。";
+			"为了安全，执行器不会自己修复它。处理方法：先到 Hyperliquid 网页删除这把 API 钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（新的账本不记得以前的订单）。";
 		expect(failure(new AlreadyRunningError())).toBe("已经有一个执行器在使用这个目录。");
 		expect(failure(new JournalDamagedError(3, "x"))).toBe(`账本已损坏：/d/journal.jsonl 第 3 行。${wayOut}`);
 		expect(failure(new JournalMissingError())).toBe(`账本不见了：/d 以前用过，但里面没有 journal.jsonl。${wayOut}`);
@@ -322,7 +328,7 @@ describe("the texts", () => {
 	it("say for every refusal exactly this", () => {
 		const texts: Record<RefusalCode, [Record<string, string>, string][]> = {
 			INVALID_REQUEST: [[{ field: "side" }, "请求内容有误（side）"]],
-			REQUEST_ID_REUSED: [[{ requestId: "x" }, "编号 x 已经用于另一笔不同的订单"]],
+			REQUEST_ID_REUSED: [[{ requestId: "x" }, "编号 x 已经用于另一笔不同的订单，先查原来那一笔的结果"]],
 			CLOSED: [[{}, "执行器正在关闭"]],
 			BUSY: [[{}, "正在处理另一笔请求，一次只处理一笔"]],
 			IN_PROGRESS: [[{}, "同一笔请求正在处理中"]],
@@ -341,6 +347,12 @@ describe("the texts", () => {
 				[{ reason: "agent-not-listed" }, "交易所上没有这把钥匙的授权"],
 				[{ reason: "approval-ended" }, "这把钥匙的授权已经到期，没有启用"],
 				[{ reason: "no-permit" }, "买入许可文件写不进去，没有启用"],
+				[{ reason: "no-end" }, "交易所没有给出这把钥匙的到期时间，没有启用"],
+				[
+					{ reason: "other-account", owner: "0x1" },
+					"这把钥匙是另一个账户 0x1 批准的，没有启用；请到那个账户的 API 页面删除它",
+				],
+				[{ reason: "other-agents", agents: "bot 0x2" }, "账户里还有别的钥匙，请先在 API 页面删除：bot 0x2"],
 			],
 			AUTH_EXPIRED: [[{}, "授权已经到期，不再发出任何订单"]],
 			AUTH_EXPIRING: [[{}, "授权只剩 24 小时以内，只能卖出，不能买入"]],
@@ -357,10 +369,27 @@ describe("the texts", () => {
 				[{ source: "permissions" }, "没有及时读到可靠的授权状态"],
 				[{ source: "market" }, "没有及时读到可靠的行情"],
 				[{ source: "account" }, "没有及时读到可靠的账户信息"],
+				[{ source: "activity" }, "没有及时读到可靠的挂单和成交记录"],
+				[{ source: "holdings" }, "没有及时读到可靠的账户里的其他资产"],
 				[{ source: "exchange" }, "没有及时读到可靠的交易所数据"],
 			],
-			LEGAL_NOT_ALLOWED: [[{}, "交易所条款状态不允许买入"]],
-			ACCOUNT_MODE: [[{ mode: "x" }, "账户模式是 x，只支持 Standard（disabled）"]],
+			LEGAL_NOT_ALLOWED: [
+				[{}, "交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 Hyperliquid 网页查看"],
+			],
+			ACCOUNT_MODE: [
+				[
+					{ mode: "x" },
+					"账户类型是 x，只支持 Standard（disabled）；请到 Hyperliquid 网页的账户类型（Account Type）里改成 Standard",
+				],
+			],
+			NOT_DEDICATED: [
+				[
+					{ holdings: "sub-accounts, led-vaults, vault-deposits, staking, borrow-lend, perp-positions" },
+					"账户里还有现货以外的东西（子账户、自己开的金库、金库存款、质押、借贷、永续仓位），请换一个专门给 AI 用的账户，或者先清空",
+				],
+			],
+			OPEN_ORDERS: [[{ count: "2" }, "账户里有 2 笔挂单，不是执行器下的，撤掉之后才能买入"]],
+			OTHER_TRADES: [[{ count: "2" }, "账户里有 2 笔成交不是执行器下的，要由人重新启动执行器并确认之后才能买入"]],
 			REQUEST_BUDGET: [[{ left: "9" }, "交易所剩余请求次数只有 9，留给卖出用"]],
 			MARKET_NOT_ALLOWED: [[{ market: "x" }, "x 不在允许的市场里"]],
 			PRICE_OFF_TICK: [[{ price: "1.23", example: "1.2" }, "价格 1.23 不符合最小变动单位，可以用 1.2"]],
@@ -376,6 +405,7 @@ describe("the texts", () => {
 			],
 			TOO_FREQUENT: [
 				[{ rule: "interval" }, "两次买入之间至少隔 5 秒"],
+				[{ rule: "requests" }, "一分钟内向交易所问得太多，剩下的留给卖出"],
 				[{ rule: "orders", limit: "50" }, "24 小时内的买入次数已到上限 50 次"],
 			],
 			INSUFFICIENT_BALANCE: [[{ needed: "1000", available: "9" }, "余额不够：需要 1,000，可用 9"]],
@@ -390,6 +420,7 @@ describe("the texts", () => {
 				[{ reason: "too-late" }, "没有发出：订单剩余的有效时间不足 5 秒（准备太久，或者授权马上到期）"],
 				[{ reason: "stale" }, "没有发出：向交易所问到的内容已经过时"],
 				[{ reason: "expired" }, "没有发出：授权已到期，或只剩 24 小时以内，不能再买入"],
+				[{ reason: "closing" }, "没有发出：执行器正在关闭"],
 				[{ reason: "port: expired" }, "没有发出：交易所接口给的原因是 expired"],
 				[
 					{ reason: "clock", isRecorded: "false" },
@@ -401,8 +432,13 @@ describe("the texts", () => {
 				[{ reason: "too-early" }, "还不能确认这笔订单不会再成交，现在不能人工登记"],
 				[{ reason: "no-clear-no" }, "交易所没有明确回答“没有这笔订单”，不能登记为没有成交"],
 			],
-			AGENT_REUSED: [[{}, "这把钥匙以前用过，请在网页上生成新的"]],
-			ACCOUNT_MISMATCH: [[{}, "账户和之前授权的不是同一个"]],
+			AGENT_REUSED: [[{}, "这把钥匙以前用过，请换一把新的"]],
+			ACCOUNT_MISMATCH: [
+				[
+					{},
+					"账户和之前授权的不是同一个。要换账户，先到原来的账户在 API 页面删除旧钥匙，再把这个目录改名留存，然后重新授权",
+				],
+			],
 		};
 		for (const [code, cases] of Object.entries(texts)) {
 			for (const [detail, text] of cases) {

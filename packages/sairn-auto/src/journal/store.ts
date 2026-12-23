@@ -21,8 +21,8 @@ export interface StoreOptions {
 	operations?: FileOperations;
 }
 
-/** What can be learned from the exchange about an order or the authorization. */
-type FactType = OutcomeRecord["type"] | "shortened";
+/** What can be learned from the exchange about an order, the authorization or the account. */
+type FactType = OutcomeRecord["type"] | "shortened" | "other-trades";
 
 /** The journal on disk and what it says, owned by one process at a time. */
 export class Store {

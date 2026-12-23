@@ -1,5 +1,5 @@
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { OrderLookup } from "../exchange-port.ts";
 import type { FileOperations } from "../journal/journal-file.ts";
 import { observeStatus } from "../observer.ts";
@@ -223,6 +223,15 @@ describe("settling by hand", () => {
 		expect(bench.executor.status()).toMatchObject({ buying: "allowed" });
 		expect(await bench.buy("100", REQUEST)).toMatchObject({ isRepeat: true, order: { state: "not-executed" } });
 		expect(resultOf(await bench.buy())).toBe("executed");
+	});
+
+	it("stops for the fill of an order that a person says never executed", async () => {
+		const bench = await withUnknown("answer-lost");
+		bench.clock.advance(HOUR);
+		expect(await byHand(bench, "not-executed")).toMatchObject({ order: { state: "not-executed" } });
+		bench.exchange.hidesOrders = false;
+		expect(await bench.buy()).toMatchObject({ refusal: { code: "OTHER_TRADES", detail: { count: "1" } } });
+		expect(bench.executor.status().usage.spentUsd).toBe("99.788");
 	});
 
 	it("keeps counting an order that a person says never executed: they may be wrong", async () => {
@@ -521,11 +530,11 @@ describe("time that passes while an order is prepared", () => {
 		[8 * HOUR, "DATA_UNAVAILABLE"],
 	])("does not buy on what it was told about the agent before it stood still for %i ms", async (pause, code) => {
 		const bench = await startBench();
-		const readPermissions = bench.exchange.readPermissions.bind(bench.exchange);
+		const readAgentEnd = bench.exchange.readAgentEnd.bind(bench.exchange);
 		const end = bench.exchange.now() + 10 * DAY;
 		bench.exchange.permissions.agentValidUntil = end;
-		bench.exchange.readPermissions = async (...input) => {
-			const answer = await readPermissions(...input);
+		bench.exchange.readAgentEnd = async (...input) => {
+			const answer = await readAgentEnd(...input);
 			bench.clock.suspend(pause);
 			return answer;
 		};
@@ -542,7 +551,7 @@ describe("time that passes while an order is prepared", () => {
 		["sell", 5_000, "DATA_UNAVAILABLE"],
 	] as const)("adds up over every group of reads: %s, %i ms each", async (side, pause, result) => {
 		const bench = await startBench();
-		const { findOrder, readPermissions, readAccount } = bench.exchange;
+		const { findOrder, readAgentEnd, readBalances } = bench.exchange;
 		const late = async <Answer>(read: Promise<Answer>, wait: number = pause): Promise<Answer> => {
 			const answer = await read;
 			bench.clock.advance(wait);
@@ -551,8 +560,8 @@ describe("time that passes while an order is prepared", () => {
 		bench.exchange.findOrder = (...input) => late(findOrder.apply(bench.exchange, input));
 		// A sell waits for two seconds at most.
 		const patience = side === "buy" ? pause : 1_999;
-		bench.exchange.readPermissions = (...input) => late(readPermissions.apply(bench.exchange, input), patience);
-		bench.exchange.readAccount = (...input) => late(readAccount.apply(bench.exchange, input));
+		bench.exchange.readAgentEnd = (...input) => late(readAgentEnd.apply(bench.exchange, input), patience);
+		bench.exchange.readBalances = (...input) => late(readBalances.apply(bench.exchange, input));
 		expect(resultOf(await bench[side]())).toBe(result);
 		expect(bench.clock.pendingTimers).toBe(0);
 	});
@@ -582,10 +591,10 @@ describe("time that passes while an order is prepared", () => {
 
 	it("counts the age of the readings from when they were asked for", async () => {
 		const bench = await delayedAtJournal((opened) => opened.clock.advance(2_500));
-		const readMarket = bench.exchange.readMarket.bind(bench.exchange);
-		bench.exchange.readMarket = (coin, signal) => {
+		const readMarkets = bench.exchange.readMarkets.bind(bench.exchange);
+		bench.exchange.readMarkets = (coins, signal) => {
 			bench.clock.advance(2_501);
-			return readMarket(coin, signal);
+			return readMarkets(coins, signal);
 		};
 		expect(await bench.sell()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stale" } } });
 	});
@@ -645,10 +654,49 @@ describe("losing the directory", () => {
 });
 
 describe("closing", () => {
-	it("waits for the order that is being sent and records its outcome", async () => {
+	it.each(["buy", "sell"] as const)("sends no %s that is still being prepared", async (side) => {
+		const steps = ["findOrder", "readTime", "readMarkets"] as const;
+		for (const step of steps) {
+			const bench = await startBench();
+			const read = bench.exchange[step].bind(bench.exchange) as (...input: unknown[]) => Promise<never>;
+			let closing: Promise<void> | null = null;
+			Object.assign(bench.exchange, {
+				[step]: (...input: unknown[]) => {
+					closing ??= bench.executor.close();
+					return read(...input);
+				},
+			});
+			expect(["CLOSED", "NOT_SENT"]).toContain(resultOf(await bench[side]()));
+			await closing;
+			expect(bench.exchange.orders).toEqual([]);
+			await bench.open();
+			expect(resultOf(await bench[side]())).toBe("executed");
+		}
+	});
+
+	it("says of an order that it did not send because it closes", async () => {
 		const bench = await startBench();
+		await bench.open({
+			fileOperations: {
+				write(descriptor, bytes) {
+					void bench.executor.close();
+					return writeAll(descriptor, bytes);
+				},
+				sync: () => undefined,
+			},
+		});
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "closing" } } });
+		expect(bench.exchange.orders).toEqual([]);
+	});
+
+	it("waits for the order that was handed to the exchange and records its outcome", async () => {
+		const bench = await startBench();
+		let closing: Promise<void> | null = null;
+		bench.exchange.onPlace = () => {
+			closing = bench.executor.close();
+		};
 		const buying = bench.buy();
-		const closing = bench.executor.close();
+		await vi.waitFor(() => expect(closing).not.toBeNull());
 		expect(resultOf(await bench.executor.submit(REQUEST))).toBe("CLOSED");
 		expect(resultOf(await buying)).toBe("executed");
 		await closing;

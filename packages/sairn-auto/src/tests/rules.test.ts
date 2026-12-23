@@ -1,10 +1,11 @@
 import type { SpotMetaInput } from "@sairn/hl-core/market-ids";
 import { describe, expect, it } from "vitest";
-import type { AccountSnapshot, MarketSnapshot } from "../exchange-port.ts";
+import type { MarketSnapshot, TokenBalance } from "../exchange-port.ts";
 import type { AttemptState, OrderAttempt } from "../journal/ledger.ts";
 import { hardLimits } from "../limits.ts";
 import { RefusedError } from "../refusal.ts";
 import { readOrderRequest } from "../request.ts";
+import { addUncountedBuys } from "../rules/activity.ts";
 import { waitForNextSell, waitUntilSettled } from "../rules/expiry.ts";
 import { findSpotMarket, type SpotMarket } from "../rules/market.ts";
 import { readReferencePrices, resolveLimitPrice } from "../rules/price.ts";
@@ -118,14 +119,10 @@ describe("reference prices", () => {
 });
 
 describe("planning an order", () => {
-	const account = (free: string): AccountSnapshot => ({
-		mode: "disabled",
-		requestBudget: 10_000,
-		balances: [
-			{ token: 0, total: free, hold: "0" },
-			{ token: 1129, total: "2", hold: "0.5" },
-		],
-	});
+	const account = (free: string): TokenBalance[] => [
+		{ token: 0, total: free, hold: "0" },
+		{ token: 1129, total: "2", hold: "0.5" },
+	];
 	const references = readReferencePrices("buy", { time: NOW, mark: "100", bestBid: "100", bestAsk: "100" });
 	const plan = (request: object, balance = account("5000")) => {
 		if (!references) throw new Error("no references");
@@ -133,8 +130,9 @@ describe("planning an order", () => {
 			request: readOrderRequest({ requestId: "x", market: BTC.id, side: "buy", ...request }),
 			market: BTC,
 			references,
-			account: balance,
+			balances: balance,
 			orders: [],
+			fills: [],
 			limits: hardLimits("testnet"),
 			now: NOW,
 			wallNow: NOW,
@@ -164,19 +162,18 @@ describe("planning an order", () => {
 	it("needs the worst cost to be free, and treats a missing token as zero", () => {
 		expect(plan({ size: "1", limitPrice: "100" }, account("100")).size).toBe("1");
 		expect(refusalOf(() => plan({ size: "1", limitPrice: "100" }, account("99.99")))).toBe("INSUFFICIENT_BALANCE");
-		const empty = { ...account("0"), balances: [] };
-		expect(refusalOf(() => plan({ side: "sell", size: "1" }, empty))).toBe("INSUFFICIENT_BALANCE");
+		expect(refusalOf(() => plan({ side: "sell", size: "1" }, []))).toBe("INSUFFICIENT_BALANCE");
 	});
 
 	it("does not guess at balances that make no sense", () => {
-		const { balances } = account("5000");
+		const [free] = account("5000");
 		for (const usdc of [
 			[{ token: 0, total: "?", hold: "0" }],
 			[{ token: 0, total: "500", hold: "-1" }],
 			[{ token: 0, total: "-500", hold: "0" }],
-			[balances[0], balances[0]],
+			[free, free],
 		]) {
-			expect(refusalOf(() => plan({ notional: "100" }, { ...account("0"), balances: usdc }))).toBe("DATA_UNAVAILABLE");
+			expect(refusalOf(() => plan({ notional: "100" }, usdc))).toBe("DATA_UNAVAILABLE");
 		}
 	});
 });
@@ -255,6 +252,17 @@ describe("usage of the last 24 hours", () => {
 		expect(used(attempt("unknown", { side: "sell" }))).toEqual(["0", 0, 0]);
 	});
 
+	it("adds the buys under an ID like the executor's own that the journal counts nothing for", () => {
+		const orders = [attempt("executed"), attempt("rejected", { cloid: `0x53410200${"b".repeat(24)}` })];
+		const fill = { coin: "@1035", side: "buy", size: "2", price: "25", time: NOW } as const;
+		const fills = orders.flatMap(({ cloid }) => [
+			{ ...fill, cloid },
+			{ ...fill, cloid },
+		]);
+		const { spentUsd, orders: count, sends } = addUncountedBuys(readUsage(orders, NOW, NOW), fills, orders);
+		expect([spentUsd.toFixed(), count, sends]).toEqual(["302", 2, 3]);
+	});
+
 	describe("end 24 hours after the last moment the order could execute", () => {
 		const END = DAY + 15_000;
 		const isCounted = (order: OrderAttempt, now: number, wallNow: number) =>
@@ -312,7 +320,8 @@ describe("usage of the last 24 hours", () => {
 					request: readOrderRequest({ requestId: "x", market: BTC.id, side: "buy", notional: "20" }),
 					market: BTC,
 					references,
-					account: { mode: "disabled", requestBudget: 9_999, balances: [{ token: 0, total: "99", hold: "0" }] },
+					balances: [{ token: 0, total: "99", hold: "0" }],
+					fills: [],
 					orders: Array.from({ length: count }, () =>
 						attempt(state, { sentAt: early, recordedAt: early, notional: "12", filledSize: "0.1" }),
 					),

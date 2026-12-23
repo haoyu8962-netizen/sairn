@@ -12,10 +12,25 @@ export interface ExchangePort {
 	readonly live: boolean;
 	readTime(signal: AbortSignal): Promise<number>;
 	readSpotMeta(signal: AbortSignal): Promise<SpotMetaInput>;
-	readMarket(coin: string, signal: AbortSignal): Promise<MarketSnapshot>;
-	readAccount(account: string, signal: AbortSignal): Promise<AccountSnapshot>;
-	readPermissions(account: string, agent: string, signal: AbortSignal): Promise<PermissionSnapshot>;
+	/** One snapshot for each of `coins`, in that order. */
+	readMarkets(coins: readonly string[], signal: AbortSignal): Promise<readonly MarketSnapshot[]>;
+	readBalances(account: string, signal: AbortSignal): Promise<readonly TokenBalance[]>;
+	/** What only a buy depends on. */
+	readStanding(account: string, signal: AbortSignal): Promise<StandingSnapshot>;
+	/** The end of the agent's approval as the exchange lists it; null when the account does not list the agent. */
+	readAgentEnd(account: string, agent: string, signal: AbortSignal): Promise<number | null>;
+	/** Asked when a person authorizes the agent. */
+	readApproval(account: string, agent: string, signal: AbortSignal): Promise<ApprovalSnapshot>;
 	findOrder(account: string, cloid: string, signal: AbortSignal): Promise<OrderLookup>;
+	/** Open orders, and what was filled since `since`, an exchange time. An incomplete list throws. */
+	readActivity(account: string, since: number, signal: AbortSignal): Promise<ActivitySnapshot>;
+	/** What the account has besides spot coins; nothing for one that is only used here. */
+	readHoldings(account: string, signal: AbortSignal): Promise<readonly OtherHolding[]>;
+	/**
+	 * How long until the questions of another buy, or of a look at the whole account, fit into what the exchange answers
+	 * one computer in a minute; 0 when they do now. What is left is for selling.
+	 */
+	waitForCapacity(): number;
 	/** Sends one immediate-or-cancel spot order. It may be signed once and sent once; there is no retry inside. */
 	placeSpotIoc(order: SpotIocOrder, signal: AbortSignal): Promise<PlaceAnswer>;
 }
@@ -36,25 +51,63 @@ export interface TokenBalance {
 	hold: string;
 }
 
-export interface AccountSnapshot {
+export interface StandingSnapshot {
 	mode: string;
-	balances: readonly TokenBalance[];
 	/** How many more actions the exchange accepts from this address. */
 	requestBudget: number;
+	legalAllowed: boolean;
 }
 
-export interface PermissionSnapshot {
-	legalAllowed: boolean;
-	/** The end of this agent's approval as the exchange lists it; null when the account does not list the agent. */
-	agentValidUntil: number | null;
+export interface NamedAgent {
+	name: string;
+	address: string;
 }
+
+export interface ApprovalSnapshot {
+	/** The account whose agent it is, whichever that is; null when nobody has approved it. */
+	owner: string | null;
+	isListed: boolean;
+	/** Null also when it is listed without an end. */
+	validUntil: number | null;
+	/** Every other agent that the account lists. The exchange never lists one without a name. */
+	otherAgents: readonly NamedAgent[];
+}
+
+/** Trades of the account, whoever made them. */
+export interface ActivitySnapshot {
+	openOrders: number;
+	fills: readonly AccountFill[];
+}
+
+export interface AccountFill {
+	/** Null when the order had no ID of its own. */
+	cloid: string | null;
+	coin: string;
+	side: OrderSide;
+	size: string;
+	price: string;
+	/** Exchange time. */
+	time: number;
+}
+
+export type OtherHolding =
+	| "sub-accounts"
+	| "led-vaults"
+	| "vault-deposits"
+	| "staking"
+	| "borrow-lend"
+	| "perp-positions";
 
 export interface SpotIocOrder {
+	/** The key that signs it. */
+	agent: string;
 	cloid: string;
 	assetId: number;
 	side: OrderSide;
 	size: string;
 	limitPrice: string;
+	/** Exchange time when it was judged. */
+	sentAt: number;
 	/** Exchange time after which the action must not be accepted. */
 	expiresAfter: number;
 }

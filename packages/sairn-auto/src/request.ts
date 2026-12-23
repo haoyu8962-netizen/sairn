@@ -25,6 +25,11 @@ function readPositive(field: string, value: unknown): string {
 	return parsed.toFixed();
 }
 
+export function readRequestId(value: unknown): string {
+	const isRequestId = typeof value === "string" && REQUEST_ID_PATTERN.test(value);
+	return isRequestId ? value : refuse("INVALID_REQUEST", { field: "requestId" });
+}
+
 /** Reads an untrusted order request; anything missing, unknown or contradictory refuses it. */
 export function readOrderRequest(input: unknown): OrderRequest {
 	if (typeof input !== "object" || input === null || Array.isArray(input)) {
@@ -33,10 +38,8 @@ export function readOrderRequest(input: unknown): OrderRequest {
 	const fields = input as Record<string, unknown>;
 	const unknownKey = Object.keys(fields).find((key) => !KNOWN_KEYS.has(key));
 	if (unknownKey !== undefined) return refuse("INVALID_REQUEST", { field: unknownKey.slice(0, 64) });
-	const { requestId, market, side, size, notional, limitPrice } = fields;
-	if (typeof requestId !== "string" || !REQUEST_ID_PATTERN.test(requestId)) {
-		return refuse("INVALID_REQUEST", { field: "requestId" });
-	}
+	const { market, side, size, notional, limitPrice } = fields;
+	const requestId = readRequestId(fields.requestId);
 	if (typeof market !== "string" || market.length > 64) return refuse("INVALID_REQUEST", { field: "market" });
 	if (side !== "buy" && side !== "sell") return refuse("INVALID_REQUEST", { field: "side" });
 	if ((size === undefined) === (notional === undefined)) return refuse("INVALID_REQUEST", { field: "size" });

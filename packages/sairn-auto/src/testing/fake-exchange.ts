@@ -1,16 +1,20 @@
 import type { DraftNetwork, SpotMetaInput } from "@sairn/hl-core/market-ids";
 import Big from "big.js";
+import type { LocalClock } from "../clock.ts";
 import type {
-	AccountSnapshot,
+	AccountFill,
+	ActivitySnapshot,
+	ApprovalSnapshot,
 	ExchangePort,
 	FoundOrder,
 	MarketSnapshot,
 	OrderLookup,
-	PermissionSnapshot,
+	OtherHolding,
 	PlaceAnswer,
 	SpotIocOrder,
+	StandingSnapshot,
+	TokenBalance,
 } from "../exchange-port.ts";
-import type { ManualClock } from "./manual-clock.ts";
 
 const USDC = 0;
 
@@ -48,12 +52,23 @@ export type PlaceFault =
 	| "not-sent"
 	| "rejected";
 
-export type ReadName = "time" | "spotMeta" | "market" | "account" | "permissions" | "order";
+export type ReadName =
+	| "time"
+	| "spotMeta"
+	| "market"
+	| "balances"
+	| "standing"
+	| "permissions"
+	| "order"
+	| "activity"
+	| "holdings";
 export type ReadFault = "fails" | "silent";
 
-interface FakeOrder {
+export interface FakeOrder {
 	request: SpotIocOrder;
 	found: FoundOrder;
+	/** Exchange time when it arrived. */
+	time: number;
 }
 
 function untilAborted(signal: AbortSignal): Promise<never> {
@@ -72,6 +87,8 @@ export const FAKE_ACCOUNT = `0x${"a".repeat(40)}`;
 export class FakeExchange implements ExchangePort {
 	readonly network: DraftNetwork = "testnet";
 	readonly live = false;
+	/** The accounts that exist; all of them hold the same. */
+	readonly accounts = new Set<string>([FAKE_ACCOUNT]);
 	readonly balances = new Map<number, { total: string; hold: string }>();
 	readonly markets = new Map<string, MarketSnapshot>();
 	/** Everything that arrived, in order. */
@@ -80,24 +97,34 @@ export class FakeExchange implements ExchangePort {
 	/** The agents whose permissions were asked for, in order. */
 	readonly agentsAsked: string[] = [];
 	readonly readFaults = new Map<ReadName, ReadFault>();
-	permissions: PermissionSnapshot = { legalAllowed: true, agentValidUntil: null };
+	permissions: { legalAllowed: boolean; agentValidUntil: number | null } = {
+		legalAllowed: true,
+		agentValidUntil: null,
+	};
+	/** What an approval looks like when it is not simply the one of `permissions`. */
+	approval: Partial<ApprovalSnapshot> = {};
 	mode = "disabled";
 	requestBudget = 10_000;
 	/** What the exchange's clock shows more than this computer's. */
 	timeOffset = 0;
 	/** How far the exchange's book lags behind its clock. */
 	bookAge = 0;
-	/** Lookups answer that they do not know the order. */
+	/** Orders and fills of the account that did not come through `placeSpotIoc`. */
+	openOrders = 0;
+	readonly otherFills: AccountFill[] = [];
+	holdings: OtherHolding[] = [];
+	capacityWait = 0;
+	/** The exchange says that it knows none of the orders. */
 	hidesOrders = false;
 	/** The most one order gets filled. */
 	liquidity: string | null = null;
 	/** Runs when an order arrives, before anything else happens to it. */
 	onPlace: ((order: SpotIocOrder) => void) | null = null;
 	placeFault: PlaceFault | null = null;
-	readonly #clock: ManualClock;
+	readonly #clock: Pick<LocalClock, "wallNow">;
 	#oid = 1_000;
 
-	constructor(clock: ManualClock) {
+	constructor(clock: Pick<LocalClock, "wallNow">) {
 		this.#clock = clock;
 		this.balances.set(USDC, { total: "5000", hold: "0" });
 		for (const { pair, price } of TOKENS) this.setPrice(`@${pair}`, price);
@@ -126,27 +153,40 @@ export class FakeExchange implements ExchangePort {
 		}));
 	}
 
-	async readMarket(coin: string, signal: AbortSignal): Promise<MarketSnapshot> {
-		return this.#read("market", signal, () => {
-			const market = this.markets.get(coin);
-			if (!market) throw new Error(`No market ${coin}.`);
-			return { ...market, time: this.now() - this.bookAge };
-		});
+	market(coin: string): MarketSnapshot {
+		const market = this.markets.get(coin);
+		if (!market) throw new Error(`No market ${coin}.`);
+		return { ...market, time: this.now() - this.bookAge };
 	}
 
-	async readAccount(account: string, signal: AbortSignal): Promise<AccountSnapshot> {
+	async readMarkets(coins: readonly string[], signal: AbortSignal): Promise<readonly MarketSnapshot[]> {
+		return this.#read("market", signal, () => coins.map((coin) => this.market(coin)));
+	}
+
+	async readBalances(account: string, signal: AbortSignal): Promise<readonly TokenBalance[]> {
 		this.#requireAccount(account);
-		return this.#read("account", signal, () => ({
-			mode: this.mode,
-			requestBudget: this.requestBudget,
-			balances: [...this.balances].map(([token, balance]) => ({ token, ...balance })),
-		}));
+		return this.#read("balances", signal, () => [...this.balances].map(([token, balance]) => ({ token, ...balance })));
 	}
 
-	async readPermissions(account: string, agent: string, signal: AbortSignal): Promise<PermissionSnapshot> {
+	async readStanding(account: string, signal: AbortSignal): Promise<StandingSnapshot> {
+		this.#requireAccount(account);
+		const { mode, requestBudget, permissions } = this;
+		return this.#read("standing", signal, () => ({ mode, requestBudget, legalAllowed: permissions.legalAllowed }));
+	}
+
+	async readAgentEnd(account: string, agent: string, signal: AbortSignal): Promise<number | null> {
 		this.#requireAccount(account);
 		this.agentsAsked.push(agent);
-		return this.#read("permissions", signal, () => ({ ...this.permissions }));
+		return this.#read("permissions", signal, () => this.permissions.agentValidUntil);
+	}
+
+	async readApproval(account: string, agent: string, signal: AbortSignal): Promise<ApprovalSnapshot> {
+		this.agentsAsked.push(agent);
+		return this.#read("permissions", signal, () => {
+			const validUntil = this.permissions.agentValidUntil;
+			const isListed = validUntil !== null;
+			return { owner: isListed ? account : null, isListed, validUntil, otherAgents: [], ...this.approval };
+		});
 	}
 
 	async findOrder(account: string, cloid: string, signal: AbortSignal): Promise<OrderLookup> {
@@ -155,6 +195,31 @@ export class FakeExchange implements ExchangePort {
 			const order = this.hidesOrders ? undefined : this.orders.find(({ request }) => request.cloid === cloid);
 			return order ? { kind: "found", order: { ...order.found } } : { kind: "absent" };
 		});
+	}
+
+	async readActivity(account: string, since: number, signal: AbortSignal): Promise<ActivitySnapshot> {
+		this.#requireAccount(account);
+		return this.#read("activity", signal, () => {
+			const known = this.hidesOrders ? [] : this.orders;
+			const own = known.flatMap(({ request, found, time }) => {
+				const { coin, side, filledSize, averagePrice } = found;
+				if (filledSize === null || averagePrice === null) return [];
+				return [{ cloid: request.cloid, coin, side, size: filledSize, price: averagePrice, time }];
+			});
+			return {
+				openOrders: this.openOrders,
+				fills: [...own, ...this.otherFills].filter(({ time }) => time >= since),
+			};
+		});
+	}
+
+	async readHoldings(account: string, signal: AbortSignal): Promise<readonly OtherHolding[]> {
+		this.#requireAccount(account);
+		return this.#read("holdings", signal, () => [...this.holdings]);
+	}
+
+	waitForCapacity(): number {
+		return this.capacityWait;
 	}
 
 	async placeSpotIoc(order: SpotIocOrder, signal: AbortSignal): Promise<PlaceAnswer> {
@@ -176,7 +241,7 @@ export class FakeExchange implements ExchangePort {
 	}
 
 	#requireAccount(account: string): void {
-		if (account !== FAKE_ACCOUNT) throw new Error("No such account.");
+		if (!this.accounts.has(account)) throw new Error("No such account.");
 	}
 
 	async #read<Result>(name: ReadName, signal: AbortSignal, answer: () => Result): Promise<Result> {
@@ -192,7 +257,7 @@ export class FakeExchange implements ExchangePort {
 		const coin = `@${order.assetId - 10_000}`;
 		const { side, limitPrice, size: originalSize } = order;
 		const found = { oid: this.#oid, coin, side, limitPrice, originalSize, state, filledSize, averagePrice };
-		this.orders.push({ request: { ...order }, found });
+		this.orders.push({ request: { ...order }, found, time: this.now() });
 		return this.#oid;
 	}
 

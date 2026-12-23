@@ -1,18 +1,32 @@
 import { ageOf, type ExchangeClock, type LocalClock, type Moment, momentOf } from "./clock.ts";
 import { withDeadline } from "./deadline.ts";
-import type { AccountSnapshot, ExchangePort, MarketSnapshot, PermissionSnapshot } from "./exchange-port.ts";
-import type { Authorization } from "./journal/ledger.ts";
-import { hardLimits, PREPARATION_MAX_AGE_MS, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS } from "./limits.ts";
+import type {
+	ActivitySnapshot,
+	ExchangePort,
+	MarketSnapshot,
+	StandingSnapshot,
+	TokenBalance,
+} from "./exchange-port.ts";
+import { hardLimits, PREPARATION_MAX_AGE_MS, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS, USAGE_WINDOW_MS } from "./limits.ts";
 import { RefusedError, refusal, refuse } from "./refusal.ts";
 import type { OrderRequest } from "./request.ts";
 import { findSpotMarket, type SpotMarket } from "./rules/market.ts";
+
+/** What a buy depends on besides the market and the money. */
+export interface Buyer {
+	standing: StandingSnapshot;
+	/** Everything traded within the usage window. */
+	activity: ActivitySnapshot;
+}
 
 /** The market and the account as the exchange described them for one order. */
 export interface Quote {
 	market: SpotMarket;
 	snapshot: MarketSnapshot;
-	account: AccountSnapshot;
-	/** When the older of the two was asked for. */
+	balances: readonly TokenBalance[];
+	/** Null for a sell: nobody needs a permission to reduce risk. */
+	buyer: Buyer | null;
+	/** When the oldest of them was asked for. */
 	requestedAt: Moment;
 }
 
@@ -20,8 +34,6 @@ export interface Quote {
 export interface Readings extends Quote {
 	/** When the first question about this order was asked. */
 	beganAt: Moment;
-	/** Null for a sell: nobody needs a permission to reduce risk. */
-	permissions: PermissionSnapshot | null;
 }
 
 /**
@@ -52,18 +64,10 @@ export async function readTime(
 /** The largest number that is a date. */
 const LATEST_DATE = 8_640_000_000_000_000;
 
-/**
- * The permissions when their end can be used; null stays what it is, an agent that is not listed. The terms are judged
- * with the order, so that an answer whose other part is broken still tells an earlier end.
- */
-export async function readPermissions(
-	port: ExchangePort,
-	{ account, agent }: Pick<Authorization, "account" | "agent">,
-	signal: AbortSignal,
-): Promise<PermissionSnapshot> {
-	const { legalAllowed, agentValidUntil: end } = await port.readPermissions(account, agent, signal);
+/** The end of an approval when it can be used; null stays what it is, an agent that is not listed. */
+export function readEnd(end: number | null): number | null {
 	const isUsable = end === null || (Number.isSafeInteger(end) && end > 0 && end <= LATEST_DATE);
-	return isUsable ? { legalAllowed, agentValidUntil: end } : refuse("DATA_UNAVAILABLE", { source: "permissions" });
+	return isUsable ? end : refuse("DATA_UNAVAILABLE", { source: "permissions" });
 }
 
 export interface ReadingContext {
@@ -86,12 +90,21 @@ export async function readForOrder(context: ReadingContext, request: OrderReques
 		]);
 		const market = findSpotMarket(port.network, meta, request.market);
 		if (!market) return refuse("DATA_UNAVAILABLE", { source: "spot-meta" });
+		const now = exchange.now() ?? refuse("DATA_UNAVAILABLE", { source: "time" });
 		const requestedAt = momentOf(local);
-		const [snapshot, accountSnapshot] = await Promise.all([
-			named("market", () => port.readMarket(market.coin, signal)),
-			named("account", () => port.readAccount(account, signal)),
+		const readBuyer = async (): Promise<Buyer> => {
+			const [standing, activity] = await Promise.all([
+				named("account", () => port.readStanding(account, signal)),
+				named("activity", () => port.readActivity(account, now - USAGE_WINDOW_MS, signal)),
+			]);
+			return { standing, activity };
+		};
+		const [[snapshot], balances, buyer] = await Promise.all([
+			named("market", () => port.readMarkets([market.coin], signal)),
+			named("account", () => port.readBalances(account, signal)),
+			request.side === "buy" ? readBuyer() : null,
 		]);
-		return { market, snapshot, account: accountSnapshot, requestedAt };
+		return { market, snapshot, balances, buyer, requestedAt };
 	});
 }
 

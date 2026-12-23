@@ -391,13 +391,25 @@ importers:
 
   packages/sairn-auto:
     dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@nktkas/hyperliquid':
+        specifier: 0.33.3
+        version: 0.33.3(patch_hash=62816c06be8be0e27c24f434d3141630257dc1f416f67d886cc0b126e8e7cb29)(typescript@5.7.2)
       '@sairn/hl-core':
         specifier: workspace:*
         version: link:../hl-core
       big.js:
         specifier: 7.0.1
         version: 7.0.1
+      viem:
+        specifier: 2.42.1
+        version: 2.42.1(bufferutil@4.1.0)(typescript@5.7.2)(utf-8-validate@6.0.6)(zod@4.3.4)
     devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
       '@types/big.js':
         specifier: 6.2.2
         version: 6.2.2

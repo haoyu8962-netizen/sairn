@@ -70,10 +70,10 @@ describe("stopping", () => {
 
 	it("reaches an order that is still being prepared", async () => {
 		const bench = await startBench();
-		const readMarket = bench.exchange.readMarket.bind(bench.exchange);
-		bench.exchange.readMarket = (coin, signal) => {
+		const readMarkets = bench.exchange.readMarkets.bind(bench.exchange);
+		bench.exchange.readMarkets = (coins, signal) => {
 			bench.executor.stop("person", "");
-			return readMarket(coin, signal);
+			return readMarkets(coins, signal);
 		};
 		expect(await bench.buy()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stopped" } } });
 		expect(bench.exchange.orders).toHaveLength(0);
@@ -174,14 +174,14 @@ describe("stopping", () => {
 
 	it("is recorded also when the executor only notices it directly before it sends", async () => {
 		const bench = await startBench();
-		const readMarket = bench.exchange.readMarket.bind(bench.exchange);
-		bench.exchange.readMarket = (coin, signal) => {
+		const readMarkets = bench.exchange.readMarkets.bind(bench.exchange);
+		bench.exchange.readMarkets = (coins, signal) => {
 			stopFromOutside(bench.directory);
-			return readMarket(coin, signal);
+			return readMarkets(coins, signal);
 		};
 		expect(await bench.buy()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stopped" } } });
 		expect(bench.executor.status().stop).toMatchObject({ by: "outside" });
-		bench.exchange.readMarket = readMarket;
+		bench.exchange.readMarkets = readMarkets;
 		bench.putPermitBack();
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 		expect(bench.exchange.orders).toHaveLength(0);
@@ -242,7 +242,7 @@ describe("stopping", () => {
 
 	it("is not called uncertain by the call during which it came, and is recorded by the next one", async () => {
 		const bench = await startBench();
-		bench.exchange.readMarket = async () => {
+		bench.exchange.readMarkets = async () => {
 			expect(stopFromOutside(bench.directory)).toEqual({ kind: "stopped" });
 			throw new Error("down");
 		};
@@ -628,7 +628,12 @@ describe("authorizing", () => {
 		expect(resultOf(await bench.buy())).toBe("NOT_AUTHORIZED");
 		expect(await bench.authorize(1, 7 * DAY)).toEqual({
 			kind: "authorized",
-			authorization: { account: ACCOUNT, agent: agent(1), validUntil: bench.exchange.now() + 7 * DAY },
+			authorization: {
+				account: ACCOUNT,
+				agent: agent(1),
+				validUntil: bench.exchange.now() + 7 * DAY,
+				authorizedAt: bench.exchange.now(),
+			},
 			buying: "allowed",
 		});
 		expect(bench.executor.status()).toMatchObject({ buying: "allowed", shouldRevoke: false });
@@ -655,11 +660,11 @@ describe("authorizing", () => {
 
 	it("is refused for good after a stop that somebody undid while the exchange was asked", async () => {
 		const bench = await startBench();
-		const { readPermissions } = bench.exchange;
-		bench.exchange.readPermissions = async (...input) => {
+		const { readApproval } = bench.exchange;
+		bench.exchange.readApproval = async (...input) => {
 			stopFromOutside(bench.directory);
 			bench.putPermitBack();
-			return readPermissions.apply(bench.exchange, input);
+			return readApproval.apply(bench.exchange, input);
 		};
 		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "outside" } });
@@ -704,13 +709,13 @@ describe("authorizing", () => {
 			bench.exchange.permissions.agentValidUntil = end;
 			expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
 		}
-		bench.exchange.readPermissions = async () => null as never;
+		bench.exchange.readApproval = async () => null as never;
 		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
 		bench.exchange.readFaults.set("permissions", "fails");
 		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
 		expect(bench.executor.status().authorization?.agent).toBe(agent(1));
 		bench.exchange.readFaults.clear();
-		Reflect.deleteProperty(bench.exchange, "readPermissions");
+		Reflect.deleteProperty(bench.exchange, "readApproval");
 		bench.exchange.permissions.agentValidUntil = 8_640_000_000_000_000;
 		expect(resultOf(await bench.buy())).toBe("executed");
 		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ kind: "authorized" });
@@ -729,15 +734,15 @@ describe("authorizing", () => {
 			const bench = await startBench();
 			before(bench);
 			if (!existsSync(bench.directory)) await bench.open();
-			const readPermissions = bench.exchange.readPermissions.bind(bench.exchange);
-			bench.exchange.readPermissions = (account, address, signal) => {
+			const readApproval = bench.exchange.readApproval.bind(bench.exchange);
+			bench.exchange.readApproval = (account, address, signal) => {
 				stop(bench);
-				return readPermissions(account, address, signal);
+				return readApproval(account, address, signal);
 			};
 			expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
 			bench.putPermitBack();
 			expect(resultOf(await bench.buy())).toBe(after);
-			bench.exchange.readPermissions = readPermissions;
+			bench.exchange.readApproval = readApproval;
 			expect(await bench.authorize(2)).toMatchObject({ kind: "authorized" });
 			expect(resultOf(await bench.buy())).toBe("executed");
 		});
@@ -745,7 +750,7 @@ describe("authorizing", () => {
 
 	it("records a stop by another process also when the exchange then does not answer", async () => {
 		const bench = await startBench();
-		bench.exchange.readPermissions = async () => {
+		bench.exchange.readApproval = async () => {
 			stopFromOutside(bench.directory);
 			throw new Error("no answer");
 		};

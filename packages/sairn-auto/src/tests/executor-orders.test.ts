@@ -1,4 +1,4 @@
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, readdirSync, writeFileSync } from "node:fs";
 import { createAutoOrderId } from "@sairn/hl-core/auto-order-id";
 import { describe, expect, it } from "vitest";
 import { describeStatus } from "../cli/text.ts";
@@ -32,7 +32,8 @@ describe("an ordinary order", () => {
 		const bench = await startBench();
 		bench.exchange.timeOffset = 700;
 		await bench.buy("100");
-		const { request } = bench.exchange.orders[0];
+		const { agent: signer, ...request } = bench.exchange.orders[0].request;
+		expect(signer).toBe(agent(1));
 		const sending = bench.entries.find(({ type }) => type === "sending")?.data;
 		expect(sending).toMatchObject({
 			...request,
@@ -157,7 +158,7 @@ describe("one request ID is one order", () => {
 		await bench.buy("100", { requestId: "x" });
 		const other = await startBench();
 		other.exchange.orders.push(...bench.exchange.orders);
-		for (const name of ["time", "spotMeta", "market", "account", "permissions"] as const) {
+		for (const name of ["time", "spotMeta", "market", "balances", "permissions"] as const) {
 			other.exchange.readFaults.set(name, "fails");
 		}
 		expect(resultOf(await other.buy("100", { requestId: "x" }))).toBe("DUPLICATE_ORDER");
@@ -229,9 +230,9 @@ describe("one request ID is one order", () => {
 			);
 			return findOrder(...args);
 		};
-		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("executed");
+		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("CLOSED");
 		expect(await Promise.all(inner)).toEqual(["BUSY", "executed"]);
-		expect(bench.exchange.orders).toHaveLength(2);
+		expect(bench.exchange.orders).toHaveLength(1);
 	});
 });
 
@@ -375,10 +376,10 @@ describe("lower limits in config.json", () => {
 
 	it("are the ones in the file when the order is judged, not when it was asked for", async () => {
 		const bench = await startBench();
-		const readAccount = bench.exchange.readAccount.bind(bench.exchange);
-		bench.exchange.readAccount = (account, signal) => {
+		const readBalances = bench.exchange.readBalances.bind(bench.exchange);
+		bench.exchange.readBalances = (account, signal) => {
 			configure(bench, '{"maxOrderUsd":"20"}');
-			return readAccount(account, signal);
+			return readBalances(account, signal);
 		};
 		expect(resultOf(await bench.buy("100"))).toBe("ORDER_LIMIT");
 	});
@@ -578,7 +579,7 @@ describe("the authorization's end", () => {
 		expect(bench.exchange.orders).toHaveLength(0);
 	});
 
-	it.each(["time", "spotMeta", "market", "account"] as const)(
+	it.each(["time", "spotMeta", "market", "balances", "standing", "activity"] as const)(
 		"comes forward also when the buy that is told so fails for want of %s",
 		async (name) => {
 			const bench = await startBench();
@@ -698,7 +699,7 @@ describe("the authorization's end", () => {
 });
 
 describe("answers that cannot be relied on", () => {
-	it.each(["time", "spotMeta", "market", "account", "order"] as const)("refuses without %s", async (name) => {
+	it.each(["time", "spotMeta", "market", "balances", "order"] as const)("refuses without %s", async (name) => {
 		const bench = await startBench();
 		bench.exchange.readFaults.set(name, "fails");
 		expect(resultOf(await bench.sell())).toBe("DATA_UNAVAILABLE");
@@ -747,11 +748,11 @@ describe("answers that cannot be relied on", () => {
 	});
 
 	it.each<[string, (exchange: Bench["exchange"]) => void]>([
-		["no book", (exchange) => Object.assign(exchange, { readMarket: async () => null })],
-		["no account", (exchange) => Object.assign(exchange, { readAccount: async () => null })],
+		["no book", (exchange) => Object.assign(exchange, { readMarkets: async () => null })],
+		["no account", (exchange) => Object.assign(exchange, { readBalances: async () => null })],
 		[
 			"an account without balances",
-			(exchange) => Object.assign(exchange, { readAccount: async () => ({ mode: "disabled" }) }),
+			(exchange) => Object.assign(exchange, { readBalances: async () => ({ mode: "disabled" }) }),
 		],
 	])("refuses %s instead of failing", async (_, change) => {
 		const bench = await startBench();
@@ -769,11 +770,11 @@ describe("answers that cannot be relied on", () => {
 		expect(resultOf(await bench.sell("0.001", { market: "spot:PURR/USDC" }))).toBe("MARKET_NOT_ALLOWED");
 	});
 
-	it("learns of an earlier end also from an answer whose other part is broken", async () => {
+	it("learns of an earlier end also when another answer is broken", async () => {
 		const bench = await startBench();
 		const end = bench.exchange.now() + 2 * DAY;
 		bench.exchange.permissions = { legalAllowed: "?" as never, agentValidUntil: end };
-		expect(await bench.buy()).toMatchObject({ refusal: { detail: { source: "permissions" } } });
+		expect(await bench.buy()).toMatchObject({ refusal: { detail: { source: "account" } } });
 		expect(bench.executor.status().authorization?.validUntil).toBe(end);
 	});
 
@@ -782,7 +783,7 @@ describe("answers that cannot be relied on", () => {
 		for (const legalAllowed of ["false", "true", 1, {}, null, undefined]) {
 			Object.assign(bench.exchange.permissions, { legalAllowed });
 			expect(await bench.buy()).toMatchObject({
-				refusal: { code: "DATA_UNAVAILABLE", detail: { source: "permissions" } },
+				refusal: { code: "DATA_UNAVAILABLE", detail: { source: "account" } },
 			});
 		}
 		bench.exchange.permissions.legalAllowed = true;
@@ -796,8 +797,8 @@ describe("answers that cannot be relied on", () => {
 	it("refuses when one reading fails at once and another later", async () => {
 		const bench = await startBench();
 		const late = new Promise<never>((_, reject) => setImmediate(() => reject(new Error("late"))));
-		bench.exchange.readMarket = () => late;
-		bench.exchange.readAccount = () => {
+		bench.exchange.readMarkets = () => late;
+		bench.exchange.readBalances = () => {
 			throw new Error("at once");
 		};
 		expect(await bench.sell()).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE", detail: { source: "account" } } });
@@ -859,11 +860,12 @@ describe("answers that cannot be relied on", () => {
 	});
 });
 
-describe("real networks", () => {
-	it("are closed in this build", async () => {
-		expect(NETWORK_GATES).toEqual({ mainnet: false, testnet: false });
+describe("the real mainnet", () => {
+	it("is closed in this build", async () => {
+		expect(NETWORK_GATES).toEqual({ mainnet: false, testnet: true });
 		const bench = new Bench();
-		const live = Object.assign(Object.create(bench.exchange), { live: true });
+		const live = Object.assign(Object.create(bench.exchange), { live: true, network: "mainnet" });
 		await expect(bench.open({ port: live })).rejects.toThrow("switched off");
+		expect(readdirSync(bench.directory)).toEqual([]);
 	});
 });

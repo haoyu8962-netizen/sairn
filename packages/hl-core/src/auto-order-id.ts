@@ -5,6 +5,7 @@ import type { DraftNetwork } from "./market-ids.ts";
 /** The layout of `cloid.ts` with the source byte of automatic orders, followed by twelve bytes of a hash. */
 const AUTO_ORDER_ID_PREFIX = "0x53410200";
 const HASH_BYTE_LENGTH = 12;
+const AUTO_ORDER_ID_PATTERN = /^0x53410200[0-9a-f]{24}$/i;
 const ACCOUNT_PATTERN = /^0x[0-9a-f]{40}$/i;
 
 /** What an automatic order's ID is derived from; `orderIndex` tells the orders of one request apart. */
@@ -28,4 +29,9 @@ export function createAutoOrderId(input: AutoOrderIdInput): `0x${string}` {
 	const account = input.account.toLowerCase();
 	const text = JSON.stringify(["intent", input.network, account, input.requestId, input.orderIndex]);
 	return `${AUTO_ORDER_ID_PREFIX}${bytesToHex(sha256(utf8ToBytes(text)).subarray(0, HASH_BYTE_LENGTH))}`;
+}
+
+/** Whether a client order ID has the layout of the local executor's. Anyone can write such an ID, so it proves nothing. */
+export function isAutoOrderId(cloid: string): boolean {
+	return AUTO_ORDER_ID_PATTERN.test(cloid);
 }

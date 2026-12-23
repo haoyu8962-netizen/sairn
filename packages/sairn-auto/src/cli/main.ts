@@ -4,16 +4,23 @@ import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { defaultDirectory } from "../journal/directory.ts";
 import { observeStatus, stopFromOutside } from "../observer.ts";
 import type { ExecutorStatus } from "../status.ts";
+import { authorize } from "./authorize.ts";
+import { describeConnections } from "./connect.ts";
 import { runDemo } from "./demo.ts";
+import { isPersonPresent } from "./prompt.ts";
+import { run } from "./run.ts";
 import { describeError, describeStatus, describeStopFailure } from "./text.ts";
 
 const USAGE = `用法：
-  demo     用模拟交易所演示一遍（不联网，不用钥匙，不动你的文件）
-  status   查看磁盘上的账本和停止状态（只读）
-  stop     停止买入；之后只有人重新授权才能恢复
+  authorize  授权一把新的交易钥匙（只有测试网；由你自己在终端窗口里运行）
+  run        启动执行器，AI 才能下单；关掉窗口就停（只有测试网；由你自己在终端窗口里运行）
+  connect    显示怎样把 AI 客户端接到执行器
+  status     查看磁盘上的账本和停止状态（只读）
+  stop       停止买入；之后只有人重新授权才能恢复
+  demo       用模拟交易所演示一遍（不联网，不用钥匙，不动你的文件）
 
 选项（只能给一个）：
-  --network testnet|mainnet   status 默认 testnet；stop 默认两个网络都停
+  --network testnet|mainnet   默认 testnet；stop 默认两个网络都停；主网还没有开放，只能 status 和 stop
   --directory <绝对路径>       默认 ~/.sairn-auto/<网络>`;
 
 function write(line: string): void {
@@ -46,9 +53,22 @@ function guarded<Result>(directory: string, run: (directory: string) => Result):
 	try {
 		return run(directory);
 	} catch (error) {
-		write(describeError(error, directory));
+		return fail(error, directory);
+	}
+}
+
+function fail(error: unknown, directory: string): 1 {
+	write(describeError(error, directory));
+	return 1;
+}
+
+/** Only a person may authorize a key or start an executor, and only for the testnet. */
+async function runForPerson(command: typeof authorize, directory: string): Promise<number> {
+	if (!isPersonPresent()) {
+		write("这个命令要由用户自己在终端窗口里运行。AI 不要替用户运行它，也不要想办法绕过。");
 		return 1;
 	}
+	return command(directory, write).catch((error: unknown) => fail(error, directory));
 }
 
 /** Every directory gets its turn, whatever happened with the one before it. */
@@ -58,6 +78,9 @@ function stop(directories: readonly string[]): number {
 	write(`没有停止任何东西：${directories.join("、")} 里没有授权。请检查目录和网络。`);
 	return 1;
 }
+
+const NAMES = ["authorize", "run", "connect", "status", "stop", "demo"];
+const TESTNET_ONLY = ["authorize", "run", "connect"];
 
 interface Command {
 	name: string;
@@ -74,9 +97,9 @@ function readCommand(args: string[]): Command | null {
 		const { network, directory } = values;
 		if (network.length + directory.length > 1 || !directory.every(isAbsolute)) return null;
 		const [name] = positionals;
-		if (positionals.length !== 1 || !["demo", "status", "stop"].includes(name)) return null;
+		if (positionals.length !== 1 || !NAMES.includes(name)) return null;
 		const networks = NETWORKS.filter((entry) => network.length === 0 || network.includes(entry));
-		if (networks.length === 0) return null;
+		if (networks.length === 0 || (TESTNET_ONLY.includes(name) && networks[0] !== "testnet")) return null;
 		return { name, directories: directory.length > 0 ? directory : networks.map(defaultDirectory) };
 	} catch {
 		return null;
@@ -90,11 +113,25 @@ async function main(args: string[]): Promise<number> {
 		return 2;
 	}
 	const { name, directories } = command;
-	if (name === "stop") return stop(directories);
-	if (name === "status")
-		return guarded(directories[0], (directory) => showStatus(observeStatus(directory, Date.now()), directory));
-	await runDemo(write);
-	return 0;
+	const [directory] = directories;
+	switch (name) {
+		case "authorize":
+			return runForPerson(authorize, directory);
+		case "run":
+			return runForPerson(run, directory);
+		case "connect":
+			write(describeConnections(directory));
+			return 0;
+		case "stop":
+			return stop(directories);
+		case "status":
+			return guarded(directory, () => showStatus(observeStatus(directory, Date.now()), directory));
+		default:
+			await runDemo(write);
+			return 0;
+	}
 }
 
+// A terminal window that was closed takes no more output; what is still being done goes on without it.
+process.stdout.on("error", () => undefined);
 process.exitCode = await main(process.argv.slice(2));

@@ -33,13 +33,30 @@ export interface SendingRecord {
 	expiresAfter: number;
 }
 
+export interface OtherTrades {
+	count: number;
+	coin: string;
+	side: OrderSide;
+	size: string;
+	price: string;
+	/** Exchange time of the last one. */
+	time: number;
+}
+
 export interface JournalRecords {
 	genesis: { format: number; network: DraftNetwork };
-	/** `permit` is made anew for each authorization: buying needs the file that holds it. */
-	authorized: { account: string; agent: string; validUntil: number; permit: string };
+	/**
+	 * `permit` is made anew for each authorization: buying needs the file that holds it. `authorizedAt` is exchange time;
+	 * what was traded before it is not held against the account.
+	 */
+	authorized: { account: string; agent: string; validUntil: number; authorizedAt: number; permit: string };
 	/** The exchange now lists an earlier end of the approval than it did when it was authorized. */
 	shortened: { validUntil: number };
 	stopped: { by: StoppedBy; reason: string };
+	/** Trades of the account since the last look that this journal knows nothing about; the last of them in full. */
+	"other-trades": OtherTrades;
+	/** A person says that the ones up to that exchange time are their own. */
+	"trades-accepted": { through: number };
 	sending: SendingRecord;
 	"not-sent": { cloid: string; attempt: number; reason: string };
 	executed: {
@@ -67,9 +84,24 @@ const source = oneOf("response", "lookup", "person");
 
 const SHAPES: { [Type in RecordType]: Shape<JournalRecords[Type]> } = {
 	genesis: { format: isCount, network: oneOf("mainnet", "testnet") },
-	authorized: { account: address, agent: address, validUntil: isCount, permit: matches(/^[0-9a-f-]{36}$/) },
+	authorized: {
+		account: address,
+		agent: address,
+		validUntil: isCount,
+		authorizedAt: isCount,
+		permit: matches(/^[0-9a-f-]{36}$/),
+	},
 	shortened: { validUntil: isCount },
 	stopped: { by: oneOf("ai", "person", "executor", "outside"), reason: isText },
+	"other-trades": {
+		count: isCount,
+		coin: isText,
+		side: oneOf("buy", "sell"),
+		size: positiveAmount,
+		price: positiveAmount,
+		time: isCount,
+	},
+	"trades-accepted": { through: isCount },
 	sending: {
 		requestId: isText,
 		digest: matches(/^[0-9a-f]{64}$/),

@@ -1,11 +1,12 @@
 import { readBoundedDecimal } from "@sairn/hl-core/decimal";
 import { convertQuoteToSize, formatSizeForOrder } from "@sairn/hl-core/rounding";
 import Big from "big.js";
-import type { AccountSnapshot } from "../exchange-port.ts";
+import type { AccountFill, TokenBalance } from "../exchange-port.ts";
 import type { OrderAttempt } from "../journal/ledger.ts";
 import { type Limits, MIN_BUY_INTERVAL_MS, MIN_BUY_USD, MIN_SELL_USD } from "../limits.ts";
 import { refuse } from "../refusal.ts";
 import type { OrderRequest } from "../request.ts";
+import { addUncountedBuys } from "./activity.ts";
 import type { SpotMarket } from "./market.ts";
 import { type ReferencePrices, resolveLimitPrice } from "./price.ts";
 import { readUsage } from "./usage.ts";
@@ -21,9 +22,11 @@ export interface PlanInput {
 	request: OrderRequest;
 	market: SpotMarket;
 	references: ReferencePrices;
-	account: AccountSnapshot;
+	balances: readonly TokenBalance[];
 	/** Every order in the journal. */
 	orders: readonly OrderAttempt[];
+	/** What the account traded in the last 24 hours; nothing for a sell, which has no limit. */
+	fills: readonly AccountFill[];
 	limits: Limits;
 	/** Exchange time. */
 	now: number;
@@ -42,8 +45,8 @@ function resolveSize(request: OrderRequest, limitPrice: Big, market: SpotMarket)
 }
 
 /** Total minus hold of one token; a token the account does not list is a balance of zero. */
-function freeBalance(account: AccountSnapshot, token: number): Big {
-	const entries = account.balances.filter((balance) => balance.token === token);
+export function freeBalance(balances: readonly TokenBalance[], token: number): Big {
+	const entries = balances.filter((balance) => balance.token === token);
 	if (entries.length === 0) return Big(0);
 	const total = readBoundedDecimal(entries[0].total);
 	const hold = readBoundedDecimal(entries[0].hold);
@@ -54,11 +57,11 @@ function freeBalance(account: AccountSnapshot, token: number): Big {
 	return free.gt(0) ? free : Big(0);
 }
 
-function checkBuyLimits(notional: Big, { limits, orders, now, wallNow }: PlanInput): void {
+function checkBuyLimits(notional: Big, { limits, orders, fills, now, wallNow }: PlanInput): void {
 	if (notional.gt(limits.maxOrderUsd)) {
 		refuse("ORDER_LIMIT", { notional: notional.toFixed(), limit: limits.maxOrderUsd });
 	}
-	const usage = readUsage(orders, now, wallNow);
+	const usage = addUncountedBuys(readUsage(orders, now, wallNow), fills, orders);
 	if (usage.spentUsd.plus(notional).gt(limits.maxDailyBuyUsd)) {
 		refuse("DAILY_LIMIT", {
 			notional: notional.toFixed(),
@@ -78,7 +81,7 @@ function checkBuyLimits(notional: Big, { limits, orders, now, wallNow }: PlanInp
 
 /** Turns a request into the exact order to send, or refuses it. */
 export function planSpotOrder(input: PlanInput): PlannedOrder {
-	const { request, market, references, account } = input;
+	const { request, market, references, balances } = input;
 	const isBuy = request.side === "buy";
 	const limitPrice = resolveLimitPrice(request.side, request.limitPrice, references, market);
 	const size = resolveSize(request, limitPrice, market);
@@ -87,7 +90,7 @@ export function planSpotOrder(input: PlanInput): PlannedOrder {
 	if (notional.lt(minimum)) refuse("BELOW_MINIMUM", { notional: notional.toFixed(), minimum });
 	if (isBuy) checkBuyLimits(notional, input);
 	const needed = isBuy ? notional : size;
-	const available = freeBalance(account, isBuy ? market.quoteToken : market.baseToken);
+	const available = freeBalance(balances, isBuy ? market.quoteToken : market.baseToken);
 	if (needed.gt(available)) {
 		refuse("INSUFFICIENT_BALANCE", { needed: needed.toFixed(), available: available.toFixed() });
 	}

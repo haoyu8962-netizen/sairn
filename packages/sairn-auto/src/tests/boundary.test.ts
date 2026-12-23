@@ -11,6 +11,7 @@ const REPOSITORY = join(SOURCE, "../../..");
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 	"node:crypto": ["createHash", "randomUUID"],
 	"node:fs": [
+		"chmodSync",
 		"closeSync",
 		"constants",
 		"fstatSync",
@@ -21,20 +22,28 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 		"mkdirSync",
 		"mkdtempSync",
 		"openSync",
+		"readdirSync",
 		"readFileSync",
 		"realpathSync",
 		"rmSync",
 		"Stats",
 		"statSync",
 		"unlinkSync",
+		"writeFileSync",
 		"writeSync",
 	],
+	"node:net": ["connect", "createServer", "Socket"],
 	"node:os": ["homedir", "tmpdir"],
 	"node:path": ["dirname", "isAbsolute", "join", "resolve"],
+	"node:readline": ["createInterface"],
 	"node:sqlite": ["DatabaseSync"],
 	"node:util": ["parseArgs"],
+	"@modelcontextprotocol/server": ["fromJsonSchema", "McpServer"],
+	"@modelcontextprotocol/server/stdio": ["serveStdio"],
+	"@nktkas/hyperliquid/signing": ["AbstractWallet", "signL1Action"],
 	"big.js": ["default", "RoundingMode"],
-	"@sairn/hl-core/auto-order-id": ["createAutoOrderId"],
+	"viem/accounts": ["generatePrivateKey", "PrivateKeyAccount", "privateKeyToAccount"],
+	"@sairn/hl-core/auto-order-id": ["createAutoOrderId", "isAutoOrderId"],
 	"@sairn/hl-core/decimal": ["readBoundedDecimal"],
 	"@sairn/hl-core/market-ids": ["buildMarketDirectory", "DraftNetwork", "SpotMetaInput", "USDC_TOKEN_INDEX"],
 	"@sairn/hl-core/order-link": ["DRAFT_SPOT_PAIRS", "isDraftMarket"],
@@ -53,8 +62,18 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 	],
 };
 
+/** The modules that reach outside or hold a secret, and the only places that may use them. */
+const PLACES: Readonly<Record<string, string>> = {
+	"node:net": "socket/",
+	"node:readline": "cli/prompt.ts",
+	"@modelcontextprotocol/server": "mcp/",
+	"@modelcontextprotocol/server/stdio": "mcp/main.ts",
+	"@nktkas/hyperliquid/signing": "hyperliquid/",
+	"viem/accounts": "keys/agent-key.ts",
+};
+
 /** The only parts of `process` that are used, each written out as `process.<name>`. */
-const PROCESS_PARTS = new Set(["argv", "exitCode", "getuid", "stdout"]);
+const PROCESS_PARTS = new Set(["argv", "execPath", "exitCode", "getuid", "once", "stdin", "stdout"]);
 
 /**
  * Ways out of the process that need no import, and ways around the import check, by name. This catches an oversight in a
@@ -107,6 +126,28 @@ function importedNames({ importClause }: ts.ImportDeclaration): string[] {
 	return [...names, ...(bindings?.elements ?? []).map(({ name, propertyName }) => (propertyName ?? name).text)];
 }
 
+/** The files that are loaded with one, itself included, and the outside modules among them. Types are not loaded. */
+function loadedWith(entry: string): { files: Set<string>; modules: Set<string> } {
+	const files = new Set<string>();
+	const modules = new Set<string>();
+	const load = (path: string) => {
+		if (files.has(path)) return;
+		files.add(path);
+		walk(parse(path), (node) => {
+			if (!ts.isImportDeclaration(node) || node.importClause?.isTypeOnly) return;
+			const bindings = node.importClause?.namedBindings;
+			const isTypesOnly =
+				bindings && ts.isNamedImports(bindings) && bindings.elements.every(({ isTypeOnly }) => isTypeOnly);
+			if (isTypesOnly && !node.importClause?.name) return;
+			const module = (node.moduleSpecifier as ts.StringLiteral).text;
+			if (module.startsWith(".")) load(join(path, "..", module));
+			else modules.add(module);
+		});
+	};
+	load(join(SOURCE, entry));
+	return { files: new Set([...files].map((path) => relative(SOURCE, path))), modules };
+}
+
 const FILES = sourceFiles(SOURCE, (path) => !relative(SOURCE, path).startsWith("tests"));
 
 describe("the package's way out", () => {
@@ -133,6 +174,7 @@ describe("the package's way out", () => {
 				const names = importedNames(node);
 				for (const name of names.length > 0 ? names : ["(everything)"]) {
 					if (!ALLOWED[module]?.includes(name)) problems.push(`${path}: ${module} ${name}`);
+					if (!relative(SOURCE, path).startsWith(PLACES[module] ?? "")) problems.push(`${path}: ${module} here`);
 					used.set(module, (used.get(module) ?? new Set()).add(name));
 				}
 			});
@@ -142,11 +184,14 @@ describe("the package's way out", () => {
 		expect(listed.filter((entry) => !used.get(entry.split(" ")[0])?.has(entry.split(" ")[1]))).toEqual([]);
 	});
 
-	it("uses no network, no environment and nothing that could reach either", () => {
+	it("asks the network in one place, and uses no environment and nothing that could reach either", () => {
 		const problems: string[] = [];
 		for (const path of FILES) {
 			walk(parse(path), (node) => {
-				if (ts.isIdentifier(node) && FORBIDDEN_NAMES.has(node.text)) problems.push(`${path}: ${node.text}`);
+				if (ts.isIdentifier(node) && FORBIDDEN_NAMES.has(node.text)) {
+					if (`${relative(SOURCE, path)} ${node.text}` !== "hyperliquid/http.ts fetch")
+						problems.push(`${path}: ${node.text}`);
+				}
 				if (ts.isIdentifier(node) && node.text === "process") {
 					const { parent } = node;
 					const isPlain = ts.isPropertyAccessExpression(parent) && PROCESS_PARTS.has(parent.name.text);
@@ -164,20 +209,45 @@ describe("the package's way out", () => {
 		expect(importers.map((path) => relative(SOURCE, path))).toEqual(["cli/demo.ts"]);
 	});
 
-	it("has both networks switched off, as literals that nothing can change", () => {
-		expect(NETWORK_GATES).toEqual({ mainnet: false, testnet: false });
+	it("names no address but the testnet's", () => {
+		const addresses = FILES.flatMap(
+			(path) => readFileSync(path, "utf8").match(/\b(?:https?|wss?):\/\/[^\s"'`)]+/g) ?? [],
+		);
+		expect(addresses.sort()).toEqual([
+			"https://api.hyperliquid-testnet.xyz",
+			"https://app.hyperliquid-testnet.xyz/API",
+		]);
+	});
+
+	it("gives the AI's process neither a key nor a way to the exchange", () => {
+		const { files, modules } = loadedWith("mcp/main.ts");
+		expect(files.size).toBeGreaterThan(10);
+		const forbidden = /^(keys|hyperliquid|testing)\/|^(executor|service|account-view)\.ts$|^socket\/server\.ts$/;
+		expect([...files].filter((path) => forbidden.test(path))).toEqual([]);
+		expect([...modules].filter((module) => /viem|nktkas|readline/.test(module))).toEqual([]);
+		expect(loadedWith("cli/main.ts").files).toContain("keys/agent-key.ts");
+	});
+
+	it("has mainnet switched off, as a literal that nothing can change", () => {
+		expect(NETWORK_GATES).toEqual({ mainnet: false, testnet: true });
 		const [gate] = FILES.filter((path) => path.endsWith("network-gate.ts"));
 		expect(Object.isFrozen(NETWORK_GATES)).toBe(true);
-		expect(readFileSync(gate, "utf8")).toContain("{ mainnet: false, testnet: false }");
+		expect(readFileSync(gate, "utf8")).toContain("{ mainnet: false, testnet: true }");
 		const writers = FILES.filter((path) => /NETWORK_GATES(\[[^\]]*\]|\.\w+)?\s*=[^=]/.test(readFileSync(path, "utf8")));
 		expect(writers).toEqual([]);
 	});
 
-	it("names no dependency beyond the core and Big.js", () => {
+	it("names no dependency beyond these", () => {
 		const { dependencies } = JSON.parse(readFileSync(join(SOURCE, "../package.json"), "utf8")) as {
 			dependencies: Record<string, string>;
 		};
-		expect(Object.keys(dependencies)).toEqual(["@sairn/hl-core", "big.js"]);
+		expect(Object.keys(dependencies)).toEqual([
+			"@modelcontextprotocol/server",
+			"@nktkas/hyperliquid",
+			"@sairn/hl-core",
+			"big.js",
+			"viem",
+		]);
 	});
 });
 

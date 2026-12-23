@@ -4,6 +4,7 @@ import {
 	type AnyRecord,
 	JOURNAL_FORMAT,
 	type JournalRecords,
+	type OtherTrades,
 	type OutcomeSource,
 	readRecord,
 	type SendingRecord,
@@ -61,6 +62,8 @@ export interface Authorization {
 	 * testnet, 2026-12-23).
 	 */
 	validUntil: number;
+	/** Exchange time. */
+	authorizedAt: number;
 }
 
 export interface Stop {
@@ -98,6 +101,8 @@ export class Ledger {
 	#authorization: Authorization | null = null;
 	#permit: string | null = null;
 	#stop: Stop | null = null;
+	#otherTrades: OtherTrades | null = null;
+	#reviewedUntil = 0;
 	readonly #usedAgents = new Set<string>();
 	readonly #orders: OrderAttempt[] = [];
 	readonly #latestByRequest = new Map<string, OrderAttempt>();
@@ -126,6 +131,16 @@ export class Ledger {
 	/** Set until a new agent is authorized. */
 	get stop(): Stop | null {
 		return this.#stop;
+	}
+
+	/** Trades that this journal does not know and nobody has accepted yet; null when there are none. */
+	get otherTrades(): OtherTrades | null {
+		return this.#otherTrades;
+	}
+
+	/** Exchange time; trades up to then need no further look. */
+	get reviewedUntil(): number {
+		return Math.max(this.#reviewedUntil, this.#otherTrades?.time ?? 0);
 	}
 
 	/** Every attempt, oldest first. */
@@ -171,6 +186,17 @@ export class Ledger {
 				return (at) => {
 					this.#stop = { ...record.data, at };
 				};
+			case "other-trades":
+				if (!this.#authorization || record.data.time <= this.reviewedUntil) fail("trades that were looked at before");
+				return () => {
+					this.#otherTrades = record.data;
+				};
+			case "trades-accepted":
+				if (record.data.through !== this.#otherTrades?.time) fail("an acceptance of trades that nobody has found");
+				return () => {
+					this.#reviewedUntil = record.data.through;
+					this.#otherTrades = null;
+				};
 			case "sending":
 				return this.#send(record.data, fail);
 			default:
@@ -188,6 +214,8 @@ export class Ledger {
 			this.#permit = permit;
 			this.#usedAgents.add(authorization.agent);
 			this.#stop = null;
+			this.#otherTrades = null;
+			this.#reviewedUntil = authorization.authorizedAt;
 		};
 	}
 

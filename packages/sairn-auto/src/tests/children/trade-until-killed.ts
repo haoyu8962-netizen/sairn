@@ -22,6 +22,7 @@ if (existsSync(exchangeLog)) {
 		exchange.orders.push({
 			request,
 			found: { ...found, state: "filled", filledSize: originalSize, averagePrice: "95000" },
+			time: request.sentAt,
 		});
 	}
 }

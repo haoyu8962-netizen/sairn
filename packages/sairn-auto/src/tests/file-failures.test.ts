@@ -624,15 +624,15 @@ describe("a stop on a disk that takes nothing for a while", () => {
 			"NOT_SENT",
 			"another process stopped while it was prepared",
 			(bench, change) => {
-				const readMarket = bench.exchange.readMarket.bind(bench.exchange);
-				bench.exchange.readMarket = (...input) => {
+				const readMarkets = bench.exchange.readMarkets.bind(bench.exchange);
+				bench.exchange.readMarkets = (...input) => {
 					hooks.change = (step, name) => {
 						if (step !== "sync" || name !== "journal.jsonl") return undefined;
 						fs.unlinkSync(bench.paths.permit);
 						change();
 						return undefined;
 					};
-					return readMarket(...input);
+					return readMarkets(...input);
 				};
 			},
 		],
@@ -845,12 +845,12 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 		const bench = await startBench();
 		bench.executor.stop("person", "");
 		const { lock, permit } = bench.paths;
-		const readPermissions = bench.exchange.readPermissions.bind(bench.exchange);
-		bench.exchange.readPermissions = (...input) => {
+		const readApproval = bench.exchange.readApproval.bind(bench.exchange);
+		bench.exchange.readApproval = (...input) => {
 			fs.rmSync(lock);
 			if (isNew) fs.renameSync(permit, `${permit}.old`);
 			fs.writeFileSync(permit, "another", { mode: 0o600 });
-			return readPermissions(...input);
+			return readApproval(...input);
 		};
 		const detail = { reason: "the lock file was removed or replaced" };
 		expect(await bench.authorize(2)).toEqual({ kind: "refused", refusal: { code: "JOURNAL_UNAVAILABLE", detail } });
@@ -859,11 +859,11 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 
 	it("that comes while this one authorizes is told as a stop, also when the journal fails with it", async () => {
 		const bench = await startBench();
-		const readPermissions = bench.exchange.readPermissions.bind(bench.exchange);
-		bench.exchange.readPermissions = (...input) => {
+		const readApproval = bench.exchange.readApproval.bind(bench.exchange);
+		bench.exchange.readApproval = (...input) => {
 			hooks.change = (step) => (step === "write" ? fail() : undefined);
 			bench.executor.stop("person", "");
-			return readPermissions(...input);
+			return readApproval(...input);
 		};
 		expect(await bench.authorize(2)).toEqual({ kind: "refused", refusal: { code: "STOPPED", detail: {} } });
 		hooks.change = null;
@@ -872,10 +872,10 @@ describe("what keeps a stop, when another program changes it afterwards", () => 
 	it("a look at the status does not get in the way of the next authorization", async () => {
 		const bench = await startBench();
 		bench.executor.stop("person", "");
-		const readPermissions = bench.exchange.readPermissions.bind(bench.exchange);
-		bench.exchange.readPermissions = (...input) => {
+		const readApproval = bench.exchange.readApproval.bind(bench.exchange);
+		bench.exchange.readApproval = (...input) => {
 			expect(bench.executor.status()).toMatchObject(isCertain);
-			return readPermissions(...input);
+			return readApproval(...input);
 		};
 		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized", buying: "allowed" });
 	});

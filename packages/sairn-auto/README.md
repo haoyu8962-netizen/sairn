@@ -1,18 +1,35 @@
 # @sairn/auto
 
-The core of the local executor of Sairn for Agents: a program on the user's own computer that places small spot orders for their AI, under limits the AI cannot change. Private workspace package; [ADR 0066](../../docs/adr/0066-local-executor-core.md) owns the decisions.
+The local executor of Sairn for Agents: a program on the user's own computer that places small spot orders for their AI, under limits the AI cannot change. Private workspace package; [ADR 0066](../../docs/adr/0066-local-executor-core.md) owns the decisions about journal, limits and stop, [ADR 0070](../../docs/adr/0070-testnet-executor.md) those about the exchange, the key and the AI clients.
 
-**This version cannot trade.** It holds no key, contains no network code and has only a simulated exchange. Both networks are closed in `src/network-gate.ts`, and an `ExchangePort` that says it is live is refused. There is no MCP server yet.
+**It trades on Hyperliquid's testnet only.** Mainnet is closed in `src/network-gate.ts`, no mainnet address is in the package, and every signature names testnet.
 
 ```bash
-pnpm --filter @sairn/auto --silent cli demo     # ten scenes against the simulated exchange, in a temporary directory
-pnpm --filter @sairn/auto --silent cli status   # reads what is on the disk; --network testnet|mainnet or --directory <absolute path>, not both
-pnpm --filter @sairn/auto --silent cli stop     # stops buying on both networks, or on the one named; an executor may be running
+pnpm --filter @sairn/auto --silent cli authorize   # a person makes a key and approves it; needs a terminal
+pnpm --filter @sairn/auto --silent cli run         # the executor, in the foreground of a terminal, until Ctrl-C or the window closes
+pnpm --filter @sairn/auto --silent cli connect     # how Claude Code, Codex CLI and Claude Desktop are told about it
+pnpm --filter @sairn/auto --silent cli status      # reads what is on the disk; --network testnet|mainnet or --directory <absolute path>, not both
+pnpm --filter @sairn/auto --silent cli stop        # stops buying on both networks, or on the one named; an executor may be running
+pnpm --filter @sairn/auto --silent cli demo        # ten scenes against the simulated exchange, in a temporary directory
 pnpm --filter @sairn/auto test
 pnpm --filter @sairn/auto typecheck
 ```
 
 Node 22.15 or later runs the TypeScript directly (`--experimental-strip-types`), so imports carry their `.ts` extension and only syntax that can be erased is allowed.
+
+## The parts
+
+```text
+AI client ── stdio ── src/mcp/main.ts ── executor.sock ── cli run ── https ── Hyperliquid testnet
+             (one process per session,                     (one process,
+              no key, no network code)                     has the key)
+```
+
+- **The account.** B is an account of its own that only the AI uses, in Standard mode (`disabled`), with accepted terms and nothing in it besides spot coins. Its wallet is never used on the computer the AI runs on.
+- **The key.** `authorize` makes a new agent key every time, shows its address and waits until the person has approved it as `sairn-ai` for 30 days, on another device, on Hyperliquid's API page. A key that did not come to be used is deleted again, and one that did replaces the others. An approval without a name, without an end, of another account or next to other agents is not accepted.
+- **The executor.** `run` first asks the person about every order whose outcome is unknown and about trades it did not make; Enter leaves either for later. Then it answers on `executor.sock` and prints every request with its answer. The first Ctrl-C ends it once the order that is being sent has its outcome; a second one ends it at once, and the next start calls that order `unknown`.
+- **The AI's tools.** `get_status`, `get_account`, `place_order`, `get_order` and `stop_buying`. Each answer is one text: the sentence for the person, an empty line and the same facts as JSON, with a `code` whenever something was refused. `stop_buying` removes the permit itself before it asks the executor, so it works without one. A question that gets no answer within 50 seconds ends as `RESULT_UNKNOWN` for an order, `NO_ANSWER` for a reading and `NOT_CONFIRMED` for a stop; an order that reaches the executor later than that is not placed.
+- **Not possible for the AI through these tools:** authorizing, resuming, raising a limit, settling an unknown order, accepting trades it did not make. An AI that may run commands on this computer is not held by that: it can read the key file, or make itself a terminal.
 
 ## One order
 
@@ -20,9 +37,9 @@ Node 22.15 or later runs the TypeScript directly (`--experimental-strip-types`),
 
 1. Read the request strictly. One write runs at a time; a second one is `BUSY` or `IN_PROGRESS`.
 2. Compare the request ID with the journal: the same ID with other contents is `REQUEST_ID_REUSED`. Look up every unresolved order, with a two-second limit. A request that was sent before then returns its recorded order.
-3. For a buy, refuse when buying is stopped. The permit is looked at once, and whoever finds it gone writes the stop to the journal.
+3. For a buy, refuse when buying is stopped, when trades wait for a person's look, or when this computer has asked the exchange so much within a minute that a sell could go without an answer. The permit is looked at once, and whoever finds it gone writes the stop to the journal.
 4. Ask the exchange whether it already has an order with this request's ID. Only a clear no goes on: a no that also names an order or a fill is none, and refuses the order. A yes means that the journal is incomplete: buying stops and the answer is `DUPLICATE_ORDER`. When the directory is not this executor's any more, the order may be another one's: nothing is stopped then and the answer is `JOURNAL_UNAVAILABLE`.
-5. Read the permissions; an earlier end of the authorization is written down at once, and when that fails, buying is stopped. A buy needs the answer, within five seconds. A sell waits for it at most two seconds and goes on without one; an answer that comes later is dropped, and the next order asks again. Then read the exchange's time, market list, book and balances. One missing answer refuses the order.
+5. Read the approval's end; an earlier one than the authorization's is written down at once, and when that fails, buying is stopped. A buy needs the answer, within five seconds. A sell waits for it at most two seconds and goes on without one; an answer that comes later is dropped, and the next order asks again. The first buy of a process also asks whether the account holds anything besides spot coins. Then read the exchange's time, market list, book and balances, and for a buy the terms, the account's mode, its request budget, its open orders and its fills of the last 24 hours. One missing answer refuses the order. A fill that no order in the journal explains is written down and ends all buying until a person has accepted it.
 6. Judge every rule once, on that one set of readings (`admission.ts`, `rules/`). For a buy, `config.json` is read again here.
 7. Write `sending` to the journal and flush it to the disk. If that fails, nothing is sent.
 8. Check the journal, the stop, the clock, the authorization's end and the age of everything that was read again, at most 20 seconds since the first question for buys and sells alike, then hand the order to the exchange once.
@@ -49,11 +66,11 @@ A refusal means that this call sent nothing. It says nothing about earlier calls
 | While an outcome is unknown | refused | allowed; on a market with an unsettled sell only 5 seconds after that sell's deadline |
 | Last 24 hours of the authorization | refused | allowed |
 | After the authorization's end, and in the 5 seconds before it by the exchange's time | refused | refused |
-| Terms, account mode, request budget | checked | not checked |
+| Terms, account mode, request budget, open orders, other trades, other holdings | checked | not checked |
 
 Order type is always immediate-or-cancel at a limit price. A buy counts with its fill once that is known, and with the most it can cost until then. A buy that a person settled as not executed keeps counting with the most it can cost: a wrong verdict must not make an executed order disappear from the limit. The 5 seconds lie between the moments two buys were judged; a slow disk or network can bring the sends themselves closer together.
 
-Two clocks decide: the exchange's and this computer's. An authorization has ended when either says so. A buy leaves the 24-hour window, and an unknown order can be settled by a person, only when both have passed the moment that the order's deadline sets, this computer's later by as much as it was ahead when the order was written down. So one clock that is wrong, corrected or jumps frees nothing early; a computer clock that is behind or is set back keeps the usage for longer by as much. The 5 seconds between buys and the wait before the next sell leave out a computer clock while it reads earlier than the order was written down, because it would hold up trading for as long; setting it back can make them begin again, for at most 5 seconds and 20 seconds. The exchange's own time is not left out before the next sell: until the deadline it was given, the exchange may still accept the first one. `status` falls back to this computer's time while the exchange's is not known, and then calls the usage an estimate. Its `buying` is about the authorization, the permit, the journal and unknown outcomes, not about the limits; while `config.json` cannot be used, `status` fails.
+Two clocks decide: the exchange's and this computer's. An authorization has ended when either says so. A buy leaves the 24-hour window, and an unknown order can be settled by a person, only when both have passed the moment that the order's deadline sets, this computer's later by as much as it was ahead when the order was written down. So one clock that is wrong, corrected or jumps frees nothing early; a computer clock that is behind or is set back keeps the usage for longer by as much. The 5 seconds between buys and the wait before the next sell leave out a computer clock while it reads earlier than the order was written down, because it would hold up trading for as long; setting it back can make them begin again, for at most 5 seconds and 20 seconds. The exchange's own time is not left out before the next sell: until the deadline it was given, the exchange may still accept the first one. `status` falls back to this computer's time while the exchange's is not known, and then calls the usage an estimate. Its `buying` is about the authorization, the permit, the journal, unknown outcomes and trades that wait for a person's look, not about the limits; while `config.json` cannot be used, `status` fails.
 
 The authorization's end is the earliest one that the journal holds or that this executor was told. The exchange is asked when an executor opens, and before every buy and every sell. An earlier end is written to the journal as soon as it is heard, whatever becomes of the order, and holds from then on, for buys and sells, even if the answer was wrong; only a new authorization moves it. Opening and selling wait for the answer at most two seconds: without one by then, the end that is known so far decides.
 
@@ -85,6 +102,8 @@ One directory per network, `~/.sairn-auto/<network>`, mode `0700`, refused when 
 | `journal-created` | Empty. With it, a missing `journal.jsonl` was lost and nothing starts; without it, the directory was never used |
 | `buying-allowed` | A random text that belongs to one authorization and is in the journal too; buying needs both to agree. `stop` deletes it, which needs no free disk space and works from another process |
 | `lock.sqlite` | Locked by the running executor; the operating system releases it when the process ends |
+| `agent-<address>.key` | The key of the agent with that address, in plain text, mode `0600`. It stays after the authorization has ended: only deleting the approval on Hyperliquid's page makes it worthless |
+| `executor.sock` | Where a running executor listens, mode `0600`; one request and one answer per connection, a line of JSON each |
 | `config.json` | Optional, lower limits, amounts with at most two decimals. A file you create needs `chmod 600`: like the directory, it is refused when others can read or write it |
 
 What the files cannot tell:
@@ -95,7 +114,7 @@ What the files cannot tell:
 - Between the last look at the journal and the change to it lies a moment. When somebody deletes the lock file and starts another executor within it, both write.
 - Before it touches the permit, an executor makes sure that its directory is still the one it opened. When another one takes its place between that look and the next step, the permit in there is deleted or emptied, which stops buying there. Its journal is never written over, and its permit never allows buying here.
 
-The journal contains the account's address and every order. It must not be shared or committed.
+The journal contains the account's address and every order. It must not be shared or committed, and neither must a key file.
 
 ## Layout
 
@@ -106,13 +125,18 @@ The journal contains the account's address and every order. It must not be share
 | `src/settlement.ts` | What an answer or a lookup proves about an order |
 | `src/shape.ts` | Checks that a value has exactly the fields of a type; for records and for the exchange's answers |
 | `src/journal/` | Directory, lock, journal file, its unfinished end (`rest.ts`), record shapes, ledger replay, permit |
-| `src/exchange-port.ts` | The only way out: the seven calls a real adapter will implement |
+| `src/exchange-port.ts` | The only way to an exchange, real or simulated |
+| `src/hyperliquid/` | The testnet behind that interface: requests, signature, what each answer means, how much was asked |
+| `src/keys/agent-key.ts` | Makes, reads and deletes key files |
+| `src/service.ts`, `src/answers.ts`, `src/account-view.ts` | What a running executor answers to an AI, as text and as facts |
+| `src/socket/` | The local socket and the five requests it takes |
+| `src/mcp/` | The AI's process: five tools on top of the socket |
 | `src/observer.ts` | What another process may do: read the status and stop |
 | `src/testing/` | The simulated exchange and a manual clock, used by the demo and the tests |
-| `src/cli/` | The demo, `status` and `stop`, with their Chinese texts |
+| `src/cli/` | The commands, with all Chinese texts |
 
-`src/tests/boundary.test.ts` pins every import and every use of `process` by name and fails on the known names that reach the network, the environment or another process without an import. It catches an oversight, not code that hides what it does. `src/tests/processes.test.ts` runs the lock and a trading loop in real processes and kills them.
+`src/tests/boundary.test.ts` pins every import and every use of `process` by name, keeps the key, the signature and the network each in their own files and out of everything that the AI's process loads, and fails on the known names that reach the network, the environment or another process without an import. It catches an oversight, not code that hides what it does. `src/tests/processes.test.ts` runs the lock and a trading loop in real processes and kills them. `src/tests/programs.test.ts` and `person-commands.test.ts` run the real commands and a real MCP client against `fake-hyperliquid.ts`, a server on this computer that checks signatures and can break connections. No test leaves this computer.
 
 ## Left for the next step
 
-A real adapter for the exchange (signing, nonces, error texts without addresses), the key and its import, the MCP server, the person's commands for authorizing and settling, orders and fills that this journal does not know, rebuilding the usage after a lost journal, and measuring on testnet that the exchange enforces `expiresAfter` and keeps `l2Book.time` moving on a quiet book.
+A first order on testnet from each of the three clients, and what only a real approval can show: that the exchange turns down an order after its `expiresAfter` and in which words, that a new approval under the same name ends the old one, and that the executor's own fills carry its order ID. Then perpetuals. Mainnet needs a decision of its own.

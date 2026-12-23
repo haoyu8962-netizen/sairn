@@ -1,0 +1,101 @@
+import type { AccountView } from "./account-view.ts";
+import {
+	describeAccount,
+	describeOrder,
+	describeRefusal,
+	describeStatus,
+	describeStop,
+	formatTime,
+} from "./cli/text.ts";
+import type { OrderAnswer, StopAnswer } from "./executor.ts";
+import { isUnresolved, type OrderAttempt } from "./journal/ledger.ts";
+import type { Refusal } from "./refusal.ts";
+import type { ExecutorAnswer } from "./socket/protocol.ts";
+import type { ExecutorStatus } from "./status.ts";
+
+/** What the AI is told: one text for the person and the same facts for the program. */
+
+function toIso(ms: number): string {
+	return new Date(ms).toISOString();
+}
+
+/** An order without what only the executor needs. */
+function orderData(order: OrderAttempt) {
+	const { requestId, market, side, size, limitPrice, state, filledSize, averagePrice, reason, sentAt } = order;
+	return {
+		requestId,
+		market,
+		side,
+		size,
+		limitPrice,
+		state,
+		filledSize,
+		averagePrice,
+		reason,
+		sentAt: toIso(sentAt),
+	};
+}
+
+const ASK_AGAIN = "弄清之前不会再买入。请稍后用同一个编号查询，不要换编号重新下单。";
+const NOT_RECORDED = "注意：这个结果没能记进账本，执行器不会再发出任何订单；重启后这一笔会显示为结果不明。";
+
+function describeResult(order: OrderAttempt): string {
+	return `${describeOrder(order)}。${isUnresolved(order) ? ASK_AGAIN : ""}`;
+}
+
+export function refusalAnswer(refusal: Refusal, prefix = ""): ExecutorAnswer {
+	return { isError: true, text: `${prefix}${describeRefusal(refusal)}。`, data: { ...refusal } };
+}
+
+export function orderAnswer(answer: OrderAnswer): ExecutorAnswer {
+	if (answer.kind === "refused") return refusalAnswer(answer.refusal, "这次没有下单：");
+	const { order, isRepeat, isRecorded } = answer;
+	const repeated = isRepeat ? `这是 ${formatTime(order.sentAt)} 的那一笔，这次没有下新单。` : "";
+	return {
+		isError: false,
+		text: `${repeated}${describeResult(order)}${isRecorded ? "" : NOT_RECORDED}`,
+		data: { order: orderData(order), isRepeat, isRecorded },
+	};
+}
+
+export function foundOrderAnswer(requestId: string, order: OrderAttempt | null): ExecutorAnswer {
+	if (order) {
+		return {
+			isError: false,
+			text: `${formatTime(order.sentAt)} ${describeResult(order)}`,
+			data: { order: orderData(order) },
+		};
+	}
+	const text = `账本里没有编号 ${requestId}：它没有发出过，可以用这个编号下单。`;
+	return { isError: false, text, data: { order: null } };
+}
+
+export function statusAnswer(status: ExecutorStatus): ExecutorAnswer {
+	const { network, buying, authorization, usage, limits, otherTrades, isStopDurable, mayOthersBuy, shouldRevoke } =
+		status;
+	return {
+		isError: false,
+		text: describeStatus(status).join("\n"),
+		data: {
+			network,
+			buying,
+			validUntil: authorization && toIso(authorization.validUntil),
+			usage,
+			limits,
+			unresolved: status.unresolved.map(orderData),
+			recent: status.recent.map(orderData),
+			otherTrades: otherTrades && { ...otherTrades, time: toIso(otherTrades.time) },
+			isStopDurable,
+			mayOthersBuy,
+			shouldRevoke,
+		},
+	};
+}
+
+export function accountAnswer(view: AccountView): ExecutorAnswer {
+	return { isError: false, text: describeAccount(view).join("\n"), data: { ...view } };
+}
+
+export function stopAnswer(answer: StopAnswer): ExecutorAnswer {
+	return { isError: !answer.isDurable, text: describeStop(answer), data: { ...answer } };
+}

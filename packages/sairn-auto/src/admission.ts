@@ -1,4 +1,4 @@
-import type { AccountSnapshot } from "./exchange-port.ts";
+import type { StandingSnapshot } from "./exchange-port.ts";
 import { type Authorization, isUnresolved, type OrderAttempt } from "./journal/ledger.ts";
 import { type Limits, MIN_REQUEST_BUDGET, NO_BUY_BEFORE_EXPIRY_MS } from "./limits.ts";
 import type { Readings } from "./readings.ts";
@@ -35,34 +35,36 @@ export function remainingUntil(validUntil: number, now: number, wallNow: number)
 	return validUntil - Math.max(now, wallNow);
 }
 
-function checkPermissions({ readings, authorization, now, wallNow }: AdmissionInput): void {
-	const permissions = readings.permissions ?? refuse("DATA_UNAVAILABLE", { source: "permissions" });
-	if (typeof permissions.legalAllowed !== "boolean") refuse("DATA_UNAVAILABLE", { source: "permissions" });
-	if (permissions.agentValidUntil === null) refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
-	const { validUntil } = authorization;
-	if (!(remainingUntil(validUntil, now, wallNow) > NO_BUY_BEFORE_EXPIRY_MS)) {
-		refuse("AUTH_EXPIRING", { validUntil: String(validUntil) });
-	}
-	if (!permissions.legalAllowed) refuse("LEGAL_NOT_ALLOWED");
+export function checkMode({ mode }: Pick<StandingSnapshot, "mode">): void {
+	if (mode !== REQUIRED_MODE) refuse("ACCOUNT_MODE", { mode, required: REQUIRED_MODE });
 }
 
-function checkAccount({ mode, requestBudget }: AccountSnapshot): void {
-	if (!Number.isSafeInteger(requestBudget)) refuse("DATA_UNAVAILABLE", { source: "account" });
-	if (mode !== REQUIRED_MODE) refuse("ACCOUNT_MODE", { mode, required: REQUIRED_MODE });
+/** What the exchange says about the account has to allow buying. */
+export function checkStanding({ mode, requestBudget, legalAllowed }: StandingSnapshot): void {
+	if (typeof legalAllowed !== "boolean" || !Number.isSafeInteger(requestBudget)) {
+		refuse("DATA_UNAVAILABLE", { source: "account" });
+	}
+	if (!legalAllowed) refuse("LEGAL_NOT_ALLOWED");
+	checkMode({ mode });
 	if (requestBudget < MIN_REQUEST_BUDGET) {
 		refuse("REQUEST_BUDGET", { left: String(requestBudget), required: String(MIN_REQUEST_BUDGET) });
 	}
 }
 
-function checkBuy(input: AdmissionInput): void {
-	const { request, readings, orders, limits } = input;
+function checkBuy({ request, readings, authorization, orders, limits, now, wallNow }: AdmissionInput): void {
 	if (!limits.markets.includes(request.market)) {
 		refuse("MARKET_NOT_ALLOWED", { market: request.market, allowed: limits.markets.join(", ") });
 	}
 	const unresolved = orders.find(isUnresolved);
 	if (unresolved) refuse("PENDING_UNKNOWN", { side: "buy", requestId: unresolved.requestId });
-	checkPermissions(input);
-	checkAccount(readings.account);
+	const { validUntil } = authorization;
+	if (!(remainingUntil(validUntil, now, wallNow) > NO_BUY_BEFORE_EXPIRY_MS)) {
+		refuse("AUTH_EXPIRING", { validUntil: String(validUntil) });
+	}
+	const { standing, activity } = readings.buyer ?? refuse("DATA_UNAVAILABLE", { source: "account" });
+	checkStanding(standing);
+	// The executor's own orders never rest, so any open one was placed by somebody else.
+	if (activity.openOrders !== 0) refuse("OPEN_ORDERS", { count: String(activity.openOrders) });
 }
 
 /** A second sell of the same coins could be meant for a position that the first one has just closed. */
@@ -77,7 +79,7 @@ function checkSell({ request, orders, now, wallNow }: AdmissionInput): void {
 /** Judges every rule once, on one set of readings and at one moment, and returns the order to send. */
 export function admitOrder(input: AdmissionInput): AdmittedOrder {
 	const { request, readings, authorization, orders, limits, now, wallNow } = input;
-	const { market, snapshot, account } = readings;
+	const { market, snapshot, balances } = readings;
 	if (remainingUntil(authorization.validUntil, now, wallNow) <= 0) {
 		refuse("AUTH_EXPIRED", { validUntil: String(authorization.validUntil) });
 	}
@@ -85,6 +87,7 @@ export function admitOrder(input: AdmissionInput): AdmittedOrder {
 	else checkSell(input);
 	const references = readReferencePrices(request.side, snapshot);
 	if (!references) return refuse("DATA_UNAVAILABLE", { source: "market" });
-	const planned = planSpotOrder({ request, market, references, account, orders, limits, now, wallNow });
+	const fills = readings.buyer?.activity.fills ?? [];
+	const planned = planSpotOrder({ request, market, references, balances, orders, fills, limits, now, wallNow });
 	return { ...planned, mark: references.mark.toFixed(), book: references.book.toFixed() };
 }

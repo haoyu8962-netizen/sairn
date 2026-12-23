@@ -603,7 +603,10 @@ const FILL = { oid: 1, filledSize: "0.001", averagePrice: "95000" };
 type Step = { [Type in RecordType]: [Type, JournalRecords[Type]] }[RecordType];
 
 const GENESIS: Step = ["genesis", { format: 1, network: "testnet" }];
-const AUTHORIZED: Step = ["authorized", { account: ACCOUNT, agent: agent(1), validUntil: 9, permit: PERMIT }];
+const AUTHORIZED: Step = [
+	"authorized",
+	{ account: ACCOUNT, agent: agent(1), validUntil: 9, authorizedAt: 1, permit: PERMIT },
+];
 const START: Step[] = [GENESIS, AUTHORIZED];
 
 function replay(...steps: Step[]): Ledger {
@@ -617,9 +620,24 @@ const LONG_KEY = { cloid: SENDING.cloid, attempt: Number.MAX_SAFE_INTEGER };
 
 const LONGEST: { [Type in RecordType]: JournalRecords[Type] } = {
 	genesis: { format: Number.MAX_SAFE_INTEGER, network: "testnet" },
-	authorized: { account: ACCOUNT, agent: agent(1), validUntil: Number.MAX_SAFE_INTEGER, permit: PERMIT },
+	authorized: {
+		account: ACCOUNT,
+		agent: agent(1),
+		validUntil: Number.MAX_SAFE_INTEGER,
+		authorizedAt: Number.MAX_SAFE_INTEGER,
+		permit: PERMIT,
+	},
 	shortened: { validUntil: Number.MAX_SAFE_INTEGER },
 	stopped: { by: "executor", reason: LONG_TEXT },
+	"other-trades": {
+		count: Number.MAX_SAFE_INTEGER,
+		coin: "x".repeat(64),
+		side: "sell",
+		size: LONG_AMOUNT,
+		price: LONG_AMOUNT,
+		time: Number.MAX_SAFE_INTEGER,
+	},
+	"trades-accepted": { through: Number.MAX_SAFE_INTEGER },
 	sending: {
 		...SENDING,
 		...LONG_KEY,
@@ -707,7 +725,10 @@ describe("replaying the journal", () => {
 		["an agent used twice", [...START, AUTHORIZED]],
 		[
 			"another account",
-			[...START, ["authorized", { account: agent(5), agent: agent(2), validUntil: 9, permit: PERMIT }]],
+			[
+				...START,
+				["authorized", { account: agent(5), agent: agent(2), validUntil: 9, authorizedAt: 1, permit: PERMIT }],
+			],
 		],
 		["an order sent twice", [...START, ["sending", SENDING], ["sending", { ...SENDING, attempt: 2 }]]],
 		["an attempt out of order", [...START, ["sending", { ...SENDING, attempt: 2 }]]],
@@ -763,11 +784,15 @@ describe("replaying the journal", () => {
 			account: ACCOUNT,
 			agent: agent(1),
 			validUntil: 7,
+			authorizedAt: 1,
 		});
 		expect(() => replay(...START, shortened(9))).toThrow("line 3: an end that is not earlier");
 		expect(() => replay(...START, shortened(8), shortened(9))).toThrow("line 4: an end that is not earlier");
 		expect(() => replay(GENESIS, shortened(8))).toThrow("without an authorization");
-		const renewed: Step = ["authorized", { account: ACCOUNT, agent: agent(2), validUntil: 20, permit: PERMIT }];
+		const renewed: Step = [
+			"authorized",
+			{ account: ACCOUNT, agent: agent(2), validUntil: 20, authorizedAt: 1, permit: PERMIT },
+		];
 		expect(replay(...START, shortened(8), renewed).authorization?.validUntil).toBe(20);
 	});
 

@@ -3,6 +3,7 @@ import Big from "big.js";
 import { remainingUntil } from "./admission.ts";
 import type { AttemptState, Authorization, Ledger, OrderAttempt, Stop } from "./journal/ledger.ts";
 import type { PermitState } from "./journal/permit.ts";
+import type { OtherTrades } from "./journal/records.ts";
 import { type Limits, NO_BUY_BEFORE_EXPIRY_MS } from "./limits.ts";
 import { readUsage } from "./rules/usage.ts";
 
@@ -11,6 +12,8 @@ export type BuyingState =
 	| "not-authorized"
 	/** An order whose outcome nobody knows holds back every buy. */
 	| "waiting-for-outcome"
+	/** Somebody has to say whether trades that the journal does not know were their own. */
+	| "waiting-for-review"
 	| "stopped"
 	/** Whether the permit is there cannot be told right now, and so not whether somebody stopped either. */
 	| "permit-unreadable"
@@ -40,6 +43,7 @@ export interface ExecutorStatus {
 	usage: { spentUsd: string; remainingUsd: string; orders: number; sends: number; isEstimate: boolean };
 	limits: Limits;
 	unresolved: readonly OrderAttempt[];
+	otherTrades: OtherTrades | null;
 	recent: readonly OrderAttempt[];
 	counts: Readonly<Record<AttemptState, number>>;
 	/** The key itself stays valid at the exchange until it is revoked on the web page. */
@@ -79,7 +83,8 @@ function allowedState({ ledger, permit, now, wallNow }: BuyingFacts): BuyingStat
 	if (stop || permit === "missing") return "stopped";
 	if (permit === "unreadable") return "permit-unreadable";
 	if (remaining <= NO_BUY_BEFORE_EXPIRY_MS) return "expiring";
-	return unresolved.length > 0 ? "waiting-for-outcome" : "allowed";
+	if (unresolved.length > 0) return "waiting-for-outcome";
+	return ledger.otherTrades ? "waiting-for-review" : "allowed";
 }
 
 /**
@@ -113,6 +118,7 @@ export function describeStatus(input: StatusInput): ExecutorStatus {
 		},
 		limits,
 		unresolved: ledger.unresolved,
+		otherTrades: ledger.otherTrades,
 		recent: ledger.orders.slice(-RECENT_ORDERS),
 		counts: countByState(ledger.orders),
 		shouldRevoke: isOver || isStopDurable === false,

@@ -12,6 +12,8 @@ export interface DirectoryPaths {
 	/** Buying needs it, with the text of the authorization in it. It can be there without allowing anything. */
 	permit: string;
 	config: string;
+	/** Where a running executor answers. */
+	socket: string;
 }
 
 /** Absolute, so that they name the same files after the process has changed its working directory. */
@@ -24,6 +26,7 @@ export function directoryPaths(directory: string): DirectoryPaths {
 		lock: join(root, "lock.sqlite"),
 		permit: join(root, "buying-allowed"),
 		config: join(root, "config.json"),
+		socket: join(root, "executor.sock"),
 	};
 }
 
