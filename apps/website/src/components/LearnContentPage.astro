@@ -6,6 +6,7 @@ import LearnBreadcrumbs from "./LearnBreadcrumbs.astro";
 import LearnDateLine from "./LearnDateLine.astro";
 import LearnRelatedLinks from "./LearnRelatedLinks.astro";
 import LearnReadingFooter from "./LearnReadingFooter.astro";
+import { titleParts } from "@/lib/learn/title";
 import type { PageView } from "@/lib/learn/view";
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 }
 
 const { view, jsonLd, kind } = Astro.props;
+const titleRuns = titleParts(view.title);
 // Nav takes the page type for the header's terminal campaign (`<locale>_learn`, `<locale>_glossary`, contract §12)
 // from work package B's second step on; until then the attribute is ignored.
 ---
@@ -32,11 +34,11 @@ const { view, jsonLd, kind } = Astro.props;
 >
 	<Nav locale={view.locale} pageType={kind} />
 	<main id="main">
-		<article lang={view.lang} data-page-kind={kind} class="mx-auto w-full max-w-2xl px-5 sm:px-6 pt-16 pb-20 md:pt-24 md:pb-28">
+		<article lang={view.lang} data-page-kind={kind} class="learn-page mx-auto w-full max-w-2xl px-5 sm:px-6 pt-8 pb-20 sm:pt-12 md:pt-24 md:pb-28">
 			<LearnBreadcrumbs label={view.breadcrumbs.label} crumbs={view.breadcrumbs.crumbs} />
-			<h1 class="mt-8 text-2xl md:text-3xl font-medium tracking-display leading-[1.1]">{view.title}</h1>
+			<h1 class="learn-title mt-5 md:mt-8 font-medium">{titleRuns.length > 1 ? titleRuns.map((run) => <span class="inline-block">{run}</span>) : view.title}</h1>
 			<LearnDateLine published={view.published} updated={view.updated} />
-			<div class="prose-body mt-8 text-sm md:text-base text-fg-weak leading-relaxed">
+			<div class="prose-body learn-body mt-6 md:mt-8 text-fg-weak">
 				<p data-lead set:html={view.leadHtml} />
 				{view.aliases && <p data-aliases class="text-fg-muted">{view.aliases}</p>}
 				<slot name="media" />
@@ -44,7 +46,7 @@ const { view, jsonLd, kind } = Astro.props;
 					<section aria-labelledby="key-points" data-key-points>
 						<h2 id="key-points">{view.labels.keyPoints}</h2>
 						<ul>
-							{view.keyPoints.map((point) => <li>{point}</li>)}
+							{view.keyPoints.map((parts) => <li>{parts.map((part) => (part.strong ? <strong>{part.text}</strong> : part.text))}</li>)}
 						</ul>
 					</section>
 				)}

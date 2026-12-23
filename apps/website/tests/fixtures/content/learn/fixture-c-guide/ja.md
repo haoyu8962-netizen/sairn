@@ -9,6 +9,7 @@ keyPoints:
   - 各セクションには固定のアンカーがあります。
 revision: 1
 translatedFrom: 2
+riskSentence: spot
 rules: [R8]
 claims: []
 answers:

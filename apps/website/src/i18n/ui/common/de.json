@@ -47,5 +47,6 @@
 	"restricted.footer": "Nicht verfügbar in den USA oder an anderen eingeschränkten Orten, die in den {termsLink} aufgeführt sind.",
 	"restricted.notice": "Nicht verfügbar in den USA oder an anderen eingeschränkten Orten.",
 	"restricted.termsLink": "Nutzungsbedingungen",
-	"risk.sentence": "Perpetuals nutzen Hebelwirkung; Sie können Ihre gesamte Margin verlieren."
+	"risk.sentence": "Perpetuals nutzen Hebelwirkung; Sie können Ihre gesamte Margin verlieren.",
+	"risk.spotSentence": "Kryptopreise schwanken stark; Sie können Ihr gesamtes eingesetztes Geld verlieren."
 }

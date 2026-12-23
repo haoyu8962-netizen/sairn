@@ -1,14 +1,30 @@
 // The learn and glossary collections as the build reads them: loaded once, checked once per scope and clock by
 // pages.ts, shared by the providers and the routes. Only the Astro build imports this module (astro:content).
 
+import { isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { publicDir, root } from "astro:config/server";
 import { getCollection } from "astro:content";
 import snapshot from "../../data/market-structure.json" with { type: "json" };
 import type { ValueSource } from "../values/registry.ts";
+import { fixtureRoot } from "./files.ts";
 import { buildContentReport, ContentError, type ContentDocument, type ContentEntry, type ContentReport } from "./pages.ts";
 import { templateIds } from "./template-ids.ts";
 import type { FactsData, GlossaryData, GlossaryPointerData, LearnData } from "./schema.ts";
 
 export const VALUE_SOURCE: ValueSource = { snapshot };
+
+/**
+ * Where body images are read from (images.ts): public/, which Astro copies into the site, and, while the fixture switch
+ * is on, the fixture root's public/ (tests/fixtures/content/public/), which no build copies: only the built-site
+ * tests that look at fixture images serve it.
+ */
+function imageRoots(): string[] {
+	const fixtures = fixtureRoot();
+	const roots = [fileURLToPath(publicDir)];
+	if (fixtures !== null) roots.push(join(isAbsolute(fixtures) ? fixtures : join(fileURLToPath(root), fixtures), "public"));
+	return roots;
+}
 
 // The .astro sources the article and term templates may import, by path from the website root (`/src/…` → `src/…`);
 // template-ids.ts follows the imports from the two route files.
@@ -70,7 +86,7 @@ export function contentReport(scope: "real" | "fixture", now: Date): Promise<Con
 	const cacheKey = `${scope}@${now.getTime()}`;
 	let report = reports.get(cacheKey);
 	if (!report) {
-		report = loadContent().then((content) => buildContentReport({ ...content, values: VALUE_SOURCE, now, scope, templateIds: contentTemplateIds(), checkDataDays: now !== EPOCH }));
+		report = loadContent().then((content) => buildContentReport({ ...content, values: VALUE_SOURCE, now, scope, templateIds: contentTemplateIds(), checkDataDays: now !== EPOCH, imageRoots: imageRoots() }));
 		reports.set(cacheKey, report);
 	}
 	return report;

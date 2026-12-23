@@ -4,7 +4,8 @@
 //   { file, locale, type, risk: "high" | "normal", riskBasis: "facts" | "no-facts", problems: [{ line, rule, message }] }
 //
 // `rule` is a plan rule number (R2 … R14) or one of the checker's own codes: withdrawn, latency, front-matter,
-// structure, values, numbers, contracts, translation, script, residual-english, facts, stale-unverifiable, format.
+// structure, values, numbers, contracts, translation, script, residual-english, facts, stale-unverifiable, format,
+// images.
 // Usage errors and broken rule files throw CheckerUsageError (the command exits 2); content problems never throw.
 //
 // Since 2026-11-29 (work package F, "check the rendered result") a draft's body is not read by the checker's own
@@ -29,7 +30,10 @@ import { listValueIds } from "../../src/lib/values/registry.ts";
 import { MARKDOWN_SETTINGS, markdownSettingsData } from "../../markdown-options.mjs";
 import { aliasProblems } from "../../src/lib/learn/aliases.ts";
 import { decodeHtml, rawHtmlIn } from "../../src/lib/learn/html.ts";
+import { imageQualityProblems, readBodyImages } from "../../src/lib/learn/images.ts";
+import { keyPointProblem, keyPointProblems, keyPointText } from "../../src/lib/learn/key-points.ts";
 import { addressTokenProblems, applyAnchors, checkFinalIds, encodedTokenProblem, encodedTokens } from "../../src/lib/learn/markdown.ts";
+import { isRiskSentence, RISK_SENTENCES, riskSentenceOf } from "../../src/lib/learn/risk-sentence.ts";
 import { staleUnverifiableReasons } from "../../src/lib/learn/stale.ts";
 import { answerProblems, readRenderedStructure } from "../../src/lib/learn/structure.ts";
 import { templateIds } from "../../src/lib/learn/template-ids.ts";
@@ -58,6 +62,8 @@ export { decimalOf, EXEMPT_TERMS, NUMBER_PATTERN };
 
 export const WEBSITE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const DEFAULT_SNAPSHOT = resolve(WEBSITE_ROOT, "src/data/market-structure.json");
+/** Where body images are read from (the images rule): the website's public/, which Astro copies into the site. */
+export const DEFAULT_PUBLIC_DIR = resolve(WEBSITE_ROOT, "public");
 const BRAND_JSON = resolve(WEBSITE_ROOT, "../../brand/brand.json");
 const websiteRequire = createRequire(new URL("../../package.json", import.meta.url));
 
@@ -71,7 +77,7 @@ export const TYPES = ["learn", "glossary", "market-qa", "ui"];
  * it, with nothing to bump by hand (integration round 2, F minor 2).
  */
 const RULE_SOURCE_DIR = fileURLToPath(new URL("./", import.meta.url));
-const C_SOURCES = ["src/lib/learn/structure.ts", "src/lib/learn/stale.ts", "src/lib/learn/markdown.ts", "src/lib/learn/html.ts", "src/lib/learn/html-entities.json", "src/lib/learn/aliases.ts", "src/lib/learn/template-ids.ts", "src/lib/values/fingerprint.ts", "src/lib/markets/qa.ts"];
+const C_SOURCES = ["src/lib/learn/structure.ts", "src/lib/learn/stale.ts", "src/lib/learn/markdown.ts", "src/lib/learn/html.ts", "src/lib/learn/html-entities.json", "src/lib/learn/aliases.ts", "src/lib/learn/template-ids.ts", "src/lib/learn/key-points.ts", "src/lib/learn/images.ts", "src/lib/learn/risk-sentence.ts", "src/lib/values/fingerprint.ts", "src/lib/markets/qa.ts"];
 
 function listRuleSources(directory) {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -241,7 +247,7 @@ function canonicalJson(value) {
  * wording rules (both tests only; the command always reads the registry and article-wording.mjs).
  * Asynchronous: a draft's body is rendered by Astro's Markdown processor.
  */
-export async function checkFiles({ type, files, against, facts, snapshot, cwd = process.cwd(), ruleSet = loadRuleSet(), valueIds, articleWording = true }) {
+export async function checkFiles({ type, files, against, facts, snapshot, cwd = process.cwd(), ruleSet = loadRuleSet(), valueIds, articleWording = true, publicDir = DEFAULT_PUBLIC_DIR }) {
 	if (!TYPES.includes(type)) throw new CheckerUsageError(`--type must be one of ${TYPES.join(", ")}`);
 	if (!Array.isArray(files) || files.length === 0) throw new CheckerUsageError("give at least one file");
 	for (const [name, value] of Object.entries({ against, facts, snapshot })) {
@@ -259,6 +265,7 @@ export async function checkFiles({ type, files, against, facts, snapshot, cwd = 
 		snapshot: readSnapshot(resolve(cwd, snapshot ?? DEFAULT_SNAPSHOT)),
 		valueIds: new Set(valueIds ?? listValueIds()),
 		claimIds: new Set(FEATURE_CLAIMS.map((claim) => claim.id)),
+		publicDir: resolve(cwd, publicDir),
 	};
 	const inputs = files.map((file) => ({ file, text: readInput(resolve(cwd, file), file) }));
 	const englishInput = against === undefined ? null : readInput(resolve(cwd, against), against);
@@ -450,8 +457,11 @@ function settleLocale(base, declared, fromName) {
 const DRAFT_KEYS = ["id", "locale", "sourceLocale", "title", "description", "keyPoints", "revision", "translatedFrom", "rules", "claims", "answers", "related", "nativeReviewed"];
 /** A term also has its other names (C's glossary schema), which its page prints and the term links match. */
 const GLOSSARY_KEYS = [...DRAFT_KEYS, "aliases"];
-/** An article also has the day its hand-written numbers are from (`dataAsOf`, see checkDatedNumbers()). */
-const LEARN_KEYS = [...DRAFT_KEYS, "dataAsOf"];
+/**
+ * An article also has the day its hand-written numbers are from (`dataAsOf`, see checkDatedNumbers()) and the risk
+ * sentence its page prints (`riskSentence`, C's src/lib/learn/risk-sentence.ts).
+ */
+const LEARN_KEYS = [...DRAFT_KEYS, "dataAsOf", "riskSentence"];
 /** The front matter fields a reader sees on the page (the templates print them as text). */
 const SHOWN_KEYS = ["title", "description", "keyPoints", "aliases"];
 
@@ -483,13 +493,15 @@ async function parseDraft(base, fromName, context) {
 	const prefix = base.type === "learn" ? "learn" : "glossary";
 	base.identity = typeof fm.id === "string" ? `${prefix}/${fm.id}` : null;
 
-	// The shown front matter values, parsed (escapes decoded), each at the line of its key.
+	// The shown front matter values, parsed (escapes decoded), each at the line of its key. A key point is read as the
+	// page shows it, without its ** bold markers, so "**No** KYC" meets the wording rules as "No KYC".
 	base.strings = [];
 	for (const key of SHOWN_KEYS) {
 		const keyIndex = data && split.raw ? new RegExp(`^${key}:`, "m").exec(text)?.index : undefined;
 		const line = keyIndex === undefined ? null : lineOf(text, keyIndex);
 		for (const value of Array.isArray(fm[key]) ? fm[key] : [fm[key]]) {
-			if (typeof value === "string") base.strings.push({ text: value, line });
+			if (typeof value !== "string") continue;
+			base.strings.push(key === "keyPoints" ? { text: keyPointText(value), raw: value, line } : { text: value, line });
 		}
 	}
 
@@ -527,6 +539,14 @@ async function parseDraft(base, fromName, context) {
 	for (const problem of checkFinalIds(anchored, contentTemplateIds())) add(null, "structure", problem);
 	// A link address holds no value token, written or percent-encoded (C important 2): C's own check.
 	for (const problem of addressTokenProblems(base.html)) add(null, "values", problem);
+	// Body images: C's own reading of the files under the website's public/ (src/lib/learn/images.ts). A missing or
+	// unreadable image fails the build too; a flat or narrow one only warns there, and is a problem here, before
+	// publication (content-format §6.1).
+	const images = readBodyImages(base.html, [context.publicDir]);
+	for (const problem of images.problems) add(imageLine(body, bodyLine, problem.src), "images", problem.message);
+	for (const [src, size] of images.sizes) {
+		for (const problem of imageQualityProblems(src, size)) add(imageLine(body, bodyLine, src), "images", problem);
+	}
 
 	// The sections take their anchors from the same reading: the n-th H2 of the DOM is the n-th of the structure.
 	model.sections.forEach((section, index) => {
@@ -559,6 +579,12 @@ async function parseDraft(base, fromName, context) {
 	return base;
 }
 
+/** The file line of the first Markdown image in the body whose address is `src`, or null. */
+function imageLine(body, bodyLine, src) {
+	const index = body.indexOf(`](${src}`);
+	return index < 0 ? null : bodyLine + (body.slice(0, index).match(/\n/g)?.length ?? 0);
+}
+
 /** Every value token in an attribute value of the rendered body, decoded as the parser decodes it. */
 function attributeTokens(fragment) {
 	const tokens = [];
@@ -571,7 +597,7 @@ function attributeTokens(fragment) {
 function validateDraftFrontMatter(base, fm, context) {
 	const add = (message) => base.add(null, "front-matter", message);
 	const keys = base.type === "glossary" ? GLOSSARY_KEYS : LEARN_KEYS;
-	for (const key of Object.keys(fm)) if (!keys.includes(key)) add(`unknown field "${key}" (dates and risk are not front matter)`);
+	for (const key of Object.keys(fm)) if (!keys.includes(key)) add(`unknown field "${key}" (dates and the risk level are not front matter)`);
 	if (base.type === "glossary" && fm.aliases !== undefined) {
 		const aliases = fm.aliases;
 		// C's own normalisation and repeat check (src/lib/learn/aliases.ts; integration round 2, C important 5).
@@ -593,11 +619,22 @@ function validateDraftFrontMatter(base, fm, context) {
 	if (base.type === "learn" && fm.dataAsOf !== undefined && dayParts(fm.dataAsOf) === null) {
 		add('"dataAsOf" must be a real day in quotes, "YYYY-MM-DD"');
 	}
+	// It picks the sentence the page prints, not the draft's risk level (checkOne() judges that from rules, tokens and
+	// facts); the schema fails the build on any other value.
+	if (base.type === "learn" && fm.riskSentence !== undefined && !isRiskSentence(fm.riskSentence)) {
+		add(`"riskSentence" must be ${RISK_SENTENCES.map((value) => `"${value}"`).join(" or ")} (left out, the page prints the perpetuals sentence), not ${JSON.stringify(fm.riskSentence)}`);
+	}
 	const keyPoints = fm.keyPoints;
 	if (keyPoints === undefined) {
 		if (base.type === "learn") add('"keyPoints" must list 3 to 5 points');
 	} else if (!Array.isArray(keyPoints) || keyPoints.length < 3 || keyPoints.length > 5 || keyPoints.some((point) => typeof point !== "string" || point.trim() === "")) {
 		add('"keyPoints" must list 3 to 5 points');
+	} else {
+		// The build's own rule (src/lib/learn/key-points.ts, through the content schema): **bold** is the only markup.
+		for (const point of keyPoints) {
+			const problems = keyPointProblems(point);
+			if (problems.length > 0) add(keyPointProblem(point, problems));
+		}
 	}
 	if (!Array.isArray(fm.rules) || fm.rules.some((rule) => !PLAN_RULE_CODES.includes(rule)) || new Set(fm.rules).size !== fm.rules.length) {
 		add('"rules" must be a list of distinct plan rules R1 to R14');
@@ -1321,6 +1358,10 @@ function compareWithEnglish(file, english, englishProblems, context, add) {
 	if (sourceLocaleOf(file) !== english.locale) {
 		add(null, "front-matter", `the original is ${english.locale} (${english.file}): a translation of it has "sourceLocale: ${english.locale}" and "translatedFrom"`);
 	}
+	// Every language file of a page prints the same risk sentence, a stale translation too: the build fails otherwise
+	// (src/lib/learn/pages.ts). Left out is "perpetuals".
+	const risk = (draft) => (draft.type === "learn" ? [riskSentenceOf(draft.frontMatter ?? {})] : []);
+	reportDiff(add, null, "riskSentence", "front matter", multisetDiff(risk(english), risk(file)));
 	if (!Number.isInteger(english.revision) || !Number.isInteger(file.translatedFrom)) return;
 	if (file.translatedFrom > english.revision) {
 		add(null, "translation", `translatedFrom is ${file.translatedFrom} but the English draft is only revision ${english.revision}`);

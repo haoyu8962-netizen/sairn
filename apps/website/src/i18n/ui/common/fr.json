@@ -47,5 +47,6 @@
 	"restricted.footer": "Non disponible aux États-Unis ni dans les autres lieux soumis à restriction énumérés dans les {termsLink}.",
 	"restricted.notice": "Non disponible aux États-Unis ni dans les autres lieux soumis à restriction.",
 	"restricted.termsLink": "Conditions d’utilisation",
-	"risk.sentence": "Les contrats perpétuels utilisent l’effet de levier ; vous pouvez perdre la totalité de votre marge."
+	"risk.sentence": "Les contrats perpétuels utilisent l’effet de levier ; vous pouvez perdre la totalité de votre marge.",
+	"risk.spotSentence": "Le prix des cryptoactifs est volatil ; vous pouvez perdre la totalité des fonds engagés."
 }

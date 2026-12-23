@@ -47,5 +47,6 @@
 	"restricted.footer": "不向美國及{termsLink}所列的其他受限地區提供。",
 	"restricted.notice": "不向美國及其他受限地區提供。",
 	"restricted.termsLink": "使用條款",
-	"risk.sentence": "永續合約使用槓桿；你可能損失全部保證金。"
+	"risk.sentence": "永續合約使用槓桿；你可能損失全部保證金。",
+	"risk.spotSentence": "加密資產價格波動大；你可能損失投入的全部資金。"
 }

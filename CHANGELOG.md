@@ -9,7 +9,19 @@ changes, not evidence that a build has been deployed or accepted on real devices
 ### Fixed
 
 - Fixed mirrored or clipped order book prices, sizes and midpoint values in Safari.
-
+- Website articles and glossary terms: tables have padding, row lines and a header background, fit four columns on a
+  375px phone, and otherwise scroll sideways inside their own container (reachable from the keyboard, with a shade on
+  the side that has more) instead of widening the page. Key points show **bold** as bold, and the content checks
+  reject any other markup there. Body text is 16px at every width, Chinese, Japanese and Korean pages get a taller
+  line height, the breadcrumb and date line drop capitals and letter spacing in Chinese, Japanese, Korean, Arabic and
+  Hindi, and so do the title and section headings their negative letter spacing; the title is smaller on phones. Body
+  images carry their size, load lazily after the first, and fail the build when the file is missing or its name
+  differs in letter case. A caption under an image and the closing note are small print, upright in Chinese, Japanese
+  and Korean; a Chinese title breaks after its question in browsers that support it, and Chinese section headings
+  break at punctuation in every browser. Table cells and related links no longer leave one character on their last
+  line. The Learn directory's description covers coins and buying them as well as perpetuals, in all ten languages.
+  A heading id no longer contains the name of a value token. Quotes, lists and the skip link
+  sit on the reading side in right-to-left languages, and long German footer links no longer widen the page at 320px.
 - The copy button of API wallet addresses no longer keeps showing Copied after the address beside it changes.
 - Portfolio performance chart: axis labels no longer round $2.5M and $7.5M to $3M and $8M, the Account Value
   tooltip no longer shows a plus sign, and a short history keeps a date label at both ends (with the time when it
@@ -54,6 +66,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- Website articles about a coin or another spot topic can carry the front matter field `riskSentence: spot`. Their
+  risk disclosure then says that crypto prices are volatile and the money put in can be lost, in every site language,
+  instead of the perpetuals sentence about leverage and margin. Articles without the field, glossary terms and market
+  pages keep the perpetuals sentence. Any other value, a term with the field, or languages of one article that pick
+  different sentences, a translation not yet updated to the latest revision included, fail the build and the content
+  checks (the checker compares a translation's sentence when it is given the original).
 - AI Trading (Sairn for Agents), stage 1. Off by default behind the `VITE_AGENTS_ENABLED` build flag, not released,
   and its remote address is not deployed. An AI client the user connects can read public Hyperliquid data and the
   account address it is given, and can draft an order; it holds no key and cannot place, change or cancel one. A draft

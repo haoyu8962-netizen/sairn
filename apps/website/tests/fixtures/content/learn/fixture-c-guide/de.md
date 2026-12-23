@@ -9,6 +9,7 @@ keyPoints:
   - Jeder Abschnitt hat einen festen Anker.
 revision: 1
 translatedFrom: 2
+riskSentence: spot
 rules: [R8]
 claims: []
 answers:

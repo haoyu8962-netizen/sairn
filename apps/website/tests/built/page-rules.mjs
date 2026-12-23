@@ -10,7 +10,7 @@
 //   group. Market pages have one page-level group on their <main>, and every terminal link sits inside it. The header
 //   carries no risk text; the legal pages keep their existing exception. The existing English home page keeps the
 //   rule site.test.mjs has always applied to it: a link may also sit in a <section> that holds such a group.
-// - Dictionaries: the risk sentence and the notice of every non-English common dictionary are written in the
+// - Dictionaries: the risk sentences and the notice of every non-English common dictionary are written in the
 //   dictionary's own language and are not the English sentences.
 
 import { isClosedDetails as closedDetailsView, ownHiding, shownIn, treeView } from "../../scripts/content-rules/visible.mjs";
@@ -222,10 +222,11 @@ export function riskSentenceProblems(document, { locale, riskSentence, legal = f
 }
 
 /**
- * The dictionary sentences a reader sees next to every terminal link and in every footer. The Terms link's own label
+ * The dictionary sentences a reader sees next to every terminal link and in every footer, and the risk sentence of a
+ * coin or spot article (`risk.spotSentence`, src/lib/learn/risk-sentence.ts). The Terms link's own label
  * (`restricted.termsLink`) is a name, not a sentence: a Japanese one may be all kanji (利用規約), so it is left out.
  */
-export const SENTENCE_KEYS = ["risk.sentence", "restricted.notice", "restricted.footer"];
+export const SENTENCE_KEYS = ["risk.sentence", "risk.spotSentence", "restricted.notice", "restricted.footer"];
 
 /**
  * Problems with the risk sentence and the notice of one language's common dictionary: written in the language's own

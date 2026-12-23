@@ -47,5 +47,6 @@
 	"restricted.footer": "Not available in the US or other restricted locations listed in the {termsLink}.",
 	"restricted.notice": "Not available in the US or other restricted locations.",
 	"restricted.termsLink": "Terms of Use",
-	"risk.sentence": "Perpetuals use leverage; you can lose all of your margin."
+	"risk.sentence": "Perpetuals use leverage; you can lose all of your margin.",
+	"risk.spotSentence": "Crypto prices are volatile; you can lose all of the money you put in."
 }

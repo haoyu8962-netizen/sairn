@@ -47,5 +47,6 @@
 	"restricted.footer": "不向美国及{termsLink}所列的其他受限地区提供。",
 	"restricted.notice": "不向美国及其他受限地区提供。",
 	"restricted.termsLink": "使用条款",
-	"risk.sentence": "永续合约使用杠杆；你可能损失全部保证金。"
+	"risk.sentence": "永续合约使用杠杆；你可能损失全部保证金。",
+	"risk.spotSentence": "加密资产价格波动大；你可能损失投入的全部资金。"
 }

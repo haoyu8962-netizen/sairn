@@ -27,6 +27,7 @@ import { formatValue } from "../../src/lib/values/format.ts";
 import { readValue } from "../../src/lib/values/registry.ts";
 import { readReleaseFiles } from "../../integrations/release-files.mjs";
 import { childEnvironment } from "../child-environment.mjs";
+import { engineInstalled, launch, openPage, ORIGIN } from "./browser.mjs";
 import { byName, closest, findAll, hasAttr, normalizedText, parseHtml, walk } from "./html.mjs";
 
 const WEBSITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -203,6 +204,28 @@ const BROKEN = [
 		expect: [/fixture-c-guide\/en\.md: the body holds raw HTML \(line \d+: "<span title=\\"Compare > mark price\\">"/, /"<textarea>mark price<\/textarea>"/],
 	},
 	{
+		// The rendering fixes of 2026-12-19: a body image whose file is in neither public/ nor the fixtures' public/.
+		name: "image-missing",
+		file: "learn/fixture-c-guide/zh-hans.md",
+		change: (text) => text.replace("/learn-images/fixture-c-fee-breakdown.png", "/learn-images/fixture-c-missing.png"),
+		expect: /fixture-c-guide\/zh-hans\.md: image "\/learn-images\/fixture-c-missing\.png": no such file under public\/ \(public\/learn-images\/fixture-c-missing\.png\)/,
+	},
+	{
+		// 2026-12-22: an article picks one of the two risk sentences the dictionaries have (risk-sentence.ts).
+		name: "risk-sentence-value",
+		file: "learn/fixture-c-guide/zh-hans.md",
+		change: (text) => text.replace("riskSentence: spot\n", "riskSentence: margin\n"),
+		expect: [/fixture-c-guide\/zh-hans/, /riskSentence/, /"perpetuals"/],
+	},
+	{
+		// And every language of a page picks the same one: without the field the German page would print the
+		// perpetuals sentence beside the other languages' spot sentence.
+		name: "risk-sentence-mismatch",
+		file: "learn/fixture-c-guide/de.md",
+		change: (text) => text.replace("riskSentence: spot\n", ""),
+		expect: /fixture-c-guide\/de\.md: riskSentence perpetuals differs from another learn\/fixture-c-guide file's; every file of a page prints the same risk sentence/,
+	},
+	{
 		// Codex review round 2, #3: an answer whose only text is a soft hyphen.
 		name: "round2-unseen-answer",
 		file: "learn/fixture-c-other/en.md",
@@ -354,6 +377,14 @@ test("round 3 check, C important 2: a real language's directory page is not take
 	assert.equal(fileOfPath("/glossary/fixture-c-term/"), "glossary/fixture-c-term/index.html");
 });
 const CONTENT_PAGES = () => C_PAGES().filter((file) => C_FIXTURE_FILES().has(file));
+/** The page key of a built article or term file (`zh-hans/learn/x/index.html` → `learn/x`). */
+const keyOfFile = (file) => file.replace(/^(?:[a-z-]+\/)?((?:learn|glossary)\/[a-z0-9-]+)\/index\.html$/, "$1");
+/**
+ * C's fixture articles whose files say `riskSentence: spot` (every language of fixture-c-guide): their pages print the
+ * spot sentence. Every other article and every term prints the perpetuals sentence (src/lib/learn/risk-sentence.ts).
+ */
+const SPOT_ARTICLES = ["learn/fixture-c-guide"];
+const riskKeyOf = (file) => (SPOT_ARTICLES.includes(keyOfFile(file)) ? "risk.spotSentence" : "risk.sentence");
 const COMMON = (file) => {
 	const path = join(WEBSITE_ROOT, "src/i18n/ui/common", `${file}.json`);
 	return JSON.parse(readFileSync(existsSync(path) ? path : join(WEBSITE_ROOT, "src/i18n/ui/common/en.json"), "utf8"));
@@ -430,7 +461,10 @@ test("every article and term page: complete static HTML, one H1 equal to the tit
 		const disclosure = findAll(headings[0], (element) => element.name === "a" && element.attrs.href === RISK_PATH);
 		assert.equal(disclosure.length, 1);
 		assert.equal(normalizedText(disclosure[0]), COMMON(locale)["footer.riskDisclosure"]);
-		assert.ok(normalizedText(riskSections[0]).includes(COMMON(locale)["risk.sentence"]), `${file}: risk sentence in the article's language`);
+		const riskKey = riskKeyOf(file);
+		const otherKey = riskKey === "risk.sentence" ? "risk.spotSentence" : "risk.sentence";
+		assert.ok(normalizedText(riskSections[0]).includes(COMMON(locale)[riskKey]), `${file}: the ${riskKey} sentence in the article's language`);
+		assert.ok(!normalizedText(riskSections[0]).includes(COMMON(locale)[otherKey]), `${file}: not the ${otherKey} sentence`);
 
 		const catalog = file.split("/").slice(0, -2).join("/");
 		const backLinks = findAll(article, hasAttr("data-catalog-return"));
@@ -443,6 +477,32 @@ test("every article and term page: complete static HTML, one H1 equal to the tit
 	}
 	const english = page("learn/fixture-c-guide/index.html");
 	assert.match(english.html, /The rate is a share of the order value\./, "the body is in the HTML, no script needed");
+});
+
+test("an article's riskSentence picks its risk sentence: spot in every language of the guide, perpetuals elsewhere and on terms", () => {
+	for (const file of ["en", "de", "ja", "zh-hans"]) {
+		assert.match(readFileSync(join(FIXTURES, `learn/fixture-c-guide/${file}.md`), "utf8"), /^riskSentence: spot$/m, `${file}.md is a spot page`);
+	}
+	const risk = (file) => normalizedText(findAll(page(file).document, (element) => element.name === "section" && element.attrs["aria-labelledby"] === "trade")[0]);
+	// The spot sentence speaks of prices and the money put in, never of leverage or margin.
+	const english = risk("learn/fixture-c-guide/index.html");
+	assert.ok(english.includes("Crypto prices are volatile; you can lose all of the money you put in."), english);
+	assert.doesNotMatch(english, /leverage|margin|perpetual/i);
+	const chinese = risk("zh-hans/learn/fixture-c-guide/index.html");
+	assert.ok(chinese.includes("加密资产价格波动大；你可能损失投入的全部资金。"), chinese);
+	assert.doesNotMatch(chinese, /杠杆|保证金|永续/);
+	for (const file of ["de/learn/fixture-c-guide/index.html", "ja/learn/fixture-c-guide/index.html"]) {
+		assert.ok(risk(file).includes(COMMON(getLocale(localeOfPath(`/${file}`)).file)["risk.spotSentence"]), file);
+	}
+	// An article without the field and a term print the perpetuals sentence.
+	for (const file of ["learn/fixture-c-other/index.html", "learn/fixture-c-critical-change/index.html", "glossary/fixture-c-term/index.html"]) {
+		assert.ok(risk(file).includes("Perpetuals use leverage; you can lose all of your margin."), `${file}: ${risk(file)}`);
+	}
+	for (const file of ["ja/learn/fixture-c-other/index.html", "ko/learn/fixture-c-critical-change/index.html", "ja/glossary/fixture-c-term/index.html"]) {
+		assert.ok(risk(file).includes(COMMON(getLocale(localeOfPath(`/${file}`)).file)["risk.sentence"]), file);
+	}
+	const spot = CONTENT_PAGES().filter((file) => riskKeyOf(file) === "risk.spotSentence");
+	assert.deepEqual(spot, ["de/learn/fixture-c-guide/index.html", "ja/learn/fixture-c-guide/index.html", "learn/fixture-c-guide/index.html", "zh-hans/learn/fixture-c-guide/index.html"]);
 });
 
 /** Ids that occur more than once in the page's DOM, compared as the browser decodes them. */
@@ -674,6 +734,9 @@ test("directories omit the duplicate path and match their structured list; artic
 			const title = findAll(entry, byName("h3"))[0];
 			const href = findAll(title, byName("a"))[0].attrs.href;
 			const detail = page(href.slice(1) + "index.html");
+			// The card breaks its title where the article breaks its H1: after the question, not inside a word.
+			const runs = (element) => findAll(element, byName("span")).filter((span) => span.attrs.class === "inline-block").map(normalizedText);
+			assert.deepEqual(runs(title), runs(findAll(detail.document, byName("h1"))[0]), href);
 			assert.equal(normalizedText(findAll(entry, byName("p"))[0]), detail.jsonLd[0].description, href);
 			const date = findAll(entry, byName("time"))[0];
 			const published = findAll(detail.document, (element) => element.attrs["data-date"] === "published")[0];
@@ -785,4 +848,192 @@ test("a %7B%7B address and a first mention written with &nbsp; build, and that m
 	assert.match(html, /<a href="\/learn\/fixture-c-other\/#funding">funding(?:&nbsp;|\u00a0)<em>rate<\/em><\/a> is a different payment/, "the first mention");
 	assert.ok(links.some(([, href]) => href === "/blog/?q=%7B%7B"), "the %7B%7B address is kept");
 	for (const file of C_PAGES(dist)) assert.deepEqual(duplicateIds(readFileSync(join(dist, file), "utf8")), [], file);
+});
+
+// The rendering acceptance test (2026-12-19): every article and term page of C in a real browser at three phone widths,
+// a tablet and a desktop width, in Chromium and, where Playwright's WebKit is installed (CI installs it), in WebKit. The
+// Chinese fixture-c-guide holds the cases of the 2026-12-18 audit: a four-column table of long Chinese cells, a key
+// point in **bold**, a body image and an H3 whose text has a value token. Fixture images are not copied into the build;
+// the fixtures' public/ serves them. The Chinese, Japanese and Korean pages are also held to their typography by the
+// computed style, in either engine: greedy line breaking (WebKit's `pretty` is what broke Chinese paragraphs early,
+// and only a style check catches it in Chromium), a line height of at least 1.7, and no capitals or letter spacing in
+// the meta lines, title and section headings.
+const FIXTURE_PUBLIC = join(FIXTURES, "public");
+const RENDERING_WIDTHS = [320, 375, 412, 768, 1280];
+const CJK = /^(?:zh-Hans|zh-Hant|ja|ko)$/;
+
+/** What one page shows at one width, measured in the browser. */
+function measureRendering() {
+	const root = document.documentElement;
+	const body = document.querySelector(".learn-body");
+	const px = (element, property) => Number.parseFloat(getComputedStyle(element)[property]);
+	const cells = [...document.querySelectorAll(".learn-body :is(th, td)")];
+	// Small print, checked on its own below: a paragraph that is one *…* run, under an image or at the end.
+	const smallPrint = [...document.querySelectorAll(".learn-body p:has(> img:only-child) + p:has(> em:only-child), .learn-body > p:last-child:has(> em:only-child)")];
+	const copy = [...document.querySelectorAll(".learn-body :is(p, li)")].filter((element) => !smallPrint.includes(element));
+	const keyPoints = document.querySelector("[data-key-points]");
+	const title = document.querySelector(".learn-title");
+	/** The lines a run of text takes, by the tops of its client rects. */
+	const lines = (element) => {
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+	};
+	const balanced = (element) => {
+		const style = getComputedStyle(element);
+		return `${style.textWrapStyle ?? ""} ${style.textWrap ?? ""}`.includes("balance");
+	};
+	const spacing = (element) => {
+		const value = getComputedStyle(element).letterSpacing;
+		return value === "normal" ? 0 : Number.parseFloat(value);
+	};
+	return {
+		overflow: root.scrollWidth - root.clientWidth,
+		hasBody: body !== null,
+		lang: document.querySelector(".learn-page")?.closest("[lang]")?.getAttribute("lang") ?? null,
+		bodyFontSizes: copy.map((element) => px(element, "fontSize")),
+		lineHeightRatios: copy.map((element) => px(element, "lineHeight") / px(element, "fontSize")),
+		prettyWrapped: copy.filter((element) => {
+			const style = getComputedStyle(element);
+			return `${style.textWrapStyle ?? ""} ${style.textWrap ?? ""}`.includes("pretty");
+		}).length,
+		meta: [...document.querySelectorAll(".learn-meta")].map((element) => ({ transform: getComputedStyle(element).textTransform, spacing: spacing(element) })),
+		headingSpacings: [...document.querySelectorAll(".learn-title, .learn-related-title, .learn-body h2")].map(spacing),
+		titleRuns: title === null ? [] : [...title.children].map((run) => ({ text: run.textContent, lines: lines(run) })),
+		// The text between the <wbr>s of each section heading that has any: from one full-width mark to the next.
+		headingRuns: [...document.querySelectorAll(".learn-body :is(h2, h3):has(wbr)")].map((heading) =>
+			[...heading.childNodes].filter((node) => node.nodeName !== "WBR").map((run) => ({ text: run.textContent, lines: lines(run) })),
+		),
+		unbalanced: [...cells, ...document.querySelectorAll('[aria-labelledby="related"] li')].filter((element) => !balanced(element)).length,
+		keyPointsGap: keyPoints === null ? null : keyPoints.querySelector("ul").getBoundingClientRect().top - keyPoints.querySelector("h2").getBoundingClientRect().bottom,
+		italics: [...document.querySelectorAll(".learn-body em")].filter((element) => getComputedStyle(element).fontStyle !== "normal").length,
+		smallPrint: smallPrint.map((element) => ({ text: element.textContent, size: px(element, "fontSize"), muted: getComputedStyle(element).color !== getComputedStyle(body).color })),
+		tables: [...document.querySelectorAll("main table")].map((table) => {
+			const scroller = table.closest(".table-scroll");
+			return {
+				columns: table.querySelector("tr")?.children.length ?? 0,
+				inScroller: scroller !== null && scroller.getAttribute("tabindex") === "0" && getComputedStyle(scroller).overflowX === "auto",
+				scrollerFits: scroller === null || scroller.getBoundingClientRect().right <= root.clientWidth + 0.5,
+				scrolls: scroller !== null && scroller.scrollWidth > scroller.clientWidth,
+				hint: scroller !== null && getComputedStyle(scroller).backgroundAttachment.includes("local"),
+			};
+		}),
+		unpaddedCells: cells.filter((cell) => ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"].some((side) => !(px(cell, side) > 0))).length,
+		narrowestFirstCell: cells.length === 0 ? null : Math.min(...cells.filter((cell) => cell.cellIndex === 0).map((cell) => cell.getBoundingClientRect().width)),
+		narrowestCell: cells.length === 0 ? null : Math.min(...cells.map((cell) => cell.getBoundingClientRect().width)),
+		cellFontSize: cells.length === 0 ? null : px(cells[0], "fontSize"),
+		literalBold: document.body.innerText.includes("**"),
+		strongKeyPoints: document.querySelectorAll("[data-key-points] li strong").length,
+		images: [...document.querySelectorAll("main img")].map((image) => ({
+			src: image.getAttribute("src"),
+			width: image.getAttribute("width"),
+			height: image.getAttribute("height"),
+			loading: image.getAttribute("loading"),
+			decoding: image.getAttribute("decoding"),
+			shown: image.getBoundingClientRect().height,
+		})),
+		headingIds: [...document.querySelectorAll("main :is(h1, h2, h3, h4, h5, h6)[id]")].map((heading) => heading.id),
+	};
+}
+
+async function renderingPass(engine) {
+	const pages = CONTENT_PAGES().map((file) => `/${file.replace(/index\.html$/, "")}`);
+	assert.ok(pages.length >= 10, `C's article and term pages: ${pages.join(", ")}`);
+	assert.ok(pages.includes("/zh-hans/learn/fixture-c-guide/"), "the Chinese guide with the audit's cases is one of them");
+	const browser = await launch({}, engine);
+	let checked = 0;
+	try {
+		for (const width of RENDERING_WIDTHS) {
+			for (const path of pages) {
+				const where = `${engine} ${width}px ${path}`;
+				const { context, page } = await openPage(browser, path, { distDir: DIST, viewport: { width, height: 800 } });
+				await context.route(/\/learn-images\//, (route) => {
+					const file = join(FIXTURE_PUBLIC, new URL(route.request().url()).pathname);
+					if (!file.startsWith(FIXTURE_PUBLIC) || !existsSync(file)) return route.fulfill({ status: 404, body: "" });
+					return route.fulfill({ status: 200, contentType: "image/png", body: readFileSync(file) });
+				});
+				try {
+					await page.goto(ORIGIN + path);
+					const seen = await page.evaluate(measureRendering);
+					assert.ok(seen.hasBody, `${where}: the page has the article body`);
+					assert.ok(seen.overflow <= 0, `${where}: the page scrolls sideways by ${seen.overflow}px`);
+					assert.ok(seen.bodyFontSizes.length > 0 && seen.bodyFontSizes.every((size) => size >= 16), `${where}: body text sizes ${seen.bodyFontSizes.join(", ")}`);
+					for (const table of seen.tables) {
+						assert.ok(table.inScroller, `${where}: a table outside a focusable scroll container`);
+						assert.ok(table.scrollerFits, `${where}: a table's scroll container is wider than the page`);
+					}
+					assert.ok(seen.keyPointsGap === null || seen.keyPointsGap >= 8, `${where}: the key points start ${seen.keyPointsGap}px under their heading`);
+					assert.equal(seen.unpaddedCells, 0, `${where}: table cells without padding`);
+					assert.ok(seen.tables.every((table) => table.hint), `${where}: a table's scroll container has no edge shade`);
+					if (CJK.test(seen.lang ?? "")) {
+						assert.equal(seen.prettyWrapped, 0, `${where}: Chinese, Japanese or Korean copy under text-wrap pretty`);
+						assert.ok(seen.lineHeightRatios.every((ratio) => ratio >= 1.7), `${where}: line heights ${seen.lineHeightRatios.map((ratio) => ratio.toFixed(2)).join(", ")}`);
+						assert.ok(seen.meta.length > 0 && seen.meta.every((meta) => meta.transform === "none" && meta.spacing === 0), `${where}: meta lines ${JSON.stringify(seen.meta)}`);
+						assert.ok(seen.headingSpacings.every((value) => value === 0), `${where}: title and section headings tracked ${seen.headingSpacings.join(", ")}`);
+						assert.equal(seen.italics, 0, `${where}: Chinese, Japanese or Korean copy set in a slanted face`);
+					}
+					assert.equal(seen.unbalanced, 0, `${where}: table cells or related links whose lines are not balanced`);
+					assert.equal(seen.literalBold, false, `${where}: "**" shows as text`);
+					for (const image of seen.images) {
+						assert.ok(/^\d+$/.test(image.width ?? "") && /^\d+$/.test(image.height ?? ""), `${where}: ${image.src} has no width and height`);
+						assert.ok(image.shown > 40, `${where}: ${image.src} is ${image.shown}px tall`);
+					}
+					assert.deepEqual(seen.headingIds.filter((id) => /value/i.test(id)), [], `${where}: a heading id carries a value token`);
+					if (path === "/zh-hans/learn/fixture-c-guide/") {
+						// The audit's cases are really on the page, so the checks above are not vacuous.
+						assert.equal(seen.lang, "zh-Hans");
+						assert.ok(seen.tables.some((table) => table.columns === 4), `${where}: the four-column table`);
+						// From 375px the four columns fit the column (5em each under 640px, 6em above) and the table does not scroll; 412px
+						// is in the list because a 400px breakpoint once let the table scroll again between 400 and 414px.
+						if (width >= 375) assert.ok(seen.tables.every((table) => !table.scrolls), `${where}: the four-column table scrolls`);
+						assert.ok(seen.narrowestCell >= 5 * seen.cellFontSize, `${where}: a column squeezed to ${seen.narrowestCell}px`);
+						assert.ok(seen.narrowestFirstCell >= 5.5 * seen.cellFontSize, `${where}: the row names squeezed to ${seen.narrowestFirstCell}px`);
+						assert.deepEqual(
+							seen.smallPrint.map(({ text, size, muted }) => [text.slice(0, 2), size, muted]),
+							[["图：", 14, true], ["本文", 14, true]],
+							`${where}: the image's caption and the closing note are small print`,
+						);
+						// The question and the tail of the title are runs of their own; from 375px each is one line, so neither breaks inside
+						// a word (`text-wrap-style: balance` does not know Chinese words).
+						assert.deepEqual(seen.titleRuns.map((run) => run.text), [`${BRAND_NAME} 怎样显示交易费用？`, "一张表看懂"]);
+						if (width >= 375) assert.ok(seen.titleRuns.every((run) => run.lines === 1), `${where}: title runs ${JSON.stringify(seen.titleRuns)}`);
+						// The same for a section heading of two questions, in WebKit through its <wbr>.
+						assert.deepEqual(
+							seen.headingRuns,
+							[[{ text: "标记价格是什么？", lines: 1 }, { text: "它和成交价为什么不一样？", lines: 1 }]],
+							`${where}: the runs of the section heading with a mark in the middle`,
+						);
+						assert.ok(seen.strongKeyPoints >= 1, `${where}: a key point in bold`);
+						assert.deepEqual(
+							seen.images.map(({ src, width, height, loading, decoding }) => [src, width, height, loading, decoding]),
+							[["/learn-images/fixture-c-fee-breakdown.png", "1440", "900", null, "async"]],
+							"the body's first image is not lazy",
+						);
+						assert.ok(seen.headingIds.includes("哪些地区不能用"), `${where}: the H3 with a value token: ${seen.headingIds.join(", ")}`);
+						const image = page.locator(".learn-body img");
+						await image.scrollIntoViewIfNeeded();
+						await page.waitForFunction(() => {
+							const element = document.querySelector(".learn-body img");
+							return element.complete && element.naturalWidth > 0;
+						});
+						assert.ok((await image.boundingBox()).height > 40, `${where}: the loaded image`);
+					}
+					checked++;
+				} finally {
+					await context.close();
+				}
+			}
+		}
+	} finally {
+		await browser.close();
+	}
+	assert.equal(checked, pages.length * RENDERING_WIDTHS.length, "every page at every width");
+}
+
+test("rendering acceptance, Chromium: tables scroll in their container, 16px body, CJK typography, bold key points, sized images, token-free ids at 320, 375, 412, 768 and 1280px", async () => {
+	await renderingPass("chromium");
+});
+
+test("rendering acceptance, WebKit: the same checks where Playwright's WebKit is installed", { skip: engineInstalled("webkit") ? false : "Playwright's WebKit is not installed (pnpm exec playwright install webkit)" }, async () => {
+	await renderingPass("webkit");
 });

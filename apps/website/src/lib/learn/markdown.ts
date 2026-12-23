@@ -3,8 +3,9 @@
 // without an anchor, a bad or repeated anchor, a malformed token). Astro renders the Markdown as usual; the rendered
 // HTML is checked again by checkRenderedHtml() (headings inside quotes, lists and HTML blocks, a first paragraph or
 // sections a reader sees as empty, tokens the source did not show, tokens in comments) and then goes through
-// transformHtml(), which drops comments, moves each `{#id}` into the heading's id, swaps tokens for their formatted
-// values and splits off the first paragraph; checkFinalIds() then looks for repeated ids in that final HTML. The
+// transformHtml(), which drops comments, moves each `{#id}` into the heading's id (and gives a heading with a token
+// an id from its text without the token), swaps tokens for their formatted values, puts each table in a scroll
+// container and splits off the first paragraph; checkFinalIds() then looks for repeated ids in that final HTML. The
 // rendered checks read HTML the way a browser does (html.ts): comments are not there, character references are
 // decoded, and only visible text counts (hidden elements, soft hyphens, zero-width characters and spaces do not).
 //
@@ -325,15 +326,66 @@ const LEAD = /^\s*<p>([\s\S]*?)<\/p>/;
 
 export { idsIn } from "./html.ts";
 
+/** The characters github-slugger (Astro's automatic heading ids) drops: all but letters, marks, digits, `_`, spaces and `-`. */
+const SLUG_DROPS = /[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc} -]/gu;
+
+/**
+ * The automatic id of a heading whose text holds a value token: its text without the tokens, lower case and without
+ * the characters github-slugger drops, like Astro's ids, but with every run of spaces as one `-` and none at either
+ * end, where github-slugger writes one `-` per space (`Fees on {{value:x}} — what’s new?` gives `fees-on-whats-new`,
+ * not `fees-on---whats-new-`), so a token leaves no `--` or trailing `-` behind. Astro slugged the source text, token
+ * included (`### 哪些地区不能用 {{value:brand.name}}？` came out as `哪些地区不能用-valuebrandname`); without the token
+ * the anchor is `哪些地区不能用` and stays when the value changes. Two headings that differ only in a token now get
+ * the same id, which checkFinalIds() reports.
+ */
+function tokenFreeId(inner: string): string {
+	const text = tokenizeHtml(inner)
+		.filter((part) => part.kind === "text")
+		.map((part) => decodeHtml(part.raw))
+		.join("");
+	const slug = text.replace(TOKEN, " ").toLowerCase().replace(SLUG_DROPS, "").trim().replace(/ +/g, "-");
+	return slug === "" ? "heading" : slug;
+}
+
 /**
  * Moves each heading's trailing `{#id}` into its id attribute (structure.ts headingAnchor(): only an id of a-z, 0-9
- * and -; any other `{#…}` stays text the reader sees). Work package F's checker reads the body after this function.
+ * and -; any other `{#…}` stays text the reader sees). A heading without one keeps Astro's automatic id, unless its
+ * text holds a value token: then its id is the text without the token (tokenFreeId()). Work package F's checker reads
+ * the body after this function, so it sees the ids the build writes.
  */
 export function applyAnchors(html: string): string {
 	return html.replace(HEADING, (whole, depth: string, _attributes: string | undefined, inner: string) => {
 		const found = headingAnchor(inner);
-		if (!found?.moved) return whole;
-		return `<h${depth} id="${found.anchor}">${found.before}</h${depth}>`;
+		if (found?.moved) return `<h${depth} id="${found.anchor}">${found.before}</h${depth}>`;
+		if (tokensIn(inner).tokens.length === 0) return whole;
+		return `<h${depth} id="${escapeHtml(tokenFreeId(inner))}">${inner}</h${depth}>`;
+	});
+}
+
+/** A cell's alignment as Sätteri writes it (`| ---: |`): an inline style the content security policy would block. */
+const CELL_ALIGNMENT = /<(th|td) style="text-align: (left|center|right)">/g;
+/** A table, or a heading with its id; Markdown tables never nest, and the bodies hold no raw HTML. */
+const TABLE_OR_HEADING = /<h[2-6]\s[^>]*?\bid="([^"]*)"[^>]*>|<table>[\s\S]*?<\/table>/g;
+
+/**
+ * Puts every table in a container that scrolls sideways when the table is wider than the column, reachable from the
+ * keyboard (tabindex) and named by the heading before it: the first table after a heading is a region, a later one
+ * under the same heading a group, since two regions of one name are two landmarks a reader cannot tell apart and a
+ * group is no landmark. A cell's alignment becomes `data-align` (global.css aligns it), because the page's content
+ * security policy allows no inline style.
+ */
+export function wrapTables(html: string): string {
+	let heading: string | null = null;
+	let role = "region";
+	return html.replace(TABLE_OR_HEADING, (whole, id: string | undefined) => {
+		if (id !== undefined) {
+			heading = id;
+			role = "region";
+			return whole;
+		}
+		const name = heading === null ? "" : ` role="${role}" aria-labelledby="${heading}"`;
+		role = "group";
+		return `<div class="table-scroll" tabindex="0"${name}>${whole.replace(CELL_ALIGNMENT, '<$1 data-align="$2">')}</div>`;
 	});
 }
 
@@ -423,13 +475,13 @@ export function replaceTokens(text: string, output: (id: string) => TokenOutput,
 }
 
 /**
- * Rendered body HTML → lead paragraph and the rest, with comments dropped, explicit anchors applied and tokens
- * replaced. Throws when a token is left unreplaced or the body does not start with a paragraph. (A token of the
- * source that ended up in a link address is URL-encoded there and no token any more; checkRenderedHtml() has already
- * failed the build on it.)
+ * Rendered body HTML → lead paragraph and the rest, with comments dropped, explicit anchors applied, tokens replaced
+ * and tables wrapped (wrapTables()). Throws when a token is left unreplaced or the body does not start with a
+ * paragraph. (A token of the source that ended up in a link address is URL-encoded there and no token any more;
+ * checkRenderedHtml() has already failed the build on it.)
  */
 export function transformHtml(html: string, output: (id: string) => TokenOutput): TransformedHtml {
-	const replaced = replaceTokens(applyAnchors(withoutComments(html)), output, true);
+	const replaced = wrapTables(replaceTokens(applyAnchors(withoutComments(html)), output, true));
 	if (replaced.includes("{{value:")) throw new Error("a value token was left unreplaced; keep tokens in text");
 	const lead = LEAD.exec(replaced);
 	if (!lead) throw new Error("the rendered body does not start with a paragraph");
