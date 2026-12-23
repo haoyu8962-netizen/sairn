@@ -11,17 +11,14 @@ const USAGE = `用法：
   stop     停止买入；之后只有人重新授权才能恢复
 
 选项：
-  --network testnet|mainnet   默认 testnet
+  --network testnet|mainnet   status 默认 testnet；stop 默认两个网络都停
   --directory <路径>           默认 ~/.sairn-auto/<网络>`;
 
 function write(line: string): void {
 	process.stdout.write(`${line}\n`);
 }
 
-function readNetwork(value: string | undefined): DraftNetwork | null {
-	if (value === undefined || value === "testnet") return "testnet";
-	return value === "mainnet" ? "mainnet" : null;
-}
+const NETWORKS: readonly DraftNetwork[] = ["testnet", "mainnet"];
 
 function showStatus(directory: string): number {
 	const status = observeStatus(directory, Date.now());
@@ -30,19 +27,35 @@ function showStatus(directory: string): number {
 	return 0;
 }
 
-function stop(directory: string): number {
-	if (stopFromOutside(directory)) {
-		write("已停止买入。正在发送的那一笔（如果有）无法撤回。");
-		return showStatus(directory);
+/** Null when there is nothing to stop. */
+function stopOne(directory: string): number | null {
+	if (stopFromOutside(directory)) write("已停止买入。正在发送的那一笔（如果有）无法撤回。");
+	else if (!observeStatus(directory, Date.now())?.authorization) return null;
+	return showStatus(directory);
+}
+
+/** Runs a command on one directory and explains what went wrong there. */
+function guarded<Result>(directory: string, run: (directory: string) => Result): Result | 1 {
+	try {
+		return run(directory);
+	} catch (error) {
+		write(describeFailure(error, directory) ?? `程序内部错误：${(error as Error).stack}`);
+		return 1;
 	}
-	if (observeStatus(directory, Date.now())?.authorization) return showStatus(directory);
-	write(`没有停止任何东西：${directory} 里没有授权。请检查目录和网络。`);
+}
+
+/** Every directory gets its turn, whatever happened with the one before it. */
+function stop(directories: readonly string[]): number {
+	const codes = directories.map((directory) => guarded(directory, stopOne)).filter((code) => code !== null);
+	if (codes.length > 0) return Math.max(...codes);
+	write(`没有停止任何东西：${directories.join("、")} 里没有授权。请检查目录和网络。`);
 	return 1;
 }
 
 interface Command {
 	name: string;
-	directory: string;
+	/** The ones it was told, or every default one. */
+	directories: readonly string[];
 }
 
 /** Null when the arguments are not exactly one known command with known options. */
@@ -50,10 +63,12 @@ function readCommand(args: string[]): Command | null {
 	try {
 		const options = { network: { type: "string" }, directory: { type: "string" } } as const;
 		const { values, positionals } = parseArgs({ args, allowPositionals: true, options });
-		const network = readNetwork(values.network);
+		const { network, directory } = values;
 		const [name] = positionals;
-		if (!network || positionals.length !== 1 || !["demo", "status", "stop"].includes(name)) return null;
-		return { name, directory: values.directory ?? defaultDirectory(network) };
+		if (positionals.length !== 1 || !["demo", "status", "stop"].includes(name)) return null;
+		const networks = NETWORKS.filter((entry) => network === undefined || network === entry);
+		if (networks.length === 0) return null;
+		return { name, directories: directory === undefined ? networks.map(defaultDirectory) : [directory] };
 	} catch {
 		return null;
 	}
@@ -65,18 +80,11 @@ async function main(args: string[]): Promise<number> {
 		write(USAGE);
 		return 2;
 	}
-	const { name, directory } = command;
-	try {
-		if (name === "stop") return stop(directory);
-		if (name === "status") return showStatus(directory);
-		await runDemo(write);
-		return 0;
-	} catch (error) {
-		const text = describeFailure(error, directory);
-		if (text === null) throw error;
-		write(text);
-		return 1;
-	}
+	const { name, directories } = command;
+	if (name === "stop") return stop(directories);
+	if (name === "status") return guarded(directories[0], showStatus);
+	await runDemo(write);
+	return 0;
 }
 
 process.exitCode = await main(process.argv.slice(2));

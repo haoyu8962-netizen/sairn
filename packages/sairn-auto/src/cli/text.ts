@@ -1,7 +1,7 @@
 import Big from "big.js";
 import { UnsafePathError } from "../journal/directory.ts";
 import { AlreadyRunningError } from "../journal/instance-lock.ts";
-import { JournalDamagedError } from "../journal/journal-file.ts";
+import { JournalDamagedError, JournalMissingError } from "../journal/journal-file.ts";
 import { JournalNewerError, type OrderAttempt } from "../journal/ledger.ts";
 import type { StoppedBy } from "../journal/records.ts";
 import { LimitSettingsError } from "../limits.ts";
@@ -40,7 +40,13 @@ const NOT_SENT_REASONS: Readonly<Record<string, string>> = {
 	clock: "时间校准失效",
 	"too-late": "准备太久，订单快要过期",
 	stale: "行情已经过时",
+	expired: "授权已到期，或剩余不到 24 小时不能再买入",
 };
+
+/** The text of an own reason; one that came from outside is shown as it is. */
+function notSentReason(reason: string): string {
+	return Object.hasOwn(NOT_SENT_REASONS, reason) ? NOT_SENT_REASONS[reason] : reason;
+}
 
 const DATA_SOURCES: Readonly<Record<string, string>> = {
 	time: "交易所时间",
@@ -60,11 +66,15 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 	BUSY: () => "正在处理另一笔请求，一次只处理一笔",
 	IN_PROGRESS: () => "同一笔请求正在处理中",
 	JOURNAL_UNAVAILABLE: ({ reason }) => `账本写不进去，什么都不会再发出（${reason}）`,
+	LIMITS_UNREADABLE: ({ reason }) => `config.json 里的限额设置读不出来，不能买入（${reason}）`,
 	NOT_AUTHORIZED: ({ reason }) => (reason === "agent-not-listed" ? "交易所上没有这把钥匙的授权" : "还没有授权"),
 	AUTH_EXPIRED: () => "授权已经到期，不再发出任何订单",
 	AUTH_EXPIRING: () => "授权剩余不到 24 小时，只能卖出，不能买入",
 	STOPPED: () => "已经停止买入，需要由人重新授权",
-	PENDING_UNKNOWN: ({ requestId }) => `上一笔订单 ${requestId} 的结果还不清楚，弄清之前不再下单`,
+	PENDING_UNKNOWN: ({ side, requestId }) =>
+		side === "sell"
+			? `这个市场上一笔卖出 ${requestId} 的结果还不清楚，先等它不可能再成交`
+			: `订单 ${requestId} 的结果还不清楚，弄清之前不再买入`,
 	DATA_UNAVAILABLE: ({ source }) => `读不到可靠的${DATA_SOURCES[source] ?? "交易所数据"}`,
 	LEGAL_NOT_ALLOWED: () => "交易所条款状态不允许买入",
 	ACCOUNT_MODE: ({ mode }) => `账户模式是 ${mode}，只支持 Standard（disabled）`,
@@ -74,15 +84,16 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 	PRICE_OUT_OF_RANGE: ({ price, worst }) =>
 		price ? `价格 ${formatNumber(price)} 偏离行情太多，最差只接受 ${formatNumber(worst)}` : "行情价格异常",
 	SIZE_PRECISION: ({ size, maxDecimals }) => `数量 ${size} 的小数太多，最多 ${maxDecimals} 位`,
-	BELOW_MINIMUM: ({ notional, minimum }) => `金额 ${formatUsd(notional)} USDC 低于最低 ${minimum} USDC`,
-	ORDER_LIMIT: ({ notional, limit }) => `金额 ${formatUsd(notional)} USDC 超过单笔上限 ${formatUsd(limit)} USDC`,
-	DAILY_LIMIT: ({ used, limit }) => `24 小时内已用 ${formatUsd(used)} USDC，这一笔会超过上限 ${formatUsd(limit)} USDC`,
+	BELOW_MINIMUM: ({ notional, minimum }) => `金额 ${formatNumber(notional)} USDC 低于最低 ${minimum} USDC`,
+	ORDER_LIMIT: ({ notional, limit }) => `金额 ${formatNumber(notional)} USDC 超过单笔上限 ${formatUsd(limit)} USDC`,
+	DAILY_LIMIT: ({ used, limit }) =>
+		`24 小时内已用 ${formatNumber(used)} USDC，这一笔会超过上限 ${formatUsd(limit)} USDC`,
 	TOO_FREQUENT: ({ rule, limit }) =>
 		rule === "interval" ? "两次买入之间至少隔 5 秒" : `24 小时内的买入次数已到上限 ${limit} 次`,
 	INSUFFICIENT_BALANCE: ({ needed, available }) =>
 		`余额不够：需要 ${formatNumber(needed)}，可用 ${formatNumber(available)}`,
 	DUPLICATE_ORDER: ({ requestId }) => `交易所上已经有编号 ${requestId} 的订单，但账本里没有；账本不完整，已停止买入`,
-	NOT_SENT: ({ reason }) => `没有发出：${NOT_SENT_REASONS[reason] ?? reason}`,
+	NOT_SENT: ({ reason }) => `没有发出：${notSentReason(reason)}`,
 	CANNOT_SETTLE: () => "现在还不能人工了结这笔订单",
 	AGENT_REUSED: () => "这把钥匙以前用过，请在网页上生成新的",
 	ACCOUNT_MISMATCH: () => "账户和之前授权的不是同一个",
@@ -98,20 +109,26 @@ export function describeOrder(order: OrderAttempt): string {
 	const base = baseOf(market);
 	switch (order.state) {
 		case "executed": {
-			if (filledSize === null) return `${SIDES[side]} ${base}：已成交，成交数量未知（按最高金额计入限额）`;
-			const price = averagePrice === null ? "成交均价未知" : `均价 ${formatNumber(averagePrice)}`;
+			if (filledSize === null) {
+				const counted = side === "buy" ? "（按最高金额计入限额）" : "";
+				return `${SIDES[side]} ${base}：已成交，成交数量未知${counted}`;
+			}
 			const total = formatUsd(
 				Big(filledSize)
 					.times(averagePrice ?? limitPrice)
 					.toFixed(),
 			);
+			const price =
+				averagePrice === null
+					? `成交均价未知，${side === "buy" ? "最多" : "至少"} ${total} USDC`
+					: `均价 ${formatNumber(averagePrice)}，共 ${total} USDC`;
 			const partial = Big(filledSize).lt(size) ? `（要求 ${size}，只成交了一部分）` : "";
-			return `${SIDES[side]} ${filledSize} ${base}${partial}，${price}，共 ${total} USDC`;
+			return `${SIDES[side]} ${filledSize} ${base}${partial}，${price}`;
 		}
 		case "rejected":
 			return `${SIDES[side]} ${size} ${base}：没有成交（${reason ?? "被拒绝"}）`;
 		case "not-sent":
-			return `${SIDES[side]} ${size} ${base}：没有发出（${NOT_SENT_REASONS[reason ?? ""] ?? reason}）`;
+			return `${SIDES[side]} ${size} ${base}：没有发出（${notSentReason(reason ?? "")}）`;
 		case "not-executed":
 			return `${SIDES[side]} ${size} ${base}：经人工核对，没有成交`;
 		default:
@@ -120,10 +137,10 @@ export function describeOrder(order: OrderAttempt): string {
 }
 
 const STOPPED_BY: Readonly<Record<StoppedBy, string>> = {
-	ai: "AI",
-	person: "你",
-	executor: "执行器自己",
-	outside: "另一个窗口的停止命令",
+	ai: "由 AI 停止",
+	person: "由你停止",
+	executor: "执行器自己停止",
+	outside: "发现买入许可文件不见了，谁停的没有记录",
 };
 
 const BUYING: Readonly<Record<BuyingState, string>> = {
@@ -152,7 +169,7 @@ const REVOKE_REMINDER =
 export function describeStatus(status: ExecutorStatus): string[] {
 	const { authorization, stop, usage, limits, unresolved, recent } = status;
 	const lines = [`网络：${status.network === "mainnet" ? "主网" : "测试网"}`, `状态：${BUYING[status.buying]}`];
-	if (stop) lines.push(`停止：由${STOPPED_BY[stop.by]}在 ${formatTime(stop.at)} 停止`);
+	if (stop) lines.push(`停止：${formatTime(stop.at)} ${STOPPED_BY[stop.by]}`);
 	if (authorization) lines.push(`授权到期：${formatTime(authorization.validUntil)}`);
 	lines.push(
 		`24 小时买入：已用 ${formatUsd(usage.spentUsd)} USDC，还可用 ${formatUsd(usage.remainingUsd)} USDC（${usage.orders} 笔）`,
@@ -174,6 +191,8 @@ export function describeFailure(error: unknown, directory: string): string | nul
 	if (error instanceof JournalDamagedError) {
 		return `账本已损坏：${directory}/journal.jsonl 第 ${error.line} 行。${WAY_OUT}`;
 	}
+	if (error instanceof JournalMissingError)
+		return `账本不见了：${directory} 以前用过，但里面没有 journal.jsonl。${WAY_OUT}`;
 	if (error instanceof JournalNewerError) return "账本来自更新的版本，请先升级本程序。";
 	if (error instanceof UnsafePathError) return `文件不安全：${error.message}`;
 	if (error instanceof LimitSettingsError) return `config.json 里的限额设置有误：${error.message}`;

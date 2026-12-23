@@ -1,7 +1,7 @@
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
-import { type DirectoryPaths, prepareDirectory } from "./directory.ts";
+import { checkPrivateFile, type DirectoryPaths, prepareDirectory } from "./directory.ts";
 import { acquireInstanceLock, type InstanceLock } from "./instance-lock.ts";
-import { type FileOperations, JournalUnavailableError, JournalWriter } from "./journal-file.ts";
+import { type FileOperations, JournalMissingError, JournalUnavailableError, JournalWriter } from "./journal-file.ts";
 import { Ledger } from "./ledger.ts";
 import { JOURNAL_FORMAT, type JournalRecords, type RecordType } from "./records.ts";
 
@@ -35,6 +35,7 @@ export class Store {
 		const lock = acquireInstanceLock(paths.lock);
 		let writer: JournalWriter | null = null;
 		try {
+			if (!lock.isNew && !checkPrivateFile(paths.journal)) throw new JournalMissingError();
 			const genesis: JournalRecords["genesis"] = { format: JOURNAL_FORMAT, network };
 			writer = JournalWriter.open(paths.journal, {
 				first: { type: "genesis", data: genesis },
@@ -49,8 +50,11 @@ export class Store {
 			writer.repair();
 			return new Store(paths, lock, writer, ledger);
 		} catch (error) {
-			writer?.close();
-			lock.release();
+			try {
+				writer?.close();
+			} finally {
+				lock.release();
+			}
 			throw error;
 		}
 	}
@@ -68,7 +72,10 @@ export class Store {
 	}
 
 	close(): void {
-		this.#writer.close();
-		this.#lock.release();
+		try {
+			this.#writer.close();
+		} finally {
+			this.#lock.release();
+		}
 	}
 }

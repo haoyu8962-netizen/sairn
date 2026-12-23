@@ -24,6 +24,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 		"realpathSync",
 		"renameSync",
 		"rmSync",
+		"Stats",
 		"statSync",
 		"unlinkSync",
 		"writeSync",
@@ -68,6 +69,11 @@ const FORBIDDEN_NAMES = new Set([
 	"binding",
 	"dlopen",
 	"env",
+	"loadEnvFile",
+	"kill",
+	"execve",
+	"crypto",
+	"BroadcastChannel",
 ]);
 
 function sourceFiles(directory: string, isWanted: (path: string) => boolean): string[] {
@@ -148,6 +154,7 @@ describe("the package's way out", () => {
 	it("has both networks switched off, as literals that nothing can change", () => {
 		expect(NETWORK_GATES).toEqual({ mainnet: false, testnet: false });
 		const [gate] = FILES.filter((path) => path.endsWith("network-gate.ts"));
+		expect(Object.isFrozen(NETWORK_GATES)).toBe(true);
 		expect(readFileSync(gate, "utf8")).toContain("{ mainnet: false, testnet: false }");
 		const writers = FILES.filter((path) => /NETWORK_GATES(\[[^\]]*\]|\.\w+)?\s*=[^=]/.test(readFileSync(path, "utf8")));
 		expect(writers).toEqual([]);

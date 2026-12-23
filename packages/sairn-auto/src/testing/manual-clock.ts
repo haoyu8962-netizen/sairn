@@ -15,6 +15,10 @@ export class ManualClock implements LocalClock {
 		this.#wall = wall;
 	}
 
+	get pendingTimers(): number {
+		return this.#timers.size;
+	}
+
 	wallNow(): number {
 		return this.#wall;
 	}

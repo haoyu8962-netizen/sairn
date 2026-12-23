@@ -1,9 +1,11 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { OrderLookup } from "../exchange-port.ts";
 import type { FileOperations } from "../journal/journal-file.ts";
+import { observeStatus } from "../observer.ts";
 import type { PlaceFault } from "../testing/fake-exchange.ts";
 import { TOKEN } from "../testing/fake-exchange.ts";
-import { Bench, HOUR, resultOf, startBench, writeAll } from "./harness.ts";
+import { ACCOUNT, Bench, DAY, HOUR, resultOf, startBench, writeAll } from "./harness.ts";
 
 const SECOND = 1_000;
 const REQUEST = { requestId: "x", market: "spot:BTC/USDC", side: "buy", notional: "100" };
@@ -72,6 +74,43 @@ describe("an order whose outcome is unknown", () => {
 		expect(resultOf(await bench.buy())).toBe("PENDING_UNKNOWN");
 	});
 
+	it("stays unknown on a lookup that makes no sense", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("100", REQUEST);
+		for (const answer of [null, {}, { kind: "found" }, { kind: "found", order: {} }]) {
+			bench.exchange.findOrder = async () => answer as never;
+			expect(await bench.buy("100", REQUEST)).toMatchObject({ isRepeat: true, order: { state: "unknown" } });
+		}
+	});
+
+	it("is recorded as unknown whatever the failure was made of", async () => {
+		const bench = await startBench();
+		bench.exchange.placeSpotIoc = () => Promise.reject(Object.create(null));
+		expect(resultOf(await bench.buy("100", REQUEST))).toBe("unknown");
+		expect(bench.entryTypes.at(-1)).toBe("unknown");
+	});
+
+	it("is not settled by an answer that comes after the two seconds", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("100", REQUEST);
+		const findOrder = bench.exchange.findOrder.bind(bench.exchange);
+		let resolve: (lookup: OrderLookup) => void = () => undefined;
+		bench.exchange.findOrder = () =>
+			new Promise((settled) => {
+				resolve = settled;
+			});
+		const repeating = bench.buy("100", REQUEST);
+		await settle();
+		bench.clock.advance(2 * SECOND);
+		expect(await repeating).toMatchObject({ order: { state: "unknown" } });
+		const { cloid } = bench.exchange.orders[0].request;
+		resolve(await findOrder(ACCOUNT, cloid, new AbortController().signal));
+		await settle();
+		expect(bench.entryTypes.at(-1)).toBe("unknown");
+	});
+
 	it("does not hold up a sell when the lookup stays silent", async () => {
 		const bench = await startBench();
 		bench.exchange.placeFault = "answer-lost";
@@ -131,6 +170,9 @@ describe("settling by hand", () => {
 
 	it("counts an execution nobody has numbers for in full", async () => {
 		const bench = await withUnknown("answer-lost");
+		expect(await byHand(bench, "executed")).toMatchObject({
+			refusal: { code: "CANNOT_SETTLE", detail: { reason: "too-early" } },
+		});
 		bench.clock.advance(HOUR);
 		expect(await byHand(bench, "executed")).toMatchObject({ order: { state: "executed", filledSize: null } });
 		expect(bench.executor.status().usage.spentUsd).toBe("99.788");
@@ -152,6 +194,10 @@ describe("settling by hand", () => {
 		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { detail: { reason: "exchange-has-it" } } });
 		bench.exchange.readFaults.set("order", "fails");
 		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
+		bench.exchange.findOrder = async () => null as never;
+		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
+		bench.exchange.findOrder = async () => ({}) as never;
+		expect(await byHand(bench, "not-executed")).toMatchObject({ refusal: { detail: { reason: "exchange-has-it" } } });
 	});
 
 	it("has nothing to say about settled or unknown requests", async () => {
@@ -276,6 +322,32 @@ describe("time that passes while an order is prepared", () => {
 		expect(await bench.sell()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stale" } } });
 	});
 
+	it("counts the age of the readings from when they were asked for", async () => {
+		const bench = await delayedAtJournal((opened) => opened.clock.advance(2_500));
+		const readMarket = bench.exchange.readMarket.bind(bench.exchange);
+		bench.exchange.readMarket = (coin, signal) => {
+			bench.clock.advance(2_501);
+			return readMarket(coin, signal);
+		};
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stale" } } });
+	});
+
+	it.each([
+		["a sell", 0],
+		["a buy, a day earlier,", DAY],
+	])("does not send %s once this computer's clock says that it is too late", async (_, margin) => {
+		const bench = new Bench();
+		bench.exchange.balances.set(TOKEN.BTC, { total: "1", hold: "0" });
+		bench.exchange.timeOffset = -10 * SECOND;
+		let delay = 0;
+		await bench.open({ fileOperations: { write: writeAll, sync: () => bench.clock.advance(delay) } });
+		await bench.authorize(1, margin + 16_500);
+		delay = 500;
+		const answer = margin === 0 ? await bench.sell() : await bench.buy();
+		expect(answer).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "expired" } } });
+		expect(bench.exchange.orders).toHaveLength(0);
+	});
+
 	it("still sends five seconds after the readings", async () => {
 		const bench = await delayedAtJournal((opened) => opened.clock.advance(5_000));
 		expect(resultOf(await bench.sell())).toBe("executed");
@@ -290,6 +362,28 @@ describe("losing the directory", () => {
 		expect(bench.exchange.orders).toHaveLength(0);
 		expect(bench.executor.status().buying).toBe("journal-unavailable");
 	});
+
+	it.skipIf(process.getuid?.() === 0)("does not tell the caller where the directory is", async () => {
+		const bench = await startBench();
+		chmodSync(bench.directory, 0o000);
+		try {
+			expect(await bench.sell()).toMatchObject({
+				refusal: { code: "JOURNAL_UNAVAILABLE", detail: { reason: "EACCES" } },
+			});
+		} finally {
+			chmodSync(bench.directory, 0o700);
+		}
+	});
+
+	it("does not start again without its journal", async () => {
+		const bench = await startBench();
+		await bench.buy("100", REQUEST);
+		await bench.executor.close();
+		rmSync(bench.paths.journal);
+		await expect(bench.open()).rejects.toThrow("its journal is missing");
+		expect(() => observeStatus(bench.directory, 0)).toThrow("its journal is missing");
+		expect(existsSync(bench.paths.journal)).toBe(false);
+	});
 });
 
 describe("closing", () => {
@@ -302,6 +396,24 @@ describe("closing", () => {
 		await closing;
 		await bench.executor.close();
 		expect(bench.entryTypes.at(-1)).toBe("executed");
+	});
+
+	it("is over for every caller at the same time", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "silent";
+		const buying = bench.buy();
+		await settle();
+		void bench.executor.close();
+		let isOver = false;
+		const second = bench.executor.close().then(() => {
+			isOver = true;
+		});
+		await settle();
+		expect(isOver).toBe(false);
+		bench.clock.advance(20 * SECOND);
+		await second;
+		expect(resultOf(await buying)).toBe("unknown");
+		await bench.open();
 	});
 
 	it("gives the directory back when opening fails", async () => {

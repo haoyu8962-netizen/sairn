@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
-import { directoryPaths, readTextIfPresent } from "./journal/directory.ts";
-import { readJournal } from "./journal/journal-file.ts";
+import { checkPrivateFile, directoryPaths, readTextIfPresent } from "./journal/directory.ts";
+import { JournalMissingError, readJournal } from "./journal/journal-file.ts";
 import { Ledger } from "./journal/ledger.ts";
 import { readPermit, withdrawBuying } from "./journal/permit.ts";
 import { readLimits } from "./limits.ts";
@@ -12,10 +12,13 @@ import { describeStatus, type ExecutorStatus } from "./status.ts";
 export function observeStatus(directory: string, now: number): ExecutorStatus | null {
 	const paths = directoryPaths(directory);
 	const journal = readJournal(paths.journal);
-	if (!journal) return null;
+	if (!journal) {
+		if (checkPrivateFile(paths.lock)) throw new JournalMissingError();
+		return null;
+	}
 	const ledger = Ledger.replay(journal.entries);
 	const limits = readLimits(ledger.network, readTextIfPresent(paths.config));
-	return describeStatus({ ledger, permit: readPermit(paths.permit), isJournalUsable: true, limits, now });
+	return describeStatus({ ledger, permit: readPermit(paths.permit), isJournalUsable: true, limits, now, wallNow: now });
 }
 
 /**

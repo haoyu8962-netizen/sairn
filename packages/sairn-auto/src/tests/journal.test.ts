@@ -13,7 +13,13 @@ import {
 } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { directoryPaths, prepareDirectory, readTextIfPresent } from "../journal/directory.ts";
-import { decodeJournal, JournalWriter, type OpenJournalOptions, readJournal } from "../journal/journal-file.ts";
+import {
+	decodeJournal,
+	JournalMissingError,
+	JournalWriter,
+	type OpenJournalOptions,
+	readJournal,
+} from "../journal/journal-file.ts";
 import { Ledger } from "../journal/ledger.ts";
 import type { JournalRecords, RecordType, SendingRecord } from "../journal/records.ts";
 import { Store } from "../journal/store.ts";
@@ -66,6 +72,25 @@ describe("the journal file", () => {
 		expect(() => decode(`${first}\n\n${second}\n`)).toThrow("line 2: not a journal line");
 		expect(() => decode(good.replace('"at":6', '"at":7'))).toThrow("line 2: its hash");
 		expect(() => decode(`${good}{"ha\n`)).toThrow("line 3");
+	});
+
+	it("is either whole or cut off after a whole line, wherever a write ended", () => {
+		const lines = [
+			line({ seq: 1, at: 5, ...FIRST }),
+			line({ seq: 2, at: 6, type: "x", data: { text: "中文 \ud83d\ude80" } }),
+			line({ seq: 3, at: 7, type: "y", data: {} }),
+		].map((text) => Buffer.from(text));
+		const bytes = Buffer.concat(lines);
+		for (let length = 0; length <= bytes.length; length += 1) {
+			const whole = [1, 2, 3].filter((count) => Buffer.concat(lines.slice(0, count)).length <= length).length;
+			const cut = bytes.subarray(0, length);
+			if (whole === 0) expect(() => decodeJournal(cut)).toThrow("line 1");
+			else {
+				const kept = Buffer.concat(lines.slice(0, whole)).length;
+				expect(decodeJournal(cut)).toMatchObject({ length: kept, tornBytes: length - kept });
+				expect(decodeJournal(cut).entries).toHaveLength(whole);
+			}
+		}
 	});
 
 	it.each<[string, (path: string) => void]>([
@@ -170,6 +195,28 @@ describe("the store", () => {
 		Store.open(root, { network: "testnet", now: () => 5 }).close();
 		expect(() => Store.open(root, { network: "mainnet", now: () => 5 })).toThrow("belongs to testnet");
 		Store.open(root, { network: "testnet", now: () => 5 }).close();
+	});
+
+	it("opens and reads only a journal that is private", () => {
+		const root = temporaryDirectory();
+		const { journal } = directoryPaths(root);
+		Store.open(root, { network: "testnet", now: () => 5 }).close();
+		chmodSync(journal, 0o644);
+		expect(() => Store.open(root, { network: "testnet", now: () => 5 })).toThrow("other users");
+		expect(() => readJournal(journal)).toThrow("other users");
+	});
+
+	it("starts anew only in a directory that was never used", () => {
+		const root = temporaryDirectory();
+		const { journal, lock } = directoryPaths(root);
+		const open = () => Store.open(root, { network: "testnet", now: () => 5 }).close();
+		open();
+		rmSync(journal);
+		expect(open).toThrow(JournalMissingError);
+		expect(open).toThrow(JournalMissingError);
+		expect(readJournal(journal)).toBeNull();
+		rmSync(lock);
+		open();
 	});
 
 	it("does not touch a journal of a newer version", () => {
@@ -287,6 +334,11 @@ describe("replaying the journal", () => {
 		["a missing field", { ...SENDING, mark: undefined }],
 		["another side", { ...SENDING, side: "long" }],
 		["an amount that is not positive", { ...SENDING, size: "0" }],
+		["an amount with a sign", { ...SENDING, size: "+1" }],
+		["an amount with an exponent", { ...SENDING, size: "1e3" }],
+		["an amount with a space", { ...SENDING, size: "1 " }],
+		["an amount with a needless zero", { ...SENDING, size: "1.50" }],
+		["an amount with a leading zero", { ...SENDING, size: "01" }],
 		["an order ID of another tool", { ...SENDING, cloid: `0x53410100${"0".repeat(24)}` }],
 		["a time that is not whole", { ...SENDING, sentAt: 1.5 }],
 	])("refuses an order with %s", (_, data) => {

@@ -2,14 +2,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Executor, type OrderAnswer } from "../executor.ts";
-import { FakeExchange, TOKEN } from "../testing/fake-exchange.ts";
+import { FAKE_ACCOUNT, FakeExchange, TOKEN } from "../testing/fake-exchange.ts";
 import { ManualClock } from "../testing/manual-clock.ts";
 import { describeOrder, describeRefusal, formatDuration, formatNumber, formatUsd } from "./text.ts";
 
 const HOUR = 60 * 60 * 1_000;
 const DAY = 24 * HOUR;
 const START = Date.UTC(2026, 0, 5, 2);
-const ACCOUNT = `0x${"a".repeat(40)}`;
 
 function describeAnswer(answer: OrderAnswer): string {
 	if (answer.kind === "refused") return `✗ 拒绝：${describeRefusal(answer.refusal)}`;
@@ -96,7 +95,7 @@ class Demo {
 		this.#agents += 1;
 		const agent = `0x${String(this.#agents).padStart(40, "0")}`;
 		this.#exchange.permissions = { legalAllowed: true, agentValidUntil: this.#clock.wallNow() + validFor };
-		const answer = await this.#running.authorize({ account: ACCOUNT, agent });
+		const answer = await this.#running.authorize({ account: FAKE_ACCOUNT, agent });
 		this.#say(
 			answer.kind === "authorized"
 				? `人：授权第 ${this.#agents} 把钥匙，${formatDuration(validFor)}后到期`

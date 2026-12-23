@@ -5,13 +5,13 @@ import { afterEach } from "vitest";
 import { Executor, type ExecutorOptions, type OrderAnswer } from "../executor.ts";
 import { directoryPaths } from "../journal/directory.ts";
 import type { JournalEntry } from "../journal/journal-file.ts";
-import { FakeExchange } from "../testing/fake-exchange.ts";
+import { FAKE_ACCOUNT, FakeExchange } from "../testing/fake-exchange.ts";
 import { ManualClock } from "../testing/manual-clock.ts";
 
 export const HOUR = 60 * 60 * 1_000;
 export const DAY = 24 * HOUR;
 export const START = Date.UTC(2026, 0, 5, 2);
-export const ACCOUNT = `0x${"a".repeat(40)}`;
+export const ACCOUNT = FAKE_ACCOUNT;
 
 export function agent(number: number): string {
 	return `0x${String(number).padStart(40, "0")}`;

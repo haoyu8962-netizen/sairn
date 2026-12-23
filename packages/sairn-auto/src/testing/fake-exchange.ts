@@ -62,6 +62,9 @@ function untilAborted(signal: AbortSignal): Promise<never> {
 	});
 }
 
+/** The one account the fake exchange knows. */
+export const FAKE_ACCOUNT = `0x${"a".repeat(40)}`;
+
 /**
  * An exchange in memory with one account. It is deliberately less careful than the executor has to be: it executes an
  * order ID as often as it is sent, and it fails in every way a network can when it is told to.
@@ -74,6 +77,8 @@ export class FakeExchange implements ExchangePort {
 	/** Everything that arrived, in order. */
 	readonly orders: FakeOrder[] = [];
 	readonly reads: ReadName[] = [];
+	/** The agents whose permissions were asked for, in order. */
+	readonly agentsAsked: string[] = [];
 	readonly readFaults = new Map<ReadName, ReadFault>();
 	permissions: PermissionSnapshot = { legalAllowed: true, agentValidUntil: null };
 	mode = "disabled";
@@ -129,7 +134,8 @@ export class FakeExchange implements ExchangePort {
 		});
 	}
 
-	async readAccount(_account: string, signal: AbortSignal): Promise<AccountSnapshot> {
+	async readAccount(account: string, signal: AbortSignal): Promise<AccountSnapshot> {
+		this.#requireAccount(account);
 		return this.#read("account", signal, () => ({
 			mode: this.mode,
 			requestBudget: this.requestBudget,
@@ -137,11 +143,14 @@ export class FakeExchange implements ExchangePort {
 		}));
 	}
 
-	async readPermissions(_account: string, _agent: string, signal: AbortSignal): Promise<PermissionSnapshot> {
+	async readPermissions(account: string, agent: string, signal: AbortSignal): Promise<PermissionSnapshot> {
+		this.#requireAccount(account);
+		this.agentsAsked.push(agent);
 		return this.#read("permissions", signal, () => ({ ...this.permissions }));
 	}
 
-	async findOrder(_account: string, cloid: string, signal: AbortSignal): Promise<OrderLookup> {
+	async findOrder(account: string, cloid: string, signal: AbortSignal): Promise<OrderLookup> {
+		this.#requireAccount(account);
 		return this.#read("order", signal, () => {
 			const order = this.hidesOrders ? undefined : this.orders.find(({ request }) => request.cloid === cloid);
 			return order ? { kind: "found", order: { ...order.found } } : { kind: "absent" };
@@ -164,6 +173,10 @@ export class FakeExchange implements ExchangePort {
 			return { ...answer, filledSize: Big(order.size).times(2).toFixed() };
 		}
 		return answer;
+	}
+
+	#requireAccount(account: string): void {
+		if (account !== FAKE_ACCOUNT) throw new Error("No such account.");
 	}
 
 	async #read<Result>(name: ReadName, signal: AbortSignal, answer: () => Result): Promise<Result> {

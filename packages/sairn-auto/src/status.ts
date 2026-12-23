@@ -1,5 +1,6 @@
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import Big from "big.js";
+import { remainingUntil } from "./admission.ts";
 import type { AttemptState, Authorization, Ledger, OrderAttempt, Stop } from "./journal/ledger.ts";
 import type { PermitState } from "./journal/permit.ts";
 import { type Limits, NO_BUY_BEFORE_EXPIRY_MS } from "./limits.ts";
@@ -36,7 +37,10 @@ export interface StatusInput {
 	permit: PermitState;
 	isJournalUsable: boolean;
 	limits: Limits;
+	/** Exchange time, or this computer's while it is not known. */
 	now: number;
+	/** This computer's time. */
+	wallNow: number;
 }
 
 const RECENT_ORDERS = 5;
@@ -47,22 +51,22 @@ function countByState(orders: readonly OrderAttempt[]): Record<AttemptState, num
 	return counts;
 }
 
-function buyingState({ ledger, permit, isJournalUsable, now }: StatusInput): BuyingState {
+function buyingState({ ledger, permit, isJournalUsable, now, wallNow }: StatusInput): BuyingState {
 	if (!isJournalUsable) return "journal-unavailable";
 	const { authorization, stop, unresolved } = ledger;
 	if (!authorization) return "not-authorized";
-	const remaining = authorization.validUntil - now;
+	const remaining = remainingUntil(authorization.validUntil, now, wallNow);
 	if (remaining <= 0) return "expired";
 	if (stop || permit !== "present") return "stopped";
 	if (remaining <= NO_BUY_BEFORE_EXPIRY_MS) return "expiring";
 	return unresolved.length > 0 ? "waiting-for-outcome" : "allowed";
 }
 
-/** What the journal and the permit say at `now`; it reads and writes nothing, so any process may ask. */
+/** What the journal and the permit say now; it reads and writes nothing, so any process may ask. */
 export function describeStatus(input: StatusInput): ExecutorStatus {
-	const { ledger, limits, now } = input;
+	const { ledger, limits, now, wallNow } = input;
 	const buying = buyingState(input);
-	const usage = readUsage(ledger.orders, now);
+	const usage = readUsage(ledger.orders, now, wallNow);
 	const remaining = Big(limits.maxDailyBuyUsd).minus(usage.spentUsd);
 	return {
 		network: ledger.network,

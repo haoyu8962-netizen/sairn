@@ -64,7 +64,7 @@ describe("a deadline", () => {
 				throw new Error("at once");
 			}),
 		).rejects.toThrow("at once");
-		local.advance(100);
+		expect(local.pendingTimers).toBe(0);
 	});
 
 	it("ends and aborts what takes longer", async () => {

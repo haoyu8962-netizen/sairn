@@ -1,7 +1,7 @@
 import { closeSync, existsSync, openSync, readFileSync, writeSync } from "node:fs";
 import type { SpotIocOrder } from "../../exchange-port.ts";
 import { Executor } from "../../executor.ts";
-import { FakeExchange } from "../../testing/fake-exchange.ts";
+import { FAKE_ACCOUNT, FakeExchange } from "../../testing/fake-exchange.ts";
 import { ManualClock } from "../../testing/manual-clock.ts";
 
 // Buys and buys, always starting again with the first request ID, until the process is killed. What the exchange
@@ -30,7 +30,7 @@ exchange.onPlace = (order) => writeSync(log, `${JSON.stringify(order)}\n`);
 
 const executor = await Executor.open({ directory, port: exchange, clock });
 if (executor.status().buying === "not-authorized") {
-	await executor.authorize({ account: `0x${"a".repeat(40)}`, agent: `0x${"b".repeat(40)}` });
+	await executor.authorize({ account: FAKE_ACCOUNT, agent: `0x${"b".repeat(40)}` });
 }
 process.stdout.write("trading\n");
 for (let index = 0; index < 100_000; index += 1) {

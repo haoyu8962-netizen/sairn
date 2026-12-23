@@ -12,7 +12,7 @@ import {
 	writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
-import { checkPrivateFile, syncDirectory } from "./directory.ts";
+import { checkPrivateFile, failureReason, syncDirectory } from "./directory.ts";
 
 export interface JournalEntry {
 	/** 1 for the first line; a missing, repeated or moved line breaks the count. */
@@ -39,6 +39,14 @@ export class JournalDamagedError extends Error {
 		super(`Journal line ${line}: ${reason}`);
 		this.name = "JournalDamagedError";
 		this.line = line;
+	}
+}
+
+/** The directory was in use before, but its journal is gone. A new one would forget what was sent and what it cost. */
+export class JournalMissingError extends Error {
+	constructor() {
+		super("The directory was used before, but its journal is missing.");
+		this.name = "JournalMissingError";
 	}
 }
 
@@ -192,9 +200,7 @@ export class JournalWriter {
 			this.#checkIdentity();
 			writeAll(this.#operations, this.#descriptor, bytes);
 		} catch (error) {
-			this.#failure = new JournalUnavailableError(error instanceof Error ? error.message : String(error), {
-				cause: error,
-			});
+			this.#failure = new JournalUnavailableError(failureReason(error), { cause: error });
 			throw this.#failure;
 		}
 		this.#seq = entry.seq;

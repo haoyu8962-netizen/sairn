@@ -73,6 +73,13 @@ describe("stopping", () => {
 		expect(bench.executor.stop("person", "").buyInFlight).toBeNull();
 	});
 
+	it("names a buy whose outcome is unknown: it may still execute", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "request-lost";
+		await bench.buy("100", { requestId: "lost" });
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: "lost" });
+	});
+
 	it("works from another process while an executor runs, and that executor records it", async () => {
 		const bench = await startBench();
 		expect(stopFromOutside(bench.directory)).toBe(true);
@@ -156,6 +163,25 @@ describe("stopping", () => {
 	});
 });
 
+describe("a closed executor", () => {
+	it.skipIf(isRoot)("does not claim a stop from what it remembers", async () => {
+		const bench = await startBench();
+		const old = bench.executor;
+		old.stop("ai", "");
+		await bench.open();
+		await bench.authorize(2);
+		chmodSync(bench.directory, 0o500);
+		try {
+			expect(old.stop("ai", "")).toMatchObject({ isDurable: false });
+		} finally {
+			chmodSync(bench.directory, 0o700);
+		}
+		expect(bench.executor.status().buying).toBe("allowed");
+		expect(old.stop("ai", "")).toMatchObject({ isDurable: true });
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+});
+
 describe("the permit", () => {
 	it("is missing only when the file system says so", () => {
 		const directory = temporaryDirectory();
@@ -208,17 +234,66 @@ describe("authorizing", () => {
 		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "AUTH_EXPIRED" } });
 		bench.exchange.permissions.agentValidUntil = Number.NaN;
 		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
+		bench.exchange.readPermissions = async () => null as never;
+		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
 		bench.exchange.readFaults.set("permissions", "fails");
 		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
 		expect(bench.executor.status().authorization?.agent).toBe(agent(1));
 	});
 
-	it("does not overrule a stop that came while it was asking the exchange", async () => {
+	describe.each<[string, (bench: Bench) => void, string]>([
+		["buying is allowed", () => undefined, "STOPPED"],
+		["buying is stopped", (bench) => bench.executor.stop("ai", ""), "STOPPED"],
+		["another process has just stopped buying", (bench) => stopFromOutside(bench.directory), "STOPPED"],
+		["nothing was ever authorized", (bench) => rmSync(bench.directory, { recursive: true }), "NOT_AUTHORIZED"],
+	])("while %s", (_, before, after) => {
+		it.each<[string, (bench: Bench) => void]>([
+			["this process", (bench) => bench.executor.stop("person", "")],
+			["another process", (bench) => expect(stopFromOutside(bench.directory)).toBe(true)],
+		])("records, and does not overrule, a stop by %s that comes while it asks the exchange", async (_name, stop) => {
+			const bench = await startBench();
+			before(bench);
+			if (!existsSync(bench.directory)) await bench.open();
+			const readPermissions = bench.exchange.readPermissions.bind(bench.exchange);
+			bench.exchange.readPermissions = (account, address, signal) => {
+				stop(bench);
+				return readPermissions(account, address, signal);
+			};
+			expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
+			writeFileSync(bench.paths.permit, "", { mode: 0o600 });
+			expect(resultOf(await bench.buy())).toBe(after);
+			bench.exchange.readPermissions = readPermissions;
+			expect(await bench.authorize(2)).toMatchObject({ kind: "authorized" });
+			expect(resultOf(await bench.buy())).toBe("executed");
+		});
+	});
+
+	it.skipIf(isRoot)("notices a second stop that could not take the permit away", async () => {
 		const bench = await startBench();
+		bench.executor.stop("ai", "");
 		const authorizing = bench.authorize(2);
+		chmodSync(bench.directory, 0o500);
 		bench.executor.stop("person", "");
+		chmodSync(bench.directory, 0o700);
 		expect(await authorizing).toMatchObject({ refusal: { code: "STOPPED" } });
-		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+
+	it("says so when the permit cannot be created", async () => {
+		const bench = await startBench();
+		rmSync(bench.paths.permit);
+		mkdirSync(bench.paths.permit);
+		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
+		bench.executor.stop("ai", "");
+		expect(await bench.authorize(2)).toMatchObject({
+			refusal: { code: "JOURNAL_UNAVAILABLE", detail: { reason: "EISDIR" } },
+		});
+	});
+
+	it("ends by whichever clock gets there first", async () => {
+		const bench = await startBench();
+		bench.clock.shiftWall(2 * DAY);
+		bench.exchange.timeOffset = -2 * DAY;
+		expect(await bench.authorize(2, DAY)).toMatchObject({ refusal: { code: "AUTH_EXPIRED" } });
 	});
 
 	it("leaves buying stopped when the permit is withdrawn before the authorization is recorded", async () => {

@@ -7,7 +7,11 @@ export class DeadlineError extends Error {
 	}
 }
 
-/** Settles as `run` does, or fails after `ms` and aborts it. An answer that comes later is dropped. */
+/**
+ * Settles as `run` does, or fails after `ms` and aborts it. An answer that comes later is dropped. The limit is a timer,
+ * so after a pause of the whole process an answer that had already arrived may still be taken: what the exchange said
+ * about an order stays true, and what was read before an order is checked for its age separately.
+ */
 export function withDeadline<Result>(
 	clock: LocalClock,
 	ms: number,

@@ -27,6 +27,7 @@ export function defaultDirectory(network: DraftNetwork): string {
 }
 
 export class UnsafePathError extends Error {
+	readonly code = "UNSAFE_PATH";
 	readonly path: string;
 
 	constructor(path: string, reason: string) {
@@ -66,6 +67,12 @@ export function syncDirectory(root: string): void {
 	} finally {
 		closeSync(descriptor);
 	}
+}
+
+/** Why a file could not be used, without the path that a system error's message contains. */
+export function failureReason(error: unknown): string {
+	const { code, message } = error as NodeJS.ErrnoException;
+	return code ?? message;
 }
 
 export function readTextIfPresent(path: string): string | null {

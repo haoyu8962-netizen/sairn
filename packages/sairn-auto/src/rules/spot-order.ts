@@ -27,6 +27,8 @@ export interface PlanInput {
 	limits: Limits;
 	/** Exchange time. */
 	now: number;
+	/** This computer's time. */
+	wallNow: number;
 }
 
 function resolveSize(request: OrderRequest, limitPrice: Big, market: SpotMarket): Big {
@@ -52,11 +54,11 @@ function freeBalance(account: AccountSnapshot, token: number): Big {
 	return free.gt(0) ? free : Big(0);
 }
 
-function checkBuyLimits(notional: Big, { limits, orders, now }: PlanInput): void {
+function checkBuyLimits(notional: Big, { limits, orders, now, wallNow }: PlanInput): void {
 	if (notional.gt(limits.maxOrderUsd)) {
 		refuse("ORDER_LIMIT", { notional: notional.toFixed(), limit: limits.maxOrderUsd });
 	}
-	const usage = readUsage(orders, now);
+	const usage = readUsage(orders, now, wallNow);
 	if (usage.spentUsd.plus(notional).gt(limits.maxDailyBuyUsd)) {
 		refuse("DAILY_LIMIT", {
 			notional: notional.toFixed(),

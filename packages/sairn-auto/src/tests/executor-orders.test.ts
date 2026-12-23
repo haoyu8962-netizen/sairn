@@ -1,8 +1,8 @@
-import { writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NETWORK_GATES } from "../network-gate.ts";
 import { TOKEN } from "../testing/fake-exchange.ts";
-import { Bench, DAY, HOUR, resultOf, startBench } from "./harness.ts";
+import { ACCOUNT, agent, Bench, DAY, HOUR, resultOf, startBench } from "./harness.ts";
 
 const SECOND = 1_000;
 
@@ -110,13 +110,35 @@ describe("one request ID is one order", () => {
 		expect(resultOf(await other.sell())).toBe("executed");
 	});
 
+	it("stops for an order it does not know, also when nothing else can be read", async () => {
+		const bench = await startBench();
+		await bench.buy("100", { requestId: "x" });
+		const other = await startBench();
+		other.exchange.orders.push(...bench.exchange.orders);
+		for (const name of ["time", "spotMeta", "market", "account", "permissions"] as const) {
+			other.exchange.readFaults.set(name, "fails");
+		}
+		expect(resultOf(await other.buy("100", { requestId: "x" }))).toBe("DUPLICATE_ORDER");
+		expect(other.executor.status().buying).toBe("stopped");
+	});
+
+	it("sends nothing on an answer that is not a clear no", async () => {
+		const bench = await startBench();
+		for (const answer of [{}, { kind: "unknown" }, null]) {
+			bench.exchange.findOrder = async () => answer as never;
+			expect(resultOf(await bench.buy())).toBe("DATA_UNAVAILABLE");
+			expect(resultOf(await bench.sell())).toBe("DATA_UNAVAILABLE");
+		}
+		expect(bench.exchange.orders).toHaveLength(0);
+	});
+
 	it("handles one order at a time", async () => {
 		const bench = await startBench();
 		const first = bench.buy("100", { requestId: "x" });
 		const answers = await Promise.all([
 			bench.executor.submit({ requestId: "x", market: "spot:BTC/USDC", side: "buy", notional: "100" }),
 			bench.executor.submit({ requestId: "y", market: "spot:BTC/USDC", side: "sell", size: "0.001" }),
-			bench.executor.authorize({ account: `0x${"a".repeat(40)}`, agent: `0x${"b".repeat(40)}` }),
+			bench.executor.authorize({ account: ACCOUNT, agent: agent(2) }),
 			bench.executor.settleByHand({ requestId: "z", verdict: "executed", reason: "" }),
 		]);
 		expect(answers.map((answer) => answer.kind === "refused" && answer.refusal.code)).toEqual([
@@ -164,6 +186,23 @@ describe("limits", () => {
 		expect(resultOf(await bench.buy("500"))).toBe("DAILY_LIMIT");
 	});
 
+	it("is not reset by an exchange whose clock is a day ahead", async () => {
+		const bench = await startBench();
+		for (let index = 0; index < 3; index += 1) await bench.buy("999");
+		bench.exchange.timeOffset = DAY + HOUR;
+		expect(resultOf(await bench.buy("500"))).toBe("DAILY_LIMIT");
+		expect(bench.executor.status().usage.orders).toBe(3);
+	});
+
+	it("shows the usage it goes by, whatever this computer's clock says", async () => {
+		const bench = await startBench();
+		await bench.buy("100");
+		bench.clock.shiftWall(2 * DAY);
+		bench.exchange.timeOffset = -2 * DAY;
+		await bench.sell();
+		expect(bench.executor.status().usage).toMatchObject({ spentUsd: "98.8", orders: 1 });
+	});
+
 	it("counts sells neither as spending nor as a refund", async () => {
 		const bench = await startBench();
 		for (let index = 0; index < 3; index += 1) await bench.buy("990");
@@ -193,6 +232,11 @@ describe("limits", () => {
 		}
 	});
 
+	it("lets a sell ask for any higher price", async () => {
+		const bench = await startBench();
+		expect(resultOf(await bench.sell("0.001", { limitPrice: "1e40" }))).toBe("rejected");
+	});
+
 	it("does not spend or sell more than is free", async () => {
 		const bench = await startBench();
 		bench.exchange.balances.set(TOKEN.USDC, { total: "500", hold: "401" });
@@ -200,6 +244,55 @@ describe("limits", () => {
 		expect(resultOf(await bench.buy("100"))).toBe("INSUFFICIENT_BALANCE");
 		expect(resultOf(await bench.sell("0.26"))).toBe("INSUFFICIENT_BALANCE");
 		expect(resultOf(await bench.sell("0.25"))).toBe("executed");
+	});
+});
+
+describe("lower limits in config.json", () => {
+	const configure = (bench: Bench, settings: string) => writeFileSync(bench.paths.config, settings, { mode: 0o600 });
+
+	it.each([
+		["ORDER_LIMIT", { maxOrderUsd: "99" }],
+		["DAILY_LIMIT", { maxDailyBuyUsd: "198" }],
+		["TOO_FREQUENT", { maxDailyBuyOrders: 1 }],
+		["TOO_FREQUENT", { maxDailyBuySends: 1 }],
+		["MARKET_NOT_ALLOWED", { markets: ["spot:ETH/USDC"] }],
+	])("%s: %o holds from the next buy on, without a restart, and never for a sell", async (code, settings) => {
+		const bench = await startBench();
+		expect(resultOf(await bench.buy("100"))).toBe("executed");
+		configure(bench, JSON.stringify(settings));
+		expect(resultOf(await bench.buy("100"))).toBe(code);
+		expect(bench.exchange.orders).toHaveLength(1);
+		expect(bench.executor.status().limits).toMatchObject(settings);
+		expect(resultOf(await bench.sell("0.05"))).toBe("executed");
+		configure(bench, "{}");
+		expect(resultOf(await bench.buy("100"))).toBe("executed");
+	});
+
+	it("stop buys, not sells, when they cannot be read", async () => {
+		const bench = await startBench();
+		configure(bench, '{"maxOrderUSD":"5"}');
+		expect(await bench.buy()).toMatchObject({
+			refusal: { code: "LIMITS_UNREADABLE", detail: { reason: "unknown-key: maxOrderUSD" } },
+		});
+		expect(() => bench.executor.status()).toThrow("maxOrderUSD");
+		configure(bench, "{}");
+		chmodSync(bench.paths.config, 0o644);
+		expect(await bench.buy()).toMatchObject({ refusal: { detail: { reason: "UNSAFE_PATH" } } });
+		expect(resultOf(await bench.sell())).toBe("executed");
+	});
+});
+
+describe("the status", () => {
+	it("is a copy: changing it changes nothing", async () => {
+		const bench = await startBench();
+		await bench.buy("100", { requestId: "x" });
+		const status = bench.executor.status();
+		const before = structuredClone(status);
+		Object.assign(status.limits, { maxOrderUsd: "1000000" });
+		Object.assign(status.recent[0], { state: "not-sent", filledSize: "0" });
+		Object.assign(status.authorization ?? {}, { validUntil: 0 });
+		expect(bench.executor.status()).toEqual(before);
+		expect(await bench.buy("100", { requestId: "x" })).toMatchObject({ isRepeat: true, order: { state: "executed" } });
 	});
 });
 
@@ -283,6 +376,27 @@ describe("the authorization's end", () => {
 		expect(bench.executor.status()).toMatchObject({ buying: "expired", shouldRevoke: true });
 	});
 
+	it("counts the last 24 hours from the end that was recorded, not from a later one", async () => {
+		const bench = new Bench();
+		await bench.open();
+		await bench.authorize(1, DAY);
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 30 * DAY;
+		expect(resultOf(await bench.buy())).toBe("AUTH_EXPIRING");
+	});
+
+	it("counts the last 24 hours on the clock that is ahead", async () => {
+		for (const [offset, code] of [
+			[-10_000, "AUTH_EXPIRING"],
+			[-5_000, "executed"],
+		] as const) {
+			const bench = new Bench();
+			await bench.open();
+			bench.exchange.timeOffset = offset;
+			await bench.authorize(1, DAY + 15 * SECOND);
+			expect(resultOf(await bench.buy())).toBe(code);
+		}
+	});
+
 	it("never lets an action live longer than the authorization", async () => {
 		const bench = new Bench();
 		await bench.open();
@@ -314,6 +428,41 @@ describe("answers that cannot be relied on", () => {
 		expect(resultOf(await bench.sell())).toBe("DATA_UNAVAILABLE");
 		expect(resultOf(await bench.buy())).toBe("DATA_UNAVAILABLE");
 		expect(bench.entryTypes).toEqual(["genesis", "authorized"]);
+	});
+
+	it("does not go on with an older time when the new one cannot be used", async () => {
+		const bench = await startBench();
+		const readTime = bench.exchange.readTime.bind(bench.exchange);
+		bench.exchange.readTime = async () => Number.NaN;
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE", detail: { source: "time" } } });
+		bench.exchange.readTime = (signal) => {
+			bench.clock.advance(2_001);
+			return readTime(signal);
+		};
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE", detail: { source: "time" } } });
+		expect(bench.exchange.orders).toHaveLength(0);
+	});
+
+	it.each<[string, (exchange: Bench["exchange"]) => void]>([
+		["no book", (exchange) => Object.assign(exchange, { readMarket: async () => null })],
+		["no account", (exchange) => Object.assign(exchange, { readAccount: async () => null })],
+		[
+			"an account without balances",
+			(exchange) => Object.assign(exchange, { readAccount: async () => ({ mode: "disabled" }) }),
+		],
+	])("refuses %s instead of failing", async (_, change) => {
+		const bench = await startBench();
+		change(bench.exchange);
+		expect(resultOf(await bench.sell())).toBe("DATA_UNAVAILABLE");
+		expect(bench.entryTypes).toEqual(["genesis", "authorized"]);
+	});
+
+	it("asks about its own account and its current agent only", async () => {
+		const bench = await startBench();
+		await bench.buy();
+		await bench.authorize(2);
+		await bench.buy();
+		expect(bench.exchange.agentsAsked).toEqual([agent(1), agent(1), agent(2), agent(2)]);
 	});
 
 	it("gives up on reads after five seconds and is free for the next order", async () => {

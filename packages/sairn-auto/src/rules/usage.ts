@@ -25,10 +25,12 @@ export function costOf(order: OrderAttempt): Big {
 	return order.state === "executed" || isUnresolved(order) ? Big(order.notional) : Big(0);
 }
 
-export function readUsage(orders: readonly OrderAttempt[], now: number): Usage {
+/** The window ends on the clock that is behind: a time that jumped ahead frees nothing. */
+export function readUsage(orders: readonly OrderAttempt[], now: number, wallNow: number): Usage {
+	const end = Math.min(now, wallNow);
 	const usage: Usage = { spentUsd: Big(0), orders: 0, sends: 0, lastSentAt: null };
 	for (const order of orders) {
-		if (order.side !== "buy" || order.state === "not-sent" || !isInUsageWindow(order, now)) continue;
+		if (order.side !== "buy" || order.state === "not-sent" || !isInUsageWindow(order, end)) continue;
 		usage.sends += 1;
 		usage.lastSentAt = Math.max(order.sentAt, usage.lastSentAt ?? 0);
 		const cost = costOf(order);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FoundOrder, PlaceAnswer } from "../exchange-port.ts";
+import type { FoundOrder, OrderLookup, PlaceAnswer } from "../exchange-port.ts";
 import type { SendingRecord } from "../journal/records.ts";
 import { judgeAnswer, judgeLookup } from "../settlement.ts";
 
@@ -55,9 +55,20 @@ describe("the answer to a send", () => {
 		expect(judgeAnswer(BUY, { kind: "resting" } as unknown as PlaceAnswer).type).toBe("unknown");
 	});
 
-	it("shortens a long reason", () => {
-		const { data } = judgeAnswer(BUY, { kind: "rejected", reason: "x".repeat(5_000) });
-		expect("reason" in data && data.reason).toHaveLength(301);
+	it("is kept in plain notation, so that everything can calculate with it later", () => {
+		expect(judgeAnswer(BUY, filled({ filledSize: " 1.0e-3 ", averagePrice: "095000.00\n" })).data).toMatchObject({
+			filledSize: "0.001",
+			averagePrice: "95000",
+		});
+	});
+
+	it.each<[string, unknown, string]>([
+		["long", "x".repeat(5_000), `${"x".repeat(300)}…`],
+		["that redraws the screen", "a\u001b[2J\nb\u202ec\u2028d\u0007", "a [2J b c d "],
+		["that is no text", { toString: null }, "unspecified"],
+	])("makes one short line of a reason %s", (_, reason, line) => {
+		const { data } = judgeAnswer(BUY, { kind: "rejected", reason: reason as string });
+		expect("reason" in data && data.reason).toBe(line);
 	});
 });
 
@@ -73,36 +84,53 @@ describe("a later lookup", () => {
 				originalSize: `${order.size}0`,
 				state: "filled",
 				filledSize: "0.001",
-				averagePrice: "95000",
+				averagePrice: null,
 				...change,
 			},
 		});
 
 	it("settles final states", () => {
 		expect(found(BUY, {})).toMatchObject({ type: "executed", data: { by: "lookup", filledSize: "0.001" } });
+		expect(found(BUY, { filledSize: "0.0010", averagePrice: "95000.0" })).toMatchObject({
+			data: { filledSize: "0.001", averagePrice: "95000" },
+		});
 		expect(found(BUY, { state: "canceled", filledSize: "0.0004" })).toMatchObject({ type: "executed" });
 		expect(found(BUY, { state: "canceled", filledSize: "0.0" })).toMatchObject({ type: "rejected" });
 		expect(found(BUY, { state: "rejected", filledSize: null })).toMatchObject({ type: "rejected" });
 		expect(found(BUY, { state: "rejected", filledSize: "0" })).toMatchObject({ type: "rejected" });
 	});
 
-	it("takes a fill of unknown size for a fill", () => {
-		for (const state of ["filled", "canceled"] as const) {
-			expect(found(BUY, { state, filledSize: null, averagePrice: "95000" })).toMatchObject({
-				type: "executed",
-				data: { filledSize: null, averagePrice: null },
-			});
-		}
-		expect(found(BUY, { averagePrice: null })).toMatchObject({ data: { filledSize: "0.001", averagePrice: null } });
+	it("takes a filled order of unknown size for a fill", () => {
+		expect(found(BUY, { filledSize: null, averagePrice: "95000" })).toMatchObject({
+			type: "executed",
+			data: { filledSize: null, averagePrice: null },
+		});
+		expect(found(BUY, {})).toMatchObject({ data: { filledSize: "0.001", averagePrice: null } });
 	});
 
-	it("does not settle anything else", () => {
+	it("takes a filled order for as much as was filled: the exchange calls a partial fill filled too", () => {
+		expect(found(BUY, { filledSize: "0.00040" })).toMatchObject({ type: "executed", data: { filledSize: "0.0004" } });
+	});
+
+	it.each<Partial<FoundOrder>>([
+		{ state: "open", filledSize: "0" },
+		{ state: "open", filledSize: "0.001", averagePrice: "95000" },
+		{ state: "other", filledSize: null },
+		{ state: "rejected", filledSize: "0.001" },
+		{ state: "rejected", filledSize: null, averagePrice: "95000" },
+		{ state: "rejected", filledSize: "0", averagePrice: "95000" },
+		{ state: "canceled", filledSize: null },
+		{ state: "canceled", filledSize: "0", averagePrice: "95000" },
+		{ state: "canceled", filledSize: "?" },
+		{ filledSize: "0.002" },
+		{ filledSize: "0" },
+	])("does not settle %o", (change) => {
+		expect(found(BUY, change)).toBe("inconclusive");
+	});
+
+	it("does not take an answer it does not know for an answer", () => {
 		expect(judgeLookup(BUY, { kind: "absent" })).toBe("absent");
-		expect(found(BUY, { state: "open", filledSize: "0" })).toBe("not-final");
-		expect(found(BUY, { state: "other" })).toBe("not-final");
-		expect(found(BUY, { state: "rejected", filledSize: "0.001" })).toBe("contradiction");
-		expect(found(BUY, { filledSize: "0.002" })).toBe("contradiction");
-		expect(found(BUY, { filledSize: "0" })).toBe("contradiction");
+		expect(judgeLookup(BUY, { status: "order" } as unknown as OrderLookup)).toBe("inconclusive");
 	});
 
 	it.each<Partial<FoundOrder>>([
@@ -113,6 +141,6 @@ describe("a later lookup", () => {
 		{ originalSize: "0.002" },
 		{ oid: Number.NaN },
 	])("does not take another order for this one: %o", (change) => {
-		expect(found(BUY, change)).toBe("contradiction");
+		expect(found(BUY, change)).toBe("inconclusive");
 	});
 });

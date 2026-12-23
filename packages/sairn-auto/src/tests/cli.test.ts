@@ -1,36 +1,106 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { describe, expect, it } from "vitest";
-import { describeOrder, describeRefusal, formatDuration, formatNumber, formatUsd } from "../cli/text.ts";
+import {
+	describeOrder,
+	describeRefusal,
+	describeStatus,
+	formatDuration,
+	formatNumber,
+	formatUsd,
+} from "../cli/text.ts";
+import { directoryPaths } from "../journal/directory.ts";
+import { grantBuying, readPermit } from "../journal/permit.ts";
+import { Store } from "../journal/store.ts";
+import { stopFromOutside } from "../observer.ts";
 import type { RefusalCode } from "../refusal.ts";
-import { Bench, DAY, startBench, temporaryDirectory } from "./harness.ts";
+import { ACCOUNT, agent, Bench, DAY, startBench, temporaryDirectory } from "./harness.ts";
 
 const PACKAGE = join(import.meta.dirname, "../..");
 const { scripts } = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as { scripts: { cli: string } };
 
+interface CliResult {
+	code: number;
+	output: string;
+	errors: string;
+}
+
 /** Runs exactly the command that `pnpm cli` runs, with this Node. */
-function cli(...args: string[]): Promise<{ code: number; output: string; errors: string }> {
+function cliWith(env: Record<string, string>, ...args: string[]): Promise<CliResult> {
 	const [node, ...script] = scripts.cli.split(" ");
 	expect(node).toBe("node");
+	const options = { cwd: PACKAGE, env: { ...process.env, ...env } };
 	return new Promise((resolve) => {
-		execFile(process.execPath, [...script, ...args], { cwd: PACKAGE }, (error, output, errors) => {
+		execFile(process.execPath, [...script, ...args], options, (error, output, errors) => {
 			resolve({ code: error ? Number(error.code) : 0, output, errors });
 		});
 	});
 }
 
-function leftovers(): string[] {
-	return readdirSync(tmpdir()).filter((name) => name.startsWith("sairn-auto-demo-"));
+const cli = (...args: string[]) => cliWith({}, ...args);
+
+/** A directory as an executor of that network leaves it, with buying allowed. */
+function authorizedDirectory(home: string, network: DraftNetwork): string {
+	const directory = join(home, ".sairn-auto", network);
+	const store = Store.open(directory, { network, now: Date.now });
+	store.record("authorized", { account: ACCOUNT, agent: agent(1), validUntil: Date.now() + 30 * DAY });
+	grantBuying(store.paths.permit);
+	store.close();
+	return directory;
 }
 
 describe("the command line", () => {
 	it("plays the demo exactly as it is documented and cleans up", async () => {
-		const before = leftovers();
+		const TMPDIR = temporaryDirectory();
 		const expected = readFileSync(join(import.meta.dirname, "fixtures/demo.txt"), "utf8");
-		expect(await cli("demo")).toEqual({ code: 0, output: expected, errors: "" });
-		expect(leftovers()).toEqual(before);
+		expect(await cliWith({ TMPDIR }, "demo")).toEqual({ code: 0, output: expected, errors: "" });
+		expect(readdirSync(TMPDIR)).toEqual([]);
+	});
+
+	it("stops both networks when it is not told which, and shows the testnet one", async () => {
+		const HOME = temporaryDirectory();
+		const directories = [authorizedDirectory(HOME, "testnet"), authorizedDirectory(HOME, "mainnet")];
+		expect((await cliWith({ HOME }, "status")).output).toContain("网络：测试网\n状态：可以买入");
+		expect((await cliWith({ HOME }, "status", "--network", "mainnet")).output).toContain("网络：主网\n状态：可以买入");
+		const answer = await cliWith({ HOME }, "stop");
+		expect(answer).toMatchObject({ code: 0, errors: "" });
+		expect(answer.output).toContain("网络：测试网\n状态：已停止买入");
+		expect(answer.output).toContain("网络：主网\n状态：已停止买入");
+		expect(directories.map((directory) => readPermit(directoryPaths(directory).permit))).toEqual([
+			"missing",
+			"missing",
+		]);
+	});
+
+	it("stops only the network it is told", async () => {
+		const HOME = temporaryDirectory();
+		const directories = [authorizedDirectory(HOME, "testnet"), authorizedDirectory(HOME, "mainnet")];
+		expect(await cliWith({ HOME }, "stop", "--network", "mainnet")).toMatchObject({ code: 0 });
+		expect(directories.map((directory) => readPermit(directoryPaths(directory).permit))).toEqual([
+			"present",
+			"missing",
+		]);
+	});
+
+	it("stops the second network although the first is damaged, and says that it failed", async () => {
+		const HOME = temporaryDirectory();
+		const [damaged, sound] = [authorizedDirectory(HOME, "testnet"), authorizedDirectory(HOME, "mainnet")];
+		writeFileSync(directoryPaths(damaged).journal, "x\n");
+		const answer = await cliWith({ HOME }, "stop");
+		expect(answer).toMatchObject({ code: 1, errors: "" });
+		expect(answer.output).toContain("账本已损坏");
+		expect(answer.output).toContain("网络：主网\n状态：已停止买入");
+		expect(readPermit(directoryPaths(sound).permit)).toBe("missing");
+	});
+
+	it("says that a journal is missing", async () => {
+		const directory = authorizedDirectory(temporaryDirectory(), "testnet");
+		rmSync(directoryPaths(directory).journal);
+		const answer = await cli("status", "--directory", directory);
+		expect(answer).toMatchObject({ code: 1, errors: "" });
+		expect(answer.output).toContain("账本不见了");
 	});
 
 	it("shows and stops nothing where nothing is, and creates nothing", async () => {
@@ -121,12 +191,31 @@ describe("the texts", () => {
 		if (answer.kind !== "order") throw new Error("refused");
 		const text = (change: object) => describeOrder({ ...answer.order, ...change });
 		expect(text({ filledSize: "0.0005" })).toContain("要求 0.00104，只成交了一部分");
-		expect(text({ filledSize: null, averagePrice: null })).toContain("成交数量未知");
-		expect(text({ averagePrice: null })).toContain("成交均价未知，共 99.79 USDC");
+		expect(text({ filledSize: null, averagePrice: null })).toContain("成交数量未知（按最高金额计入限额）");
+		expect(text({ filledSize: null, averagePrice: null, side: "sell" })).toMatch(/成交数量未知$/);
+		expect(text({ averagePrice: null })).toContain("成交均价未知，最多 99.79 USDC");
+		expect(text({ averagePrice: null, side: "sell" })).toContain("成交均价未知，至少 99.79 USDC");
+		expect(text({ state: "not-sent", reason: "constructor" })).toContain("没有发出（constructor）");
 		expect(text({ state: "rejected", reason: "no" })).toContain("没有成交（no）");
 		expect(text({ state: "not-sent", reason: "stopped" })).toContain("没有发出（准备过程中收到了停止）");
 		expect(text({ state: "not-executed" })).toContain("经人工核对，没有成交");
 		expect(text({ state: "unknown" })).toContain("结果不明");
+	});
+
+	it("do not name anyone for a stop that nobody signed", async () => {
+		const bench = await startBench();
+		stopFromOutside(bench.directory);
+		await bench.buy();
+		expect(describeStatus(bench.executor.status()).join("\n")).toContain("发现买入许可文件不见了，谁停的没有记录");
+	});
+
+	it("do not contradict themselves by rounding, and tell what waits for an unknown outcome", () => {
+		const text = (code: RefusalCode, detail: Record<string, string>) => describeRefusal({ code, detail });
+		expect(text("ORDER_LIMIT", { notional: "1000.004", limit: "1000" })).toContain("1,000.004 USDC 超过单笔上限");
+		expect(text("BELOW_MINIMUM", { notional: "11.999", minimum: "12" })).toContain("11.999 USDC 低于最低 12");
+		expect(text("DAILY_LIMIT", { used: "2999.996", limit: "3000" })).toContain("已用 2,999.996 USDC");
+		expect(text("PENDING_UNKNOWN", { side: "buy", requestId: "x" })).toContain("不再买入");
+		expect(text("PENDING_UNKNOWN", { side: "sell", requestId: "x" })).toContain("这个市场上一笔卖出 x");
 	});
 
 	it("say when to try again", () => {

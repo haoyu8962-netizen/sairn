@@ -1,4 +1,8 @@
-/** Why a request was turned down. A refusal always means that nothing was signed and nothing was sent. */
+/**
+ * Why a request was turned down. A refusal means that this call sent nothing, not that the request was never sent: after
+ * `IN_PROGRESS`, `JOURNAL_UNAVAILABLE` or `DUPLICATE_ORDER` an earlier call may have. The same request must then be
+ * asked again under its own ID, never under a new one.
+ */
 export type RefusalCode =
 	| "INVALID_REQUEST"
 	| "REQUEST_ID_REUSED"
@@ -6,6 +10,7 @@ export type RefusalCode =
 	| "BUSY"
 	| "IN_PROGRESS"
 	| "JOURNAL_UNAVAILABLE"
+	| "LIMITS_UNREADABLE"
 	| "NOT_AUTHORIZED"
 	| "AUTH_EXPIRED"
 	| "AUTH_EXPIRING"

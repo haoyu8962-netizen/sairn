@@ -1,9 +1,9 @@
 import { createAutoOrderId } from "@sairn/hl-core/auto-order-id";
-import { type AdmittedOrder, admitOrder, isExpired, waitUntilSettled } from "./admission.ts";
+import { admitOrder, remainingUntil, waitUntilSettled } from "./admission.ts";
 import { ExchangeClock, type LocalClock, systemClock } from "./clock.ts";
 import { withDeadline } from "./deadline.ts";
 import type { ExchangePort } from "./exchange-port.ts";
-import { readTextIfPresent } from "./journal/directory.ts";
+import { failureReason, readTextIfPresent } from "./journal/directory.ts";
 import { type FileOperations, JournalUnavailableError } from "./journal/journal-file.ts";
 import {
 	type Authorization,
@@ -13,19 +13,21 @@ import {
 	readOutcome,
 } from "./journal/ledger.ts";
 import { grantBuying, readPermit, withdrawBuying } from "./journal/permit.ts";
-import type { JournalRecords, SendingRecord, StoppedBy } from "./journal/records.ts";
+import type { SendingRecord, StoppedBy } from "./journal/records.ts";
 import { Store } from "./journal/store.ts";
 import {
 	ACTION_LIFETIME_MS,
 	ACTION_MIN_REMAINING_MS,
+	hardLimits,
 	type Limits,
+	NO_BUY_BEFORE_EXPIRY_MS,
 	READ_TIMEOUT_MS,
 	readLimits,
 	SEND_TIMEOUT_MS,
 	SETTLE_TIMEOUT_MS,
 } from "./limits.ts";
 import { NETWORK_GATES } from "./network-gate.ts";
-import { isFresh, type Readings, readForOrder, readTime } from "./readings.ts";
+import { isFresh, named, type Readings, readForOrder, readTime } from "./readings.ts";
 import { type Refusal, RefusedError, refusal, refuse } from "./refusal.ts";
 import { digestOf, type OrderRequest, readOrderRequest } from "./request.ts";
 import { judgeAnswer, judgeLookup, shortReason } from "./settlement.ts";
@@ -39,7 +41,7 @@ export interface ExecutorOptions {
 }
 
 export type OrderAnswer =
-	/** Nothing was sent for this request. */
+	/** This call sent nothing; `Refusal` says when an earlier one may have. */
 	| { kind: "refused"; refusal: Refusal }
 	| {
 			kind: "order";
@@ -55,9 +57,9 @@ export type AuthorizeAnswer =
 	| { kind: "authorized"; authorization: Authorization };
 
 export interface StopAnswer {
-	/** False only when the disk took neither the stop nor its record; nothing is sent then until the next start. */
+	/** False when neither the withdrawn permit nor the stop's record is certain to outlive this process. */
 	isDurable: boolean;
-	/** A buy that had already been handed to the exchange and that stopping cannot take back. */
+	/** The buy that was handed to the exchange and whose outcome is not known yet: stopping cannot take it back. */
 	buyInFlight: string | null;
 }
 
@@ -81,6 +83,11 @@ export class NetworkClosedError extends Error {
 	}
 }
 
+interface PreparedOrder {
+	order: Omit<SendingRecord, "digest" | "cloid" | "attempt">;
+	readings: Readings;
+}
+
 function repeated(order: OrderAttempt): OrderAnswer {
 	return { kind: "order", order: { ...order }, isRepeat: true, isRecorded: true };
 }
@@ -101,20 +108,18 @@ export class Executor {
 	readonly #local: LocalClock;
 	readonly #exchange: ExchangeClock;
 	readonly #store: Store;
-	readonly #limits: Limits;
 	/** The one write that is running. */
 	#active: { requestId: string | null; done: Promise<unknown> } | null = null;
-	#isClosed = false;
-	/** How often buying was stopped, so that an authorization notices a stop that came while it was waiting. */
+	/** Set by the first call of `close`, shared by the others. */
+	#closing: Promise<void> | null = null;
+	/** How often this process was told to stop, so that an authorization notices a stop that came while it waited. */
 	#stopCount = 0;
-	#buyInFlight: string | null = null;
 
-	private constructor(options: ExecutorOptions, store: Store, limits: Limits) {
+	private constructor(options: ExecutorOptions, store: Store) {
 		this.#port = options.port;
 		this.#local = options.clock ?? systemClock;
 		this.#exchange = new ExchangeClock(this.#local);
 		this.#store = store;
-		this.#limits = limits;
 	}
 
 	/** Takes over the directory. A file, a setting or a network it may not use ends it here. */
@@ -127,7 +132,8 @@ export class Executor {
 			...(fileOperations ? { operations: fileOperations } : null),
 		});
 		try {
-			const executor = new Executor(options, store, readLimits(port.network, readTextIfPresent(store.paths.config)));
+			const executor = new Executor(options, store);
+			executor.#readLimits();
 			executor.#markInterrupted();
 			executor.#noticeStop();
 			await executor.#settleUnresolved();
@@ -143,12 +149,14 @@ export class Executor {
 		return this.#store.repairedBytes;
 	}
 
+	/** A copy that shares nothing with the executor. Fails when `config.json` cannot be used, as opening does. */
 	status(): ExecutorStatus {
-		const { ledger, paths } = this.#store;
+		const { ledger, paths, failure } = this.#store;
 		const wallNow = this.#local.wallNow();
-		const now = Math.max(this.#exchange.now() ?? wallNow, wallNow);
-		const isJournalUsable = this.#store.failure === null;
-		return describeStatus({ ledger, permit: readPermit(paths.permit), isJournalUsable, limits: this.#limits, now });
+		const now = this.#exchange.now() ?? wallNow;
+		const permit = readPermit(paths.permit);
+		const limits = this.#readLimits();
+		return structuredClone(describeStatus({ ledger, permit, isJournalUsable: failure === null, limits, now, wallNow }));
 	}
 
 	/** Sends an order, or says why not. The same request ID never leads to a second order. */
@@ -185,15 +193,18 @@ export class Executor {
 	}
 
 	/** Waits for the order that is being sent, so that its outcome is recorded, and gives the directory back. */
-	async close(): Promise<void> {
-		if (this.#isClosed) return;
-		this.#isClosed = true;
+	close(): Promise<void> {
+		this.#closing ??= this.#finish();
+		return this.#closing;
+	}
+
+	async #finish(): Promise<void> {
 		await this.#active?.done;
 		this.#store.close();
 	}
 
 	async #exclusive<Result>(requestId: string | null, run: () => Promise<Result>): Promise<Result> {
-		if (this.#isClosed) refuse("CLOSED");
+		if (this.#closing) refuse("CLOSED");
 		if (this.#active) {
 			refuse(requestId !== null && this.#active.requestId === requestId ? "IN_PROGRESS" : "BUSY");
 		}
@@ -210,6 +221,21 @@ export class Executor {
 		if (error instanceof RefusedError) return error.refusal;
 		if (error instanceof JournalUnavailableError) return refusal("JOURNAL_UNAVAILABLE", { reason: error.message });
 		throw error;
+	}
+
+	/** Read anew every time, so that the limits a person sees in the file are the ones in force. */
+	#readLimits(): Limits {
+		return readLimits(this.#port.network, readTextIfPresent(this.#store.paths.config));
+	}
+
+	/** A settings file that cannot be used stops buys; it must not keep anyone from selling. */
+	#limitsFor(side: OrderRequest["side"]): Limits {
+		if (side === "sell") return hardLimits(this.#port.network);
+		try {
+			return this.#readLimits();
+		} catch (error) {
+			return refuse("LIMITS_UNREADABLE", { reason: failureReason(error) });
+		}
 	}
 
 	#requireJournal(): void {
@@ -244,7 +270,9 @@ export class Executor {
 				// The permit alone keeps buying stopped; the next executor records it.
 			}
 		}
-		return { isDurable: isWithdrawn || ledger.stop !== null, buyInFlight: this.#buyInFlight };
+		const isRecorded = ledger.stop !== null && this.#store.failure === null;
+		const buyInFlight = ledger.unresolved.find(({ side }) => side === "buy")?.requestId ?? null;
+		return { isDurable: isWithdrawn || isRecorded, buyInFlight };
 	}
 
 	/** A permit that is gone was withdrawn by another process; recording it makes the stop outlive a new file. */
@@ -263,16 +291,29 @@ export class Executor {
 		const { ledger } = this.#store;
 		const { authorization, unresolved } = ledger;
 		if (!authorization || unresolved.length === 0) return;
-		await withDeadline(this.#local, SETTLE_TIMEOUT_MS, async (signal) => {
-			await Promise.all(
-				unresolved.map(async (order) => {
-					const lookup = await this.#port.findOrder(authorization.account, order.cloid, signal).catch(() => null);
-					if (!lookup || signal.aborted) return;
-					const verdict = judgeLookup(order, lookup);
-					if (typeof verdict !== "string") this.#store.record(verdict.type, verdict.data);
-				}),
-			);
-		}).catch(() => undefined);
+		const settle = async (order: OrderAttempt, signal: AbortSignal) => {
+			const verdict = judgeLookup(order, await this.#port.findOrder(authorization.account, order.cloid, signal));
+			if (typeof verdict !== "string" && !signal.aborted) this.#store.record(verdict.type, verdict.data);
+		};
+		await withDeadline(this.#local, SETTLE_TIMEOUT_MS, (signal) =>
+			Promise.allSettled(unresolved.map((order) => settle(order, signal))),
+		).catch(() => undefined);
+	}
+
+	/**
+	 * Asks whether the exchange already has an order that this journal has never seen. It is asked before anything else
+	 * is read, so that no other failure can hide the answer; only a clear no lets the order go on.
+	 */
+	async #requireNewOrder(requestId: string, account: string, cloid: string): Promise<void> {
+		const lookup = await named(
+			"order",
+			withDeadline(this.#local, READ_TIMEOUT_MS, (signal) => this.#port.findOrder(account, cloid, signal)),
+		);
+		if (lookup?.kind === "found") {
+			this.#stop("executor", "journal-incomplete");
+			refuse("DUPLICATE_ORDER", { requestId });
+		}
+		if (lookup?.kind !== "absent") refuse("DATA_UNAVAILABLE", { source: "order" });
 	}
 
 	async #submit(request: OrderRequest): Promise<OrderAnswer> {
@@ -290,38 +331,29 @@ export class Executor {
 			if (this.#isBuyingStopped()) refuse("STOPPED");
 		}
 		const { network } = this.#port;
+		const { requestId } = request;
 		const { account } = authorization;
-		const cloid = createAutoOrderId({ network, account, requestId: request.requestId, orderIndex: 0 });
-		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, authorization };
-		const readings = await readForOrder(context, request, cloid);
-		if (readings.existing.kind === "found") {
-			this.#stop("executor", "journal-incomplete");
-			return refuse("DUPLICATE_ORDER", { requestId: request.requestId });
-		}
-		const now = this.#requireTime();
-		if (!isFresh(readings, this.#local, now)) refuse("DATA_UNAVAILABLE", { source: "market", reason: "stale" });
-		const wallNow = this.#local.wallNow();
-		const limits = this.#limits;
-		const admitted = admitOrder({ request, readings, authorization, orders: ledger.orders, limits, now, wallNow });
-		return this.#send(
-			{
-				...this.#describeOrder(request, readings, admitted),
-				digest,
-				cloid,
-				attempt: (known?.attempt ?? 0) + 1,
-				sentAt: now,
-				expiresAfter: Math.min(now + ACTION_LIFETIME_MS, authorization.validUntil),
-			},
-			readings,
-		);
+		const cloid = createAutoOrderId({ network, account, requestId, orderIndex: 0 });
+		await this.#requireNewOrder(requestId, account, cloid);
+		const attempt = (known?.attempt ?? 0) + 1;
+		const { order, readings } = await named("exchange", this.#prepare(request, authorization));
+		return this.#send({ ...order, digest, cloid, attempt }, authorization, readings);
 	}
 
-	#describeOrder(
-		{ requestId, side }: OrderRequest,
-		{ market }: Readings,
-		admitted: AdmittedOrder,
-	): Omit<SendingRecord, "digest" | "cloid" | "attempt" | "sentAt" | "expiresAfter"> {
-		return { requestId, market: market.id, assetId: market.assetId, coin: market.coin, side, ...admitted };
+	/** Reads what the order depends on and judges it. Nothing is written or sent, so any failure here is a refusal. */
+	async #prepare(request: OrderRequest, authorization: Authorization): Promise<PreparedOrder> {
+		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, authorization };
+		const readings = await readForOrder(context, request);
+		const now = this.#requireTime();
+		if (!isFresh(readings, this.#local, now)) refuse("DATA_UNAVAILABLE", { source: "market" });
+		const wallNow = this.#local.wallNow();
+		const limits = this.#limitsFor(request.side);
+		const { orders } = this.#store.ledger;
+		const admitted = admitOrder({ request, readings, authorization, orders, limits, now, wallNow });
+		const { requestId, side } = request;
+		const { id: market, assetId, coin } = readings.market;
+		const expiresAfter = Math.min(now + ACTION_LIFETIME_MS, authorization.validUntil);
+		return { order: { requestId, market, assetId, coin, side, ...admitted, sentAt: now, expiresAfter }, readings };
 	}
 
 	#requireTime(): number {
@@ -329,17 +361,19 @@ export class Executor {
 	}
 
 	/** Checked after the disk write, which may have taken long, and directly before signing. */
-	#lastObstacle(order: SendingRecord, readings: Readings): string | null {
+	#lastObstacle(order: SendingRecord, { validUntil }: Authorization, readings: Readings): string | null {
 		if (order.side === "buy" && this.#isBuyingStopped()) return "stopped";
 		const now = this.#exchange.now();
 		if (now === null) return "clock";
 		if (order.expiresAfter - now < ACTION_MIN_REMAINING_MS) return "too-late";
+		const margin = order.side === "buy" ? NO_BUY_BEFORE_EXPIRY_MS : 0;
+		if (remainingUntil(validUntil, now, this.#local.wallNow()) <= margin) return "expired";
 		return isFresh(readings, this.#local, now) ? null : "stale";
 	}
 
-	async #send(order: SendingRecord, readings: Readings): Promise<OrderAnswer> {
+	async #send(order: SendingRecord, authorization: Authorization, readings: Readings): Promise<OrderAnswer> {
 		this.#store.record("sending", order);
-		const obstacle = this.#lastObstacle(order, readings);
+		const obstacle = this.#lastObstacle(order, authorization, readings);
 		const outcome = obstacle ? judgeAnswer(order, { kind: "not-sent", reason: obstacle }) : await this.#place(order);
 		const isRecorded = this.#recordOutcome(outcome);
 		if (outcome.type === "not-sent") return refuse("NOT_SENT", { reason: outcome.data.reason });
@@ -348,18 +382,15 @@ export class Executor {
 
 	/** Hands the order to the exchange. Whatever goes wrong from here on, it may have executed. */
 	async #place(order: SendingRecord): Promise<OutcomeRecord> {
-		const { requestId, cloid, attempt, assetId, side, size, limitPrice, expiresAfter } = order;
-		this.#buyInFlight = side === "buy" ? requestId : null;
+		const { cloid, attempt, assetId, side, size, limitPrice, expiresAfter } = order;
 		try {
 			const answer = await withDeadline(this.#local, SEND_TIMEOUT_MS, (signal) =>
 				this.#port.placeSpotIoc({ cloid, assetId, side, size, limitPrice, expiresAfter }, signal),
 			);
 			return judgeAnswer(order, answer);
 		} catch (error) {
-			const reason = shortReason(error instanceof Error ? error.message : String(error));
+			const reason = error instanceof Error ? shortReason(error.message) : "unspecified";
 			return { type: "unknown", data: { cloid, attempt, reason } };
-		} finally {
-			this.#buyInFlight = null;
 		}
 	}
 
@@ -372,6 +403,27 @@ export class Executor {
 		}
 	}
 
+	/** When the agent's approval ends, as the exchange lists it. */
+	async #readApproval(account: string, agent: string): Promise<number> {
+		const reading = withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
+			await readTime(this.#port, this.#local, this.#exchange, signal);
+			const { agentValidUntil } = await this.#port.readPermissions(account, agent, signal);
+			return agentValidUntil;
+		});
+		const validUntil =
+			(await named("permissions", reading)) ?? refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
+		if (!Number.isSafeInteger(validUntil)) refuse("DATA_UNAVAILABLE", { source: "permissions" });
+		if (remainingUntil(validUntil, this.#requireTime(), this.#local.wallNow()) <= 0) {
+			refuse("AUTH_EXPIRED", { validUntil: String(validUntil) });
+		}
+		return validUntil;
+	}
+
+	/**
+	 * The permit is put in place before the exchange is asked and never touched afterwards: whoever stops buying while
+	 * the answer is awaited, in this process or another, takes it away and wins. Until the authorization is recorded the
+	 * journal alone keeps buying off.
+	 */
 	async #authorize(input: AuthorizeInput): Promise<Authorization> {
 		this.#requireJournal();
 		const account = readAddress("account", input.account);
@@ -379,20 +431,14 @@ export class Executor {
 		const { ledger, paths } = this.#store;
 		if (ledger.authorization && ledger.authorization.account !== account) refuse("ACCOUNT_MISMATCH");
 		if (ledger.wasAgentUsed(agent)) refuse("AGENT_REUSED");
+		this.#noticeStop();
+		if (!ledger.authorization || ledger.stop) this.#grantBuying();
 		const stopsBefore = this.#stopCount;
-		const permissions = await withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
-			await readTime(this.#port, this.#local, this.#exchange, signal);
-			return this.#port.readPermissions(account, agent, signal);
-		}).catch(() => refuse("DATA_UNAVAILABLE", { source: "permissions" }));
-		const validUntil = permissions.agentValidUntil ?? refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
-		if (!Number.isSafeInteger(validUntil)) refuse("DATA_UNAVAILABLE", { source: "permissions" });
-		if (isExpired(validUntil, this.#requireTime(), this.#local.wallNow())) {
-			refuse("AUTH_EXPIRED", { validUntil: String(validUntil) });
-		}
-		if (this.#stopCount !== stopsBefore) refuse("STOPPED");
+		const validUntil = await this.#readApproval(account, agent);
+		this.#noticeStop();
+		if (this.#stopCount !== stopsBefore || readPermit(paths.permit) !== "present") refuse("STOPPED");
 		if (ledger.authorization && !ledger.stop) this.#store.record("stopped", { by: "executor", reason: "replaced" });
-		const authorization: JournalRecords["authorized"] = { account, agent, validUntil };
-		grantBuying(paths.permit);
+		const authorization: Authorization = { account, agent, validUntil };
 		try {
 			this.#store.record("authorized", authorization);
 		} catch (error) {
@@ -402,16 +448,24 @@ export class Executor {
 		return authorization;
 	}
 
+	#grantBuying(): void {
+		try {
+			grantBuying(this.#store.paths.permit);
+		} catch (error) {
+			refuse("JOURNAL_UNAVAILABLE", { reason: failureReason(error) });
+		}
+	}
+
 	async #settleByHand({ requestId, verdict, reason }: SettleInput): Promise<OrderAnswer> {
 		this.#requireJournal();
 		const { account } = this.#requireAuthorization();
 		const order = this.#store.ledger.latestAttempt(requestId);
 		if (!order || !isUnresolved(order)) return refuse("CANNOT_SETTLE", { reason: "no-open-question" });
-		const lookup = await withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
+		const reading = withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
 			await readTime(this.#port, this.#local, this.#exchange, signal);
-			return this.#port.findOrder(account, order.cloid, signal);
-		}).catch(() => refuse("DATA_UNAVAILABLE", { source: "order" }));
-		const found = judgeLookup(order, lookup);
+			return judgeLookup(order, await this.#port.findOrder(account, order.cloid, signal));
+		});
+		const found = await named("order", reading);
 		if (typeof found !== "string") {
 			this.#store.record(found.type, found.data);
 			return repeated(order);

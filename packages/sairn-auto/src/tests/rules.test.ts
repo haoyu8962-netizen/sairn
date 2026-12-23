@@ -135,6 +135,7 @@ describe("planning an order", () => {
 			orders: [],
 			limits: hardLimits("testnet"),
 			now: NOW,
+			wallNow: NOW,
 		});
 	};
 
@@ -204,7 +205,7 @@ describe("usage of the last 24 hours", () => {
 		...change,
 	});
 	const used = (...orders: OrderAttempt[]) => {
-		const { spentUsd, orders: count, sends } = readUsage(orders, NOW);
+		const { spentUsd, orders: count, sends } = readUsage(orders, NOW, NOW);
 		return [spentUsd.toFixed(), count, sends];
 	};
 
@@ -225,6 +226,14 @@ describe("usage of the last 24 hours", () => {
 		expect(used(attempt("unknown", { expiresAfter: NOW - DAY - 1 }))).toEqual(["0", 0, 0]);
 	});
 
+	it("does not free anything because one clock jumped ahead", () => {
+		const orders = [attempt("executed", { filledSize: "1", averagePrice: "100" })];
+		const spent = (now: number, wallNow: number) => readUsage(orders, now, wallNow).spentUsd.toFixed();
+		expect(spent(NOW + 2 * DAY, NOW)).toBe("100");
+		expect(spent(NOW, NOW + 2 * DAY)).toBe("100");
+		expect(spent(NOW + 2 * DAY, NOW + 2 * DAY)).toBe("0");
+	});
+
 	it("limits orders to 50 and sends to 200", () => {
 		const early = NOW - 60_000;
 		const tryAfter = (state: AttemptState, count: number) =>
@@ -241,6 +250,7 @@ describe("usage of the last 24 hours", () => {
 					),
 					limits: hardLimits("testnet"),
 					now: NOW,
+					wallNow: NOW,
 				});
 			});
 		expect(tryAfter("executed", 49)).toBe("none");

@@ -1,10 +1,9 @@
-import { readBoundedDecimal } from "@sairn/hl-core/decimal";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import type { OrderSide } from "@sairn/hl-core/rounding";
 
 export const JOURNAL_FORMAT = 1;
 
-/** `outside`: the permit was gone, so someone stopped it without this executor and left no name. */
+/** `outside`: the permit was gone and the journal does not say why, so nobody knows who stopped. */
 export type StoppedBy = "ai" | "person" | "executor" | "outside";
 /** Where the outcome of an order was learned: its own answer, a later lookup, or a person who checked. */
 export type OutcomeSource = "response" | "lookup" | "person";
@@ -65,7 +64,8 @@ const matches =
 	(pattern: RegExp): Check =>
 	(value) =>
 		typeof value === "string" && pattern.test(value);
-const amount: Check = (value) => typeof value === "string" && readBoundedDecimal(value)?.gt(0) === true;
+/** A positive decimal as this program writes it: plain, without an exponent, a sign or a needless zero. */
+const positiveAmount = matches(/^(?!0$)(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/);
 const orNull =
 	(check: Check): Check =>
 	(value) =>
@@ -89,11 +89,11 @@ const SHAPES: { [Type in RecordType]: { [Field in keyof JournalRecords[Type]]-?:
 		assetId: count,
 		coin: text,
 		side: oneOf("buy", "sell"),
-		size: amount,
-		limitPrice: amount,
-		notional: amount,
-		mark: amount,
-		book: amount,
+		size: positiveAmount,
+		limitPrice: positiveAmount,
+		notional: positiveAmount,
+		mark: positiveAmount,
+		book: positiveAmount,
 		sentAt: count,
 		expiresAfter: count,
 	},
@@ -103,8 +103,8 @@ const SHAPES: { [Type in RecordType]: { [Field in keyof JournalRecords[Type]]-?:
 		attempt,
 		by: source,
 		oid: orNull(count),
-		filledSize: orNull(amount),
-		averagePrice: orNull(amount),
+		filledSize: orNull(positiveAmount),
+		averagePrice: orNull(positiveAmount),
 	},
 	rejected: { cloid, attempt, by: source, reason: text },
 	unknown: { cloid, attempt, reason: text },
