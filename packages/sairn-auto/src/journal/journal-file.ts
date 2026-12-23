@@ -17,7 +17,7 @@ import { checkPrivateFile, failureReason, syncDirectory } from "./directory.ts";
 export interface JournalEntry {
 	/** 1 for the first line; a missing, repeated or moved line breaks the count. */
 	seq: number;
-	/** This computer's time, for people; no rule depends on it. */
+	/** This computer's time when it was written. */
 	at: number;
 	type: string;
 	data: unknown;
@@ -88,6 +88,7 @@ function decodeEntry(line: string, number: number): JournalEntry {
 	if (hashOf(text) !== hash) throw new JournalDamagedError(number, "its hash does not match its content");
 	const entry = JSON.parse(text) as JournalEntry;
 	if (entry.seq !== number) throw new JournalDamagedError(number, "it does not follow the line before it");
+	if (!Number.isSafeInteger(entry.at)) throw new JournalDamagedError(number, "it has no time");
 	return entry;
 }
 
@@ -128,8 +129,8 @@ function createJournal(path: string, type: string, data: unknown, at: number, op
 }
 
 export interface OpenJournalOptions {
-	/** The first entry of a journal that does not exist yet. */
-	first: { type: string; data: unknown };
+	/** The first entry of a journal that does not exist yet; null when it has to exist. */
+	first: { type: string; data: unknown } | null;
 	now: () => number;
 	/** Whether this process still is the directory's only writer; asked before every append. */
 	isOwner: () => boolean;
@@ -162,11 +163,12 @@ export class JournalWriter {
 		this.#length = content.length;
 	}
 
-	/** Opens or creates the journal; an existing one is not changed. The caller already holds the instance lock. */
+	/** Opens the journal, or creates it when it may be new; an existing one is not changed. The caller holds the lock. */
 	static open(path: string, options: OpenJournalOptions): JournalWriter {
-		const operations = options.operations ?? NODE_FILE_OPERATIONS;
+		const { first, now, operations = NODE_FILE_OPERATIONS } = options;
 		if (!checkPrivateFile(path)) {
-			createJournal(path, options.first.type, options.first.data, options.now(), operations);
+			if (!first) throw new JournalMissingError();
+			createJournal(path, first.type, first.data, now(), operations);
 		}
 		const descriptor = openSync(path, constants.O_RDWR | constants.O_APPEND | constants.O_NOFOLLOW);
 		try {

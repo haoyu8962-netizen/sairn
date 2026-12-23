@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { defaultDirectory } from "../journal/directory.ts";
 import { observeStatus, stopFromOutside } from "../observer.ts";
+import type { ExecutorStatus } from "../status.ts";
 import { runDemo } from "./demo.ts";
 import { describeFailure, describeStatus } from "./text.ts";
 
@@ -10,7 +11,7 @@ const USAGE = `用法：
   status   查看账本和停止状态（只读）
   stop     停止买入；之后只有人重新授权才能恢复
 
-选项：
+选项（只能给一个）：
   --network testnet|mainnet   status 默认 testnet；stop 默认两个网络都停
   --directory <路径>           默认 ~/.sairn-auto/<网络>`;
 
@@ -20,8 +21,7 @@ function write(line: string): void {
 
 const NETWORKS: readonly DraftNetwork[] = ["testnet", "mainnet"];
 
-function showStatus(directory: string): number {
-	const status = observeStatus(directory, Date.now());
+function showStatus(status: ExecutorStatus | null): number {
 	const lines = status ? describeStatus(status) : ["还没有授权，也没有任何记录。"];
 	for (const line of lines) write(line);
 	return 0;
@@ -29,9 +29,10 @@ function showStatus(directory: string): number {
 
 /** Null when there is nothing to stop. */
 function stopOne(directory: string): number | null {
-	if (stopFromOutside(directory)) write("已停止买入。正在发送的那一笔（如果有）无法撤回。");
-	else if (!observeStatus(directory, Date.now())?.authorization) return null;
-	return showStatus(directory);
+	const isStoppedNow = stopFromOutside(directory);
+	if (isStoppedNow) write("已停止买入。正在发送的那一笔（如果有）无法撤回。");
+	const status = observeStatus(directory, Date.now());
+	return isStoppedNow || status?.authorization ? showStatus(status) : null;
 }
 
 /** Runs a command on one directory and explains what went wrong there. */
@@ -66,6 +67,7 @@ function readCommand(args: string[]): Command | null {
 		const { network, directory } = values;
 		const [name] = positionals;
 		if (positionals.length !== 1 || !["demo", "status", "stop"].includes(name)) return null;
+		if (network !== undefined && directory !== undefined) return null;
 		const networks = NETWORKS.filter((entry) => network === undefined || network === entry);
 		if (networks.length === 0) return null;
 		return { name, directories: directory === undefined ? networks.map(defaultDirectory) : [directory] };
@@ -82,7 +84,8 @@ async function main(args: string[]): Promise<number> {
 	}
 	const { name, directories } = command;
 	if (name === "stop") return stop(directories);
-	if (name === "status") return guarded(directories[0], showStatus);
+	if (name === "status")
+		return guarded(directories[0], (directory) => showStatus(observeStatus(directory, Date.now())));
 	await runDemo(write);
 	return 0;
 }

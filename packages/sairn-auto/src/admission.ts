@@ -6,7 +6,6 @@ import { refuse } from "./refusal.ts";
 import type { OrderRequest } from "./request.ts";
 import { readReferencePrices } from "./rules/price.ts";
 import { type PlannedOrder, planSpotOrder } from "./rules/spot-order.ts";
-import { shortReason } from "./settlement.ts";
 
 /** The only account mode the limits were designed and measured for (Standard on the exchange's page). */
 const REQUIRED_MODE = "disabled";
@@ -14,6 +13,7 @@ const REQUIRED_MODE = "disabled";
 export interface AdmissionInput {
 	request: OrderRequest;
 	readings: Readings;
+	/** Its end already is the earliest one the exchange has listed. */
 	authorization: Authorization;
 	/** Every order in the journal. */
 	orders: readonly OrderAttempt[];
@@ -40,8 +40,8 @@ export function waitUntilSettled(order: OrderAttempt, now: number): number {
 }
 
 function checkPermissions(permissions: PermissionSnapshot, { authorization, now, wallNow }: AdmissionInput): void {
-	const listedUntil = permissions.agentValidUntil ?? refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
-	const validUntil = Math.min(authorization.validUntil, listedUntil);
+	if (permissions.agentValidUntil === null) refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
+	const { validUntil } = authorization;
 	if (!(remainingUntil(validUntil, now, wallNow) > NO_BUY_BEFORE_EXPIRY_MS)) {
 		refuse("AUTH_EXPIRING", { validUntil: String(validUntil) });
 	}
@@ -49,7 +49,7 @@ function checkPermissions(permissions: PermissionSnapshot, { authorization, now,
 }
 
 function checkAccount({ mode, requestBudget }: AccountSnapshot): void {
-	if (mode !== REQUIRED_MODE) refuse("ACCOUNT_MODE", { mode: shortReason(mode), required: REQUIRED_MODE });
+	if (mode !== REQUIRED_MODE) refuse("ACCOUNT_MODE", { mode, required: REQUIRED_MODE });
 	if (!(requestBudget >= MIN_REQUEST_BUDGET)) {
 		refuse("REQUEST_BUDGET", { left: String(requestBudget), required: String(MIN_REQUEST_BUDGET) });
 	}

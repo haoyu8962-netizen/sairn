@@ -1,3 +1,5 @@
+import { shortLine } from "./short-line.ts";
+
 /**
  * Why a request was turned down. A refusal means that this call sent nothing, not that the request was never sent: after
  * `IN_PROGRESS`, `JOURNAL_UNAVAILABLE` or `DUPLICATE_ORDER` an earlier call may have. The same request must then be
@@ -37,7 +39,7 @@ export type RefusalCode =
 
 export interface Refusal {
 	code: RefusalCode;
-	/** Machine-readable facts for the message: limits, amounts, field names. Never a sentence. */
+	/** Machine-readable facts for the message: limits, amounts, field names, each one short line. Never a sentence. */
 	detail: Readonly<Record<string, string>>;
 	/** When the same request may succeed without any change, if that is known. */
 	retryAfterMs?: number;
@@ -48,7 +50,9 @@ export function refusal(
 	detail: Readonly<Record<string, string>> = {},
 	retryAfterMs?: number,
 ): Refusal {
-	return retryAfterMs === undefined ? { code, detail } : { code, detail, retryAfterMs: Math.max(0, retryAfterMs) };
+	const lines = Object.fromEntries(Object.entries(detail).map(([name, value]) => [name, shortLine(value)]));
+	const base = { code, detail: lines };
+	return retryAfterMs === undefined ? base : { ...base, retryAfterMs: Math.max(0, retryAfterMs) };
 }
 
 /** Carries a refusal out of nested steps; the pipeline turns it back into an answer. */

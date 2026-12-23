@@ -1,7 +1,8 @@
+import { type Stats, statSync } from "node:fs";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
-import { checkPrivateFile, type DirectoryPaths, prepareDirectory } from "./directory.ts";
+import { type DirectoryPaths, isSameFile, prepareDirectory } from "./directory.ts";
 import { acquireInstanceLock, type InstanceLock } from "./instance-lock.ts";
-import { type FileOperations, JournalMissingError, JournalUnavailableError, JournalWriter } from "./journal-file.ts";
+import { type FileOperations, JournalUnavailableError, JournalWriter } from "./journal-file.ts";
 import { Ledger } from "./ledger.ts";
 import { JOURNAL_FORMAT, type JournalRecords, type RecordType } from "./records.ts";
 
@@ -18,11 +19,13 @@ export class Store {
 	readonly ledger: Ledger;
 	/** Bytes of an unfinished last line that opening removed. */
 	readonly repairedBytes: number;
+	readonly #directory: Stats;
 	readonly #lock: InstanceLock;
 	readonly #writer: JournalWriter;
 
 	private constructor(paths: DirectoryPaths, lock: InstanceLock, writer: JournalWriter, ledger: Ledger) {
 		this.paths = paths;
+		this.#directory = statSync(paths.root);
 		this.ledger = ledger;
 		this.repairedBytes = writer.content.tornBytes;
 		this.#lock = lock;
@@ -35,10 +38,9 @@ export class Store {
 		const lock = acquireInstanceLock(paths.lock);
 		let writer: JournalWriter | null = null;
 		try {
-			if (!lock.isNew && !checkPrivateFile(paths.journal)) throw new JournalMissingError();
 			const genesis: JournalRecords["genesis"] = { format: JOURNAL_FORMAT, network };
 			writer = JournalWriter.open(paths.journal, {
-				first: { type: "genesis", data: genesis },
+				first: lock.isNew ? { type: "genesis", data: genesis } : null,
 				now,
 				isOwner: () => lock.isHeld(),
 				...(operations ? { operations } : null),
@@ -64,11 +66,17 @@ export class Store {
 		return this.#writer.failure;
 	}
 
-	/** Checks the record, writes it to disk and only then lets it count. */
-	record<Type extends RecordType>(type: Type, data: JournalRecords[Type]): void {
+	/** False once the directory was moved or replaced: what happens under its path is then not about this journal. */
+	isInPlace(): boolean {
+		return isSameFile(this.paths.root, this.#directory);
+	}
+
+	/** Checks the record, writes it to disk and only then lets it count. Returns the time it was written with. */
+	record<Type extends RecordType>(type: Type, data: JournalRecords[Type]): number {
 		const apply = this.ledger.prepare({ seq: this.#writer.nextSeq, type, data });
 		const entry = this.#writer.append(type, data);
 		apply(entry.at);
+		return entry.at;
 	}
 
 	close(): void {

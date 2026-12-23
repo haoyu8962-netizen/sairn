@@ -2,7 +2,7 @@ import { chmodSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NETWORK_GATES } from "../network-gate.ts";
 import { TOKEN } from "../testing/fake-exchange.ts";
-import { ACCOUNT, agent, Bench, DAY, HOUR, resultOf, startBench } from "./harness.ts";
+import { ACCOUNT, agent, Bench, DAY, HOUR, resultOf, startBench, writeAll } from "./harness.ts";
 
 const SECOND = 1_000;
 
@@ -150,6 +150,25 @@ describe("one request ID is one order", () => {
 		expect(resultOf(await first)).toBe("executed");
 		expect(bench.exchange.orders).toHaveLength(1);
 	});
+
+	it("is already handling one when that order's first question is asked", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("100", { requestId: "lost" });
+		const findOrder = bench.exchange.findOrder.bind(bench.exchange);
+		const inner: Promise<unknown>[] = [];
+		bench.exchange.findOrder = (...args) => {
+			bench.exchange.findOrder = findOrder;
+			inner.push(
+				bench.executor.submit({ requestId: "y", market: "spot:BTC/USDC", side: "buy", notional: "100" }).then(resultOf),
+				bench.executor.close().then(() => bench.entryTypes.at(-1)),
+			);
+			return findOrder(...args);
+		};
+		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("executed");
+		expect(await Promise.all(inner)).toEqual(["BUSY", "executed"]);
+		expect(bench.exchange.orders).toHaveLength(2);
+	});
 });
 
 describe("limits", () => {
@@ -194,13 +213,35 @@ describe("limits", () => {
 		expect(bench.executor.status().usage.orders).toBe(3);
 	});
 
+	it.each([-HOUR, HOUR, -2 * DAY, 2 * DAY])("is not reset by an exchange whose clock was %i ms off", async (offset) => {
+		const bench = new Bench();
+		await bench.open();
+		bench.exchange.timeOffset = offset;
+		await bench.authorize();
+		for (let index = 0; index < 3; index += 1) await bench.buy("999");
+		bench.exchange.timeOffset = 0;
+		bench.clock.advance(DAY - 30 * SECOND);
+		expect(resultOf(await bench.buy("500"))).toBe("DAILY_LIMIT");
+	});
+
 	it("shows the usage it goes by, whatever this computer's clock says", async () => {
 		const bench = await startBench();
 		await bench.buy("100");
 		bench.clock.shiftWall(2 * DAY);
 		bench.exchange.timeOffset = -2 * DAY;
 		await bench.sell();
-		expect(bench.executor.status().usage).toMatchObject({ spentUsd: "98.8", orders: 1 });
+		expect(bench.executor.status().usage).toMatchObject({ spentUsd: "98.8", orders: 1, isEstimate: false });
+	});
+
+	it("shows an estimate when it does not know the exchange's time", async () => {
+		const bench = await startBench();
+		await bench.buy("100");
+		bench.exchange.timeOffset = 2 * DAY;
+		await bench.sell();
+		bench.clock.shiftWall(-10 * SECOND);
+		expect(bench.executor.status().usage).toMatchObject({ spentUsd: "98.8", isEstimate: true });
+		await bench.open();
+		expect(bench.executor.status().usage).toMatchObject({ spentUsd: "98.8", isEstimate: true });
 	});
 
 	it("counts sells neither as spending nor as a refund", async () => {
@@ -384,6 +425,60 @@ describe("the authorization's end", () => {
 		expect(resultOf(await bench.buy())).toBe("AUTH_EXPIRING");
 	});
 
+	it("comes forward for good when the exchange lists an earlier one, for sells too", async () => {
+		const bench = await startBench();
+		const validUntil = bench.exchange.now() + HOUR;
+		bench.exchange.permissions.agentValidUntil = validUntil;
+		expect(resultOf(await bench.buy())).toBe("AUTH_EXPIRING");
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 30 * DAY;
+		await bench.open();
+		expect(bench.executor.status()).toMatchObject({ buying: "expiring", authorization: { validUntil } });
+		expect(resultOf(await bench.buy())).toBe("AUTH_EXPIRING");
+		expect(resultOf(await bench.sell())).toBe("executed");
+		expect(bench.entryTypes.filter((type) => type === "shortened")).toHaveLength(1);
+		bench.clock.advance(HOUR);
+		expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
+	});
+
+	it("is checked again directly before signing, by the earlier end", async () => {
+		const bench = new Bench();
+		let delay = 0;
+		await bench.open({
+			fileOperations: {
+				write: writeAll,
+				sync: () => bench.clock.advance(delay),
+			},
+		});
+		await bench.authorize();
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 6 * SECOND + DAY + 800;
+		delay = 500;
+		expect(await bench.buy()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "expired" } } });
+		expect(bench.exchange.orders).toHaveLength(0);
+	});
+
+	it("sends nothing when an earlier end cannot be recorded", async () => {
+		const bench = await startBench();
+		let isBroken = false;
+		await bench.open({
+			fileOperations: {
+				write: (descriptor, bytes) => (isBroken ? 0 : writeAll(descriptor, bytes)),
+				sync: () => undefined,
+			},
+		});
+		isBroken = true;
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 10 * DAY;
+		expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
+	});
+
+	it.each([Number.NaN, undefined, -1, 0, 1.5, "1"])("is not taken from an answer like %s", async (value) => {
+		const bench = await startBench();
+		Object.assign(bench.exchange.permissions, { agentValidUntil: value });
+		expect(await bench.buy()).toMatchObject({
+			refusal: { code: "DATA_UNAVAILABLE", detail: { source: "permissions" } },
+		});
+		expect(bench.entryTypes).toEqual(["genesis", "authorized"]);
+	});
+
 	it("counts the last 24 hours on the clock that is ahead", async () => {
 		for (const [offset, code] of [
 			[-10_000, "AUTH_EXPIRING"],
@@ -484,6 +579,18 @@ describe("answers that cannot be relied on", () => {
 		expect(resultOf(await bench.sell())).toBe("DATA_UNAVAILABLE");
 		bench.exchange.bookAge = 5_000;
 		expect(resultOf(await bench.sell())).toBe("executed");
+	});
+
+	it("repeats what it was given as one short line", async () => {
+		const bench = await startBench();
+		bench.exchange.mode = "m".repeat(400);
+		const detailOf = async (request: Record<string, unknown>) => {
+			const answer = await bench.buy("100", request);
+			return answer.kind === "refused" ? Object.values(answer.refusal.detail)[0] : null;
+		};
+		expect(await detailOf({ market: "spot:\u001b[2J\nX" })).toBe("spot: [2J X");
+		expect(await detailOf({ "bad\nkey": 1 })).toBe("bad key");
+		expect(await detailOf({})).toBe(`${"m".repeat(300)}…`);
 	});
 
 	it("refuses requests it does not understand", async () => {

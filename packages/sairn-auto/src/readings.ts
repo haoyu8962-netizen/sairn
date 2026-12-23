@@ -38,6 +38,18 @@ export async function readTime(
 	if (!isUsable) refuse("DATA_UNAVAILABLE", { source: "time" });
 }
 
+/** The permissions with a usable end of the approval; null stays what it is, an agent that is not listed. */
+export async function readPermissions(
+	port: ExchangePort,
+	{ account, agent }: Pick<Authorization, "account" | "agent">,
+	signal: AbortSignal,
+): Promise<PermissionSnapshot> {
+	const permissions = await port.readPermissions(account, agent, signal);
+	const { agentValidUntil } = permissions;
+	const isUsable = agentValidUntil === null || (Number.isSafeInteger(agentValidUntil) && agentValidUntil > 0);
+	return isUsable ? permissions : refuse("DATA_UNAVAILABLE", { source: "permissions" });
+}
+
 export interface ReadingContext {
 	port: ExchangePort;
 	local: LocalClock;
@@ -48,11 +60,11 @@ export interface ReadingContext {
 /** Reads all of it anew for one order, under one deadline; one missing answer refuses the order. */
 export function readForOrder(context: ReadingContext, request: OrderRequest): Promise<Readings> {
 	const { port, local, exchange, authorization } = context;
-	const { account, agent } = authorization;
+	const { account } = authorization;
 	return withDeadline(local, READ_TIMEOUT_MS, async (signal) => {
 		const [meta, permissions] = await Promise.all([
 			named("spot-meta", port.readSpotMeta(signal)),
-			request.side === "buy" ? named("permissions", port.readPermissions(account, agent, signal)) : null,
+			request.side === "buy" ? named("permissions", readPermissions(port, authorization, signal)) : null,
 			readTime(port, local, exchange, signal),
 		]);
 		const market = findSpotMarket(port.network, meta, request.market);

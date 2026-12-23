@@ -113,15 +113,13 @@ export function describeOrder(order: OrderAttempt): string {
 				const counted = side === "buy" ? "（按最高金额计入限额）" : "";
 				return `${SIDES[side]} ${base}：已成交，成交数量未知${counted}`;
 			}
-			const total = formatUsd(
-				Big(filledSize)
-					.times(averagePrice ?? limitPrice)
-					.toFixed(),
-			);
+			const total = Big(filledSize)
+				.times(averagePrice ?? limitPrice)
+				.toFixed();
 			const price =
 				averagePrice === null
-					? `成交均价未知，${side === "buy" ? "最多" : "至少"} ${total} USDC`
-					: `均价 ${formatNumber(averagePrice)}，共 ${total} USDC`;
+					? `成交均价未知，${side === "buy" ? "最多" : "至少"} ${formatNumber(total)} USDC`
+					: `均价 ${formatNumber(averagePrice)}，共 ${formatUsd(total)} USDC`;
 			const partial = Big(filledSize).lt(size) ? `（要求 ${size}，只成交了一部分）` : "";
 			return `${SIDES[side]} ${filledSize} ${base}${partial}，${price}`;
 		}
@@ -171,8 +169,9 @@ export function describeStatus(status: ExecutorStatus): string[] {
 	const lines = [`网络：${status.network === "mainnet" ? "主网" : "测试网"}`, `状态：${BUYING[status.buying]}`];
 	if (stop) lines.push(`停止：${formatTime(stop.at)} ${STOPPED_BY[stop.by]}`);
 	if (authorization) lines.push(`授权到期：${formatTime(authorization.validUntil)}`);
+	const estimate = usage.isEstimate ? "；按本机时间估算，买入前会用交易所时间再核对" : "";
 	lines.push(
-		`24 小时买入：已用 ${formatUsd(usage.spentUsd)} USDC，还可用 ${formatUsd(usage.remainingUsd)} USDC（${usage.orders} 笔）`,
+		`24 小时买入：已用 ${formatUsd(usage.spentUsd)} USDC，还可用 ${formatUsd(usage.remainingUsd)} USDC（${usage.orders} 笔${estimate}）`,
 		`单笔上限：${formatUsd(limits.maxOrderUsd)} USDC；卖出没有单笔上限`,
 	);
 	for (const order of unresolved) lines.push(`结果不明：${order.requestId} ${describeOrder(order)}`);

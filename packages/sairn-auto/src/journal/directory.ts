@@ -1,6 +1,6 @@
-import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, type Stats, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 
 export interface DirectoryPaths {
@@ -12,7 +12,9 @@ export interface DirectoryPaths {
 	config: string;
 }
 
-export function directoryPaths(root: string): DirectoryPaths {
+/** Absolute, so that they name the same files after the process has changed its working directory. */
+export function directoryPaths(directory: string): DirectoryPaths {
+	const root = resolve(directory);
 	return {
 		root,
 		journal: join(root, "journal.jsonl"),
@@ -53,10 +55,17 @@ export function checkPrivateFile(path: string): boolean {
 }
 
 /** Creates the directory for its owner only, or refuses one that is not. */
-export function prepareDirectory(root: string): DirectoryPaths {
-	mkdirSync(root, { recursive: true, mode: 0o700 });
-	checkPrivate(root, "directory");
-	return directoryPaths(root);
+export function prepareDirectory(directory: string): DirectoryPaths {
+	const paths = directoryPaths(directory);
+	mkdirSync(paths.root, { recursive: true, mode: 0o700 });
+	checkPrivate(paths.root, "directory");
+	return paths;
+}
+
+/** Whether the path still names the file or directory that `known` describes. */
+export function isSameFile(path: string, known: Stats): boolean {
+	const current = statSync(path, { throwIfNoEntry: false });
+	return current?.dev === known.dev && current.ino === known.ino;
 }
 
 /** Makes a created, renamed or removed file name survive a power cut. */

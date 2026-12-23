@@ -23,6 +23,8 @@ export type AttemptState =
 	| "not-executed";
 
 export interface OrderAttempt extends SendingRecord {
+	/** This computer's time when it was written down, to go with `sentAt`. */
+	recordedAt: number;
 	state: AttemptState;
 	/** The rejection, or why the outcome is unknown or the order was not sent. */
 	reason: string | null;
@@ -54,7 +56,10 @@ export function readOutcome({
 export interface Authorization {
 	account: string;
 	agent: string;
-	/** Exchange time. The exchange itself does not enforce it (measured on testnet, 2026-12-23). */
+	/**
+	 * Exchange time; the earliest end the exchange has listed. The exchange itself does not enforce it (measured on
+	 * testnet, 2026-12-23).
+	 */
 	validUntil: number;
 }
 
@@ -153,6 +158,8 @@ export class Ledger {
 				};
 			case "authorized":
 				return this.#authorize(record.data, fail);
+			case "shortened":
+				return this.#shorten(record.data, fail);
 			case "stopped":
 				if (!this.#authorization) fail("a stop without an authorization");
 				return (at) => {
@@ -176,6 +183,14 @@ export class Ledger {
 		};
 	}
 
+	#shorten({ validUntil }: JournalRecords["shortened"], fail: (reason: string) => never): Change {
+		const authorization = this.#authorization ?? fail("an earlier end without an authorization");
+		if (validUntil >= authorization.validUntil) fail("an end that is not earlier");
+		return () => {
+			this.#authorization = { ...authorization, validUntil };
+		};
+	}
+
 	#send(data: SendingRecord, fail: (reason: string) => never): Change {
 		if (!this.#authorization) fail("an order without an authorization");
 		const previous = this.#latestByRequest.get(data.requestId);
@@ -184,9 +199,10 @@ export class Ledger {
 			fail("a request that was already sent");
 		}
 		if (data.attempt !== (previous?.attempt ?? 0) + 1) fail("an attempt out of order");
-		return () => {
+		return (recordedAt) => {
 			const order: OrderAttempt = {
 				...data,
+				recordedAt,
 				state: "sending",
 				reason: null,
 				settledBy: null,

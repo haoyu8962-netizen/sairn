@@ -72,6 +72,7 @@ describe("the journal file", () => {
 		expect(() => decode(`${first}\n\n${second}\n`)).toThrow("line 2: not a journal line");
 		expect(() => decode(good.replace('"at":6', '"at":7'))).toThrow("line 2: its hash");
 		expect(() => decode(`${good}{"ha\n`)).toThrow("line 3");
+		expect(() => decode(line({ seq: 1, at: "5", ...FIRST }))).toThrow("line 1: it has no time");
 	});
 
 	it("is either whole or cut off after a whole line, wherever a write ended", () => {
@@ -343,6 +344,25 @@ describe("replaying the journal", () => {
 		["a time that is not whole", { ...SENDING, sentAt: 1.5 }],
 	])("refuses an order with %s", (_, data) => {
 		expect(() => replay(...START, ["sending", data as SendingRecord])).toThrow("malformed record");
+	});
+
+	it("keeps the time an order was written down", () => {
+		const { orders } = replay(...START, ["sending", SENDING]);
+		expect(orders).toMatchObject([{ sentAt: 1, recordedAt: 2 }]);
+	});
+
+	it("takes an earlier end of the authorization, never a later one", () => {
+		const shortened = (validUntil: number): Step => ["shortened", { validUntil }];
+		expect(replay(...START, shortened(8), shortened(7)).authorization).toEqual({
+			account: ACCOUNT,
+			agent: agent(1),
+			validUntil: 7,
+		});
+		expect(() => replay(...START, shortened(9))).toThrow("line 3: an end that is not earlier");
+		expect(() => replay(...START, shortened(8), shortened(9))).toThrow("line 4: an end that is not earlier");
+		expect(() => replay(GENESIS, shortened(8))).toThrow("without an authorization");
+		const renewed: Step = ["authorized", { account: ACCOUNT, agent: agent(2), validUntil: 20 }];
+		expect(replay(...START, shortened(8), renewed).authorization?.validUntil).toBe(20);
 	});
 
 	it("refuses a type it does not know", () => {

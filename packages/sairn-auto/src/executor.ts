@@ -27,10 +27,11 @@ import {
 	SETTLE_TIMEOUT_MS,
 } from "./limits.ts";
 import { NETWORK_GATES } from "./network-gate.ts";
-import { isFresh, named, type Readings, readForOrder, readTime } from "./readings.ts";
+import { isFresh, named, type Readings, readForOrder, readPermissions, readTime } from "./readings.ts";
 import { type Refusal, RefusedError, refusal, refuse } from "./refusal.ts";
 import { digestOf, type OrderRequest, readOrderRequest } from "./request.ts";
-import { judgeAnswer, judgeLookup, shortReason } from "./settlement.ts";
+import { judgeAnswer, judgeLookup } from "./settlement.ts";
+import { shortLine } from "./short-line.ts";
 import { describeStatus, type ExecutorStatus } from "./status.ts";
 
 export interface ExecutorOptions {
@@ -83,10 +84,7 @@ export class NetworkClosedError extends Error {
 	}
 }
 
-interface PreparedOrder {
-	order: Omit<SendingRecord, "digest" | "cloid" | "attempt">;
-	readings: Readings;
-}
+type JudgedOrder = Omit<SendingRecord, "digest" | "cloid" | "attempt">;
 
 function repeated(order: OrderAttempt): OrderAnswer {
 	return { kind: "order", order: { ...order }, isRepeat: true, isRecorded: true };
@@ -95,7 +93,7 @@ function repeated(order: OrderAttempt): OrderAnswer {
 const ADDRESS_PATTERN = /^0x[0-9a-f]{40}$/;
 
 function readAddress(field: string, value: string): string {
-	const address = value.toLowerCase();
+	const address = typeof value === "string" ? value.toLowerCase() : "";
 	return ADDRESS_PATTERN.test(address) ? address : refuse("INVALID_REQUEST", { field });
 }
 
@@ -109,7 +107,7 @@ export class Executor {
 	readonly #exchange: ExchangeClock;
 	readonly #store: Store;
 	/** The one write that is running. */
-	#active: { requestId: string | null; done: Promise<unknown> } | null = null;
+	#active: { requestId: string | null; done: Promise<void> } | null = null;
 	/** Set by the first call of `close`, shared by the others. */
 	#closing: Promise<void> | null = null;
 	/** How often this process was told to stop, so that an authorization notices a stop that came while it waited. */
@@ -152,8 +150,8 @@ export class Executor {
 	/** A copy that shares nothing with the executor. Fails when `config.json` cannot be used, as opening does. */
 	status(): ExecutorStatus {
 		const { ledger, paths, failure } = this.#store;
+		const now = this.#exchange.now();
 		const wallNow = this.#local.wallNow();
-		const now = this.#exchange.now() ?? wallNow;
 		const permit = readPermit(paths.permit);
 		const limits = this.#readLimits();
 		return structuredClone(describeStatus({ ledger, permit, isJournalUsable: failure === null, limits, now, wallNow }));
@@ -203,17 +201,22 @@ export class Executor {
 		this.#store.close();
 	}
 
+	/** Registers the write before it starts: an answer may call back into this executor before anything is awaited. */
 	async #exclusive<Result>(requestId: string | null, run: () => Promise<Result>): Promise<Result> {
 		if (this.#closing) refuse("CLOSED");
 		if (this.#active) {
 			refuse(requestId !== null && this.#active.requestId === requestId ? "IN_PROGRESS" : "BUSY");
 		}
-		const running = run();
-		this.#active = { requestId, done: running.catch(() => undefined) };
+		let finish = () => {};
+		const done = new Promise<void>((resolve) => {
+			finish = resolve;
+		});
+		this.#active = { requestId, done };
 		try {
-			return await running;
+			return await run();
 		} finally {
 			this.#active = null;
+			finish();
 		}
 	}
 
@@ -259,13 +262,13 @@ export class Executor {
 		let isWithdrawn = false;
 		try {
 			withdrawBuying(paths.permit);
-			isWithdrawn = true;
+			isWithdrawn = this.#store.isInPlace();
 		} catch {
 			isWithdrawn = false;
 		}
 		if (ledger.authorization && !ledger.stop) {
 			try {
-				this.#store.record("stopped", { by, reason: shortReason(reason) });
+				this.#store.record("stopped", { by, reason: shortLine(reason) });
 			} catch {
 				// The permit alone keeps buying stopped; the next executor records it.
 			}
@@ -336,14 +339,22 @@ export class Executor {
 		const cloid = createAutoOrderId({ network, account, requestId, orderIndex: 0 });
 		await this.#requireNewOrder(requestId, account, cloid);
 		const attempt = (known?.attempt ?? 0) + 1;
-		const { order, readings } = await named("exchange", this.#prepare(request, authorization));
-		return this.#send({ ...order, digest, cloid, attempt }, authorization, readings);
+		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, authorization };
+		const readings = await named("exchange", readForOrder(context, request));
+		this.#noticeEarlierEnd(readings);
+		const judged = await named("exchange", this.#judge(request, readings));
+		return this.#send({ ...judged, digest, cloid, attempt }, readings);
 	}
 
-	/** Reads what the order depends on and judges it. Nothing is written or sent, so any failure here is a refusal. */
-	async #prepare(request: OrderRequest, authorization: Authorization): Promise<PreparedOrder> {
-		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, authorization };
-		const readings = await readForOrder(context, request);
+	/** An end that is earlier than the authorized one holds from now on, also for sells, which do not ask for it. */
+	#noticeEarlierEnd({ permissions }: Readings): void {
+		const validUntil = permissions?.agentValidUntil ?? Number.POSITIVE_INFINITY;
+		if (validUntil < this.#requireAuthorization().validUntil) this.#store.record("shortened", { validUntil });
+	}
+
+	/** Judges what was read. Nothing is written or sent, so any failure here is a refusal. */
+	async #judge(request: OrderRequest, readings: Readings): Promise<JudgedOrder> {
+		const authorization = this.#requireAuthorization();
 		const now = this.#requireTime();
 		if (!isFresh(readings, this.#local, now)) refuse("DATA_UNAVAILABLE", { source: "market" });
 		const wallNow = this.#local.wallNow();
@@ -353,7 +364,7 @@ export class Executor {
 		const { requestId, side } = request;
 		const { id: market, assetId, coin } = readings.market;
 		const expiresAfter = Math.min(now + ACTION_LIFETIME_MS, authorization.validUntil);
-		return { order: { requestId, market, assetId, coin, side, ...admitted, sentAt: now, expiresAfter }, readings };
+		return { requestId, market, assetId, coin, side, ...admitted, sentAt: now, expiresAfter };
 	}
 
 	#requireTime(): number {
@@ -361,23 +372,24 @@ export class Executor {
 	}
 
 	/** Checked after the disk write, which may have taken long, and directly before signing. */
-	#lastObstacle(order: SendingRecord, { validUntil }: Authorization, readings: Readings): string | null {
+	#lastObstacle(order: SendingRecord, readings: Readings): string | null {
 		if (order.side === "buy" && this.#isBuyingStopped()) return "stopped";
 		const now = this.#exchange.now();
 		if (now === null) return "clock";
 		if (order.expiresAfter - now < ACTION_MIN_REMAINING_MS) return "too-late";
+		const { validUntil } = this.#requireAuthorization();
 		const margin = order.side === "buy" ? NO_BUY_BEFORE_EXPIRY_MS : 0;
 		if (remainingUntil(validUntil, now, this.#local.wallNow()) <= margin) return "expired";
 		return isFresh(readings, this.#local, now) ? null : "stale";
 	}
 
-	async #send(order: SendingRecord, authorization: Authorization, readings: Readings): Promise<OrderAnswer> {
-		this.#store.record("sending", order);
-		const obstacle = this.#lastObstacle(order, authorization, readings);
+	async #send(order: SendingRecord, readings: Readings): Promise<OrderAnswer> {
+		const recordedAt = this.#store.record("sending", order);
+		const obstacle = this.#lastObstacle(order, readings);
 		const outcome = obstacle ? judgeAnswer(order, { kind: "not-sent", reason: obstacle }) : await this.#place(order);
 		const isRecorded = this.#recordOutcome(outcome);
 		if (outcome.type === "not-sent") return refuse("NOT_SENT", { reason: outcome.data.reason });
-		return { kind: "order", order: { ...order, ...readOutcome(outcome) }, isRepeat: false, isRecorded };
+		return { kind: "order", order: { ...order, recordedAt, ...readOutcome(outcome) }, isRepeat: false, isRecorded };
 	}
 
 	/** Hands the order to the exchange. Whatever goes wrong from here on, it may have executed. */
@@ -389,7 +401,7 @@ export class Executor {
 			);
 			return judgeAnswer(order, answer);
 		} catch (error) {
-			const reason = error instanceof Error ? shortReason(error.message) : "unspecified";
+			const reason = error instanceof Error ? shortLine(error.message) : "unspecified";
 			return { type: "unknown", data: { cloid, attempt, reason } };
 		}
 	}
@@ -407,12 +419,11 @@ export class Executor {
 	async #readApproval(account: string, agent: string): Promise<number> {
 		const reading = withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
 			await readTime(this.#port, this.#local, this.#exchange, signal);
-			const { agentValidUntil } = await this.#port.readPermissions(account, agent, signal);
+			const { agentValidUntil } = await readPermissions(this.#port, { account, agent }, signal);
 			return agentValidUntil;
 		});
 		const validUntil =
 			(await named("permissions", reading)) ?? refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
-		if (!Number.isSafeInteger(validUntil)) refuse("DATA_UNAVAILABLE", { source: "permissions" });
 		if (remainingUntil(validUntil, this.#requireTime(), this.#local.wallNow()) <= 0) {
 			refuse("AUTH_EXPIRED", { validUntil: String(validUntil) });
 		}
@@ -434,8 +445,7 @@ export class Executor {
 		this.#noticeStop();
 		if (!ledger.authorization || ledger.stop) this.#grantBuying();
 		const stopsBefore = this.#stopCount;
-		const validUntil = await this.#readApproval(account, agent);
-		this.#noticeStop();
+		const validUntil = await this.#readApproval(account, agent).finally(() => this.#noticeStop());
 		if (this.#stopCount !== stopsBefore || readPermit(paths.permit) !== "present") refuse("STOPPED");
 		if (ledger.authorization && !ledger.stop) this.#store.record("stopped", { by: "executor", reason: "replaced" });
 		const authorization: Authorization = { account, agent, validUntil };
@@ -457,6 +467,7 @@ export class Executor {
 	}
 
 	async #settleByHand({ requestId, verdict, reason }: SettleInput): Promise<OrderAnswer> {
+		if (verdict !== "executed" && verdict !== "not-executed") refuse("INVALID_REQUEST", { field: "verdict" });
 		this.#requireJournal();
 		const { account } = this.#requireAuthorization();
 		const order = this.#store.ledger.latestAttempt(requestId);
@@ -475,7 +486,7 @@ export class Executor {
 		const { cloid, attempt } = order;
 		if (verdict === "not-executed") {
 			if (found !== "absent") refuse("CANNOT_SETTLE", { reason: "exchange-has-it" });
-			this.#store.record("not-executed", { cloid, attempt, by: "person", reason: shortReason(reason) });
+			this.#store.record("not-executed", { cloid, attempt, by: "person", reason: shortLine(reason) });
 		} else {
 			const unknownFill = { oid: null, filledSize: null, averagePrice: null };
 			this.#store.record("executed", { cloid, attempt, by: "person", ...unknownFill });

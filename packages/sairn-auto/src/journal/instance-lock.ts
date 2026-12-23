@@ -1,6 +1,7 @@
-import { closeSync, openSync, realpathSync, type Stats, statSync } from "node:fs";
+import { closeSync, openSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { isSameFile } from "./directory.ts";
 
 const WAIT_MS = 1_500;
 const SQLITE_BUSY = 5;
@@ -35,12 +36,6 @@ function createIfMissing(path: string): boolean {
 		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
 		return false;
 	}
-}
-
-/** Whether the path still names the file that `known` describes. */
-function isSameFile(path: string, known: Stats): boolean {
-	const current = statSync(path, { throwIfNoEntry: false });
-	return current?.dev === known.dev && current.ino === known.ino;
 }
 
 /**

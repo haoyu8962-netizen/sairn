@@ -23,7 +23,8 @@ export interface ExecutorStatus {
 	authorization: Authorization | null;
 	/** Null when only the permit is missing and no executor has recorded it yet. */
 	stop: Stop | null;
-	usage: { spentUsd: string; remainingUsd: string; orders: number; sends: number };
+	/** `isEstimate`: counted on this computer's clock alone, because the exchange's time is not known right now. */
+	usage: { spentUsd: string; remainingUsd: string; orders: number; sends: number; isEstimate: boolean };
 	limits: Limits;
 	unresolved: readonly OrderAttempt[];
 	recent: readonly OrderAttempt[];
@@ -37,8 +38,8 @@ export interface StatusInput {
 	permit: PermitState;
 	isJournalUsable: boolean;
 	limits: Limits;
-	/** Exchange time, or this computer's while it is not known. */
-	now: number;
+	/** Exchange time; null while it is not known. */
+	now: number | null;
 	/** This computer's time. */
 	wallNow: number;
 }
@@ -51,7 +52,7 @@ function countByState(orders: readonly OrderAttempt[]): Record<AttemptState, num
 	return counts;
 }
 
-function buyingState({ ledger, permit, isJournalUsable, now, wallNow }: StatusInput): BuyingState {
+function buyingState({ ledger, permit, isJournalUsable, wallNow }: StatusInput, now: number): BuyingState {
 	if (!isJournalUsable) return "journal-unavailable";
 	const { authorization, stop, unresolved } = ledger;
 	if (!authorization) return "not-authorized";
@@ -64,8 +65,9 @@ function buyingState({ ledger, permit, isJournalUsable, now, wallNow }: StatusIn
 
 /** What the journal and the permit say now; it reads and writes nothing, so any process may ask. */
 export function describeStatus(input: StatusInput): ExecutorStatus {
-	const { ledger, limits, now, wallNow } = input;
-	const buying = buyingState(input);
+	const { ledger, limits, wallNow } = input;
+	const now = input.now ?? wallNow;
+	const buying = buyingState(input, now);
 	const usage = readUsage(ledger.orders, now, wallNow);
 	const remaining = Big(limits.maxDailyBuyUsd).minus(usage.spentUsd);
 	return {
@@ -78,6 +80,7 @@ export function describeStatus(input: StatusInput): ExecutorStatus {
 			remainingUsd: remaining.gt(0) ? remaining.toFixed() : "0",
 			orders: usage.orders,
 			sends: usage.sends,
+			isEstimate: input.now === null,
 		},
 		limits,
 		unresolved: ledger.unresolved,

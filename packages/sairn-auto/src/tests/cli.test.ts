@@ -125,7 +125,9 @@ describe("the command line", () => {
 		const before = await cli("status", "--directory", bench.directory);
 		expect(before).toMatchObject({ code: 0, errors: "" });
 		expect(before.output).toContain("状态：可以买入");
-		expect(before.output).toContain("已用 98.80 USDC，还可用 2,901.20 USDC（1 笔）");
+		expect(before.output).toContain(
+			"已用 98.80 USDC，还可用 2,901.20 USDC（1 笔；按本机时间估算，买入前会用交易所时间再核对）",
+		);
 		expect(before.output).toContain("first 买入 0.00104 BTC，均价 95,000，共 98.80 USDC");
 		expect(before.output).not.toContain("0x");
 		const entries = bench.entries.length;
@@ -162,6 +164,7 @@ describe("the command line", () => {
 		[["status", "--network", "devnet"]],
 		[["stop", "--force"]],
 		[["status", "--directory"]],
+		[["stop", "--network", "testnet", "--directory", "x"]],
 	])("explains itself for %j", async (args) => {
 		const answer = await cli(...args);
 		expect(answer).toMatchObject({ code: 2, errors: "" });
@@ -193,8 +196,8 @@ describe("the texts", () => {
 		expect(text({ filledSize: "0.0005" })).toContain("要求 0.00104，只成交了一部分");
 		expect(text({ filledSize: null, averagePrice: null })).toContain("成交数量未知（按最高金额计入限额）");
 		expect(text({ filledSize: null, averagePrice: null, side: "sell" })).toMatch(/成交数量未知$/);
-		expect(text({ averagePrice: null })).toContain("成交均价未知，最多 99.79 USDC");
-		expect(text({ averagePrice: null, side: "sell" })).toContain("成交均价未知，至少 99.79 USDC");
+		expect(text({ averagePrice: null })).toContain("成交均价未知，最多 99.788 USDC");
+		expect(text({ averagePrice: null, side: "sell" })).toContain("成交均价未知，至少 99.788 USDC");
 		expect(text({ state: "not-sent", reason: "constructor" })).toContain("没有发出（constructor）");
 		expect(text({ state: "rejected", reason: "no" })).toContain("没有成交（no）");
 		expect(text({ state: "not-sent", reason: "stopped" })).toContain("没有发出（准备过程中收到了停止）");

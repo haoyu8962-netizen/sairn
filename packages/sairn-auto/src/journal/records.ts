@@ -33,6 +33,8 @@ export interface SendingRecord {
 export interface JournalRecords {
 	genesis: { format: number; network: DraftNetwork };
 	authorized: { account: string; agent: string; validUntil: number };
+	/** The exchange now lists an earlier end of the approval than it did when it was authorized. */
+	shortened: { validUntil: number };
 	stopped: { by: StoppedBy; reason: string };
 	sending: SendingRecord;
 	"not-sent": { cloid: string; attempt: number; reason: string };
@@ -79,6 +81,7 @@ const source = oneOf("response", "lookup", "person");
 const SHAPES: { [Type in RecordType]: { [Field in keyof JournalRecords[Type]]-?: Check } } = {
 	genesis: { format: count, network: oneOf("mainnet", "testnet") },
 	authorized: { account: address, agent: address, validUntil: count },
+	shortened: { validUntil: count },
 	stopped: { by: oneOf("ai", "person", "executor", "outside"), reason: text },
 	sending: {
 		requestId: text,

@@ -42,6 +42,7 @@ describe("the answer to a send", () => {
 		["nothing", BUY, { filledSize: "0" }],
 		["a negative size", BUY, { filledSize: "-0.001" }],
 		["not a number", BUY, { filledSize: "all" }],
+		["no size", BUY, { filledSize: null }],
 		["no price", BUY, { averagePrice: "0" }],
 		["a buy above its limit", BUY, { averagePrice: "95950.1" }],
 		["a sell below its limit", SELL, { averagePrice: "92149.9" }],
@@ -101,9 +102,13 @@ describe("a later lookup", () => {
 	});
 
 	it("takes a filled order of unknown size for a fill", () => {
-		expect(found(BUY, { filledSize: null, averagePrice: "95000" })).toMatchObject({
+		expect(found(BUY, { filledSize: null })).toMatchObject({
 			type: "executed",
 			data: { filledSize: null, averagePrice: null },
+		});
+		expect(found(BUY, { filledSize: null, averagePrice: "95000.0" })).toMatchObject({
+			type: "executed",
+			data: { filledSize: null, averagePrice: "95000" },
 		});
 		expect(found(BUY, {})).toMatchObject({ data: { filledSize: "0.001", averagePrice: null } });
 	});
@@ -124,6 +129,10 @@ describe("a later lookup", () => {
 		{ state: "canceled", filledSize: "?" },
 		{ filledSize: "0.002" },
 		{ filledSize: "0" },
+		{ averagePrice: "95950.1" },
+		{ filledSize: null, averagePrice: "95950.1" },
+		{ filledSize: null, averagePrice: "0" },
+		{ filledSize: null, averagePrice: "?" },
 	])("does not settle %o", (change) => {
 		expect(found(BUY, change)).toBe("inconclusive");
 	});

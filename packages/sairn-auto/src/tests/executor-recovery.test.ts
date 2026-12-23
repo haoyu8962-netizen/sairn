@@ -178,6 +178,17 @@ describe("settling by hand", () => {
 		expect(bench.executor.status().usage.spentUsd).toBe("99.788");
 	});
 
+	it("takes no verdict but the two it knows", async () => {
+		const bench = await withUnknown("request-lost");
+		bench.clock.advance(HOUR);
+		for (const verdict of ["not-excuted", "", undefined, true]) {
+			expect(await byHand(bench, verdict as "executed")).toMatchObject({
+				refusal: { code: "INVALID_REQUEST", detail: { field: "verdict" } },
+			});
+		}
+		expect(bench.executor.status()).toMatchObject({ buying: "waiting-for-outcome" });
+	});
+
 	it("believes the exchange, not the person", async () => {
 		const bench = await withUnknown("answer-lost");
 		bench.exchange.hidesOrders = false;

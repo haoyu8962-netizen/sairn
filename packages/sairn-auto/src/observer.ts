@@ -8,8 +8,8 @@ import { describeStatus, type ExecutorStatus } from "./status.ts";
 
 /** What another process may do with an executor's directory: read it, and stop buying. It never writes the journal. */
 
-/** Null when nothing was ever recorded there. */
-export function observeStatus(directory: string, now: number): ExecutorStatus | null {
+/** Null when nothing was ever recorded there. Another process knows only this computer's time. */
+export function observeStatus(directory: string, wallNow: number): ExecutorStatus | null {
 	const paths = directoryPaths(directory);
 	const journal = readJournal(paths.journal);
 	if (!journal) {
@@ -18,7 +18,14 @@ export function observeStatus(directory: string, now: number): ExecutorStatus | 
 	}
 	const ledger = Ledger.replay(journal.entries);
 	const limits = readLimits(ledger.network, readTextIfPresent(paths.config));
-	return describeStatus({ ledger, permit: readPermit(paths.permit), isJournalUsable: true, limits, now, wallNow: now });
+	return describeStatus({
+		ledger,
+		permit: readPermit(paths.permit),
+		isJournalUsable: true,
+		limits,
+		now: null,
+		wallNow,
+	});
 }
 
 /**

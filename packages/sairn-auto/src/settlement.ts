@@ -2,34 +2,32 @@ import { readBoundedDecimal } from "@sairn/hl-core/decimal";
 import type { FoundOrder, OrderLookup, PlaceAnswer } from "./exchange-port.ts";
 import type { OutcomeRecord } from "./journal/ledger.ts";
 import type { OutcomeSource, SendingRecord } from "./journal/records.ts";
+import { shortLine } from "./short-line.ts";
 
-const MAX_REASON_LENGTH = 300;
-const CONTROL_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu;
+/** An average price in plain notation when it is no worse than the order's limit; null otherwise. */
+function readFillPrice({ side, limitPrice }: SendingRecord, value: string): string | null {
+	const price = readBoundedDecimal(value);
+	if (!price?.gt(0)) return null;
+	const isWithinLimit = side === "buy" ? price.lte(limitPrice) : price.gte(limitPrice);
+	return isWithinLimit ? price.toFixed() : null;
+}
 
-/** Text from outside as one short line, so that it can neither fill a screen nor redraw it. */
-export function shortReason(value: string): string {
-	if (typeof value !== "string") return "unspecified";
-	const reason = value.replace(CONTROL_CHARACTERS, " ");
-	return reason.length > MAX_REASON_LENGTH ? `${reason.slice(0, MAX_REASON_LENGTH)}…` : reason;
+interface Fill {
+	filledSize: string | null;
+	averagePrice: string | null;
 }
 
 /**
  * The fill in plain notation when this order can have had it: not more than its size and at no worse a price than its
- * limit. Null otherwise. A fill of less than the size is possible in every final state: the exchange also calls an
- * immediate-or-cancel order `filled` when only a part of it was.
+ * limit; what is not known stays null. Null for an impossible one. A fill of less than the size is possible in every
+ * final state: the exchange also calls an immediate-or-cancel order `filled` when only a part of it was.
  */
-function readFill(
-	order: SendingRecord,
-	filledSize: string,
-	averagePrice: string | null,
-): { filledSize: string; averagePrice: string | null } | null {
+function readFill(order: SendingRecord, { filledSize, averagePrice }: Fill): Fill | null {
+	const price = averagePrice === null ? null : readFillPrice(order, averagePrice);
+	if (averagePrice !== null && price === null) return null;
+	if (filledSize === null) return { filledSize, averagePrice: price };
 	const filled = readBoundedDecimal(filledSize);
-	if (!filled?.gt(0) || filled.gt(order.size)) return null;
-	if (averagePrice === null) return { filledSize: filled.toFixed(), averagePrice };
-	const price = readBoundedDecimal(averagePrice);
-	if (!price?.gt(0)) return null;
-	const isWithinLimit = order.side === "buy" ? price.lte(order.limitPrice) : price.gte(order.limitPrice);
-	return isWithinLimit ? { filledSize: filled.toFixed(), averagePrice: price.toFixed() } : null;
+	return filled?.gt(0) && filled.lte(order.size) ? { filledSize: filled.toFixed(), averagePrice: price } : null;
 }
 
 function isSameDecimal(left: string, right: string): boolean {
@@ -42,18 +40,18 @@ export function judgeAnswer(order: SendingRecord, answer: PlaceAnswer): OutcomeR
 	switch (answer.kind) {
 		case "filled": {
 			const { oid } = answer;
-			const fill = readFill(order, answer.filledSize, answer.averagePrice);
-			if (!Number.isSafeInteger(oid) || oid < 0 || !fill) {
+			const fill = readFill(order, answer);
+			if (!Number.isSafeInteger(oid) || oid < 0 || !fill?.filledSize) {
 				return { type: "unknown", data: { cloid, attempt, reason: "impossible-fill" } };
 			}
 			return { type: "executed", data: { cloid, attempt, by: "response", oid, ...fill } };
 		}
 		case "rejected":
-			return { type: "rejected", data: { cloid, attempt, by: "response", reason: shortReason(answer.reason) } };
+			return { type: "rejected", data: { cloid, attempt, by: "response", reason: shortLine(answer.reason) } };
 		case "not-sent":
-			return { type: "not-sent", data: { cloid, attempt, reason: shortReason(answer.reason) } };
+			return { type: "not-sent", data: { cloid, attempt, reason: shortLine(answer.reason) } };
 		case "unknown":
-			return { type: "unknown", data: { cloid, attempt, reason: shortReason(answer.reason) } };
+			return { type: "unknown", data: { cloid, attempt, reason: shortLine(answer.reason) } };
 		default:
 			return { type: "unknown", data: { cloid, attempt, reason: "unrecognized-answer" } };
 	}
@@ -78,11 +76,8 @@ function judgeFound(order: SendingRecord, found: FoundOrder): OutcomeRecord | St
 		return isEmpty || (filledSize === null && averagePrice === null) ? rejected : "inconclusive";
 	}
 	if (state === "canceled" && isEmpty) return rejected;
-	if (state === "filled" && filledSize === null) {
-		return { type: "executed", data: { cloid, attempt, by, oid, filledSize: null, averagePrice: null } };
-	}
-	if ((state !== "filled" && state !== "canceled") || filledSize === null) return "inconclusive";
-	const fill = readFill(order, filledSize, averagePrice);
+	const isExecuted = state === "filled" || (state === "canceled" && filledSize !== null);
+	const fill = isExecuted ? readFill(order, found) : null;
 	return fill ? { type: "executed", data: { cloid, attempt, by, oid, ...fill } } : "inconclusive";
 }
 

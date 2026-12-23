@@ -6,7 +6,7 @@ The core of the local executor of Sairn for Agents: a program on the user's own 
 
 ```bash
 pnpm --filter @sairn/auto --silent cli demo     # ten scenes against the simulated exchange, in a temporary directory
-pnpm --filter @sairn/auto --silent cli status   # reads a journal; --network testnet|mainnet, --directory <path>
+pnpm --filter @sairn/auto --silent cli status   # reads a journal; --network testnet|mainnet or --directory <path>, not both
 pnpm --filter @sairn/auto --silent cli stop     # stops buying on both networks, or on the one named; an executor may be running
 pnpm --filter @sairn/auto test
 pnpm --filter @sairn/auto typecheck
@@ -51,7 +51,9 @@ A refusal means that this call sent nothing. After `IN_PROGRESS`, `JOURNAL_UNAVA
 
 Order type is always immediate-or-cancel at a limit price. A buy counts with its fill once that is known, and with the most it can cost until then. The 5 seconds lie between the moments two buys were judged; a slow disk or network can bring the sends themselves closer together.
 
-Two clocks decide: the exchange's and this computer's. An authorization has ended when either says so, and an order leaves the 24-hour window only when both say so.
+Two clocks decide: the exchange's and this computer's. An authorization has ended when either says so. A buy leaves the 24-hour window only when the time has passed on both, each compared with what it said when the buy was judged and written down. So one clock that is wrong, corrected or jumps frees nothing early; a computer clock that is set back keeps the usage for longer. `status` falls back to this computer's time while the exchange's is not known, and then calls the usage an estimate.
+
+The authorization's end is the earliest one the exchange has listed since. An earlier end is written to the journal when a buy finds it and holds from then on, for sells too, even if that answer was wrong; only a new authorization moves it.
 
 These limits are a brake for honest mistakes, not the last line of defence. A program running as the same user can read the key, edit the journal and trade without this executor; what it can lose is what the user put into the separate account.
 
@@ -68,8 +70,8 @@ One directory per network, `~/.sairn-auto/<network>`, mode `0700`, refused when 
 
 What the files cannot tell:
 
-- Complete lines missing at the end, or an older copy of the whole directory, look like a valid journal. What the missing buys cost is then forgotten, and an old copy brings its permit back.
-- A directory whose journal is gone while `lock.sqlite` is there refuses to start. The same happens after a crash in the first moment of the very first start; as nothing was authorized yet, the directory can then be deleted.
+- Complete lines missing at the end, a line from another journal with the same number, or an older copy of the whole directory look like a valid journal. What the missing buys cost is then forgotten, and an old copy brings its permit back.
+- A journal is created only in a directory that was never used. One whose journal is gone while `lock.sqlite` is there refuses to start. The same happens after a crash in the first moment of the very first start; as nothing was authorized yet, the directory can then be deleted.
 - A stop from another process deletes the permit. The executor records it when it next looks: when it starts, before a buy and while it authorizes. Until then, putting the file back undoes the stop.
 
 The journal contains the account's address and every order. It must not be shared or committed.

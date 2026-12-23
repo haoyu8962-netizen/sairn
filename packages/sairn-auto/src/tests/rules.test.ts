@@ -196,6 +196,7 @@ describe("usage of the last 24 hours", () => {
 		book: "100",
 		sentAt: NOW,
 		expiresAfter: NOW + 15_000,
+		recordedAt: NOW,
 		state,
 		reason: null,
 		settledBy: null,
@@ -221,17 +222,29 @@ describe("usage of the last 24 hours", () => {
 		expect(used(attempt("unknown", { side: "sell" }))).toEqual(["0", 0, 0]);
 	});
 
-	it("counts until 24 hours after the last moment it could execute", () => {
-		expect(used(attempt("unknown", { expiresAfter: NOW - DAY }))).toEqual(["202", 1, 1]);
-		expect(used(attempt("unknown", { expiresAfter: NOW - DAY - 1 }))).toEqual(["0", 0, 0]);
-	});
+	describe("end 24 hours after the last moment the order could execute", () => {
+		const END = DAY + 15_000;
+		const isCounted = (order: OrderAttempt, now: number, wallNow: number) =>
+			readUsage([order], now, wallNow).sends === 1;
 
-	it("does not free anything because one clock jumped ahead", () => {
-		const orders = [attempt("executed", { filledSize: "1", averagePrice: "100" })];
-		const spent = (now: number, wallNow: number) => readUsage(orders, now, wallNow).spentUsd.toFixed();
-		expect(spent(NOW + 2 * DAY, NOW)).toBe("100");
-		expect(spent(NOW, NOW + 2 * DAY)).toBe("100");
-		expect(spent(NOW + 2 * DAY, NOW + 2 * DAY)).toBe("0");
+		it("on both clocks", () => {
+			expect(isCounted(attempt("unknown"), NOW + END, NOW + END)).toBe(true);
+			expect(isCounted(attempt("unknown"), NOW + END + 1, NOW + END)).toBe(true);
+			expect(isCounted(attempt("unknown"), NOW + END, NOW + END + 1)).toBe(true);
+			expect(isCounted(attempt("unknown"), NOW + END + 1, NOW + END + 1)).toBe(false);
+		});
+
+		it.each([-60_000, 60_000, -2 * DAY, 2 * DAY])("each compared with itself, when they differ by %i ms", (offset) => {
+			const order = attempt("unknown", { recordedAt: NOW + offset });
+			expect(isCounted(order, NOW + END, NOW + offset + END)).toBe(true);
+			expect(isCounted(order, NOW + END + 1, NOW + offset + END + 1)).toBe(false);
+		});
+
+		it("later when a clock was corrected or jumped meanwhile, never earlier", () => {
+			expect(isCounted(attempt("unknown"), NOW + 2 * DAY, NOW + END)).toBe(true);
+			expect(isCounted(attempt("unknown"), NOW + END, NOW + 2 * DAY)).toBe(true);
+			expect(isCounted(attempt("unknown"), NOW - 2 * DAY, NOW + 2 * DAY)).toBe(true);
+		});
 	});
 
 	it("limits orders to 50 and sends to 200", () => {
@@ -246,7 +259,7 @@ describe("usage of the last 24 hours", () => {
 					references,
 					account: { mode: "disabled", requestBudget: 9_999, balances: [{ token: 0, total: "99", hold: "0" }] },
 					orders: Array.from({ length: count }, () =>
-						attempt(state, { sentAt: early, notional: "12", filledSize: "0.1" }),
+						attempt(state, { sentAt: early, recordedAt: early, notional: "12", filledSize: "0.1" }),
 					),
 					limits: hardLimits("testnet"),
 					now: NOW,

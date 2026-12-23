@@ -30,7 +30,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 		"writeSync",
 	],
 	"node:os": ["homedir", "tmpdir"],
-	"node:path": ["dirname", "join"],
+	"node:path": ["dirname", "join", "resolve"],
 	"node:sqlite": ["DatabaseSync"],
 	"node:util": ["parseArgs"],
 	"big.js": ["default"],

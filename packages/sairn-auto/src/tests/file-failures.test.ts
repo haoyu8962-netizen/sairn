@@ -10,7 +10,11 @@ import { temporaryDirectory } from "./harness.ts";
 // The real file system, with every call that matters here written down and open to being made to fail.
 const { calls, hooks } = vi.hoisted(() => ({
 	calls: [] as string[],
-	hooks: { stat: null as ((path: string) => void) | null, close: null as (() => void) | null },
+	hooks: {
+		stat: null as ((path: string) => void) | null,
+		lstat: null as ((path: string) => void) | null,
+		close: null as (() => void) | null,
+	},
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
@@ -41,6 +45,11 @@ vi.mock("node:fs", async (importOriginal) => {
 			hooks.stat?.(String(path));
 			return stats;
 		},
+		lstatSync: (path: fs.PathLike, options?: fs.StatSyncOptions) => {
+			const stats = real.lstatSync(path, options);
+			hooks.lstat?.(String(path));
+			return stats;
+		},
 		closeSync: (descriptor: number) => {
 			real.closeSync(descriptor);
 			hooks.close?.();
@@ -51,6 +60,7 @@ vi.mock("node:fs", async (importOriginal) => {
 afterEach(() => {
 	calls.length = 0;
 	hooks.stat = null;
+	hooks.lstat = null;
 	hooks.close = null;
 });
 
@@ -102,6 +112,22 @@ describe("a file system that fails for a moment", () => {
 		hooks.close = failOnce;
 		expect(() => store.close()).toThrow("EIO");
 		open(root).close();
+	});
+});
+
+describe("a journal that vanishes while it is being opened", () => {
+	it.each([1, 2])("is not replaced by an empty one (after look %i)", (last) => {
+		const root = temporaryDirectory();
+		const { journal } = directoryPaths(root);
+		open(root).close();
+		let looks = 0;
+		hooks.lstat = (path) => {
+			if (path !== journal) return;
+			looks += 1;
+			if (looks === last) fs.renameSync(journal, `${journal}.moved`);
+		};
+		expect(() => open(root)).toThrow("ENOENT");
+		expect(fs.existsSync(journal)).toBe(false);
 	});
 });
 
