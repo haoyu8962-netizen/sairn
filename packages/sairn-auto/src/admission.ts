@@ -38,6 +38,7 @@ export function remainingUntil(validUntil: number, now: number, wallNow: number)
 }
 
 function checkPermissions(permissions: PermissionSnapshot, { authorization, now, wallNow }: AdmissionInput): void {
+	if (typeof permissions.legalAllowed !== "boolean") refuse("DATA_UNAVAILABLE", { source: "permissions" });
 	if (permissions.agentValidUntil === null) refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
 	const { validUntil } = authorization;
 	if (!(remainingUntil(validUntil, now, wallNow) > NO_BUY_BEFORE_EXPIRY_MS)) {

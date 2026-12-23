@@ -43,16 +43,18 @@ export async function readTime(
 /** The largest number that is a date. */
 const LATEST_DATE = 8_640_000_000_000_000;
 
-/** The permissions when both parts can be used; an end of null stays what it is, an agent that is not listed. */
+/**
+ * The permissions when their end can be used; null stays what it is, an agent that is not listed. The terms are judged
+ * with the order, so that an answer whose other part is broken still tells an earlier end.
+ */
 export async function readPermissions(
 	port: ExchangePort,
 	{ account, agent }: Pick<Authorization, "account" | "agent">,
 	signal: AbortSignal,
 ): Promise<PermissionSnapshot> {
 	const permissions = await port.readPermissions(account, agent, signal);
-	const { legalAllowed, agentValidUntil: end } = permissions;
-	const isEndUsable = end === null || (Number.isSafeInteger(end) && end > 0 && end <= LATEST_DATE);
-	const isUsable = isEndUsable && typeof legalAllowed === "boolean";
+	const { agentValidUntil: end } = permissions;
+	const isUsable = end === null || (Number.isSafeInteger(end) && end > 0 && end <= LATEST_DATE);
 	return isUsable ? permissions : refuse("DATA_UNAVAILABLE", { source: "permissions" });
 }
 

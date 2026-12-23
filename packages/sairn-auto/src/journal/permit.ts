@@ -43,11 +43,19 @@ export class PermitDraft {
 		return isSameFile(this.#path, fstatSync(this.#descriptor));
 	}
 
-	/** Every agent's address has the same length, so nothing of an earlier one is left. */
+	/**
+	 * Every agent's address has the same length, so nothing of an earlier one is left, and a part of one names nobody.
+	 * Once it is written, it is in force.
+	 */
 	complete(agent: string): void {
-		writeSync(this.#descriptor, agent, 0);
-		fsyncSync(this.#descriptor);
-		syncDirectory(dirname(this.#path));
+		if (writeSync(this.#descriptor, agent, 0) !== agent.length) throw new Error("only a part was written");
+		try {
+			fsyncSync(this.#descriptor);
+			syncDirectory(dirname(this.#path));
+		} catch {
+			// A power cut may then take the permit away again, which stops buying. Calling it a failure would be worse: the
+			// next executor could still find it.
+		}
 	}
 
 	close(): void {

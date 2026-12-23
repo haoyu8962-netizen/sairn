@@ -615,6 +615,14 @@ describe("answers that cannot be relied on", () => {
 		expect(resultOf(await bench.sell("0.001", { market: "spot:PURR/USDC" }))).toBe("MARKET_NOT_ALLOWED");
 	});
 
+	it("learns of an earlier end also from an answer whose other part is broken", async () => {
+		const bench = await startBench();
+		const end = bench.exchange.now() + 2 * DAY;
+		bench.exchange.permissions = { legalAllowed: "?" as never, agentValidUntil: end };
+		expect(await bench.buy()).toMatchObject({ refusal: { detail: { source: "permissions" } } });
+		expect(bench.executor.status().authorization?.validUntil).toBe(end);
+	});
+
 	it("takes nothing but a plain yes for the terms and a whole number for the requests left", async () => {
 		const bench = await startBench();
 		for (const legalAllowed of ["false", "true", 1, {}, null, undefined]) {

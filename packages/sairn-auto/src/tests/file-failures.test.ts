@@ -5,7 +5,7 @@ import { directoryPaths } from "../journal/directory.ts";
 import { acquireInstanceLock } from "../journal/instance-lock.ts";
 import { PermitDraft, withdrawBuying } from "../journal/permit.ts";
 import { Store } from "../journal/store.ts";
-import { agent, temporaryDirectory } from "./harness.ts";
+import { agent, resultOf, startBench, temporaryDirectory } from "./harness.ts";
 
 // The real file system, with every call that matters here written down and open to being made to fail.
 const { calls, hooks } = vi.hoisted(() => ({
@@ -14,6 +14,8 @@ const { calls, hooks } = vi.hoisted(() => ({
 		stat: null as ((path: string, stats?: fs.Stats) => void) | null,
 		lstat: null as ((path: string) => void) | null,
 		close: null as (() => void) | null,
+		/** Fails a write or a flush, or says how much of the text is written. */
+		change: null as ((step: "write" | "sync" | "unlink", name: string | undefined) => number | undefined) | null,
 	},
 }));
 
@@ -30,11 +32,17 @@ vi.mock("node:fs", async (importOriginal) => {
 		},
 		fsyncSync: (descriptor: number) => {
 			calls.push(`sync ${opened.get(descriptor)}`);
+			hooks.change?.("sync", opened.get(descriptor));
 			real.fsyncSync(descriptor);
 		},
 		unlinkSync: (path: fs.PathLike) => {
 			calls.push(`unlink ${name(path)}`);
+			hooks.change?.("unlink", name(path));
 			real.unlinkSync(path);
+		},
+		writeSync: (descriptor: number, content: string | Uint8Array, ...rest: []) => {
+			const most = hooks.change?.("write", opened.get(descriptor)) ?? content.length;
+			return real.writeSync(descriptor, content.slice(0, most) as string, ...rest);
 		},
 		renameSync: (from: fs.PathLike, to: fs.PathLike) => {
 			calls.push(`rename ${name(from)} ${name(to)}`);
@@ -62,6 +70,7 @@ afterEach(() => {
 	hooks.stat = null;
 	hooks.lstat = null;
 	hooks.close = null;
+	hooks.change = null;
 });
 
 const open = (root: string) => Store.open(root, { network: "testnet", now: () => 5 });
@@ -69,6 +78,7 @@ const open = (root: string) => Store.open(root, { network: "testnet", now: () =>
 function failOnce(): never {
 	hooks.stat = null;
 	hooks.close = null;
+	hooks.change = null;
 	throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
 }
 
@@ -116,6 +126,40 @@ describe("a file system that fails for a moment", () => {
 		hooks.close = failOnce;
 		expect(() => store.close()).toThrow("EIO");
 		open(root).close();
+	});
+});
+
+describe("an authorization on a disk that fails at the permit", () => {
+	const PERMIT = "buying-allowed";
+
+	it.each([
+		["takes only a part of it", () => 20],
+		["does not take it", failOnce],
+	])("does not count, now or after a restart, when it %s", async (_, change) => {
+		const bench = await startBench();
+		hooks.change = (step, name) => (step === "write" && name === PERMIT ? change() : undefined);
+		expect(await bench.authorize(2)).toMatchObject({
+			refusal: { code: "NOT_AUTHORIZED", detail: { reason: "no-permit" } },
+		});
+		hooks.change = null;
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		await bench.open();
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+
+	it("counts, now and after a restart, once it is written, even if nothing can be flushed or changed any more", async () => {
+		const bench = await startBench();
+		let isDead = false;
+		hooks.change = (step, name) => {
+			isDead ||= step === "sync" && name === PERMIT;
+			if (isDead) throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+			return undefined;
+		};
+		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized" });
+		expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
+		hooks.change = null;
+		await bench.open();
+		expect(resultOf(await bench.buy())).toBe("executed");
 	});
 });
 
