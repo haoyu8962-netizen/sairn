@@ -11,6 +11,7 @@ const BUY: SendingRecord = {
 	market: "spot:BTC/USDC",
 	assetId: 11054,
 	coin: "@1054",
+	sizeDecimals: 5,
 	side: "buy",
 	size: "0.001",
 	limitPrice: "95950",
@@ -33,13 +34,15 @@ describe("the answer to a send", () => {
 
 	it("counts as executed when the fill can be true", () => {
 		expect(judgeAnswer(BUY, filled({}))).toMatchObject({ type: "executed", data: { oid: 7, by: "response" } });
-		expect(judgeAnswer(BUY, filled({ filledSize: "0.0001", averagePrice: "95950" })).type).toBe("executed");
+		expect(judgeAnswer(BUY, filled({ filledSize: "0.00001", averagePrice: "95950" })).type).toBe("executed");
 		expect(judgeAnswer(SELL, filled({ averagePrice: "92150" })).type).toBe("executed");
 	});
 
 	it.each([
 		["more than ordered", BUY, { filledSize: "0.0011" }],
 		["nothing", BUY, { filledSize: "0" }],
+		["less than the market can trade", BUY, { filledSize: "0.000001" }],
+		["more decimals than the market has", SELL, { filledSize: "0.000999" }],
 		["a negative size", BUY, { filledSize: "-0.001" }],
 		["not a number", BUY, { filledSize: "all" }],
 		["no size", BUY, { filledSize: null }],
@@ -129,6 +132,8 @@ describe("a later lookup", () => {
 		{ state: "canceled", filledSize: "?" },
 		{ filledSize: "0.002" },
 		{ filledSize: "0" },
+		{ filledSize: "0.000001" },
+		{ state: "canceled", filledSize: "0.000001" },
 		{ averagePrice: "95950.1" },
 		{ filledSize: null, averagePrice: "95950.1" },
 		{ filledSize: null, averagePrice: "0" },

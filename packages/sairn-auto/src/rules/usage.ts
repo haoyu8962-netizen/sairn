@@ -1,41 +1,45 @@
 import Big from "big.js";
-import { isUnresolved, type OrderAttempt } from "../journal/ledger.ts";
+import type { OrderAttempt } from "../journal/ledger.ts";
 import { USAGE_WINDOW_MS } from "../limits.ts";
+import { timeUntilOver } from "./expiry.ts";
 
 /** What the buys of the last 24 hours have used up. */
 export interface Usage {
 	spentUsd: Big;
-	/** Buys that got a fill or still may. */
+	/** Buys that got a fill or may have. */
 	orders: number;
 	/** Buys that were sent, filled or not. */
 	sends: number;
-	lastSentAt: number | null;
+	/** Time since the last of them on the clock that says less, leaving out one that was set back since. */
+	sinceLast: number;
+}
+
+/** A buy may execute until its deadline, so its 24 hours start there. */
+export function isInUsageWindow(order: OrderAttempt, now: number, wallNow: number): boolean {
+	return timeUntilOver(order, USAGE_WINDOW_MS, now, wallNow) >= 0;
 }
 
 /**
- * A buy may execute until its expiry, so its 24 hours start there. Each clock is compared with what it said when the
- * order was judged, and the one on which less time has passed decides: a clock that is wrong, corrected or jumps frees
- * nothing early.
+ * What a buy cost: its fill when that is known, nothing when the exchange or this executor turned it down, and otherwise
+ * the most it can have cost. That a person found no execution is not proof enough to spend the same money again.
  */
-export function isInUsageWindow(order: OrderAttempt, now: number, wallNow: number): boolean {
-	const elapsed = Math.min(now - order.sentAt, wallNow - order.recordedAt);
-	return elapsed <= order.expiresAfter - order.sentAt + USAGE_WINDOW_MS;
+export function costOf(order: OrderAttempt): Big {
+	if (order.state === "rejected" || order.state === "not-sent") return Big(0);
+	return order.filledSize === null
+		? Big(order.notional)
+		: Big(order.filledSize).times(order.averagePrice ?? order.limitPrice);
 }
 
-/** What a buy cost: its fill when that is known, the most it can have cost when it is not, nothing when it did not execute. */
-export function costOf(order: OrderAttempt): Big {
-	if (order.state === "executed" && order.filledSize !== null) {
-		return Big(order.filledSize).times(order.averagePrice ?? order.limitPrice);
-	}
-	return order.state === "executed" || isUnresolved(order) ? Big(order.notional) : Big(0);
+function timeSince(order: OrderAttempt, now: number, wallNow: number): number {
+	return Math.min(...[now - order.sentAt, wallNow - order.recordedAt].filter((elapsed) => elapsed >= 0));
 }
 
 export function readUsage(orders: readonly OrderAttempt[], now: number, wallNow: number): Usage {
-	const usage: Usage = { spentUsd: Big(0), orders: 0, sends: 0, lastSentAt: null };
+	const usage: Usage = { spentUsd: Big(0), orders: 0, sends: 0, sinceLast: Number.POSITIVE_INFINITY };
 	for (const order of orders) {
 		if (order.side !== "buy" || order.state === "not-sent" || !isInUsageWindow(order, now, wallNow)) continue;
 		usage.sends += 1;
-		usage.lastSentAt = Math.max(order.sentAt, usage.lastSentAt ?? 0);
+		usage.sinceLast = timeSince(order, now, wallNow);
 		const cost = costOf(order);
 		if (cost.lte(0)) continue;
 		usage.orders += 1;

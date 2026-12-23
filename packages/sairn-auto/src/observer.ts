@@ -1,5 +1,5 @@
 import { lstatSync } from "node:fs";
-import { checkPrivateFile, directoryPaths, readTextIfPresent } from "./journal/directory.ts";
+import { checkPrivateDirectory, checkPrivateFile, directoryPaths, readTextIfPresent } from "./journal/directory.ts";
 import { JournalMissingError, readJournal } from "./journal/journal-file.ts";
 import { Ledger } from "./journal/ledger.ts";
 import { readPermit, withdrawBuying } from "./journal/permit.ts";
@@ -11,16 +11,17 @@ import { describeStatus, type ExecutorStatus } from "./status.ts";
 /** Null when nothing was ever recorded there. Another process knows only this computer's time. */
 export function observeStatus(directory: string, wallNow: number): ExecutorStatus | null {
 	const paths = directoryPaths(directory);
+	if (!checkPrivateDirectory(paths.root)) return null;
 	const journal = readJournal(paths.journal);
 	if (!journal) {
-		if (checkPrivateFile(paths.lock)) throw new JournalMissingError();
+		if (checkPrivateFile(paths.created)) throw new JournalMissingError();
 		return null;
 	}
 	const ledger = Ledger.replay(journal.entries);
 	const limits = readLimits(ledger.network, readTextIfPresent(paths.config));
 	return describeStatus({
 		ledger,
-		permit: readPermit(paths.permit),
+		permit: readPermit(paths.permit, ledger.authorization),
 		isJournalUsable: true,
 		limits,
 		now: null,
@@ -33,6 +34,6 @@ export function observeStatus(directory: string, wallNow: number): ExecutorStatu
  * False when there was no permit to withdraw.
  */
 export function stopFromOutside(directory: string): boolean {
-	if (!lstatSync(directory, { throwIfNoEntry: false })) return false;
-	return withdrawBuying(directoryPaths(directory).permit);
+	const { root, permit } = directoryPaths(directory);
+	return lstatSync(root, { throwIfNoEntry: false }) ? withdrawBuying(permit) : false;
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
@@ -58,6 +58,11 @@ export class Bench {
 
 	get entryTypes(): string[] {
 		return this.entries.map(({ type }) => type);
+	}
+
+	/** What someone does who undoes a stop by hand. */
+	putPermitBack(number = 1): void {
+		writeFileSync(this.paths.permit, agent(number), { mode: 0o600 });
 	}
 
 	async open(options: Partial<ExecutorOptions> = {}): Promise<Executor> {

@@ -1,4 +1,4 @@
-import Big from "big.js";
+import Big, { type RoundingMode } from "big.js";
 import { UnsafePathError } from "../journal/directory.ts";
 import { AlreadyRunningError } from "../journal/instance-lock.ts";
 import { JournalDamagedError, JournalMissingError } from "../journal/journal-file.ts";
@@ -10,8 +10,8 @@ import type { BuyingState, ExecutorStatus } from "../status.ts";
 
 const HOUR = 60 * 60 * 1_000;
 
-export function formatUsd(value: string): string {
-	const [whole, fraction] = Big(value).toFixed(2).split(".");
+export function formatUsd(value: string, rounding: RoundingMode = Big.roundHalfUp): string {
+	const [whole, fraction] = Big(value).toFixed(2, rounding).split(".");
 	return `${whole.replace(/\B(?=(\d{3})+$)/g, ",")}.${fraction}`;
 }
 
@@ -48,6 +48,19 @@ function notSentReason(reason: string): string {
 	return Object.hasOwn(NOT_SENT_REASONS, reason) ? NOT_SENT_REASONS[reason] : reason;
 }
 
+const NOT_AUTHORIZED_REASONS: Readonly<Record<string, string>> = {
+	"never-authorized": "还没有授权",
+	"agent-not-listed": "交易所上没有这把钥匙的授权",
+	"approval-ended": "这把钥匙的授权已经到期，没有启用",
+	"no-permit": "买入许可文件写不进去，没有启用",
+};
+
+const CANNOT_SETTLE_REASONS: Readonly<Record<string, string>> = {
+	"no-open-question": "这个编号没有等待人工核对的订单",
+	"too-early": "这笔订单还可能成交，现在不能人工登记",
+	"exchange-has-it": "交易所有这笔订单，但还没有最终结果，不能登记为没有成交",
+};
+
 const DATA_SOURCES: Readonly<Record<string, string>> = {
 	time: "交易所时间",
 	"spot-meta": "市场列表",
@@ -67,7 +80,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 	IN_PROGRESS: () => "同一笔请求正在处理中",
 	JOURNAL_UNAVAILABLE: ({ reason }) => `账本写不进去，什么都不会再发出（${reason}）`,
 	LIMITS_UNREADABLE: ({ reason }) => `config.json 里的限额设置读不出来，不能买入（${reason}）`,
-	NOT_AUTHORIZED: ({ reason }) => (reason === "agent-not-listed" ? "交易所上没有这把钥匙的授权" : "还没有授权"),
+	NOT_AUTHORIZED: ({ reason }) => NOT_AUTHORIZED_REASONS[reason],
 	AUTH_EXPIRED: () => "授权已经到期，不再发出任何订单",
 	AUTH_EXPIRING: () => "授权剩余不到 24 小时，只能卖出，不能买入",
 	STOPPED: () => "已经停止买入，需要由人重新授权",
@@ -92,9 +105,10 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 		rule === "interval" ? "两次买入之间至少隔 5 秒" : `24 小时内的买入次数已到上限 ${limit} 次`,
 	INSUFFICIENT_BALANCE: ({ needed, available }) =>
 		`余额不够：需要 ${formatNumber(needed)}，可用 ${formatNumber(available)}`,
-	DUPLICATE_ORDER: ({ requestId }) => `交易所上已经有编号 ${requestId} 的订单，但账本里没有；账本不完整，已停止买入`,
+	DUPLICATE_ORDER: ({ requestId }) =>
+		`交易所上已经有编号 ${requestId} 的订单，但账本里没有它发出过的记录；账本不完整，已停止买入`,
 	NOT_SENT: ({ reason }) => `没有发出：${notSentReason(reason)}`,
-	CANNOT_SETTLE: () => "现在还不能人工了结这笔订单",
+	CANNOT_SETTLE: ({ reason }) => CANNOT_SETTLE_REASONS[reason],
 	AGENT_REUSED: () => "这把钥匙以前用过，请在网页上生成新的",
 	ACCOUNT_MISMATCH: () => "账户和之前授权的不是同一个",
 };
@@ -128,7 +142,7 @@ export function describeOrder(order: OrderAttempt): string {
 		case "not-sent":
 			return `${SIDES[side]} ${size} ${base}：没有发出（${notSentReason(reason ?? "")}）`;
 		case "not-executed":
-			return `${SIDES[side]} ${size} ${base}：经人工核对，没有成交`;
+			return `${SIDES[side]} ${size} ${base}：经人工核对，没有成交${side === "buy" ? "（24 小时内仍按最高金额计入限额）" : ""}`;
 		default:
 			return `${SIDES[side]} ${size} ${base}：结果不明（可能已成交，也可能没有）`;
 	}
@@ -138,7 +152,7 @@ const STOPPED_BY: Readonly<Record<StoppedBy, string>> = {
 	ai: "由 AI 停止",
 	person: "由你停止",
 	executor: "执行器自己停止",
-	outside: "发现买入许可文件不见了，谁停的没有记录",
+	outside: "买入许可文件不见了，或者不是给这次授权的；谁停的没有记录",
 };
 
 const BUYING: Readonly<Record<BuyingState, string>> = {
@@ -171,7 +185,7 @@ export function describeStatus(status: ExecutorStatus): string[] {
 	if (authorization) lines.push(`授权到期：${formatTime(authorization.validUntil)}`);
 	const estimate = usage.isEstimate ? "；按本机时间估算，买入前会用交易所时间再核对" : "";
 	lines.push(
-		`24 小时买入：已用 ${formatUsd(usage.spentUsd)} USDC，还可用 ${formatUsd(usage.remainingUsd)} USDC（${usage.orders} 笔${estimate}）`,
+		`24 小时买入：已用 ${formatUsd(usage.spentUsd, Big.roundUp)} USDC，还可用 ${formatUsd(usage.remainingUsd, Big.roundDown)} USDC（${usage.orders} 笔${estimate}）`,
 		`单笔上限：${formatUsd(limits.maxOrderUsd)} USDC；卖出没有单笔上限`,
 	);
 	for (const order of unresolved) lines.push(`结果不明：${order.requestId} ${describeOrder(order)}`);

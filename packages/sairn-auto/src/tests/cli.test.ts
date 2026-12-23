@@ -12,7 +12,6 @@ import {
 	formatUsd,
 } from "../cli/text.ts";
 import { directoryPaths } from "../journal/directory.ts";
-import { grantBuying, readPermit } from "../journal/permit.ts";
 import { Store } from "../journal/store.ts";
 import { stopFromOutside } from "../observer.ts";
 import type { RefusalCode } from "../refusal.ts";
@@ -46,7 +45,7 @@ function authorizedDirectory(home: string, network: DraftNetwork): string {
 	const directory = join(home, ".sairn-auto", network);
 	const store = Store.open(directory, { network, now: Date.now });
 	store.record("authorized", { account: ACCOUNT, agent: agent(1), validUntil: Date.now() + 30 * DAY });
-	grantBuying(store.paths.permit);
+	writeFileSync(store.paths.permit, agent(1), { mode: 0o600 });
 	store.close();
 	return directory;
 }
@@ -68,20 +67,14 @@ describe("the command line", () => {
 		expect(answer).toMatchObject({ code: 0, errors: "" });
 		expect(answer.output).toContain("网络：测试网\n状态：已停止买入");
 		expect(answer.output).toContain("网络：主网\n状态：已停止买入");
-		expect(directories.map((directory) => readPermit(directoryPaths(directory).permit))).toEqual([
-			"missing",
-			"missing",
-		]);
+		expect(directories.map((directory) => existsSync(directoryPaths(directory).permit))).toEqual([false, false]);
 	});
 
 	it("stops only the network it is told", async () => {
 		const HOME = temporaryDirectory();
 		const directories = [authorizedDirectory(HOME, "testnet"), authorizedDirectory(HOME, "mainnet")];
 		expect(await cliWith({ HOME }, "stop", "--network", "mainnet")).toMatchObject({ code: 0 });
-		expect(directories.map((directory) => readPermit(directoryPaths(directory).permit))).toEqual([
-			"present",
-			"missing",
-		]);
+		expect(directories.map((directory) => existsSync(directoryPaths(directory).permit))).toEqual([true, false]);
 	});
 
 	it("stops the second network although the first is damaged, and says that it failed", async () => {
@@ -92,7 +85,7 @@ describe("the command line", () => {
 		expect(answer).toMatchObject({ code: 1, errors: "" });
 		expect(answer.output).toContain("账本已损坏");
 		expect(answer.output).toContain("网络：主网\n状态：已停止买入");
-		expect(readPermit(directoryPaths(sound).permit)).toBe("missing");
+		expect(existsSync(directoryPaths(sound).permit)).toBe(false);
 	});
 
 	it("says that a journal is missing", async () => {
@@ -107,7 +100,7 @@ describe("the command line", () => {
 		const directory = join(temporaryDirectory(), "none");
 		expect(await cli("status", "--directory", directory)).toMatchObject({
 			code: 0,
-			output: "还没有授权，也没有任何记录。\n",
+			output: `${directory} 里还没有授权，也没有任何记录。\n`,
 		});
 		expect(await cli("stop", "--directory", directory)).toMatchObject({
 			code: 1,
@@ -164,7 +157,11 @@ describe("the command line", () => {
 		[["status", "--network", "devnet"]],
 		[["stop", "--force"]],
 		[["status", "--directory"]],
-		[["stop", "--network", "testnet", "--directory", "x"]],
+		[["stop", "--network", "testnet", "--directory", "/x"]],
+		[["stop", "--network", "mainnet", "--network", "testnet"]],
+		[["stop", "--directory", "/x", "--directory", "/y"]],
+		[["stop", "--directory", ""]],
+		[["status", "--directory", "x"]],
 	])("explains itself for %j", async (args) => {
 		const answer = await cli(...args);
 		expect(answer).toMatchObject({ code: 2, errors: "" });
@@ -176,6 +173,7 @@ describe("the texts", () => {
 	it("write numbers in full", () => {
 		expect(formatUsd("1234567.899")).toBe("1,234,567.90");
 		expect(formatUsd("0.004")).toBe("0.00");
+		expect([formatUsd("0.001", 3), formatUsd("0.009", 0)]).toEqual(["0.01", "0.00"]);
 		expect(formatNumber("1234.56789")).toBe("1,234.56789");
 		expect(formatNumber("0.00000001")).toBe("0.00000001");
 		expect([1, 59_999, 60_000, 3_600_000, 47 * 3_600_000, 48 * 3_600_000].map(formatDuration)).toEqual([
@@ -201,7 +199,8 @@ describe("the texts", () => {
 		expect(text({ state: "not-sent", reason: "constructor" })).toContain("没有发出（constructor）");
 		expect(text({ state: "rejected", reason: "no" })).toContain("没有成交（no）");
 		expect(text({ state: "not-sent", reason: "stopped" })).toContain("没有发出（准备过程中收到了停止）");
-		expect(text({ state: "not-executed" })).toContain("经人工核对，没有成交");
+		expect(text({ state: "not-executed" })).toContain("经人工核对，没有成交（24 小时内仍按最高金额计入限额）");
+		expect(text({ state: "not-executed", side: "sell" })).toMatch(/经人工核对，没有成交$/);
 		expect(text({ state: "unknown" })).toContain("结果不明");
 	});
 
@@ -209,7 +208,9 @@ describe("the texts", () => {
 		const bench = await startBench();
 		stopFromOutside(bench.directory);
 		await bench.buy();
-		expect(describeStatus(bench.executor.status()).join("\n")).toContain("发现买入许可文件不见了，谁停的没有记录");
+		expect(describeStatus(bench.executor.status()).join("\n")).toContain(
+			"买入许可文件不见了，或者不是给这次授权的；谁停的没有记录",
+		);
 	});
 
 	it("do not contradict themselves by rounding, and tell what waits for an unknown outcome", () => {
@@ -219,6 +220,26 @@ describe("the texts", () => {
 		expect(text("DAILY_LIMIT", { used: "2999.996", limit: "3000" })).toContain("已用 2,999.996 USDC");
 		expect(text("PENDING_UNKNOWN", { side: "buy", requestId: "x" })).toContain("不再买入");
 		expect(text("PENDING_UNKNOWN", { side: "sell", requestId: "x" })).toContain("这个市场上一笔卖出 x");
+	});
+
+	it("give the reason that applies", () => {
+		const text = (code: RefusalCode, reason: string) => describeRefusal({ code, detail: { reason } });
+		expect(text("NOT_AUTHORIZED", "never-authorized")).toBe("还没有授权");
+		expect(text("NOT_AUTHORIZED", "agent-not-listed")).toBe("交易所上没有这把钥匙的授权");
+		expect(text("NOT_AUTHORIZED", "approval-ended")).toBe("这把钥匙的授权已经到期，没有启用");
+		expect(text("NOT_AUTHORIZED", "no-permit")).toBe("买入许可文件写不进去，没有启用");
+		expect(text("CANNOT_SETTLE", "no-open-question")).toBe("这个编号没有等待人工核对的订单");
+		expect(text("CANNOT_SETTLE", "too-early")).toBe("这笔订单还可能成交，现在不能人工登记");
+		expect(text("CANNOT_SETTLE", "exchange-has-it")).toContain("还没有最终结果");
+	});
+
+	it("round what is left down and what is used up", async () => {
+		const bench = await startBench();
+		await bench.buy("100", { limitPrice: "95950.1" });
+		const status = bench.executor.status();
+		const usage = { ...status.usage, spentUsd: "98.001", remainingUsd: "2901.999" };
+		const text = describeStatus({ ...status, usage }).join("\n");
+		expect(text).toContain("已用 98.01 USDC，还可用 2,901.99 USDC");
 	});
 
 	it("say when to try again", () => {

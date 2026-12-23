@@ -1,9 +1,10 @@
 import type { AccountSnapshot, PermissionSnapshot } from "./exchange-port.ts";
 import { type Authorization, isUnresolved, type OrderAttempt } from "./journal/ledger.ts";
-import { ACTION_SETTLE_MARGIN_MS, type Limits, MIN_REQUEST_BUDGET, NO_BUY_BEFORE_EXPIRY_MS } from "./limits.ts";
+import { type Limits, MIN_REQUEST_BUDGET, NO_BUY_BEFORE_EXPIRY_MS } from "./limits.ts";
 import type { Readings } from "./readings.ts";
 import { refuse } from "./refusal.ts";
 import type { OrderRequest } from "./request.ts";
+import { waitForNextSell } from "./rules/expiry.ts";
 import { readReferencePrices } from "./rules/price.ts";
 import { type PlannedOrder, planSpotOrder } from "./rules/spot-order.ts";
 
@@ -13,6 +14,8 @@ const REQUIRED_MODE = "disabled";
 export interface AdmissionInput {
 	request: OrderRequest;
 	readings: Readings;
+	/** Null for a sell: nobody needs a permission to reduce risk. */
+	permissions: PermissionSnapshot | null;
 	/** Its end already is the earliest one the exchange has listed. */
 	authorization: Authorization;
 	/** Every order in the journal. */
@@ -34,11 +37,6 @@ export function remainingUntil(validUntil: number, now: number, wallNow: number)
 	return validUntil - Math.max(now, wallNow);
 }
 
-/** After an unresolved order's deadline it can no longer execute, so a balance read since then includes it. */
-export function waitUntilSettled(order: OrderAttempt, now: number): number {
-	return Math.max(0, order.expiresAfter + ACTION_SETTLE_MARGIN_MS + 1 - now);
-}
-
 function checkPermissions(permissions: PermissionSnapshot, { authorization, now, wallNow }: AdmissionInput): void {
 	if (permissions.agentValidUntil === null) refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
 	const { validUntil } = authorization;
@@ -49,28 +47,29 @@ function checkPermissions(permissions: PermissionSnapshot, { authorization, now,
 }
 
 function checkAccount({ mode, requestBudget }: AccountSnapshot): void {
+	if (!Number.isSafeInteger(requestBudget)) refuse("DATA_UNAVAILABLE", { source: "account" });
 	if (mode !== REQUIRED_MODE) refuse("ACCOUNT_MODE", { mode, required: REQUIRED_MODE });
-	if (!(requestBudget >= MIN_REQUEST_BUDGET)) {
+	if (requestBudget < MIN_REQUEST_BUDGET) {
 		refuse("REQUEST_BUDGET", { left: String(requestBudget), required: String(MIN_REQUEST_BUDGET) });
 	}
 }
 
 function checkBuy(input: AdmissionInput): void {
-	const { request, readings, orders, limits } = input;
+	const { request, readings, permissions, orders, limits } = input;
 	if (!limits.markets.includes(request.market)) {
 		refuse("MARKET_NOT_ALLOWED", { market: request.market, allowed: limits.markets.join(", ") });
 	}
 	const unresolved = orders.find(isUnresolved);
 	if (unresolved) refuse("PENDING_UNKNOWN", { side: "buy", requestId: unresolved.requestId });
-	checkPermissions(readings.permissions ?? refuse("DATA_UNAVAILABLE", { source: "permissions" }), input);
+	checkPermissions(permissions ?? refuse("DATA_UNAVAILABLE", { source: "permissions" }), input);
 	checkAccount(readings.account);
 }
 
 /** A second sell of the same coins could be meant for a position that the first one has just closed. */
-function checkSell({ request, orders, now }: AdmissionInput): void {
+function checkSell({ request, orders, now, wallNow }: AdmissionInput): void {
 	for (const order of orders) {
 		if (!isUnresolved(order) || order.side !== "sell" || order.market !== request.market) continue;
-		const wait = waitUntilSettled(order, now);
+		const wait = waitForNextSell(order, now, wallNow);
 		if (wait > 0) refuse("PENDING_UNKNOWN", { side: "sell", requestId: order.requestId }, wait);
 	}
 }

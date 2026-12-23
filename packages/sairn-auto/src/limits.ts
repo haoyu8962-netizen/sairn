@@ -70,7 +70,13 @@ export function hardLimits(network: DraftNetwork): Limits {
 	};
 }
 
-export type LimitSettingProblem = "not-json" | "not-an-object" | "unknown-key" | "invalid-value" | "above-hard-limit";
+export type LimitSettingProblem =
+	| "not-json"
+	| "not-an-object"
+	| "unknown-key"
+	| "repeated-key"
+	| "invalid-value"
+	| "above-hard-limit";
 
 export class LimitSettingsError extends Error {
 	readonly problem: LimitSettingProblem;
@@ -89,7 +95,7 @@ const COUNT_KEYS = ["maxDailyBuyOrders", "maxDailyBuySends"] as const;
 
 function readAmount(key: string, value: unknown, hardLimit: string): string {
 	const amount = typeof value === "string" ? readBoundedDecimal(value) : null;
-	if (!amount?.gt(0)) throw new LimitSettingsError("invalid-value", key);
+	if (!amount?.gt(0) || !amount.round(2).eq(amount)) throw new LimitSettingsError("invalid-value", key);
 	if (amount.gt(hardLimit)) throw new LimitSettingsError("above-hard-limit", key);
 	return amount.toFixed();
 }
@@ -127,6 +133,9 @@ export function readLimits(network: DraftNetwork, text: string | null): Limits {
 		throw new LimitSettingsError("not-an-object");
 	}
 	const settings = parsed as Record<string, unknown>;
+	const keys = Object.keys(settings);
+	// JSON takes the last of two entries with the same name, which could be the higher one.
+	if ((text.match(/"[^"]*"\s*:/g) ?? []).length > keys.length) throw new LimitSettingsError("repeated-key");
 	const limits: Limits = { ...hard };
 	for (const [key, value] of Object.entries(settings)) {
 		const amountKey = AMOUNT_KEYS.find((name) => name === key);

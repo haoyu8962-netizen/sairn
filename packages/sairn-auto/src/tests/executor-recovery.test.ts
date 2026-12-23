@@ -142,6 +142,21 @@ describe("an order whose outcome is unknown", () => {
 		expect(resultOf(await bench.sell("0.6"))).toBe("executed");
 		expect(resultOf(await bench.buy())).toBe("PENDING_UNKNOWN");
 	});
+
+	it("does not let a wrong clock shorten that, or make a sell wait for longer", async () => {
+		const bench = await startBench();
+		bench.exchange.hidesOrders = true;
+		bench.exchange.placeFault = "request-lost";
+		await bench.sell("0.6");
+		bench.exchange.timeOffset = 30 * SECOND;
+		expect(await bench.sell("0.6")).toMatchObject({
+			refusal: { code: "PENDING_UNKNOWN", retryAfterMs: 14 * SECOND + 1 },
+		});
+		bench.exchange.timeOffset = DAY;
+		bench.clock.shiftWall(-DAY);
+		bench.clock.advance(14 * SECOND);
+		expect(resultOf(await bench.sell("0.6"))).toBe("executed");
+	});
 });
 
 describe("settling by hand", () => {
@@ -155,7 +170,7 @@ describe("settling by hand", () => {
 	const byHand = (bench: Bench, verdict: "executed" | "not-executed", requestId = "x") =>
 		bench.executor.settleByHand({ requestId, verdict, reason: "checked" });
 
-	it("frees the limits when the order never executed, but only after it no longer can", async () => {
+	it("lets buying go on when the order never executed, but only after it no longer can", async () => {
 		const bench = await withUnknown("request-lost");
 		bench.clock.advance(20 * SECOND);
 		expect(await byHand(bench, "not-executed")).toMatchObject({
@@ -163,9 +178,61 @@ describe("settling by hand", () => {
 		});
 		bench.clock.advance(1);
 		expect(await byHand(bench, "not-executed")).toMatchObject({ order: { state: "not-executed" } });
-		expect(bench.executor.status()).toMatchObject({ buying: "allowed", usage: { spentUsd: "0" } });
+		expect(bench.executor.status()).toMatchObject({ buying: "allowed" });
 		expect(await bench.buy("100", REQUEST)).toMatchObject({ isRepeat: true, order: { state: "not-executed" } });
 		expect(resultOf(await bench.buy())).toBe("executed");
+	});
+
+	it("keeps counting an order that a person says never executed: they may be wrong", async () => {
+		const bench = await startBench();
+		bench.exchange.hidesOrders = true;
+		bench.exchange.placeFault = "answer-lost";
+		await bench.buy("1000", REQUEST);
+		bench.clock.advance(HOUR);
+		expect(await byHand(bench, "not-executed")).toMatchObject({ order: { state: "not-executed" } });
+		const answers = [await bench.buy("1000"), await bench.buy("1000"), await bench.buy("1000")];
+		expect(answers.map(resultOf)).toEqual(["executed", "executed", "DAILY_LIMIT"]);
+		await bench.open();
+		expect(resultOf(await bench.buy("1000"))).toBe("DAILY_LIMIT");
+		bench.clock.advance(DAY);
+		expect(resultOf(await bench.buy("1000"))).toBe("executed");
+	});
+
+	it.each<[string, (bench: Bench) => void]>([
+		[
+			"exchange's",
+			(bench) => {
+				bench.exchange.timeOffset = 30 * SECOND;
+			},
+		],
+		[
+			"computer's",
+			(bench) => {
+				bench.clock.shiftWall(30 * SECOND);
+				bench.exchange.timeOffset = -30 * SECOND;
+			},
+		],
+	])("is not possible early because the %s clock is suddenly ahead", async (_, change) => {
+		const bench = await withUnknown("request-lost");
+		bench.clock.advance(SECOND);
+		change(bench);
+		expect(await byHand(bench, "not-executed")).toMatchObject({
+			refusal: { code: "CANNOT_SETTLE", detail: { reason: "too-early" }, retryAfterMs: 19 * SECOND + 1 },
+		});
+	});
+
+	it("does not take a no from before the deadline for one from after it", async () => {
+		const bench = await withUnknown("request-lost");
+		const findOrder = bench.exchange.findOrder.bind(bench.exchange);
+		bench.exchange.findOrder = async (account, cloid, signal) => {
+			const answer = await findOrder(account, cloid, signal);
+			bench.clock.suspend(HOUR);
+			return answer;
+		};
+		expect(await byHand(bench, "not-executed")).toMatchObject({
+			refusal: { code: "CANNOT_SETTLE", detail: { reason: "too-early" } },
+		});
+		expect(await byHand(bench, "not-executed")).toMatchObject({ order: { state: "not-executed" } });
 	});
 
 	it("counts an execution nobody has numbers for in full", async () => {

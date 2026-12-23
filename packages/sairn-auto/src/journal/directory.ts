@@ -1,11 +1,13 @@
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, type Stats, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 
 export interface DirectoryPaths {
 	root: string;
 	journal: string;
+	/** Exists once a journal was created: without it, a missing journal was never there. */
+	created: string;
 	lock: string;
 	/** Exists only while buying is allowed. */
 	permit: string;
@@ -18,6 +20,7 @@ export function directoryPaths(directory: string): DirectoryPaths {
 	return {
 		root,
 		journal: join(root, "journal.jsonl"),
+		created: join(root, "journal-created"),
 		lock: join(root, "lock.sqlite"),
 		permit: join(root, "buying-allowed"),
 		config: join(root, "config.json"),
@@ -39,26 +42,30 @@ export class UnsafePathError extends Error {
 	}
 }
 
-function checkPrivate(path: string, kind: "directory" | "file"): void {
-	const stats = lstatSync(path);
+/** Refuses one that is a link, belongs to someone else or is open to other users; a missing one is fine, and false. */
+function checkPrivate(path: string, kind: "directory" | "file"): boolean {
+	const stats = lstatSync(path, { throwIfNoEntry: false });
+	if (!stats) return false;
 	const isExpected = kind === "directory" ? stats.isDirectory() : stats.isFile();
 	if (!isExpected) throw new UnsafePathError(path, `not a plain ${kind}`);
 	if (process.getuid && stats.uid !== process.getuid()) throw new UnsafePathError(path, "owned by another user");
 	if ((stats.mode & 0o077) !== 0) throw new UnsafePathError(path, "readable or writable by other users");
+	return true;
 }
 
-/** Refuses a file that is a link, belongs to someone else or is open to other users; a missing file is fine. */
 export function checkPrivateFile(path: string): boolean {
-	if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return false;
-	checkPrivate(path, "file");
-	return true;
+	return checkPrivate(path, "file");
+}
+
+export function checkPrivateDirectory(path: string): boolean {
+	return checkPrivate(path, "directory");
 }
 
 /** Creates the directory for its owner only, or refuses one that is not. */
 export function prepareDirectory(directory: string): DirectoryPaths {
 	const paths = directoryPaths(directory);
 	mkdirSync(paths.root, { recursive: true, mode: 0o700 });
-	checkPrivate(paths.root, "directory");
+	checkPrivateDirectory(paths.root);
 	return paths;
 }
 
@@ -66,6 +73,17 @@ export function prepareDirectory(directory: string): DirectoryPaths {
 export function isSameFile(path: string, known: Stats): boolean {
 	const current = statSync(path, { throwIfNoEntry: false });
 	return current?.dev === known.dev && current.ino === known.ino;
+}
+
+/** Creates an empty file, or empties the one that is there, so that it survives a power cut. */
+export function createMark(path: string): void {
+	const descriptor = openSync(path, "w", 0o600);
+	try {
+		fsyncSync(descriptor);
+	} finally {
+		closeSync(descriptor);
+	}
+	syncDirectory(dirname(path));
 }
 
 /** Makes a created, renamed or removed file name survive a power cut. */

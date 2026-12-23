@@ -1,4 +1,14 @@
-import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	symlinkSync,
+	unlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, dirname } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readPermit } from "../journal/permit.ts";
@@ -89,7 +99,7 @@ describe("stopping", () => {
 		expect(bench.executor.status().buying).toBe("stopped");
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 		expect(bench.executor.status().stop).toMatchObject({ by: "outside" });
-		writeFileSync(bench.paths.permit, "", { mode: 0o600 });
+		bench.putPermitBack();
 		await bench.open();
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
@@ -116,6 +126,32 @@ describe("stopping", () => {
 		expect(stopFromOutside(`${bench.directory}/missing`)).toBe(false);
 		expect(existsSync(`${bench.directory}/missing`)).toBe(false);
 		expect(observeStatus(`${bench.directory}/missing`, 0)).toBeNull();
+	});
+
+	it("works through a link and in a directory that is open to others, whose status is refused", async () => {
+		const bench = await startBench();
+		const link = `${temporaryDirectory()}/link`;
+		symlinkSync(bench.directory, link);
+		expect(() => observeStatus(link, 0)).toThrow("not a plain directory");
+		expect(stopFromOutside(link)).toBe(true);
+		await bench.authorize(2);
+		chmodSync(bench.directory, 0o755);
+		expect(() => observeStatus(bench.directory, 0)).toThrow("other users");
+		expect(stopFromOutside(bench.directory)).toBe(true);
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+
+	it("means the directory that an executor opens under the same name, also beside a link", async () => {
+		const bench = new Bench();
+		const link = `${temporaryDirectory()}/link`;
+		const target = `${temporaryDirectory()}/target`;
+		mkdirSync(target);
+		symlinkSync(target, link);
+		const directory = `${link}/../data`;
+		await bench.open({ directory });
+		await bench.authorize();
+		expect(stopFromOutside(directory)).toBe(true);
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
 
 	it("does not buy when it cannot tell whether it may, and does not record a stop for it", async () => {
@@ -175,6 +211,33 @@ describe("stopping", () => {
 		}
 	});
 
+	it("leaves another executor's directory alone that lies where its own was", async () => {
+		const [bench, other] = [await startBench(), await startBench()];
+		await other.executor.close();
+		const aside = `${bench.directory}.moved`;
+		const exchange = () => {
+			renameSync(bench.directory, aside);
+			renameSync(other.directory, bench.directory);
+		};
+		const restore = () => {
+			renameSync(bench.directory, other.directory);
+			renameSync(aside, bench.directory);
+		};
+		exchange();
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null });
+		expect(existsSync(bench.paths.permit)).toBe(true);
+		expect(bench.executor.status().buying).toBe("journal-unavailable");
+		restore();
+		await bench.open();
+		stopFromOutside(other.directory);
+		exchange();
+		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "JOURNAL_UNAVAILABLE" } });
+		expect(existsSync(bench.paths.permit)).toBe(false);
+		restore();
+		await other.open();
+		expect(resultOf(await other.buy())).toBe("STOPPED");
+	});
+
 	it("holds when only the journal cannot be written", async () => {
 		let isBroken = false;
 		const bench = new Bench();
@@ -212,13 +275,30 @@ describe("a closed executor", () => {
 });
 
 describe("the permit", () => {
+	const authorization = { account: ACCOUNT, agent: agent(1), validUntil: 0 };
+
+	it("is there only for the agent it names", () => {
+		const path = `${temporaryDirectory()}/file`;
+		for (const [text, state] of [
+			["", "missing"],
+			[agent(2), "missing"],
+			[`${agent(1)}\n`, "missing"],
+			[agent(1), "present"],
+		]) {
+			writeFileSync(path, text);
+			expect(readPermit(path, authorization)).toBe(state);
+		}
+		expect(readPermit(path, null)).toBe("missing");
+	});
+
 	it("is missing only when the file system says so", () => {
 		const directory = temporaryDirectory();
-		expect(readPermit(`${directory}/none`)).toBe("missing");
-		writeFileSync(`${directory}/file`, "");
-		expect(readPermit(`${directory}/file`)).toBe("present");
-		expect(readPermit(`${directory}/file/below`)).toBe("unreadable");
-		expect(readPermit(directory)).toBe("unreadable");
+		writeFileSync(`${directory}/file`, agent(1));
+		expect(readPermit(`${directory}/none`, authorization)).toBe("missing");
+		expect(readPermit(`${directory}/file/below`, authorization)).toBe("unreadable");
+		expect(readPermit(directory, authorization)).toBe("unreadable");
+		symlinkSync(`${directory}/file`, `${directory}/link`);
+		expect(readPermit(`${directory}/link`, authorization)).toBe("unreadable");
 	});
 });
 
@@ -260,16 +340,27 @@ describe("authorizing", () => {
 			expect(await authorize(ACCOUNT, address as string)).toMatchObject({ refusal: { code: "INVALID_REQUEST" } });
 		}
 		bench.exchange.permissions.agentValidUntil = null;
-		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "NOT_AUTHORIZED" } });
+		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({
+			refusal: { code: "NOT_AUTHORIZED", detail: { reason: "agent-not-listed" } },
+		});
 		bench.exchange.permissions.agentValidUntil = bench.exchange.now();
-		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "AUTH_EXPIRED" } });
-		bench.exchange.permissions.agentValidUntil = Number.NaN;
-		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
+		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({
+			refusal: { code: "NOT_AUTHORIZED", detail: { reason: "approval-ended" } },
+		});
+		for (const end of [Number.NaN, 8_640_000_000_000_001]) {
+			bench.exchange.permissions.agentValidUntil = end;
+			expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
+		}
 		bench.exchange.readPermissions = async () => null as never;
 		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
 		bench.exchange.readFaults.set("permissions", "fails");
 		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
 		expect(bench.executor.status().authorization?.agent).toBe(agent(1));
+		bench.exchange.readFaults.clear();
+		Reflect.deleteProperty(bench.exchange, "readPermissions");
+		bench.exchange.permissions.agentValidUntil = 8_640_000_000_000_000;
+		expect(resultOf(await bench.buy())).toBe("executed");
+		expect(await authorize(ACCOUNT, agent(2))).toMatchObject({ kind: "authorized" });
 	});
 
 	describe.each<[string, (bench: Bench) => void, string]>([
@@ -291,7 +382,7 @@ describe("authorizing", () => {
 				return readPermissions(account, address, signal);
 			};
 			expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
-			writeFileSync(bench.paths.permit, "", { mode: 0o600 });
+			bench.putPermitBack();
 			expect(resultOf(await bench.buy())).toBe(after);
 			bench.exchange.readPermissions = readPermissions;
 			expect(await bench.authorize(2)).toMatchObject({ kind: "authorized" });
@@ -306,7 +397,7 @@ describe("authorizing", () => {
 			throw new Error("no answer");
 		};
 		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
-		writeFileSync(bench.paths.permit, "", { mode: 0o600 });
+		bench.putPermitBack();
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "outside" } });
 	});
 
@@ -324,18 +415,30 @@ describe("authorizing", () => {
 		const bench = await startBench();
 		rmSync(bench.paths.permit);
 		mkdirSync(bench.paths.permit);
-		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
-		bench.executor.stop("ai", "");
-		expect(await bench.authorize(2)).toMatchObject({
-			refusal: { code: "JOURNAL_UNAVAILABLE", detail: { reason: "EISDIR" } },
-		});
+		for (let round = 0; round < 2; round += 1) {
+			expect(await bench.authorize(2)).toMatchObject({
+				refusal: { code: "NOT_AUTHORIZED", detail: { reason: "no-permit", cause: "EISDIR" } },
+			});
+			bench.executor.stop("ai", "");
+		}
+	});
+
+	it("keeps no file open afterwards, whether it was granted or refused", async () => {
+		const bench = await startBench();
+		const before = readdirSync("/dev/fd").length;
+		for (let round = 0; round < 40; round += 1) {
+			if (round % 2) bench.exchange.readFaults.set("permissions", "fails");
+			else bench.exchange.readFaults.clear();
+			expect(await bench.authorize(2 + round)).toMatchObject({ kind: round % 2 ? "refused" : "authorized" });
+		}
+		expect(readdirSync("/dev/fd").length - before).toBeLessThan(20);
 	});
 
 	it("ends by whichever clock gets there first", async () => {
 		const bench = await startBench();
 		bench.clock.shiftWall(2 * DAY);
 		bench.exchange.timeOffset = -2 * DAY;
-		expect(await bench.authorize(2, DAY)).toMatchObject({ refusal: { code: "AUTH_EXPIRED" } });
+		expect(await bench.authorize(2, DAY)).toMatchObject({ refusal: { detail: { reason: "approval-ended" } } });
 	});
 
 	it("leaves buying stopped when the permit is withdrawn before the authorization is recorded", async () => {
@@ -373,6 +476,34 @@ describe("authorizing", () => {
 		expect(existsSync(bench.paths.permit)).toBe(false);
 		await bench.open();
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", authorization: { agent: agent(1) } });
+	});
+
+	it.skipIf(isRoot).each([
+		["buying was stopped", true],
+		["another key was in use", false],
+	])("allows nothing when it is unknown whether it was recorded, although it was, while %s", async (_, isStopped) => {
+		let isLastWrite = false;
+		const bench = await startBench();
+		await bench.open({
+			fileOperations: {
+				write: (descriptor, bytes) => {
+					isLastWrite = Buffer.from(bytes).includes('"authorized"');
+					return writeAll(descriptor, bytes);
+				},
+				sync: () => {
+					if (!isLastWrite) return;
+					chmodSync(bench.directory, 0o500);
+					throw new Error("EIO");
+				},
+			},
+		});
+		if (isStopped) bench.executor.stop("person", "");
+		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "JOURNAL_UNAVAILABLE" } });
+		chmodSync(bench.directory, 0o700);
+		expect(existsSync(bench.paths.permit)).toBe(true);
+		await bench.open();
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", authorization: { agent: agent(2) } });
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
 	});
 
 	it("reminds of the key at the exchange once it no longer trades here", async () => {

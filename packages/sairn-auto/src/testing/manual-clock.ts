@@ -48,6 +48,11 @@ export class ManualClock implements LocalClock {
 		this.#move(end - this.#monotonic);
 	}
 
+	/** The process stands still for a while: time passes, and the timers that became due have not run yet. */
+	suspend(ms: number): void {
+		this.#move(ms);
+	}
+
 	/** Someone changes the system time. */
 	shiftWall(ms: number): void {
 		this.#wall += ms;

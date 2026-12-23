@@ -5,12 +5,14 @@ import type { AttemptState, OrderAttempt } from "../journal/ledger.ts";
 import { hardLimits } from "../limits.ts";
 import { RefusedError } from "../refusal.ts";
 import { readOrderRequest } from "../request.ts";
+import { waitForNextSell, waitUntilSettled } from "../rules/expiry.ts";
 import { findSpotMarket, type SpotMarket } from "../rules/market.ts";
 import { readReferencePrices, resolveLimitPrice } from "../rules/price.ts";
 import { planSpotOrder } from "../rules/spot-order.ts";
 import { readUsage } from "../rules/usage.ts";
 
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const NOW = 1_800_000_000_000;
 const BTC: SpotMarket = {
 	id: "spot:BTC/USDC",
@@ -179,32 +181,63 @@ describe("planning an order", () => {
 	});
 });
 
-describe("usage of the last 24 hours", () => {
-	const attempt = (state: AttemptState, change: Partial<OrderAttempt> = {}): OrderAttempt => ({
-		requestId: "x",
-		digest: "",
-		cloid: "",
-		attempt: 1,
-		market: BTC.id,
-		assetId: BTC.assetId,
-		coin: BTC.coin,
-		side: "buy",
-		size: "2",
-		limitPrice: "101",
-		notional: "202",
-		mark: "100",
-		book: "100",
-		sentAt: NOW,
-		expiresAfter: NOW + 15_000,
-		recordedAt: NOW,
-		state,
-		reason: null,
-		settledBy: null,
-		oid: null,
-		filledSize: null,
-		averagePrice: null,
-		...change,
+const attempt = (state: AttemptState, change: Partial<OrderAttempt> = {}): OrderAttempt => ({
+	requestId: "x",
+	digest: "",
+	cloid: "",
+	attempt: 1,
+	market: BTC.id,
+	assetId: BTC.assetId,
+	coin: BTC.coin,
+	sizeDecimals: BTC.szDecimals,
+	side: "buy",
+	size: "2",
+	limitPrice: "101",
+	notional: "202",
+	mark: "100",
+	book: "100",
+	sentAt: NOW,
+	expiresAfter: NOW + 15_000,
+	recordedAt: NOW,
+	state,
+	reason: null,
+	settledBy: null,
+	oid: null,
+	filledSize: null,
+	averagePrice: null,
+	...change,
+});
+
+describe("an order that may still execute", () => {
+	/** Fifteen seconds to live and five more to be sure. */
+	const END = 20_001;
+	const order = (ahead: number) => attempt("unknown", { recordedAt: NOW + ahead });
+
+	it("is over when both clocks have passed its deadline", () => {
+		expect(waitUntilSettled(order(0), NOW, NOW)).toBe(END);
+		expect(waitUntilSettled(order(0), NOW + 30_000, NOW + 1_000)).toBe(END - 1_000);
+		expect(waitUntilSettled(order(0), NOW + 1_000, NOW + 30_000)).toBe(END - 1_000);
+		expect(waitUntilSettled(order(0), NOW + END, NOW + END)).toBe(0);
+		expect(waitUntilSettled(order(0), NOW + HOUR, NOW + HOUR)).toBe(0);
 	});
+
+	it("is not over early when one of them was wrong as it was sent", () => {
+		expect(waitUntilSettled(order(60_000), NOW + HOUR, NOW + 60_000)).toBe(END);
+		expect(waitUntilSettled(order(-30_000), NOW + END - 1, NOW + END - 1)).toBe(1);
+		expect(waitUntilSettled(order(-30_000), NOW + END, NOW - 30_000 + END)).toBe(30_000);
+	});
+
+	it("holds back the next sell by the time since then, but not because this computer's clock was set back", () => {
+		expect(waitForNextSell(order(0), NOW + 30_000, NOW + 1_000)).toBe(END - 1_000);
+		expect(waitForNextSell(order(0), NOW + 1_000, NOW + 30_000)).toBe(END - 1_000);
+		expect(waitForNextSell(order(HOUR), NOW + HOUR, NOW + HOUR + 1_000)).toBe(END - 1_000);
+		expect(waitForNextSell(order(-HOUR), NOW + END, NOW - HOUR + END)).toBe(0);
+		expect(waitForNextSell(order(0), NOW + END - 1, NOW - DAY)).toBe(1);
+		expect(waitForNextSell(order(0), NOW + END, NOW - DAY)).toBe(0);
+	});
+});
+
+describe("usage of the last 24 hours", () => {
 	const used = (...orders: OrderAttempt[]) => {
 		const { spentUsd, orders: count, sends } = readUsage(orders, NOW, NOW);
 		return [spentUsd.toFixed(), count, sends];
@@ -217,7 +250,7 @@ describe("usage of the last 24 hours", () => {
 		expect(used(attempt("sending"))).toEqual(["202", 1, 1]);
 		expect(used(attempt("unknown"))).toEqual(["202", 1, 1]);
 		expect(used(attempt("rejected"))).toEqual(["0", 0, 1]);
-		expect(used(attempt("not-executed"))).toEqual(["0", 0, 1]);
+		expect(used(attempt("not-executed"))).toEqual(["202", 1, 1]);
 		expect(used(attempt("not-sent"))).toEqual(["0", 0, 0]);
 		expect(used(attempt("unknown", { side: "sell" }))).toEqual(["0", 0, 0]);
 	});
@@ -234,10 +267,17 @@ describe("usage of the last 24 hours", () => {
 			expect(isCounted(attempt("unknown"), NOW + END + 1, NOW + END + 1)).toBe(false);
 		});
 
-		it.each([-60_000, 60_000, -2 * DAY, 2 * DAY])("each compared with itself, when they differ by %i ms", (offset) => {
-			const order = attempt("unknown", { recordedAt: NOW + offset });
-			expect(isCounted(order, NOW + END, NOW + offset + END)).toBe(true);
-			expect(isCounted(order, NOW + END + 1, NOW + offset + END + 1)).toBe(false);
+		it.each([60_000, 2 * DAY])("later on this computer's clock when that was %i ms ahead", (ahead) => {
+			const order = attempt("unknown", { recordedAt: NOW + ahead });
+			expect(isCounted(order, NOW + END, NOW + ahead + END)).toBe(true);
+			expect(isCounted(order, NOW + 2 * DAY, NOW + ahead + END)).toBe(true);
+			expect(isCounted(order, NOW + END + 1, NOW + ahead + END + 1)).toBe(false);
+		});
+
+		it.each([60_000, 2 * DAY])("not earlier when it was %i ms behind: the other one may have been wrong", (behind) => {
+			const order = attempt("unknown", { recordedAt: NOW - behind });
+			expect(isCounted(order, NOW + 2 * DAY, NOW + END)).toBe(true);
+			expect(isCounted(order, NOW + END + 1, NOW + END + 1)).toBe(false);
 		});
 
 		it("later when a clock was corrected or jumped meanwhile, never earlier", () => {
@@ -245,6 +285,21 @@ describe("usage of the last 24 hours", () => {
 			expect(isCounted(attempt("unknown"), NOW + END, NOW + 2 * DAY)).toBe(true);
 			expect(isCounted(attempt("unknown"), NOW - 2 * DAY, NOW + 2 * DAY)).toBe(true);
 		});
+	});
+
+	it("tells the time since the last buy by the clock that says less, unless it was set back", () => {
+		const since = (...orders: Partial<OrderAttempt>[]) =>
+			readUsage(
+				orders.map((order) => attempt("rejected", order)),
+				NOW,
+				NOW,
+			).sinceLast;
+		expect(since()).toBe(Number.POSITIVE_INFINITY);
+		expect(since({ sentAt: NOW - HOUR, recordedAt: NOW - 1 })).toBe(1);
+		expect(since({ sentAt: NOW - 1, recordedAt: NOW - HOUR })).toBe(1);
+		expect(since({ sentAt: NOW + DAY, recordedAt: NOW - 60_000 })).toBe(60_000);
+		expect(since({ sentAt: NOW - 60_000, recordedAt: NOW + DAY })).toBe(60_000);
+		expect(since({ sentAt: NOW - 9, recordedAt: NOW - 9 }, { sentAt: NOW - 7, recordedAt: NOW - 7 })).toBe(7);
 	});
 
 	it("limits orders to 50 and sends to 200", () => {

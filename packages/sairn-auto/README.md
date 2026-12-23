@@ -6,7 +6,7 @@ The core of the local executor of Sairn for Agents: a program on the user's own 
 
 ```bash
 pnpm --filter @sairn/auto --silent cli demo     # ten scenes against the simulated exchange, in a temporary directory
-pnpm --filter @sairn/auto --silent cli status   # reads a journal; --network testnet|mainnet or --directory <path>, not both
+pnpm --filter @sairn/auto --silent cli status   # reads a journal; --network testnet|mainnet or --directory <absolute path>, not both
 pnpm --filter @sairn/auto --silent cli stop     # stops buying on both networks, or on the one named; an executor may be running
 pnpm --filter @sairn/auto test
 pnpm --filter @sairn/auto typecheck
@@ -22,15 +22,15 @@ Node 22.15 or later runs the TypeScript directly (`--experimental-strip-types`),
 2. Compare the request ID with the journal: the same ID with other contents is `REQUEST_ID_REUSED`. Look up every unresolved order, with a two-second limit. A request that was sent before then returns its recorded order.
 3. For a buy, refuse when buying is stopped.
 4. Ask the exchange whether it already has an order with this request's ID. Only a clear no goes on. A yes means that the journal is incomplete: buying stops and the answer is `DUPLICATE_ORDER`.
-5. Read the exchange's time, market list, book, balances and, for a buy, permissions. One missing answer refuses the order.
+5. For a buy, read the permissions; an earlier end of the authorization is written down at once. Then read the exchange's time, market list, book and balances. One missing answer refuses the order.
 6. Judge every rule once, on that one set of readings (`admission.ts`, `rules/`). For a buy, `config.json` is read again here.
 7. Write `sending` to the journal and flush it to the disk. If that fails, nothing is sent.
 8. Check the stop, the clock, the authorization's end and the age of the readings again, then hand the order to the exchange once.
 9. Record the outcome. An answer that is missing, late or impossible for this order is `unknown`. An answer that came in time stands, however old the readings are by then.
 
-An `unknown` order holds back every buy until a lookup finds its final state or a person settles it. That the exchange does not know the order is not a final state. Nothing is ever sent a second time by itself.
+An `unknown` order holds back every buy until a lookup finds its final state or a person settles it. That the exchange does not know the order is not a final state. A person can settle it only once its deadline is 5 seconds past on both clocks and the exchange, asked after that, still has no final state to report. Nothing is ever sent a second time by itself.
 
-A refusal means that this call sent nothing. After `IN_PROGRESS`, `JOURNAL_UNAVAILABLE` or `DUPLICATE_ORDER` an earlier call may have, so the same request is asked again under its own ID, never under a new one.
+A refusal means that this call sent nothing. It says nothing about earlier calls: whatever the code, a request that was ever submitted is asked again under its own ID, never under a new one.
 
 ## Limits
 
@@ -49,11 +49,17 @@ A refusal means that this call sent nothing. After `IN_PROGRESS`, `JOURNAL_UNAVA
 | After the authorization's end | refused | refused |
 | Terms, account mode, request budget | checked | not checked |
 
-Order type is always immediate-or-cancel at a limit price. A buy counts with its fill once that is known, and with the most it can cost until then. The 5 seconds lie between the moments two buys were judged; a slow disk or network can bring the sends themselves closer together.
+Order type is always immediate-or-cancel at a limit price. A buy counts with its fill once that is known, and with the most it can cost until then. A buy that a person settled as not executed keeps counting with the most it can cost: a wrong verdict must not make an executed order disappear from the limit. The 5 seconds lie between the moments two buys were judged; a slow disk or network can bring the sends themselves closer together.
 
-Two clocks decide: the exchange's and this computer's. An authorization has ended when either says so. A buy leaves the 24-hour window only when the time has passed on both, each compared with what it said when the buy was judged and written down. So one clock that is wrong, corrected or jumps frees nothing early; a computer clock that is set back keeps the usage for longer. `status` falls back to this computer's time while the exchange's is not known, and then calls the usage an estimate.
+Two clocks decide: the exchange's and this computer's. An authorization has ended when either says so. A buy leaves the 24-hour window, and an unknown order can be settled by a person, only when the time has passed on both, each compared with what it said when the order was judged and written down. So one clock that is wrong, corrected or jumps frees nothing early; a computer clock that is set back keeps the usage for longer. The 5 seconds between buys and the wait before the next sell leave out a computer clock that was set back since, because it would hold up trading for as long. `status` falls back to this computer's time while the exchange's is not known, and then calls the usage an estimate.
 
-The authorization's end is the earliest one the exchange has listed since. An earlier end is written to the journal when a buy finds it and holds from then on, for sells too, even if that answer was wrong; only a new authorization moves it.
+The authorization's end is the earliest one the exchange has listed since. An earlier end is written to the journal as soon as a buy is told of it, whatever becomes of that buy, and holds from then on, for sells too, even if the answer was wrong; only a new authorization moves it. An executor that opens asks for it too, for at most two seconds.
+
+What nobody can notice from here:
+
+- A wrong answer that is possible is believed: a smaller fill, a lower price, a time that is off while this computer's clock is off as well. Two different faults, one of each clock, can free the 24-hour window early.
+- While the exchange's clock stays far ahead, a second sell on a market can be sent before the first one's deadline.
+- When an earlier end can neither be written down nor be asked for again on the next start, sells go on until the end that is recorded.
 
 These limits are a brake for honest mistakes, not the last line of defence. A program running as the same user can read the key, edit the journal and trade without this executor; what it can lose is what the user put into the separate account.
 
@@ -64,15 +70,17 @@ One directory per network, `~/.sairn-auto/<network>`, mode `0700`, refused when 
 | File | Content |
 | --- | --- |
 | `journal.jsonl` | One line per event with its number and the hash of its content, only appended, flushed to the disk before the next step. A torn last line is removed on opening; a changed, moved or missing line in between refuses to start |
-| `buying-allowed` | Needed for buying, but not enough: the journal must agree. `stop` deletes it, which needs no free disk space and works from another process |
+| `journal-created` | Empty. With it, a missing `journal.jsonl` was lost and nothing starts; without it, the directory was never used |
+| `buying-allowed` | Names the authorized agent. Needed for buying, but not enough: the journal must agree. `stop` deletes it, which needs no free disk space and works from another process |
 | `lock.sqlite` | Locked by the running executor; the operating system releases it when the process ends |
-| `config.json` | Optional, lower limits |
+| `config.json` | Optional, lower limits, amounts with at most two decimals |
 
 What the files cannot tell:
 
 - Complete lines missing at the end, a line from another journal with the same number, or an older copy of the whole directory look like a valid journal. What the missing buys cost is then forgotten, and an old copy brings its permit back.
-- A journal is created only in a directory that was never used. One whose journal is gone while `lock.sqlite` is there refuses to start. The same happens after a crash in the first moment of the very first start; as nothing was authorized yet, the directory can then be deleted.
+- A journal is created only in a directory that was never used. Deleting `journal-created` together with the journal starts anew, like deleting the directory.
 - A stop from another process deletes the permit. The executor records it when it next looks: when it starts, before a buy and while it authorizes. Until then, putting the file back undoes the stop.
+- Before it touches the permit, an executor makes sure that its directory is still the one it opened. When another one takes its place between that look and the next step, the permit in there is deleted or emptied, which stops buying there.
 
 The journal contains the account's address and every order. It must not be shared or committed.
 
@@ -89,7 +97,7 @@ The journal contains the account's address and every order. It must not be share
 | `src/testing/` | The simulated exchange and a manual clock, used by the demo and the tests |
 | `src/cli/` | The demo, `status` and `stop`, with their Chinese texts |
 
-`src/tests/boundary.test.ts` pins every import by name and fails on calls that reach the network, the environment or another process without one. `src/tests/processes.test.ts` runs the lock and a trading loop in real processes and kills them.
+`src/tests/boundary.test.ts` pins every import and every use of `process` by name and fails on the known names that reach the network, the environment or another process without an import. It catches an oversight, not code that hides what it does. `src/tests/processes.test.ts` runs the lock and a trading loop in real processes and kills them.
 
 ## Left for the next step
 

@@ -21,20 +21,17 @@ export class AlreadyRunningError extends Error {
 }
 
 export interface InstanceLock {
-	/** Whether the lock file was created just now, which means that the directory was never used before. */
-	readonly isNew: boolean;
 	/** False once the lock file was deleted or replaced: another process could then lock the new one. */
 	isHeld(): boolean;
 	release(): void;
 }
 
-function createIfMissing(path: string): boolean {
+/** Left to SQLite, a new file would be readable by others. */
+function createIfMissing(path: string): void {
 	try {
 		closeSync(openSync(path, "wx", 0o600));
-		return true;
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-		return false;
 	}
 }
 
@@ -46,7 +43,7 @@ function createIfMissing(path: string): boolean {
 export function acquireInstanceLock(path: string): InstanceLock {
 	const key = join(realpathSync(dirname(path)), "lock");
 	if (heldHere.has(key)) throw new AlreadyRunningError();
-	const isNew = createIfMissing(path);
+	createIfMissing(path);
 	const file = statSync(path);
 	const database = new DatabaseSync(path);
 	try {
@@ -61,7 +58,6 @@ export function acquireInstanceLock(path: string): InstanceLock {
 	heldHere.set(key, database);
 	let released = false;
 	return {
-		isNew,
 		isHeld: () => !released && isSameFile(path, file),
 		release() {
 			if (released) return;

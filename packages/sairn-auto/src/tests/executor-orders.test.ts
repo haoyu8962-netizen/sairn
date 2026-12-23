@@ -30,7 +30,14 @@ describe("an ordinary order", () => {
 		await bench.buy("100");
 		const { request } = bench.exchange.orders[0];
 		const sending = bench.entries.find(({ type }) => type === "sending")?.data;
-		expect(sending).toMatchObject({ ...request, assetId: 11054, coin: "@1054", mark: "95000", book: "95000" });
+		expect(sending).toMatchObject({
+			...request,
+			assetId: 11054,
+			coin: "@1054",
+			sizeDecimals: 5,
+			mark: "95000",
+			book: "95000",
+		});
 		expect(request.expiresAfter).toBe(bench.exchange.now() + 15 * SECOND);
 		expect(request.cloid).toMatch(/^0x53410200[0-9a-f]{24}$/);
 	});
@@ -440,8 +447,9 @@ describe("the authorization's end", () => {
 		expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
 	});
 
-	it("is checked again directly before signing, by the earlier end", async () => {
+	it.each([0, -10, 10])("is checked again before signing, by the earlier end, exchange %i s ahead", async (ahead) => {
 		const bench = new Bench();
+		bench.exchange.timeOffset = ahead * SECOND;
 		let delay = 0;
 		await bench.open({
 			fileOperations: {
@@ -450,24 +458,70 @@ describe("the authorization's end", () => {
 			},
 		});
 		await bench.authorize();
-		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 6 * SECOND + DAY + 800;
+		const now = Math.max(bench.exchange.now(), bench.clock.wallNow());
+		bench.exchange.permissions.agentValidUntil = now + 6 * SECOND + DAY + 800;
 		delay = 500;
 		expect(await bench.buy()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "expired" } } });
 		expect(bench.exchange.orders).toHaveLength(0);
 	});
 
-	it("sends nothing when an earlier end cannot be recorded", async () => {
+	it.each(["time", "spotMeta", "market", "account"] as const)(
+		"comes forward also when the buy that is told so fails for want of %s",
+		async (name) => {
+			const bench = await startBench();
+			bench.exchange.permissions.agentValidUntil = bench.exchange.now() + HOUR;
+			bench.exchange.readFaults.set(name, "fails");
+			expect(resultOf(await bench.buy())).toBe("DATA_UNAVAILABLE");
+			expect(bench.entryTypes).toEqual(["genesis", "authorized", "shortened"]);
+			bench.exchange.readFaults.clear();
+			bench.clock.advance(HOUR);
+			expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
+		},
+	);
+
+	it("sends nothing when an earlier one cannot be recorded, and the next executor asks for it again", async () => {
 		const bench = await startBench();
-		let isBroken = false;
+		const refused: string[] = [];
 		await bench.open({
 			fileOperations: {
-				write: (descriptor, bytes) => (isBroken ? 0 : writeAll(descriptor, bytes)),
+				write(descriptor, bytes) {
+					const line = Buffer.from(bytes).toString();
+					if (!line.includes('"type":"shortened"')) return writeAll(descriptor, bytes);
+					refused.push(line);
+					return 0;
+				},
 				sync: () => undefined,
 			},
 		});
-		isBroken = true;
-		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 10 * DAY;
+		const validUntil = bench.exchange.now() + 10 * DAY;
+		bench.exchange.permissions.agentValidUntil = validUntil;
 		expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
+		expect(resultOf(await bench.sell())).toBe("JOURNAL_UNAVAILABLE");
+		expect(refused).toHaveLength(1);
+		expect(bench.exchange.orders).toHaveLength(0);
+		await bench.open();
+		expect(bench.executor.status().authorization).toMatchObject({ validUntil });
+		bench.clock.advance(10 * DAY);
+		expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
+	});
+
+	it("stays what was recorded when the exchange does not answer an executor that opens", async () => {
+		const bench = await startBench();
+		const { authorization } = bench.executor.status();
+		bench.exchange.readFaults.set("permissions", "fails");
+		await bench.open();
+		expect(bench.executor.status()).toMatchObject({ buying: "allowed", authorization });
+		expect(resultOf(await bench.sell())).toBe("executed");
+	});
+
+	it("is waited for no longer than two seconds when an executor opens", async () => {
+		const bench = await startBench();
+		bench.exchange.readFaults.set("permissions", "silent");
+		const opening = bench.open();
+		for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+		bench.clock.advance(2 * SECOND);
+		await opening;
+		expect(resultOf(await bench.sell())).toBe("executed");
 	});
 
 	it.each([Number.NaN, undefined, -1, 0, 1.5, "1"])("is not taken from an answer like %s", async (value) => {
@@ -550,6 +604,42 @@ describe("answers that cannot be relied on", () => {
 		change(bench.exchange);
 		expect(resultOf(await bench.sell())).toBe("DATA_UNAVAILABLE");
 		expect(bench.entryTypes).toEqual(["genesis", "authorized"]);
+	});
+
+	it("does not take a market list without an allowed market for a rule", async () => {
+		const bench = await startBench();
+		bench.exchange.readSpotMeta = async () => ({ tokens: [], universe: [] });
+		const answer = { refusal: { code: "DATA_UNAVAILABLE", detail: { source: "spot-meta" } } };
+		expect(await bench.sell()).toMatchObject(answer);
+		expect(await bench.buy()).toMatchObject(answer);
+		expect(resultOf(await bench.sell("0.001", { market: "spot:PURR/USDC" }))).toBe("MARKET_NOT_ALLOWED");
+	});
+
+	it("takes nothing but a plain yes for the terms and a whole number for the requests left", async () => {
+		const bench = await startBench();
+		for (const legalAllowed of ["false", "true", 1, {}, null, undefined]) {
+			Object.assign(bench.exchange.permissions, { legalAllowed });
+			expect(await bench.buy()).toMatchObject({
+				refusal: { code: "DATA_UNAVAILABLE", detail: { source: "permissions" } },
+			});
+		}
+		bench.exchange.permissions.legalAllowed = true;
+		for (const requestBudget of ["5000", [5_000], 5_000.5, Number.POSITIVE_INFINITY, undefined]) {
+			Object.assign(bench.exchange, { requestBudget });
+			expect(await bench.buy()).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE", detail: { source: "account" } } });
+			expect(resultOf(await bench.sell())).toBe("executed");
+		}
+	});
+
+	it("refuses when one reading fails at once and another later", async () => {
+		const bench = await startBench();
+		const late = new Promise<never>((_, reject) => setImmediate(() => reject(new Error("late"))));
+		bench.exchange.readMarket = () => late;
+		bench.exchange.readAccount = () => {
+			throw new Error("at once");
+		};
+		expect(await bench.sell()).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE", detail: { source: "account" } } });
+		await expect(late).rejects.toThrow("late");
 	});
 
 	it("asks about its own account and its current agent only", async () => {

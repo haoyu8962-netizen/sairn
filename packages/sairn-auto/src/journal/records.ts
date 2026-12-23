@@ -17,6 +17,8 @@ export interface SendingRecord {
 	market: string;
 	assetId: number;
 	coin: string;
+	/** The most decimals a size has on this market: a fill with more cannot be true. */
+	sizeDecimals: number;
 	side: OrderSide;
 	size: string;
 	limitPrice: string;
@@ -91,6 +93,7 @@ const SHAPES: { [Type in RecordType]: { [Field in keyof JournalRecords[Type]]-?:
 		market: text,
 		assetId: count,
 		coin: text,
+		sizeDecimals: count,
 		side: oneOf("buy", "sell"),
 		size: positiveAmount,
 		limitPrice: positiveAmount,

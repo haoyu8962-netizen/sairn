@@ -1,10 +1,12 @@
-import { closeSync, fsyncSync, lstatSync, openSync, unlinkSync } from "node:fs";
+import { closeSync, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, unlinkSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
-import { syncDirectory } from "./directory.ts";
+import { isSameFile, syncDirectory } from "./directory.ts";
+import type { Authorization } from "./ledger.ts";
 
 /**
- * Buying needs a file that only a new authorization creates. Stopping removes it, which any process can do without the
- * journal's lock and which works on a full disk; a file that is gone for any other reason also means stopped.
+ * Buying needs a file that names the authorized agent, which only a new authorization writes. Stopping removes it, which
+ * any process can do without the journal's lock and which works on a full disk; a file that is gone for any other
+ * reason, or names another agent, also means stopped.
  */
 
 export type PermitState =
@@ -13,22 +15,44 @@ export type PermitState =
 	/** It could not be told: no buying, but no reason to record a stop either. */
 	| "unreadable";
 
-export function readPermit(path: string): PermitState {
+/** Whether the permit is there for this authorization. */
+export function readPermit(path: string, authorization: Authorization | null): PermitState {
 	try {
-		return lstatSync(path).isFile() ? "present" : "unreadable";
+		if (!lstatSync(path).isFile()) return "unreadable";
+		return readFileSync(path, "utf8") === authorization?.agent ? "present" : "missing";
 	} catch (error) {
 		return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable";
 	}
 }
 
-export function grantBuying(path: string): void {
-	const descriptor = openSync(path, "w", 0o600);
-	try {
-		fsyncSync(descriptor);
-	} finally {
-		closeSync(descriptor);
+/**
+ * The permit's file while an authorization is prepared. Whoever stops buying meanwhile removes the file and wins, because
+ * the agent is then written into a file that no longer has a name.
+ */
+export class PermitDraft {
+	readonly #path: string;
+	readonly #descriptor: number;
+
+	/** A permit that is in force stays as it is until `complete`; any other starts empty, which allows nothing. */
+	constructor(path: string, isInForce: boolean) {
+		this.#path = path;
+		this.#descriptor = openSync(path, isInForce ? "r+" : "w", 0o600);
 	}
-	syncDirectory(dirname(path));
+
+	isInPlace(): boolean {
+		return isSameFile(this.#path, fstatSync(this.#descriptor));
+	}
+
+	/** Every agent's address has the same length, so nothing of an earlier one is left. */
+	complete(agent: string): void {
+		writeSync(this.#descriptor, agent, 0);
+		fsyncSync(this.#descriptor);
+		syncDirectory(dirname(this.#path));
+	}
+
+	close(): void {
+		closeSync(this.#descriptor);
+	}
 }
 
 /** Removes the permit for good; false when there was none. */

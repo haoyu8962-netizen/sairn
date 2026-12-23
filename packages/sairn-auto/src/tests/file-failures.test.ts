@@ -3,15 +3,15 @@ import { basename } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { directoryPaths } from "../journal/directory.ts";
 import { acquireInstanceLock } from "../journal/instance-lock.ts";
-import { grantBuying, withdrawBuying } from "../journal/permit.ts";
+import { PermitDraft, withdrawBuying } from "../journal/permit.ts";
 import { Store } from "../journal/store.ts";
-import { temporaryDirectory } from "./harness.ts";
+import { agent, temporaryDirectory } from "./harness.ts";
 
 // The real file system, with every call that matters here written down and open to being made to fail.
 const { calls, hooks } = vi.hoisted(() => ({
 	calls: [] as string[],
 	hooks: {
-		stat: null as ((path: string) => void) | null,
+		stat: null as ((path: string, stats?: fs.Stats) => void) | null,
 		lstat: null as ((path: string) => void) | null,
 		close: null as (() => void) | null,
 	},
@@ -42,7 +42,7 @@ vi.mock("node:fs", async (importOriginal) => {
 		},
 		statSync: (path: fs.PathLike, options?: fs.StatSyncOptions) => {
 			const stats = real.statSync(path, options);
-			hooks.stat?.(String(path));
+			hooks.stat?.(String(path), stats as fs.Stats | undefined);
 			return stats;
 		},
 		lstatSync: (path: fs.PathLike, options?: fs.StatSyncOptions) => {
@@ -76,7 +76,9 @@ describe("what has to survive a power cut", () => {
 	it("is synced with its directory: the permit's creation and removal, and the new journal", () => {
 		const root = temporaryDirectory();
 		const { permit } = directoryPaths(root);
-		grantBuying(permit);
+		const draft = new PermitDraft(permit, false);
+		draft.complete(agent(1));
+		draft.close();
 		expect(calls).toEqual(["sync buying-allowed", `sync ${basename(root)}`]);
 		calls.length = 0;
 		withdrawBuying(permit);
@@ -86,6 +88,8 @@ describe("what has to survive a power cut", () => {
 		expect(calls).toEqual([
 			"sync journal.jsonl.new",
 			"rename journal.jsonl.new journal.jsonl",
+			`sync ${basename(root)}`,
+			"sync journal-created",
 			`sync ${basename(root)}`,
 		]);
 	});
@@ -116,18 +120,56 @@ describe("a file system that fails for a moment", () => {
 });
 
 describe("a journal that vanishes while it is being opened", () => {
-	it.each([1, 2])("is not replaced by an empty one (after look %i)", (last) => {
+	it("is not replaced by an empty one", () => {
 		const root = temporaryDirectory();
 		const { journal } = directoryPaths(root);
 		open(root).close();
-		let looks = 0;
 		hooks.lstat = (path) => {
-			if (path !== journal) return;
-			looks += 1;
-			if (looks === last) fs.renameSync(journal, `${journal}.moved`);
+			if (path === journal) fs.renameSync(journal, `${journal}.moved`);
 		};
 		expect(() => open(root)).toThrow("ENOENT");
 		expect(fs.existsSync(journal)).toBe(false);
+	});
+});
+
+describe("a file on another disk that has the same number", () => {
+	it.each(["journal", "lock"] as const)("is not taken for the %s", (name) => {
+		const root = temporaryDirectory();
+		const store = open(root);
+		expect(store.isUsable).toBe(true);
+		hooks.stat = (path, stats) => {
+			if (stats && path === directoryPaths(root)[name]) stats.dev += 1;
+		};
+		expect(() => store.check()).toThrow("replaced");
+		hooks.stat = null;
+		store.close();
+	});
+});
+
+describe("a directory that is replaced while it is being opened", () => {
+	it("is not opened, nor is its journal repaired, whatever has been opened by then", () => {
+		const root = temporaryDirectory();
+		const { journal, lock, created } = directoryPaths(root);
+		open(root).close();
+		fs.appendFileSync(journal, "torn");
+		for (const moment of [lock, created, journal]) {
+			const aside = `${root}.moved`;
+			const replace = (path: string) => {
+				if (path !== moment) return;
+				hooks.stat = null;
+				hooks.lstat = null;
+				fs.renameSync(root, aside);
+				fs.cpSync(aside, root, { recursive: true });
+			};
+			hooks.stat = replace;
+			hooks.lstat = replace;
+			expect(() => open(root)).toThrow(moment === lock ? "already using" : "moved or replaced");
+			for (const path of [journal, directoryPaths(aside).journal]) {
+				expect(fs.readFileSync(path, "utf8").endsWith("torn")).toBe(true);
+			}
+			fs.rmSync(root, { recursive: true });
+			fs.renameSync(aside, root);
+		}
 	});
 });
 

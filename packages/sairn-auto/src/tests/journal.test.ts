@@ -3,6 +3,7 @@ import {
 	appendFileSync,
 	chmodSync,
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	readFileSync,
 	renameSync,
@@ -16,6 +17,7 @@ import { directoryPaths, prepareDirectory, readTextIfPresent } from "../journal/
 import {
 	decodeJournal,
 	JournalMissingError,
+	JournalUnavailableError,
 	JournalWriter,
 	type OpenJournalOptions,
 	readJournal,
@@ -102,7 +104,7 @@ describe("the journal file", () => {
 		const { journal, writer } = openWriter();
 		change(journal);
 		expect(() => writer.append("x", {})).toThrow();
-		expect(writer.failure).not.toBeNull();
+		expect(() => writer.check()).toThrow(JournalUnavailableError);
 	});
 
 	function copyAside(path: string): void {
@@ -209,15 +211,20 @@ describe("the store", () => {
 
 	it("starts anew only in a directory that was never used", () => {
 		const root = temporaryDirectory();
-		const { journal, lock } = directoryPaths(root);
+		const { journal, created, lock } = directoryPaths(root);
 		const open = () => Store.open(root, { network: "testnet", now: () => 5 }).close();
+		// Another process that starts at the same moment, or one that was cut off right after its start.
+		writeFileSync(lock, "", { mode: 0o600 });
 		open();
 		rmSync(journal);
 		expect(open).toThrow(JournalMissingError);
 		expect(open).toThrow(JournalMissingError);
 		expect(readJournal(journal)).toBeNull();
-		rmSync(lock);
+		rmSync(created);
 		open();
+		rmSync(created);
+		open();
+		expect(existsSync(created)).toBe(true);
 	});
 
 	it("does not touch a journal of a newer version", () => {
@@ -246,6 +253,7 @@ const SENDING: SendingRecord = {
 	market: "spot:BTC/USDC",
 	assetId: 11054,
 	coin: "@1054",
+	sizeDecimals: 5,
 	side: "buy",
 	size: "0.001",
 	limitPrice: "95950",

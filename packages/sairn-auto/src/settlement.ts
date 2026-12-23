@@ -18,16 +18,18 @@ interface Fill {
 }
 
 /**
- * The fill in plain notation when this order can have had it: not more than its size and at no worse a price than its
- * limit; what is not known stays null. Null for an impossible one. A fill of less than the size is possible in every
- * final state: the exchange also calls an immediate-or-cancel order `filled` when only a part of it was.
+ * The fill in plain notation when this order can have had it: a size the market can trade, not more than was ordered, and
+ * at no worse a price than the limit; what is not known stays null. Null for an impossible one. A fill of less than the
+ * size is possible in every final state: the exchange also calls an immediate-or-cancel order `filled` when only a part
+ * of it was.
  */
 function readFill(order: SendingRecord, { filledSize, averagePrice }: Fill): Fill | null {
 	const price = averagePrice === null ? null : readFillPrice(order, averagePrice);
 	if (averagePrice !== null && price === null) return null;
 	if (filledSize === null) return { filledSize, averagePrice: price };
 	const filled = readBoundedDecimal(filledSize);
-	return filled?.gt(0) && filled.lte(order.size) ? { filledSize: filled.toFixed(), averagePrice: price } : null;
+	if (!filled?.gt(0) || filled.gt(order.size) || !filled.round(order.sizeDecimals).eq(filled)) return null;
+	return { filledSize: filled.toFixed(), averagePrice: price };
 }
 
 function isSameDecimal(left: string, right: string): boolean {

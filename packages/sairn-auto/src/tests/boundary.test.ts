@@ -30,10 +30,10 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 		"writeSync",
 	],
 	"node:os": ["homedir", "tmpdir"],
-	"node:path": ["dirname", "join", "resolve"],
+	"node:path": ["dirname", "isAbsolute", "join", "resolve"],
 	"node:sqlite": ["DatabaseSync"],
 	"node:util": ["parseArgs"],
-	"big.js": ["default"],
+	"big.js": ["default", "RoundingMode"],
 	"@sairn/hl-core/auto-order-id": ["createAutoOrderId"],
 	"@sairn/hl-core/decimal": ["readBoundedDecimal"],
 	"@sairn/hl-core/market-ids": ["buildMarketDirectory", "DraftNetwork", "SpotMetaInput", "USDC_TOKEN_INDEX"],
@@ -53,7 +53,13 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 	],
 };
 
-/** Ways out of the process that need no import, and ways around the import check. */
+/** The only parts of `process` that are used, each written out as `process.<name>`. */
+const PROCESS_PARTS = new Set(["argv", "exitCode", "getuid", "stdout"]);
+
+/**
+ * Ways out of the process that need no import, and ways around the import check, by name. This catches an oversight in a
+ * review, not code that hides what it does.
+ */
 const FORBIDDEN_NAMES = new Set([
 	"fetch",
 	"WebSocket",
@@ -74,6 +80,8 @@ const FORBIDDEN_NAMES = new Set([
 	"execve",
 	"crypto",
 	"BroadcastChannel",
+	"constructor",
+	"Reflect",
 ]);
 
 function sourceFiles(directory: string, isWanted: (path: string) => boolean): string[] {
@@ -139,6 +147,11 @@ describe("the package's way out", () => {
 		for (const path of FILES) {
 			walk(parse(path), (node) => {
 				if (ts.isIdentifier(node) && FORBIDDEN_NAMES.has(node.text)) problems.push(`${path}: ${node.text}`);
+				if (ts.isIdentifier(node) && node.text === "process") {
+					const { parent } = node;
+					const isPlain = ts.isPropertyAccessExpression(parent) && PROCESS_PARTS.has(parent.name.text);
+					if (!isPlain) problems.push(`${path}: ${parent.getText()}`);
+				}
 				if (!ts.isElementAccessExpression(node) || !ts.isStringLiteral(node.argumentExpression)) return;
 				if (FORBIDDEN_NAMES.has(node.argumentExpression.text)) problems.push(`${path}: ${node.getText()}`);
 			});

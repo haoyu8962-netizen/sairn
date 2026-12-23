@@ -1,8 +1,8 @@
 import { createAutoOrderId } from "@sairn/hl-core/auto-order-id";
-import { admitOrder, remainingUntil, waitUntilSettled } from "./admission.ts";
+import { admitOrder, remainingUntil } from "./admission.ts";
 import { ExchangeClock, type LocalClock, systemClock } from "./clock.ts";
 import { withDeadline } from "./deadline.ts";
-import type { ExchangePort } from "./exchange-port.ts";
+import type { ExchangePort, PermissionSnapshot } from "./exchange-port.ts";
 import { failureReason, readTextIfPresent } from "./journal/directory.ts";
 import { type FileOperations, JournalUnavailableError } from "./journal/journal-file.ts";
 import {
@@ -12,7 +12,7 @@ import {
 	type OutcomeRecord,
 	readOutcome,
 } from "./journal/ledger.ts";
-import { grantBuying, readPermit, withdrawBuying } from "./journal/permit.ts";
+import { PermitDraft, readPermit, withdrawBuying } from "./journal/permit.ts";
 import type { SendingRecord, StoppedBy } from "./journal/records.ts";
 import { Store } from "./journal/store.ts";
 import {
@@ -30,6 +30,7 @@ import { NETWORK_GATES } from "./network-gate.ts";
 import { isFresh, named, type Readings, readForOrder, readPermissions, readTime } from "./readings.ts";
 import { type Refusal, RefusedError, refusal, refuse } from "./refusal.ts";
 import { digestOf, type OrderRequest, readOrderRequest } from "./request.ts";
+import { waitUntilSettled } from "./rules/expiry.ts";
 import { judgeAnswer, judgeLookup } from "./settlement.ts";
 import { shortLine } from "./short-line.ts";
 import { describeStatus, type ExecutorStatus } from "./status.ts";
@@ -42,7 +43,7 @@ export interface ExecutorOptions {
 }
 
 export type OrderAnswer =
-	/** This call sent nothing; `Refusal` says when an earlier one may have. */
+	/** This call sent nothing, which says nothing about earlier ones. */
 	| { kind: "refused"; refusal: Refusal }
 	| {
 			kind: "order";
@@ -90,6 +91,15 @@ function repeated(order: OrderAttempt): OrderAnswer {
 	return { kind: "order", order: { ...order }, isRepeat: true, isRecorded: true };
 }
 
+/** Runs a step on the permit's file. When it fails, the authorization is not in force. */
+function needPermit<Result>(run: () => Result): Result {
+	try {
+		return run();
+	} catch (error) {
+		return refuse("NOT_AUTHORIZED", { reason: "no-permit", cause: failureReason(error) });
+	}
+}
+
 const ADDRESS_PATTERN = /^0x[0-9a-f]{40}$/;
 
 function readAddress(field: string, value: string): string {
@@ -134,7 +144,7 @@ export class Executor {
 			executor.#readLimits();
 			executor.#markInterrupted();
 			executor.#noticeStop();
-			await executor.#settleUnresolved();
+			await Promise.all([executor.#settleUnresolved(), executor.#recheckEnd()]);
 			return executor;
 		} catch (error) {
 			store.close();
@@ -149,12 +159,12 @@ export class Executor {
 
 	/** A copy that shares nothing with the executor. Fails when `config.json` cannot be used, as opening does. */
 	status(): ExecutorStatus {
-		const { ledger, paths, failure } = this.#store;
+		const { ledger, paths, isUsable: isJournalUsable } = this.#store;
 		const now = this.#exchange.now();
 		const wallNow = this.#local.wallNow();
-		const permit = readPermit(paths.permit);
+		const permit = readPermit(paths.permit, ledger.authorization);
 		const limits = this.#readLimits();
-		return structuredClone(describeStatus({ ledger, permit, isJournalUsable: failure === null, limits, now, wallNow }));
+		return structuredClone(describeStatus({ ledger, permit, isJournalUsable, limits, now, wallNow }));
 	}
 
 	/** Sends an order, or says why not. The same request ID never leads to a second order. */
@@ -241,10 +251,6 @@ export class Executor {
 		}
 	}
 
-	#requireJournal(): void {
-		if (this.#store.failure) throw this.#store.failure;
-	}
-
 	#requireAuthorization(): Authorization {
 		return this.#store.ledger.authorization ?? refuse("NOT_AUTHORIZED", { reason: "never-authorized" });
 	}
@@ -259,10 +265,10 @@ export class Executor {
 	#stop(by: StoppedBy, reason: string): StopAnswer {
 		this.#stopCount += 1;
 		const { ledger, paths } = this.#store;
-		let isWithdrawn = false;
+		// A directory that has taken this one's place has a permit of its own.
+		let isWithdrawn = this.#store.isInPlace();
 		try {
-			withdrawBuying(paths.permit);
-			isWithdrawn = this.#store.isInPlace();
+			if (isWithdrawn) withdrawBuying(paths.permit);
 		} catch {
 			isWithdrawn = false;
 		}
@@ -273,7 +279,7 @@ export class Executor {
 				// The permit alone keeps buying stopped; the next executor records it.
 			}
 		}
-		const isRecorded = ledger.stop !== null && this.#store.failure === null;
+		const isRecorded = ledger.stop !== null && this.#store.isUsable;
 		const buyInFlight = ledger.unresolved.find(({ side }) => side === "buy")?.requestId ?? null;
 		return { isDurable: isWithdrawn || isRecorded, buyInFlight };
 	}
@@ -281,12 +287,14 @@ export class Executor {
 	/** A permit that is gone was withdrawn by another process; recording it makes the stop outlive a new file. */
 	#noticeStop(): void {
 		const { ledger, paths } = this.#store;
-		if (!ledger.authorization || ledger.stop || readPermit(paths.permit) !== "missing") return;
+		const { authorization, stop } = ledger;
+		if (!authorization || stop || readPermit(paths.permit, authorization) !== "missing") return;
 		this.#stop("outside", "permit-missing");
 	}
 
 	#isBuyingStopped(): boolean {
-		return this.#store.ledger.stop !== null || readPermit(this.#store.paths.permit) !== "present";
+		const { ledger, paths } = this.#store;
+		return ledger.stop !== null || readPermit(paths.permit, ledger.authorization) !== "present";
 	}
 
 	/** Asks the exchange about every order whose outcome is unknown. A failure here changes nothing. */
@@ -308,8 +316,7 @@ export class Executor {
 	 * is read, so that no other failure can hide the answer; only a clear no lets the order go on.
 	 */
 	async #requireNewOrder(requestId: string, account: string, cloid: string): Promise<void> {
-		const lookup = await named(
-			"order",
+		const lookup = await named("order", () =>
 			withDeadline(this.#local, READ_TIMEOUT_MS, (signal) => this.#port.findOrder(account, cloid, signal)),
 		);
 		if (lookup?.kind === "found") {
@@ -319,8 +326,29 @@ export class Executor {
 		if (lookup?.kind !== "absent") refuse("DATA_UNAVAILABLE", { source: "order" });
 	}
 
+	/**
+	 * What the exchange says about the agent. An earlier end than the authorized one is written down at once, whatever
+	 * becomes of the order, and holds from then on, also for sells, which do not ask for it.
+	 */
+	async #readPermissions(authorization: Authorization, timeoutMs: number): Promise<PermissionSnapshot> {
+		const permissions = await named("permissions", () =>
+			withDeadline(this.#local, timeoutMs, (signal) => readPermissions(this.#port, authorization, signal)),
+		);
+		const { agentValidUntil } = permissions;
+		if (agentValidUntil !== null && agentValidUntil < authorization.validUntil) {
+			this.#store.record("shortened", { validUntil: agentValidUntil });
+		}
+		return permissions;
+	}
+
+	/** An earlier executor may have learned of an earlier end and not have been able to write it down. */
+	async #recheckEnd(): Promise<void> {
+		const { authorization } = this.#store.ledger;
+		if (authorization) await this.#readPermissions(authorization, SETTLE_TIMEOUT_MS).catch(() => undefined);
+	}
+
 	async #submit(request: OrderRequest): Promise<OrderAnswer> {
-		this.#requireJournal();
+		this.#store.check();
 		const { ledger } = this.#store;
 		const authorization = this.#requireAuthorization();
 		const digest = digestOf(request);
@@ -328,7 +356,7 @@ export class Executor {
 		if (known && known.digest !== digest) refuse("REQUEST_ID_REUSED", { requestId: request.requestId });
 		await this.#settleUnresolved();
 		if (known && known.state !== "not-sent") return repeated(known);
-		this.#requireJournal();
+		this.#store.check();
 		if (request.side === "buy") {
 			this.#noticeStop();
 			if (this.#isBuyingStopped()) refuse("STOPPED");
@@ -339,32 +367,30 @@ export class Executor {
 		const cloid = createAutoOrderId({ network, account, requestId, orderIndex: 0 });
 		await this.#requireNewOrder(requestId, account, cloid);
 		const attempt = (known?.attempt ?? 0) + 1;
-		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, authorization };
-		const readings = await named("exchange", readForOrder(context, request));
-		this.#noticeEarlierEnd(readings);
-		const judged = await named("exchange", this.#judge(request, readings));
+		const permissions = request.side === "buy" ? await this.#readPermissions(authorization, READ_TIMEOUT_MS) : null;
+		const context = { port: this.#port, local: this.#local, exchange: this.#exchange, account };
+		const readings = await named("exchange", () => readForOrder(context, request));
+		const judged = await named("exchange", () => this.#judge(request, readings, permissions));
 		return this.#send({ ...judged, digest, cloid, attempt }, readings);
 	}
 
-	/** An end that is earlier than the authorized one holds from now on, also for sells, which do not ask for it. */
-	#noticeEarlierEnd({ permissions }: Readings): void {
-		const validUntil = permissions?.agentValidUntil ?? Number.POSITIVE_INFINITY;
-		if (validUntil < this.#requireAuthorization().validUntil) this.#store.record("shortened", { validUntil });
-	}
-
 	/** Judges what was read. Nothing is written or sent, so any failure here is a refusal. */
-	async #judge(request: OrderRequest, readings: Readings): Promise<JudgedOrder> {
+	async #judge(
+		request: OrderRequest,
+		readings: Readings,
+		permissions: PermissionSnapshot | null,
+	): Promise<JudgedOrder> {
 		const authorization = this.#requireAuthorization();
 		const now = this.#requireTime();
 		if (!isFresh(readings, this.#local, now)) refuse("DATA_UNAVAILABLE", { source: "market" });
 		const wallNow = this.#local.wallNow();
 		const limits = this.#limitsFor(request.side);
 		const { orders } = this.#store.ledger;
-		const admitted = admitOrder({ request, readings, authorization, orders, limits, now, wallNow });
+		const admitted = admitOrder({ request, readings, permissions, authorization, orders, limits, now, wallNow });
 		const { requestId, side } = request;
-		const { id: market, assetId, coin } = readings.market;
+		const { id: market, assetId, coin, szDecimals: sizeDecimals } = readings.market;
 		const expiresAfter = Math.min(now + ACTION_LIFETIME_MS, authorization.validUntil);
-		return { requestId, market, assetId, coin, side, ...admitted, sentAt: now, expiresAfter };
+		return { requestId, market, assetId, coin, sizeDecimals, side, ...admitted, sentAt: now, expiresAfter };
 	}
 
 	#requireTime(): number {
@@ -417,71 +443,76 @@ export class Executor {
 
 	/** When the agent's approval ends, as the exchange lists it. */
 	async #readApproval(account: string, agent: string): Promise<number> {
-		const reading = withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
-			await readTime(this.#port, this.#local, this.#exchange, signal);
-			const { agentValidUntil } = await readPermissions(this.#port, { account, agent }, signal);
-			return agentValidUntil;
-		});
-		const validUntil =
-			(await named("permissions", reading)) ?? refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
+		const { agentValidUntil } = await named("permissions", () =>
+			withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
+				await readTime(this.#port, this.#local, this.#exchange, signal);
+				return readPermissions(this.#port, { account, agent }, signal);
+			}),
+		);
+		const validUntil = agentValidUntil ?? refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
 		if (remainingUntil(validUntil, this.#requireTime(), this.#local.wallNow()) <= 0) {
-			refuse("AUTH_EXPIRED", { validUntil: String(validUntil) });
+			refuse("NOT_AUTHORIZED", { reason: "approval-ended" });
 		}
 		return validUntil;
 	}
 
 	/**
-	 * The permit is put in place before the exchange is asked and never touched afterwards: whoever stops buying while
-	 * the answer is awaited, in this process or another, takes it away and wins. Until the authorization is recorded the
-	 * journal alone keeps buying off.
+	 * The permit's file is opened before the exchange is asked and only written to afterwards: whoever stops buying while
+	 * the answer is awaited, in this process or another, takes it away and wins. It names the new agent last, so that an
+	 * authorization that could not be recorded for certain allows nothing, whatever the disk holds.
 	 */
 	async #authorize(input: AuthorizeInput): Promise<Authorization> {
-		this.#requireJournal();
+		this.#store.check();
 		const account = readAddress("account", input.account);
 		const agent = readAddress("agent", input.agent);
 		const { ledger, paths } = this.#store;
 		if (ledger.authorization && ledger.authorization.account !== account) refuse("ACCOUNT_MISMATCH");
 		if (ledger.wasAgentUsed(agent)) refuse("AGENT_REUSED");
 		this.#noticeStop();
-		if (!ledger.authorization || ledger.stop) this.#grantBuying();
-		const stopsBefore = this.#stopCount;
-		const validUntil = await this.#readApproval(account, agent).finally(() => this.#noticeStop());
-		if (this.#stopCount !== stopsBefore || readPermit(paths.permit) !== "present") refuse("STOPPED");
-		if (ledger.authorization && !ledger.stop) this.#store.record("stopped", { by: "executor", reason: "replaced" });
-		const authorization: Authorization = { account, agent, validUntil };
+		const isInForce = ledger.authorization !== null && ledger.stop === null;
+		const permit = needPermit(() => new PermitDraft(paths.permit, isInForce));
 		try {
-			this.#store.record("authorized", authorization);
-		} catch (error) {
-			this.#stop("executor", "authorization-not-recorded");
-			throw error;
+			const stopsBefore = this.#stopCount;
+			const validUntil = await this.#readApproval(account, agent).finally(() => this.#noticeStop());
+			if (this.#stopCount !== stopsBefore || !permit.isInPlace()) refuse("STOPPED");
+			const authorization: Authorization = { account, agent, validUntil };
+			this.#replaceAuthorization(authorization, permit);
+			return authorization;
+		} finally {
+			permit.close();
 		}
-		return authorization;
 	}
 
-	#grantBuying(): void {
+	#replaceAuthorization(authorization: Authorization, permit: PermitDraft): void {
+		const { ledger } = this.#store;
+		if (ledger.authorization && !ledger.stop) this.#store.record("stopped", { by: "executor", reason: "replaced" });
 		try {
-			grantBuying(this.#store.paths.permit);
+			this.#store.record("authorized", authorization);
+			needPermit(() => permit.complete(authorization.agent));
 		} catch (error) {
-			refuse("JOURNAL_UNAVAILABLE", { reason: failureReason(error) });
+			this.#stop("executor", "authorization-not-completed");
+			throw error;
 		}
 	}
 
 	async #settleByHand({ requestId, verdict, reason }: SettleInput): Promise<OrderAnswer> {
 		if (verdict !== "executed" && verdict !== "not-executed") refuse("INVALID_REQUEST", { field: "verdict" });
-		this.#requireJournal();
+		this.#store.check();
 		const { account } = this.#requireAuthorization();
 		const order = this.#store.ledger.latestAttempt(requestId);
 		if (!order || !isUnresolved(order)) return refuse("CANNOT_SETTLE", { reason: "no-open-question" });
-		const reading = withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
-			await readTime(this.#port, this.#local, this.#exchange, signal);
-			return judgeLookup(order, await this.#port.findOrder(account, order.cloid, signal));
-		});
-		const found = await named("order", reading);
+		// Taken before the exchange is asked: "it has no such order" says nothing about an order that came later.
+		const { wait, found } = await named("order", () =>
+			withDeadline(this.#local, READ_TIMEOUT_MS, async (signal) => {
+				await readTime(this.#port, this.#local, this.#exchange, signal);
+				const wait = waitUntilSettled(order, this.#requireTime(), this.#local.wallNow());
+				return { wait, found: judgeLookup(order, await this.#port.findOrder(account, order.cloid, signal)) };
+			}),
+		);
 		if (typeof found !== "string") {
 			this.#store.record(found.type, found.data);
 			return repeated(order);
 		}
-		const wait = waitUntilSettled(order, this.#requireTime());
 		if (wait > 0) refuse("CANNOT_SETTLE", { reason: "too-early" }, wait);
 		const { cloid, attempt } = order;
 		if (verdict === "not-executed") {

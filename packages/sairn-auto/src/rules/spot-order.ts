@@ -72,8 +72,8 @@ function checkBuyLimits(notional: Big, { limits, orders, now, wallNow }: PlanInp
 	if (usage.sends + 1 > limits.maxDailyBuySends) {
 		refuse("TOO_FREQUENT", { rule: "sends", used: String(usage.sends), limit: String(limits.maxDailyBuySends) });
 	}
-	const waited = usage.lastSentAt === null ? MIN_BUY_INTERVAL_MS : now - usage.lastSentAt;
-	if (waited < MIN_BUY_INTERVAL_MS) refuse("TOO_FREQUENT", { rule: "interval" }, MIN_BUY_INTERVAL_MS - waited);
+	const wait = MIN_BUY_INTERVAL_MS - usage.sinceLast;
+	if (wait > 0) refuse("TOO_FREQUENT", { rule: "interval" }, wait);
 }
 
 /** Turns a request into the exact order to send, or refuses it. */

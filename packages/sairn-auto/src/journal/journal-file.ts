@@ -179,10 +179,6 @@ export class JournalWriter {
 		}
 	}
 
-	get failure(): JournalUnavailableError | null {
-		return this.#failure;
-	}
-
 	get nextSeq(): number {
 		return this.#seq + 1;
 	}
@@ -194,16 +190,24 @@ export class JournalWriter {
 		this.#operations.sync(this.#descriptor);
 	}
 
-	append(type: string, data: unknown): JournalEntry {
+	/** Fails, and from then on always, when this process no longer writes to the journal that lies under its path. */
+	check(): void {
 		if (this.#failure) throw this.#failure;
+		try {
+			this.#checkIdentity();
+		} catch (error) {
+			throw this.#fail(error);
+		}
+	}
+
+	append(type: string, data: unknown): JournalEntry {
+		this.check();
 		const entry: JournalEntry = { seq: this.nextSeq, at: this.#now(), type, data };
 		const bytes = encodeLine(entry);
 		try {
-			this.#checkIdentity();
 			writeAll(this.#operations, this.#descriptor, bytes);
 		} catch (error) {
-			this.#failure = new JournalUnavailableError(failureReason(error), { cause: error });
-			throw this.#failure;
+			throw this.#fail(error);
 		}
 		this.#seq = entry.seq;
 		this.#length += bytes.length;
@@ -213,6 +217,11 @@ export class JournalWriter {
 	close(): void {
 		this.#failure ??= new JournalUnavailableError("the journal was closed");
 		closeSync(this.#descriptor);
+	}
+
+	#fail(error: unknown): JournalUnavailableError {
+		this.#failure = new JournalUnavailableError(failureReason(error), { cause: error });
+		return this.#failure;
 	}
 
 	/** The path must still name the file this writer opened, and nobody else may have changed its length. */

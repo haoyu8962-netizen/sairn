@@ -1,6 +1,6 @@
 import { type Stats, statSync } from "node:fs";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
-import { type DirectoryPaths, isSameFile, prepareDirectory } from "./directory.ts";
+import { checkPrivateFile, createMark, type DirectoryPaths, isSameFile, prepareDirectory } from "./directory.ts";
 import { acquireInstanceLock, type InstanceLock } from "./instance-lock.ts";
 import { type FileOperations, JournalUnavailableError, JournalWriter } from "./journal-file.ts";
 import { Ledger } from "./ledger.ts";
@@ -23,9 +23,15 @@ export class Store {
 	readonly #lock: InstanceLock;
 	readonly #writer: JournalWriter;
 
-	private constructor(paths: DirectoryPaths, lock: InstanceLock, writer: JournalWriter, ledger: Ledger) {
+	private constructor(
+		paths: DirectoryPaths,
+		directory: Stats,
+		lock: InstanceLock,
+		writer: JournalWriter,
+		ledger: Ledger,
+	) {
 		this.paths = paths;
-		this.#directory = statSync(paths.root);
+		this.#directory = directory;
 		this.ledger = ledger;
 		this.repairedBytes = writer.content.tornBytes;
 		this.#lock = lock;
@@ -35,12 +41,14 @@ export class Store {
 	static open(root: string, options: StoreOptions): Store {
 		const { network, now, operations } = options;
 		const paths = prepareDirectory(root);
+		const directory = statSync(paths.root);
 		const lock = acquireInstanceLock(paths.lock);
 		let writer: JournalWriter | null = null;
 		try {
 			const genesis: JournalRecords["genesis"] = { format: JOURNAL_FORMAT, network };
+			const isCreated = checkPrivateFile(paths.created);
 			writer = JournalWriter.open(paths.journal, {
-				first: lock.isNew ? { type: "genesis", data: genesis } : null,
+				first: isCreated ? null : { type: "genesis", data: genesis },
 				now,
 				isOwner: () => lock.isHeld(),
 				...(operations ? { operations } : null),
@@ -49,8 +57,13 @@ export class Store {
 			if (ledger.network !== network) {
 				throw new JournalUnavailableError(`the journal belongs to ${ledger.network}, not to ${network}`);
 			}
+			// The lock could otherwise lie in one directory and the journal in another that took its place.
+			if (!isSameFile(paths.root, directory)) {
+				throw new JournalUnavailableError("the directory was moved or replaced");
+			}
 			writer.repair();
-			return new Store(paths, lock, writer, ledger);
+			if (!isCreated) createMark(paths.created);
+			return new Store(paths, directory, lock, writer, ledger);
 		} catch (error) {
 			try {
 				writer?.close();
@@ -61,9 +74,18 @@ export class Store {
 		}
 	}
 
-	/** Why nothing can be recorded any more, or null while the journal works. */
-	get failure(): JournalUnavailableError | null {
-		return this.#writer.failure;
+	/** Fails when nothing can be recorded any more: the journal has failed before, or is not the one under its path. */
+	check(): void {
+		this.#writer.check();
+	}
+
+	get isUsable(): boolean {
+		try {
+			this.check();
+			return true;
+		} catch {
+			return false;
+		}
 	}
 
 	/** False once the directory was moved or replaced: what happens under its path is then not about this journal. */

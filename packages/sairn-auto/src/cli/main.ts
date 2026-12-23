@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { parseArgs } from "node:util";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { defaultDirectory } from "../journal/directory.ts";
@@ -13,7 +14,7 @@ const USAGE = `用法：
 
 选项（只能给一个）：
   --network testnet|mainnet   status 默认 testnet；stop 默认两个网络都停
-  --directory <路径>           默认 ~/.sairn-auto/<网络>`;
+  --directory <绝对路径>       默认 ~/.sairn-auto/<网络>`;
 
 function write(line: string): void {
 	process.stdout.write(`${line}\n`);
@@ -21,8 +22,8 @@ function write(line: string): void {
 
 const NETWORKS: readonly DraftNetwork[] = ["testnet", "mainnet"];
 
-function showStatus(status: ExecutorStatus | null): number {
-	const lines = status ? describeStatus(status) : ["还没有授权，也没有任何记录。"];
+function showStatus(status: ExecutorStatus | null, directory: string): number {
+	const lines = status ? describeStatus(status) : [`${directory} 里还没有授权，也没有任何记录。`];
 	for (const line of lines) write(line);
 	return 0;
 }
@@ -32,7 +33,7 @@ function stopOne(directory: string): number | null {
 	const isStoppedNow = stopFromOutside(directory);
 	if (isStoppedNow) write("已停止买入。正在发送的那一笔（如果有）无法撤回。");
 	const status = observeStatus(directory, Date.now());
-	return isStoppedNow || status?.authorization ? showStatus(status) : null;
+	return isStoppedNow || status?.authorization ? showStatus(status, directory) : null;
 }
 
 /** Runs a command on one directory and explains what went wrong there. */
@@ -62,15 +63,16 @@ interface Command {
 /** Null when the arguments are not exactly one known command with known options. */
 function readCommand(args: string[]): Command | null {
 	try {
-		const options = { network: { type: "string" }, directory: { type: "string" } } as const;
+		const option = { type: "string", multiple: true, default: [] as string[] } as const;
+		const options = { network: option, directory: option };
 		const { values, positionals } = parseArgs({ args, allowPositionals: true, options });
 		const { network, directory } = values;
+		if (network.length + directory.length > 1 || !directory.every(isAbsolute)) return null;
 		const [name] = positionals;
 		if (positionals.length !== 1 || !["demo", "status", "stop"].includes(name)) return null;
-		if (network !== undefined && directory !== undefined) return null;
-		const networks = NETWORKS.filter((entry) => network === undefined || network === entry);
+		const networks = NETWORKS.filter((entry) => network.length === 0 || network.includes(entry));
 		if (networks.length === 0) return null;
-		return { name, directories: directory === undefined ? networks.map(defaultDirectory) : [directory] };
+		return { name, directories: directory.length > 0 ? directory : networks.map(defaultDirectory) };
 	} catch {
 		return null;
 	}
@@ -85,7 +87,7 @@ async function main(args: string[]): Promise<number> {
 	const { name, directories } = command;
 	if (name === "stop") return stop(directories);
 	if (name === "status")
-		return guarded(directories[0], (directory) => showStatus(observeStatus(directory, Date.now())));
+		return guarded(directories[0], (directory) => showStatus(observeStatus(directory, Date.now()), directory));
 	await runDemo(write);
 	return 0;
 }
