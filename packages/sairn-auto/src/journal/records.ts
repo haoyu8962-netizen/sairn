@@ -34,7 +34,8 @@ export interface SendingRecord {
 
 export interface JournalRecords {
 	genesis: { format: number; network: DraftNetwork };
-	authorized: { account: string; agent: string; validUntil: number };
+	/** `permit` is made anew for each authorization: buying needs the file that holds it. */
+	authorized: { account: string; agent: string; validUntil: number; permit: string };
 	/** The exchange now lists an earlier end of the approval than it did when it was authorized. */
 	shortened: { validUntil: number };
 	stopped: { by: StoppedBy; reason: string };
@@ -82,7 +83,7 @@ const source = oneOf("response", "lookup", "person");
 
 const SHAPES: { [Type in RecordType]: { [Field in keyof JournalRecords[Type]]-?: Check } } = {
 	genesis: { format: count, network: oneOf("mainnet", "testnet") },
-	authorized: { account: address, agent: address, validUntil: count },
+	authorized: { account: address, agent: address, validUntil: count, permit: matches(/^[0-9a-f-]{36}$/) },
 	shortened: { validUntil: count },
 	stopped: { by: oneOf("ai", "person", "executor", "outside"), reason: text },
 	sending: {

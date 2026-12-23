@@ -5,10 +5,12 @@ import {
 	fstatSync,
 	fsyncSync,
 	ftruncateSync,
+	linkSync,
 	openSync,
 	readFileSync,
-	renameSync,
+	rmSync,
 	statSync,
+	unlinkSync,
 	writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
@@ -75,7 +77,7 @@ function encodeLine(entry: JournalEntry): Uint8Array {
 
 export interface JournalContent {
 	entries: readonly JournalEntry[];
-	/** Bytes up to and including the last newline. */
+	/** Bytes up to the end of the last complete line. */
 	length: number;
 	/** Bytes after it: a write that was cut off and therefore never confirmed to anyone. */
 	tornBytes: number;
@@ -92,9 +94,19 @@ function decodeEntry(line: string, number: number): JournalEntry {
 	return entry;
 }
 
+/**
+ * Where the complete lines end. A power cut can keep the end of the last line and lose its beginning, which then reads
+ * as zeros: a line that was synced has none, and no text of this program has.
+ */
+function lengthOfLines(bytes: Uint8Array): number {
+	const length = bytes.lastIndexOf(NEWLINE) + 1;
+	const start = length < 2 ? 0 : bytes.lastIndexOf(NEWLINE, length - 2) + 1;
+	return bytes.subarray(start, length).includes(0) ? start : length;
+}
+
 /** Reads every complete line and checks its hash and its place. */
 export function decodeJournal(bytes: Uint8Array): JournalContent {
-	const length = bytes.lastIndexOf(NEWLINE) + 1;
+	const length = lengthOfLines(bytes);
 	const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes.subarray(0, length));
 	const entries = text
 		.split("\n")
@@ -115,16 +127,24 @@ function writeAll(operations: FileOperations, descriptor: number, bytes: Uint8Ar
 	operations.sync(descriptor);
 }
 
-/** Creates the journal with its first entry under a temporary name, so that it exists either whole or not at all. */
+/**
+ * Creates the journal with its first entry under a temporary name, so that it exists either whole or not at all. Giving
+ * it its own name fails when that name is taken: another journal is never written over.
+ */
 function createJournal(path: string, type: string, data: unknown, at: number, operations: FileOperations): void {
 	const temporary = `${path}.new`;
-	const descriptor = openSync(temporary, "w", 0o600);
+	rmSync(temporary, { force: true });
+	const descriptor = openSync(temporary, "wx", 0o600);
 	try {
 		writeAll(operations, descriptor, encodeLine({ seq: 1, at, type, data }));
 	} finally {
 		closeSync(descriptor);
 	}
-	renameSync(temporary, path);
+	try {
+		linkSync(temporary, path);
+	} finally {
+		unlinkSync(temporary);
+	}
 	syncDirectory(dirname(path));
 }
 

@@ -9,20 +9,20 @@ const REPOSITORY = join(SOURCE, "../../..");
 
 /** Every outside name the package may use, module by module. A new one is a decision, not a detail. */
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
-	"node:crypto": ["createHash"],
+	"node:crypto": ["createHash", "randomUUID"],
 	"node:fs": [
 		"closeSync",
 		"constants",
 		"fstatSync",
 		"fsyncSync",
 		"ftruncateSync",
+		"linkSync",
 		"lstatSync",
 		"mkdirSync",
 		"mkdtempSync",
 		"openSync",
 		"readFileSync",
 		"realpathSync",
-		"renameSync",
 		"rmSync",
 		"Stats",
 		"statSync",

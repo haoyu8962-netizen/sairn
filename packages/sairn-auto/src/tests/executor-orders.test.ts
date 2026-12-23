@@ -1,4 +1,5 @@
 import { chmodSync, writeFileSync } from "node:fs";
+import { createAutoOrderId } from "@sairn/hl-core/auto-order-id";
 import { describe, expect, it } from "vitest";
 import { NETWORK_GATES } from "../network-gate.ts";
 import { TOKEN } from "../testing/fake-exchange.ts";
@@ -106,6 +107,37 @@ describe("one request ID is one order", () => {
 		expect(sent[0].cloid).toBe(sent[1].cloid);
 	});
 
+	it.each(["buy", "sell"] as const)("asks before it tries a %s again: it may have arrived after all", async (side) => {
+		const bench = await startBench();
+		const send = bench.exchange.placeSpotIoc.bind(bench.exchange);
+		bench.exchange.placeSpotIoc = async (order, signal) => {
+			await send(order, signal);
+			return { kind: "not-sent", reason: "no connection" };
+		};
+		const amount = side === "buy" ? { notional: "100" } : { size: "0.001" };
+		const answers = [await bench.submit({ requestId: "x", side, ...amount })];
+		answers.push(await bench.submit({ requestId: "x", side, ...amount }));
+		expect(answers.map(resultOf)).toEqual(["NOT_SENT", "DUPLICATE_ORDER"]);
+		expect(bench.exchange.orders).toHaveLength(1);
+	});
+
+	it.each(["testnet", "mainnet"] as const)(
+		"on %s has the ID that network, account and request make",
+		async (network) => {
+			const bench = new Bench();
+			Object.assign(bench.exchange, { network });
+			await bench.open();
+			await bench.authorize();
+			const asked: string[] = [];
+			bench.exchange.findOrder = async (_, cloid) => {
+				asked.push(cloid);
+				return { kind: "absent" };
+			};
+			await bench.buy("100", { requestId: "x" });
+			expect(asked).toEqual([createAutoOrderId({ network, account: ACCOUNT, requestId: "x", orderIndex: 0 })]);
+		},
+	);
+
 	it("stops when the exchange already has the order but the journal does not", async () => {
 		const bench = await startBench();
 		await bench.buy("100", { requestId: "x" });
@@ -131,7 +163,7 @@ describe("one request ID is one order", () => {
 
 	it("sends nothing on an answer that is not a clear no", async () => {
 		const bench = await startBench();
-		for (const answer of [{}, { kind: "unknown" }, null]) {
+		for (const answer of [{}, { kind: "unknown" }, { kind: "absent", order: {} }, null]) {
 			bench.exchange.findOrder = async () => answer as never;
 			expect(resultOf(await bench.buy())).toBe("DATA_UNAVAILABLE");
 			expect(resultOf(await bench.sell())).toBe("DATA_UNAVAILABLE");
@@ -314,6 +346,16 @@ describe("lower limits in config.json", () => {
 		expect(resultOf(await bench.sell("0.05"))).toBe("executed");
 		configure(bench, "{}");
 		expect(resultOf(await bench.buy("100"))).toBe("executed");
+	});
+
+	it("are the ones in the file when the order is judged, not when it was asked for", async () => {
+		const bench = await startBench();
+		const readAccount = bench.exchange.readAccount.bind(bench.exchange);
+		bench.exchange.readAccount = (account, signal) => {
+			configure(bench, '{"maxOrderUsd":"20"}');
+			return readAccount(account, signal);
+		};
+		expect(resultOf(await bench.buy("100"))).toBe("ORDER_LIMIT");
 	});
 
 	it("stop buys, not sells, when they cannot be read", async () => {
@@ -500,9 +542,20 @@ describe("the authorization's end", () => {
 		expect(refused).toHaveLength(1);
 		expect(bench.exchange.orders).toHaveLength(0);
 		await bench.open();
-		expect(bench.executor.status().authorization).toMatchObject({ validUntil });
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", authorization: { validUntil } });
 		bench.clock.advance(10 * DAY);
 		expect(resultOf(await bench.sell())).toBe("AUTH_EXPIRED");
+	});
+
+	it("ends buying when an earlier one cannot be recorded, even if the exchange takes it back later", async () => {
+		const bench = await startBench();
+		await bench.open({ fileOperations: { write: () => 0, sync: () => undefined } });
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 10 * DAY;
+		expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
+		bench.exchange.permissions.agentValidUntil = bench.exchange.now() + 30 * DAY;
+		await bench.open();
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(resultOf(await bench.sell())).toBe("executed");
 	});
 
 	it("stays what was recorded when the exchange does not answer an executor that opens", async () => {

@@ -61,11 +61,18 @@ export function checkPrivateDirectory(path: string): boolean {
 	return checkPrivate(path, "directory");
 }
 
-/** Creates the directory for its owner only, or refuses one that is not. */
+/** Creates the directory for its owner only, in a way that survives a power cut, or refuses one that is not. */
 export function prepareDirectory(directory: string): DirectoryPaths {
 	const paths = directoryPaths(directory);
-	mkdirSync(paths.root, { recursive: true, mode: 0o700 });
+	const first = mkdirSync(paths.root, { recursive: true, mode: 0o700 });
 	checkPrivateDirectory(paths.root);
+	if (first) {
+		let parent = paths.root;
+		do {
+			parent = dirname(parent);
+			syncDirectory(parent);
+		} while (parent !== dirname(first));
+	}
 	return paths;
 }
 

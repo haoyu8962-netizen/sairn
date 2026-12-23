@@ -12,7 +12,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { directoryPaths, prepareDirectory, readTextIfPresent } from "../journal/directory.ts";
 import {
 	decodeJournal,
@@ -25,7 +25,7 @@ import {
 import { Ledger } from "../journal/ledger.ts";
 import type { JournalRecords, RecordType, SendingRecord } from "../journal/records.ts";
 import { Store } from "../journal/store.ts";
-import { ACCOUNT, agent, temporaryDirectory, writeAll } from "./harness.ts";
+import { ACCOUNT, agent, PERMIT, temporaryDirectory, writeAll } from "./harness.ts";
 
 const FIRST = { type: "genesis", data: { format: 1, network: "testnet" } };
 
@@ -94,6 +94,33 @@ describe("the journal file", () => {
 				expect(decodeJournal(cut).entries).toHaveLength(whole);
 			}
 		}
+	});
+
+	it("takes a last line whose beginning never reached the disk for one that was cut off", () => {
+		const { journal, writer } = openWriter();
+		writer.append("x", {});
+		writer.close();
+		const bytes = readFileSync(journal);
+		const kept = bytes.indexOf(10) + 1;
+		for (const hole of [1, 40, bytes.length - kept - 1]) {
+			const torn = Buffer.from(bytes);
+			torn.fill(0, kept, kept + hole);
+			expect(decodeJournal(torn)).toMatchObject({
+				length: kept,
+				tornBytes: bytes.length - kept,
+				entries: [{ seq: 1 }],
+			});
+		}
+		const zeros = Buffer.concat([bytes, Buffer.alloc(9)]);
+		expect(decodeJournal(zeros)).toMatchObject({
+			length: bytes.length,
+			tornBytes: 9,
+			entries: [{ seq: 1 }, { seq: 2 }],
+		});
+		const damaged = Buffer.from(bytes);
+		damaged.fill(0, 0, 40);
+		expect(() => decodeJournal(damaged)).toThrow("line 1");
+		expect(() => decodeJournal(damaged.subarray(0, kept))).toThrow("the journal is empty");
 	});
 
 	it.each<[string, (path: string) => void]>([
@@ -176,6 +203,15 @@ describe("the directory", () => {
 		chmodSync(root, 0o700);
 		symlinkSync(root, `${root}/link`);
 		expect(() => prepareDirectory(`${root}/link`)).toThrow("not a plain directory");
+	});
+
+	it("refuses one that belongs to someone else", () => {
+		const root = temporaryDirectory();
+		const own = process.getuid?.() ?? 0;
+		const getuid = vi.spyOn(process, "getuid").mockReturnValue(own + 1);
+		expect(() => prepareDirectory(root)).toThrow("owned by another user");
+		getuid.mockRestore();
+		prepareDirectory(root);
 	});
 
 	it("refuses to read files that others can open or that are links", () => {
@@ -270,7 +306,7 @@ const FILL = { oid: 1, filledSize: "0.001", averagePrice: "95000" };
 type Step = { [Type in RecordType]: [Type, JournalRecords[Type]] }[RecordType];
 
 const GENESIS: Step = ["genesis", { format: 1, network: "testnet" }];
-const AUTHORIZED: Step = ["authorized", { account: ACCOUNT, agent: agent(1), validUntil: 9 }];
+const AUTHORIZED: Step = ["authorized", { account: ACCOUNT, agent: agent(1), validUntil: 9, permit: PERMIT }];
 const START: Step[] = [GENESIS, AUTHORIZED];
 
 function replay(...steps: Step[]): Ledger {
@@ -310,7 +346,10 @@ describe("replaying the journal", () => {
 		["an order before an authorization", [GENESIS, ["sending", SENDING]]],
 		["a stop before an authorization", [GENESIS, ["stopped", { by: "ai", reason: "" }]]],
 		["an agent used twice", [...START, AUTHORIZED]],
-		["another account", [...START, ["authorized", { account: agent(5), agent: agent(2), validUntil: 9 }]]],
+		[
+			"another account",
+			[...START, ["authorized", { account: agent(5), agent: agent(2), validUntil: 9, permit: PERMIT }]],
+		],
 		["an order sent twice", [...START, ["sending", SENDING], ["sending", { ...SENDING, attempt: 2 }]]],
 		["an attempt out of order", [...START, ["sending", { ...SENDING, attempt: 2 }]]],
 		[
@@ -369,7 +408,7 @@ describe("replaying the journal", () => {
 		expect(() => replay(...START, shortened(9))).toThrow("line 3: an end that is not earlier");
 		expect(() => replay(...START, shortened(8), shortened(9))).toThrow("line 4: an end that is not earlier");
 		expect(() => replay(GENESIS, shortened(8))).toThrow("without an authorization");
-		const renewed: Step = ["authorized", { account: ACCOUNT, agent: agent(2), validUntil: 20 }];
+		const renewed: Step = ["authorized", { account: ACCOUNT, agent: agent(2), validUntil: 20, permit: PERMIT }];
 		expect(replay(...START, shortened(8), renewed).authorization?.validUntil).toBe(20);
 	});
 

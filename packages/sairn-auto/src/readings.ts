@@ -2,18 +2,26 @@ import { ageOf, type ExchangeClock, type LocalClock, type Moment, momentOf } fro
 import { withDeadline } from "./deadline.ts";
 import type { AccountSnapshot, ExchangePort, MarketSnapshot, PermissionSnapshot } from "./exchange-port.ts";
 import type { Authorization } from "./journal/ledger.ts";
-import { hardLimits, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS } from "./limits.ts";
+import { hardLimits, PREPARATION_MAX_AGE_MS, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS } from "./limits.ts";
 import { RefusedError, refusal, refuse } from "./refusal.ts";
 import type { OrderRequest } from "./request.ts";
 import { findSpotMarket, type SpotMarket } from "./rules/market.ts";
 
-/** What the exchange said about everything one order depends on. */
-export interface Readings {
+/** The market and the account as the exchange described them for one order. */
+export interface Quote {
 	market: SpotMarket;
 	snapshot: MarketSnapshot;
 	account: AccountSnapshot;
-	/** When the oldest of the market and account requests was sent. */
+	/** When the older of the two was asked for. */
 	requestedAt: Moment;
+}
+
+/** Everything the exchange said that one order depends on. */
+export interface Readings extends Quote {
+	/** When the first question about this order was asked. */
+	beganAt: Moment;
+	/** Null for a sell: nobody needs a permission to reduce risk. */
+	permissions: PermissionSnapshot | null;
 }
 
 /**
@@ -52,10 +60,9 @@ export async function readPermissions(
 	{ account, agent }: Pick<Authorization, "account" | "agent">,
 	signal: AbortSignal,
 ): Promise<PermissionSnapshot> {
-	const permissions = await port.readPermissions(account, agent, signal);
-	const { agentValidUntil: end } = permissions;
+	const { legalAllowed, agentValidUntil: end } = await port.readPermissions(account, agent, signal);
 	const isUsable = end === null || (Number.isSafeInteger(end) && end > 0 && end <= LATEST_DATE);
-	return isUsable ? permissions : refuse("DATA_UNAVAILABLE", { source: "permissions" });
+	return isUsable ? { legalAllowed, agentValidUntil: end } : refuse("DATA_UNAVAILABLE", { source: "permissions" });
 }
 
 export interface ReadingContext {
@@ -66,7 +73,7 @@ export interface ReadingContext {
 }
 
 /** Reads all of it anew for one order, under one deadline; one missing answer refuses the order. */
-export async function readForOrder(context: ReadingContext, request: OrderRequest): Promise<Readings> {
+export async function readForOrder(context: ReadingContext, request: OrderRequest): Promise<Quote> {
 	const { port, local, exchange, account } = context;
 	if (!hardLimits(port.network).markets.includes(request.market)) {
 		refuse("MARKET_NOT_ALLOWED", { market: request.market });
@@ -87,7 +94,17 @@ export async function readForOrder(context: ReadingContext, request: OrderReques
 	});
 }
 
-/** Both by this computer's clocks since the request, and by the exchange's own time of the book. */
-export function isFresh({ requestedAt, snapshot }: Readings, local: LocalClock, now: number): boolean {
-	return ageOf(requestedAt, local) <= SNAPSHOT_MAX_AGE_MS && Math.abs(now - snapshot.time) <= SNAPSHOT_MAX_AGE_MS;
+/**
+ * Which of the readings is too old to act on. A computer that sleeps finds the answers it was waiting for when it wakes
+ * up, so all of them are judged by this computer's clocks since they were asked for, and the book by the exchange's own
+ * time too.
+ */
+export function findStale(
+	{ beganAt, requestedAt, snapshot }: Readings,
+	local: LocalClock,
+	now: number,
+): "exchange" | "market" | null {
+	if (ageOf(beganAt, local) > PREPARATION_MAX_AGE_MS) return "exchange";
+	const age = Math.max(ageOf(requestedAt, local), Math.abs(now - snapshot.time));
+	return age <= SNAPSHOT_MAX_AGE_MS ? null : "market";
 }

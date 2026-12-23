@@ -1,5 +1,6 @@
 import {
 	chmodSync,
+	copyFileSync,
 	existsSync,
 	mkdirSync,
 	readdirSync,
@@ -13,7 +14,18 @@ import { basename, dirname } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readPermit } from "../journal/permit.ts";
 import { observeStatus, stopFromOutside } from "../observer.ts";
-import { ACCOUNT, agent, Bench, DAY, HOUR, resultOf, startBench, temporaryDirectory, writeAll } from "./harness.ts";
+import {
+	ACCOUNT,
+	agent,
+	Bench,
+	DAY,
+	HOUR,
+	PERMIT,
+	resultOf,
+	startBench,
+	temporaryDirectory,
+	writeAll,
+} from "./harness.ts";
 
 const isRoot = process.getuid?.() === 0;
 
@@ -68,6 +80,31 @@ describe("stopping", () => {
 		expect(bench.exchange.orders).toHaveLength(0);
 	});
 
+	it("reaches an order at the last look even when it cannot be recorded any more", async () => {
+		const bench = new Bench();
+		let isStopping = false;
+		let isBroken = false;
+		await bench.open({
+			fileOperations: {
+				write: (descriptor, bytes) => (isBroken ? 0 : writeAll(descriptor, bytes)),
+				sync: () => {
+					if (!isStopping) return;
+					unlinkSync(bench.paths.permit);
+					isBroken = true;
+				},
+			},
+		});
+		await bench.authorize();
+		isStopping = true;
+		expect(await bench.buy()).toMatchObject({
+			refusal: { code: "NOT_SENT", detail: { reason: "stopped", isRecorded: "false" } },
+		});
+		expect(bench.exchange.orders).toHaveLength(0);
+		expect(bench.entryTypes.at(-1)).toBe("sending");
+		await bench.open();
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "outside" } });
+	});
+
 	it("says which buy it could not take back", async () => {
 		const bench = await startBench();
 		let answer: unknown;
@@ -102,6 +139,21 @@ describe("stopping", () => {
 		bench.putPermitBack();
 		await bench.open();
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+
+	it("is recorded also when the executor only notices it directly before it sends", async () => {
+		const bench = await startBench();
+		const readMarket = bench.exchange.readMarket.bind(bench.exchange);
+		bench.exchange.readMarket = (coin, signal) => {
+			stopFromOutside(bench.directory);
+			return readMarket(coin, signal);
+		};
+		expect(await bench.buy()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "stopped" } } });
+		expect(bench.executor.status().stop).toMatchObject({ by: "outside" });
+		bench.exchange.readMarket = readMarket;
+		bench.putPermitBack();
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(bench.exchange.orders).toHaveLength(0);
 	});
 
 	it("works while no executor runs, and the next one records it when it opens", async () => {
@@ -158,9 +210,12 @@ describe("stopping", () => {
 		const bench = await startBench();
 		rmSync(bench.paths.permit);
 		mkdirSync(bench.paths.permit);
-		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(resultOf(await bench.buy())).toBe("PERMIT_UNREADABLE");
 		expect(resultOf(await bench.sell())).toBe("executed");
-		expect(bench.executor.status().stop).toBeNull();
+		expect(bench.executor.status()).toMatchObject({ buying: "permit-unreadable", stop: null, shouldRevoke: false });
+		rmSync(bench.paths.permit, { recursive: true });
+		bench.putPermitBack();
+		expect(resultOf(await bench.buy())).toBe("executed");
 	});
 
 	it.skipIf(isRoot)("holds in this process and says so when nothing on disk can be changed", async () => {
@@ -238,6 +293,36 @@ describe("stopping", () => {
 		expect(resultOf(await other.buy())).toBe("STOPPED");
 	});
 
+	it.each(["buy", "sell"] as const)(
+		"and everything else ends for a %s when a directory with the same agent takes the place while it is written down",
+		async (side) => {
+			const [bench, other] = [await startBench(), await startBench()];
+			await other.executor.close();
+			const aside = `${bench.directory}.moved`;
+			let isSending = false;
+			await bench.open({
+				fileOperations: {
+					write: (descriptor, bytes) => {
+						isSending = Buffer.from(bytes).includes('"sending"');
+						return writeAll(descriptor, bytes);
+					},
+					sync: () => {
+						if (!isSending) return;
+						isSending = false;
+						expect(stopFromOutside(bench.directory)).toBe(true);
+						renameSync(bench.directory, aside);
+						renameSync(other.directory, bench.directory);
+					},
+				},
+			});
+			expect(await bench[side]()).toMatchObject({ refusal: { code: "NOT_SENT", detail: { reason: "journal" } } });
+			expect(bench.exchange.orders).toHaveLength(0);
+			expect(existsSync(bench.paths.permit)).toBe(true);
+			renameSync(bench.directory, other.directory);
+			renameSync(aside, bench.directory);
+		},
+	);
+
 	it("holds when only the journal cannot be written", async () => {
 		let isBroken = false;
 		const bench = new Bench();
@@ -275,30 +360,39 @@ describe("a closed executor", () => {
 });
 
 describe("the permit", () => {
-	const authorization = { account: ACCOUNT, agent: agent(1), validUntil: 0 };
-
-	it("is there only for the agent it names", () => {
+	it("is there only with exactly the text of its authorization", () => {
 		const path = `${temporaryDirectory()}/file`;
 		for (const [text, state] of [
 			["", "missing"],
-			[agent(2), "missing"],
-			[`${agent(1)}\n`, "missing"],
-			[agent(1), "present"],
+			[PERMIT.replace("8", "9"), "missing"],
+			[PERMIT.slice(0, -1), "missing"],
+			[`${PERMIT}\n`, "missing"],
+			[PERMIT, "present"],
 		]) {
 			writeFileSync(path, text);
-			expect(readPermit(path, authorization)).toBe(state);
+			expect(readPermit(path, PERMIT)).toBe(state);
 		}
 		expect(readPermit(path, null)).toBe("missing");
 	});
 
+	it("of an earlier authorization, or of another executor with the same agent, does not count", async () => {
+		const [bench, other] = [await startBench(), await startBench()];
+		copyFileSync(other.paths.permit, bench.paths.permit);
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		await bench.authorize(2);
+		bench.putPermitBack(1);
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(bench.executor.status()).toMatchObject({ stop: { by: "outside", reason: "permit-missing" } });
+	});
+
 	it("is missing only when the file system says so", () => {
 		const directory = temporaryDirectory();
-		writeFileSync(`${directory}/file`, agent(1));
-		expect(readPermit(`${directory}/none`, authorization)).toBe("missing");
-		expect(readPermit(`${directory}/file/below`, authorization)).toBe("unreadable");
-		expect(readPermit(directory, authorization)).toBe("unreadable");
+		writeFileSync(`${directory}/file`, PERMIT);
+		expect(readPermit(`${directory}/none`, PERMIT)).toBe("missing");
+		expect(readPermit(`${directory}/file/below`, PERMIT)).toBe("unreadable");
+		expect(readPermit(directory, PERMIT)).toBe("unreadable");
 		symlinkSync(`${directory}/file`, `${directory}/link`);
-		expect(readPermit(`${directory}/link`, authorization)).toBe("unreadable");
+		expect(readPermit(`${directory}/link`, PERMIT)).toBe("unreadable");
 	});
 });
 
@@ -310,6 +404,7 @@ describe("authorizing", () => {
 		expect(await bench.authorize(1, 7 * DAY)).toEqual({
 			kind: "authorized",
 			authorization: { account: ACCOUNT, agent: agent(1), validUntil: bench.exchange.now() + 7 * DAY },
+			isBuyingAllowed: true,
 		});
 		expect(bench.executor.status()).toMatchObject({ buying: "allowed", shouldRevoke: false });
 	});
@@ -454,9 +549,10 @@ describe("authorizing", () => {
 			},
 			port: operations,
 		});
-		await bench.authorize(2);
-		expect(bench.executor.status().buying).toBe("stopped");
+		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized", isBuyingAllowed: false });
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "outside" } });
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(resultOf(await bench.sell())).toBe("executed");
 	});
 
 	it("leaves buying stopped when it cannot be recorded", async () => {
@@ -473,7 +569,6 @@ describe("authorizing", () => {
 		});
 		isBroken = true;
 		expect(await bench.authorize()).toMatchObject({ refusal: { code: "JOURNAL_UNAVAILABLE" } });
-		expect(existsSync(bench.paths.permit)).toBe(false);
 		await bench.open();
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", authorization: { agent: agent(1) } });
 	});
@@ -481,7 +576,7 @@ describe("authorizing", () => {
 	it.skipIf(isRoot).each([
 		["buying was stopped", true],
 		["another key was in use", false],
-	])("allows nothing when it is unknown whether it was recorded, although it was, while %s", async (_, isStopped) => {
+	])("allows no buying when it is unknown whether it was recorded, although it was, while %s", async (_, isStopped) => {
 		let isLastWrite = false;
 		const bench = await startBench();
 		await bench.open({
@@ -504,6 +599,7 @@ describe("authorizing", () => {
 		await bench.open();
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", authorization: { agent: agent(2) } });
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(resultOf(await bench.sell())).toBe("executed");
 	});
 
 	it("reminds of the key at the exchange once it no longer trades here", async () => {

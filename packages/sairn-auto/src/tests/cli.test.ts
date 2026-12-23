@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { describe, expect, it } from "vitest";
 import {
+	describeFailure,
 	describeOrder,
 	describeRefusal,
 	describeStatus,
@@ -11,11 +12,11 @@ import {
 	formatNumber,
 	formatUsd,
 } from "../cli/text.ts";
-import { directoryPaths } from "../journal/directory.ts";
+import { directoryPaths, UnsafePathError } from "../journal/directory.ts";
 import { Store } from "../journal/store.ts";
 import { stopFromOutside } from "../observer.ts";
 import type { RefusalCode } from "../refusal.ts";
-import { ACCOUNT, agent, Bench, DAY, startBench, temporaryDirectory } from "./harness.ts";
+import { ACCOUNT, agent, Bench, DAY, PERMIT, startBench, temporaryDirectory } from "./harness.ts";
 
 const PACKAGE = join(import.meta.dirname, "../..");
 const { scripts } = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")) as { scripts: { cli: string } };
@@ -44,8 +45,8 @@ const cli = (...args: string[]) => cliWith({}, ...args);
 function authorizedDirectory(home: string, network: DraftNetwork): string {
 	const directory = join(home, ".sairn-auto", network);
 	const store = Store.open(directory, { network, now: Date.now });
-	store.record("authorized", { account: ACCOUNT, agent: agent(1), validUntil: Date.now() + 30 * DAY });
-	writeFileSync(store.paths.permit, agent(1), { mode: 0o600 });
+	store.record("authorized", { account: ACCOUNT, agent: agent(1), validUntil: Date.now() + 30 * DAY, permit: PERMIT });
+	writeFileSync(store.paths.permit, PERMIT, { mode: 0o600 });
 	store.close();
 	return directory;
 }
@@ -176,13 +177,18 @@ describe("the texts", () => {
 		expect([formatUsd("0.001", 3), formatUsd("0.009", 0)]).toEqual(["0.01", "0.00"]);
 		expect(formatNumber("1234.56789")).toBe("1,234.56789");
 		expect(formatNumber("0.00000001")).toBe("0.00000001");
-		expect([1, 59_999, 60_000, 3_600_000, 47 * 3_600_000, 48 * 3_600_000].map(formatDuration)).toEqual([
+		const HOUR = 3_600_000;
+		const lengths = [1, 59_999, 60_000, 60_001, HOUR, 110 * 60_000, 47 * HOUR, 48 * HOUR, 48 * HOUR + 1];
+		expect(lengths.map(formatDuration)).toEqual([
 			"1 秒",
 			"60 秒",
 			"1 分钟",
+			"2 分钟",
 			"1 小时",
+			"2 小时",
 			"47 小时",
 			"2 天",
+			"3 天",
 		]);
 	});
 
@@ -222,6 +228,15 @@ describe("the texts", () => {
 		expect(text("PENDING_UNKNOWN", { side: "sell", requestId: "x" })).toContain("这个市场上一笔卖出 x");
 	});
 
+	it("say what could not be written down", () => {
+		const text = (code: RefusalCode, detail: Record<string, string>) => describeRefusal({ code, detail });
+		expect(text("NOT_SENT", { reason: "permit", isRecorded: "true" })).toBe("没有发出：读不到买入许可文件");
+		expect(text("NOT_SENT", { reason: "stale", isRecorded: "false" })).toContain("重启后会显示为结果不明");
+		expect(text("DUPLICATE_ORDER", { requestId: "x", isDurable: "true" })).toMatch(/已停止买入$/);
+		expect(text("DUPLICATE_ORDER", { requestId: "x", isDurable: "false" })).toContain("重启后可能失效");
+		expect(text("JOURNAL_UNAVAILABLE", { reason: "EIO" })).toContain("要重启后看状态（EIO）");
+	});
+
 	it("give the reason that applies", () => {
 		const text = (code: RefusalCode, reason: string) => describeRefusal({ code, detail: { reason } });
 		expect(text("NOT_AUTHORIZED", "never-authorized")).toBe("还没有授权");
@@ -230,7 +245,12 @@ describe("the texts", () => {
 		expect(text("NOT_AUTHORIZED", "no-permit")).toBe("买入许可文件写不进去，没有启用");
 		expect(text("CANNOT_SETTLE", "no-open-question")).toBe("这个编号没有等待人工核对的订单");
 		expect(text("CANNOT_SETTLE", "too-early")).toBe("这笔订单还可能成交，现在不能人工登记");
-		expect(text("CANNOT_SETTLE", "exchange-has-it")).toContain("还没有最终结果");
+		expect(text("CANNOT_SETTLE", "no-clear-no")).toContain("没有明确回答“没有这笔订单”");
+		expect(text("LIMITS_UNREADABLE", "unknown-key: a")).toContain("（unknown-key: a）");
+		expect(text("LIMITS_UNREADABLE", "UNSAFE_PATH")).toContain("chmod 600");
+		expect(describeFailure(new UnsafePathError("/d/config.json", "a link"), "/d")).toMatch(
+			/config\.json: a link。.*chmod 600/,
+		);
 	});
 
 	it("round what is left down and what is used up", async () => {

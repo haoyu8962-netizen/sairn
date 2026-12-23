@@ -55,6 +55,24 @@ describe("the answer to a send", () => {
 		expect(judgeAnswer(order, filled(change))).toMatchObject({ type: "unknown", data: { reason: "impossible-fill" } });
 	});
 
+	it.each([
+		["a rejection with a fill", { kind: "rejected", reason: "", filledSize: "0.001" }],
+		["a rejection with an order ID", { kind: "rejected", reason: "", oid: 7 }],
+		["an order that was not sent but has a price", { kind: "not-sent", reason: "", averagePrice: "95000" }],
+		["an order that was not sent but has a field nobody knows", { kind: "not-sent", reason: "", status: "resting" }],
+		["a fill with a reason", { ...filled({}), reason: "Insufficient balance" }],
+	])("is unknown when it contradicts itself: %s", (_, answer) => {
+		expect(judgeAnswer(BUY, answer as PlaceAnswer)).toMatchObject({
+			type: "unknown",
+			data: { reason: "contradictory-answer" },
+		});
+	});
+
+	it("is not contradicted by a field that says nothing", () => {
+		const answer = { kind: "rejected", reason: "no", oid: null, filledSize: undefined };
+		expect(judgeAnswer(BUY, answer as PlaceAnswer)).toMatchObject({ type: "rejected", data: { reason: "no" } });
+	});
+
 	it("is unknown when its kind is", () => {
 		expect(judgeAnswer(BUY, { kind: "resting" } as unknown as PlaceAnswer).type).toBe("unknown");
 	});
@@ -145,6 +163,7 @@ describe("a later lookup", () => {
 	it("does not take an answer it does not know for an answer", () => {
 		expect(judgeLookup(BUY, { kind: "absent" })).toBe("absent");
 		expect(judgeLookup(BUY, { status: "order" } as unknown as OrderLookup)).toBe("inconclusive");
+		expect(judgeLookup(BUY, { kind: "absent", order: {} } as unknown as OrderLookup)).toBe("inconclusive");
 	});
 
 	it.each<Partial<FoundOrder>>([

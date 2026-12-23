@@ -21,7 +21,7 @@ export function observeStatus(directory: string, wallNow: number): ExecutorStatu
 	const limits = readLimits(ledger.network, readTextIfPresent(paths.config));
 	return describeStatus({
 		ledger,
-		permit: readPermit(paths.permit, ledger.authorization),
+		permit: readPermit(paths.permit, ledger.permit),
 		isJournalUsable: true,
 		limits,
 		now: null,

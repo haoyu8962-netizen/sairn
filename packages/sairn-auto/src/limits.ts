@@ -30,6 +30,8 @@ export const MIN_BUY_INTERVAL_MS = 5 * SECOND;
 export const MIN_REQUEST_BUDGET = 1_000;
 
 export const SNAPSHOT_MAX_AGE_MS = 5 * SECOND;
+/** From the first question about an order to its signature: the most that the reads and a slow disk may take. */
+export const PREPARATION_MAX_AGE_MS = 20 * SECOND;
 export const CLOCK_SAMPLE_MAX_AGE_MS = 60 * SECOND;
 /** A time answer that took longer says too little about the moment it was given. */
 export const CLOCK_SAMPLE_MAX_ROUND_TRIP_MS = 2 * SECOND;
@@ -45,7 +47,7 @@ export const ACTION_SETTLE_MARGIN_MS = 5 * SECOND;
 export const SEND_TIMEOUT_MS = 20 * SECOND;
 /** Looking up unresolved orders before anything else; it must not hold up a sell for long. */
 export const SETTLE_TIMEOUT_MS = 2 * SECOND;
-/** All reads for one order together; older snapshots could not be used anyway. */
+/** Each of the up to three groups of reads for one order: its ID, the permissions, then everything else together. */
 export const READ_TIMEOUT_MS = 5 * SECOND;
 
 /** No buys in the last 24 hours of an authorization, so there is time to renew it. */

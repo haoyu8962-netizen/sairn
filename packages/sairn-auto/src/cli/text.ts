@@ -22,10 +22,11 @@ export function formatNumber(value: string): string {
 	return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
+/** Never less than it is: whoever comes back after that time must not have to wait again. */
 export function formatDuration(ms: number): string {
-	if (ms >= 48 * HOUR) return `${Math.floor(ms / (24 * HOUR))} 天`;
-	if (ms >= HOUR) return `${Math.floor(ms / HOUR)} 小时`;
-	if (ms >= 60_000) return `${Math.floor(ms / 60_000)} 分钟`;
+	if (ms >= 48 * HOUR) return `${Math.ceil(ms / (24 * HOUR))} 天`;
+	if (ms >= HOUR) return `${Math.ceil(ms / HOUR)} 小时`;
+	if (ms >= 60_000) return `${Math.ceil(ms / 60_000)} 分钟`;
 	return `${Math.ceil(ms / 1_000)} 秒`;
 }
 
@@ -37,9 +38,11 @@ const SIDES = { buy: "买入", sell: "卖出" } as const;
 
 const NOT_SENT_REASONS: Readonly<Record<string, string>> = {
 	stopped: "准备过程中收到了停止",
+	permit: "读不到买入许可文件",
+	journal: "账本刚被移走、替换或改动",
 	clock: "时间校准失效",
 	"too-late": "准备太久，订单快要过期",
-	stale: "行情已经过时",
+	stale: "行情或授权状态已经过时",
 	expired: "授权已到期，或剩余不到 24 小时不能再买入",
 };
 
@@ -58,7 +61,7 @@ const NOT_AUTHORIZED_REASONS: Readonly<Record<string, string>> = {
 const CANNOT_SETTLE_REASONS: Readonly<Record<string, string>> = {
 	"no-open-question": "这个编号没有等待人工核对的订单",
 	"too-early": "这笔订单还可能成交，现在不能人工登记",
-	"exchange-has-it": "交易所有这笔订单，但还没有最终结果，不能登记为没有成交",
+	"no-clear-no": "交易所没有明确回答“没有这笔订单”，不能登记为没有成交",
 };
 
 const DATA_SOURCES: Readonly<Record<string, string>> = {
@@ -70,6 +73,8 @@ const DATA_SOURCES: Readonly<Record<string, string>> = {
 	account: "账户余额",
 };
 
+const PRIVATE_RULE = "必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700";
+
 type Describe = (detail: Readonly<Record<string, string>>) => string;
 
 const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
@@ -78,12 +83,15 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 	CLOSED: () => "执行器正在关闭",
 	BUSY: () => "正在处理另一笔请求，一次只处理一笔",
 	IN_PROGRESS: () => "同一笔请求正在处理中",
-	JOURNAL_UNAVAILABLE: ({ reason }) => `账本写不进去，什么都不会再发出（${reason}）`,
-	LIMITS_UNREADABLE: ({ reason }) => `config.json 里的限额设置读不出来，不能买入（${reason}）`,
+	JOURNAL_UNAVAILABLE: ({ reason }) =>
+		`账本写不进去，什么都不会再发出；刚才这一步有没有记下，要重启后看状态（${reason}）`,
+	LIMITS_UNREADABLE: ({ reason }) =>
+		`config.json 里的限额设置读不出来，不能买入（${reason === "UNSAFE_PATH" ? PRIVATE_RULE : reason}）`,
 	NOT_AUTHORIZED: ({ reason }) => NOT_AUTHORIZED_REASONS[reason],
 	AUTH_EXPIRED: () => "授权已经到期，不再发出任何订单",
 	AUTH_EXPIRING: () => "授权剩余不到 24 小时，只能卖出，不能买入",
 	STOPPED: () => "已经停止买入，需要由人重新授权",
+	PERMIT_UNREADABLE: () => "读不到买入许可文件，现在不能买入；没有人停止过",
 	PENDING_UNKNOWN: ({ side, requestId }) =>
 		side === "sell"
 			? `这个市场上一笔卖出 ${requestId} 的结果还不清楚，先等它不可能再成交`
@@ -105,9 +113,10 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 		rule === "interval" ? "两次买入之间至少隔 5 秒" : `24 小时内的买入次数已到上限 ${limit} 次`,
 	INSUFFICIENT_BALANCE: ({ needed, available }) =>
 		`余额不够：需要 ${formatNumber(needed)}，可用 ${formatNumber(available)}`,
-	DUPLICATE_ORDER: ({ requestId }) =>
-		`交易所上已经有编号 ${requestId} 的订单，但账本里没有它发出过的记录；账本不完整，已停止买入`,
-	NOT_SENT: ({ reason }) => `没有发出：${notSentReason(reason)}`,
+	DUPLICATE_ORDER: ({ requestId, isDurable }) =>
+		`交易所上已经有编号 ${requestId} 的订单，但账本里没有它发出过的记录；账本不完整，已停止买入${isDurable === "true" ? "" : "。磁盘写不进去，这次停止重启后可能失效，请到网页删除钥匙"}`,
+	NOT_SENT: ({ reason, isRecorded }) =>
+		`没有发出：${notSentReason(reason)}${isRecorded === "true" ? "" : "。这一点没能记进账本，重启后会显示为结果不明"}`,
 	CANNOT_SETTLE: ({ reason }) => CANNOT_SETTLE_REASONS[reason],
 	AGENT_REUSED: () => "这把钥匙以前用过，请在网页上生成新的",
 	ACCOUNT_MISMATCH: () => "账户和之前授权的不是同一个",
@@ -160,6 +169,7 @@ const BUYING: Readonly<Record<BuyingState, string>> = {
 	"not-authorized": "还没有授权",
 	"waiting-for-outcome": "暂停买入：有订单结果不明",
 	stopped: "已停止买入",
+	"permit-unreadable": "读不到买入许可文件，现在不能买入",
 	expiring: "授权剩余不到 24 小时，只能卖出",
 	expired: "授权已到期，什么都不会发出",
 	"journal-unavailable": "账本写不进去，什么都不会发出",
@@ -207,7 +217,7 @@ export function describeFailure(error: unknown, directory: string): string | nul
 	if (error instanceof JournalMissingError)
 		return `账本不见了：${directory} 以前用过，但里面没有 journal.jsonl。${WAY_OUT}`;
 	if (error instanceof JournalNewerError) return "账本来自更新的版本，请先升级本程序。";
-	if (error instanceof UnsafePathError) return `文件不安全：${error.message}`;
+	if (error instanceof UnsafePathError) return `文件不安全：${error.message}。${PRIVATE_RULE}。`;
 	if (error instanceof LimitSettingsError) return `config.json 里的限额设置有误：${error.message}`;
 	const { code, message } = error as NodeJS.ErrnoException;
 	return code ? `读写文件失败：${message}` : null;

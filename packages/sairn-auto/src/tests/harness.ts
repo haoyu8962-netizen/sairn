@@ -13,6 +13,9 @@ export const DAY = 24 * HOUR;
 export const START = Date.UTC(2026, 0, 5, 2);
 export const ACCOUNT = FAKE_ACCOUNT;
 
+/** What the permit of an authorization that a test writes down itself has to say. */
+export const PERMIT = "00000000-0000-4000-8000-000000000001";
+
 export function agent(number: number): string {
 	return `0x${String(number).padStart(40, "0")}`;
 }
@@ -62,7 +65,11 @@ export class Bench {
 
 	/** What someone does who undoes a stop by hand. */
 	putPermitBack(number = 1): void {
-		writeFileSync(this.paths.permit, agent(number), { mode: 0o600 });
+		const authorized = this.entries.find(({ type, data }) => {
+			return type === "authorized" && (data as { agent: string }).agent === agent(number);
+		});
+		const { permit = "" } = (authorized?.data ?? {}) as { permit?: string };
+		writeFileSync(this.paths.permit, permit, { mode: 0o600 });
 	}
 
 	async open(options: Partial<ExecutorOptions> = {}): Promise<Executor> {

@@ -1,4 +1,4 @@
-import type { AccountSnapshot, PermissionSnapshot } from "./exchange-port.ts";
+import type { AccountSnapshot } from "./exchange-port.ts";
 import { type Authorization, isUnresolved, type OrderAttempt } from "./journal/ledger.ts";
 import { type Limits, MIN_REQUEST_BUDGET, NO_BUY_BEFORE_EXPIRY_MS } from "./limits.ts";
 import type { Readings } from "./readings.ts";
@@ -14,8 +14,6 @@ const REQUIRED_MODE = "disabled";
 export interface AdmissionInput {
 	request: OrderRequest;
 	readings: Readings;
-	/** Null for a sell: nobody needs a permission to reduce risk. */
-	permissions: PermissionSnapshot | null;
 	/** Its end already is the earliest one the exchange has listed. */
 	authorization: Authorization;
 	/** Every order in the journal. */
@@ -37,7 +35,8 @@ export function remainingUntil(validUntil: number, now: number, wallNow: number)
 	return validUntil - Math.max(now, wallNow);
 }
 
-function checkPermissions(permissions: PermissionSnapshot, { authorization, now, wallNow }: AdmissionInput): void {
+function checkPermissions({ readings, authorization, now, wallNow }: AdmissionInput): void {
+	const permissions = readings.permissions ?? refuse("DATA_UNAVAILABLE", { source: "permissions" });
 	if (typeof permissions.legalAllowed !== "boolean") refuse("DATA_UNAVAILABLE", { source: "permissions" });
 	if (permissions.agentValidUntil === null) refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
 	const { validUntil } = authorization;
@@ -56,13 +55,13 @@ function checkAccount({ mode, requestBudget }: AccountSnapshot): void {
 }
 
 function checkBuy(input: AdmissionInput): void {
-	const { request, readings, permissions, orders, limits } = input;
+	const { request, readings, orders, limits } = input;
 	if (!limits.markets.includes(request.market)) {
 		refuse("MARKET_NOT_ALLOWED", { market: request.market, allowed: limits.markets.join(", ") });
 	}
 	const unresolved = orders.find(isUnresolved);
 	if (unresolved) refuse("PENDING_UNKNOWN", { side: "buy", requestId: unresolved.requestId });
-	checkPermissions(permissions ?? refuse("DATA_UNAVAILABLE", { source: "permissions" }), input);
+	checkPermissions(input);
 	checkAccount(readings.account);
 }
 

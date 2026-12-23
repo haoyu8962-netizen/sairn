@@ -36,9 +36,28 @@ function isSameDecimal(left: string, right: string): boolean {
 	return readBoundedDecimal(left)?.eq(right) === true;
 }
 
+/** What each kind of answer may say. More than that contradicts it: a fill that comes with a rejection, for example. */
+const ANSWER_FIELDS: Readonly<Record<PlaceAnswer["kind"], readonly string[]>> = {
+	filled: ["kind", "oid", "filledSize", "averagePrice"],
+	rejected: ["kind", "reason"],
+	"not-sent": ["kind", "reason"],
+	unknown: ["kind", "reason"],
+};
+
+function isContradictory(answer: PlaceAnswer): boolean {
+	const known = Object.hasOwn(ANSWER_FIELDS, answer.kind) ? ANSWER_FIELDS[answer.kind] : [];
+	return Object.entries(answer).some(([field, value]) => !known.includes(field) && (value ?? null) !== null);
+}
+
+/** Whether the exchange said clearly that it has no such order, and nothing else. */
+export function isAbsent(lookup: OrderLookup): boolean {
+	return lookup.kind === "absent" && ((lookup as { order?: unknown }).order ?? null) === null;
+}
+
 /** Reads the answer to the send itself. Anything that cannot be true of this order is an unknown outcome. */
 export function judgeAnswer(order: SendingRecord, answer: PlaceAnswer): OutcomeRecord {
 	const { cloid, attempt } = order;
+	if (isContradictory(answer)) return { type: "unknown", data: { cloid, attempt, reason: "contradictory-answer" } };
 	switch (answer.kind) {
 		case "filled": {
 			const { oid } = answer;
@@ -89,5 +108,5 @@ function judgeFound(order: SendingRecord, found: FoundOrder): OutcomeRecord | St
  */
 export function judgeLookup(order: SendingRecord, lookup: OrderLookup): OutcomeRecord | StillUnknown {
 	if (lookup.kind === "found") return judgeFound(order, lookup.order);
-	return lookup.kind === "absent" ? "absent" : "inconclusive";
+	return isAbsent(lookup) ? "absent" : "inconclusive";
 }

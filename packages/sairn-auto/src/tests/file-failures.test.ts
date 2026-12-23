@@ -5,7 +5,7 @@ import { directoryPaths } from "../journal/directory.ts";
 import { acquireInstanceLock } from "../journal/instance-lock.ts";
 import { PermitDraft, withdrawBuying } from "../journal/permit.ts";
 import { Store } from "../journal/store.ts";
-import { agent, resultOf, startBench, temporaryDirectory } from "./harness.ts";
+import { agent, PERMIT, resultOf, startBench, temporaryDirectory } from "./harness.ts";
 
 // The real file system, with every call that matters here written down and open to being made to fail.
 const { calls, hooks } = vi.hoisted(() => ({
@@ -13,9 +13,11 @@ const { calls, hooks } = vi.hoisted(() => ({
 	hooks: {
 		stat: null as ((path: string, stats?: fs.Stats) => void) | null,
 		lstat: null as ((path: string) => void) | null,
-		close: null as (() => void) | null,
+		close: null as ((name: string | undefined) => void) | null,
 		/** Fails a write or a flush, or says how much of the text is written. */
-		change: null as ((step: "write" | "sync" | "unlink", name: string | undefined) => number | undefined) | null,
+		change: null as
+			| ((step: "write" | "sync" | "unlink" | "truncate", name: string | undefined) => number | undefined)
+			| null,
 	},
 }));
 
@@ -35,6 +37,10 @@ vi.mock("node:fs", async (importOriginal) => {
 			hooks.change?.("sync", opened.get(descriptor));
 			real.fsyncSync(descriptor);
 		},
+		ftruncateSync: (descriptor: number, length: number) => {
+			hooks.change?.("truncate", opened.get(descriptor));
+			real.ftruncateSync(descriptor, length);
+		},
 		unlinkSync: (path: fs.PathLike) => {
 			calls.push(`unlink ${name(path)}`);
 			hooks.change?.("unlink", name(path));
@@ -44,9 +50,9 @@ vi.mock("node:fs", async (importOriginal) => {
 			const most = hooks.change?.("write", opened.get(descriptor)) ?? content.length;
 			return real.writeSync(descriptor, content.slice(0, most) as string, ...rest);
 		},
-		renameSync: (from: fs.PathLike, to: fs.PathLike) => {
-			calls.push(`rename ${name(from)} ${name(to)}`);
-			real.renameSync(from, to);
+		linkSync: (from: fs.PathLike, to: fs.PathLike) => {
+			calls.push(`link ${name(from)} ${name(to)}`);
+			real.linkSync(from, to);
 		},
 		statSync: (path: fs.PathLike, options?: fs.StatSyncOptions) => {
 			const stats = real.statSync(path, options);
@@ -60,7 +66,7 @@ vi.mock("node:fs", async (importOriginal) => {
 		},
 		closeSync: (descriptor: number) => {
 			real.closeSync(descriptor);
-			hooks.close?.();
+			hooks.close?.(opened.get(descriptor));
 		},
 	};
 });
@@ -75,19 +81,32 @@ afterEach(() => {
 
 const open = (root: string) => Store.open(root, { network: "testnet", now: () => 5 });
 
+function fail(): never {
+	throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+}
+
 function failOnce(): never {
 	hooks.stat = null;
 	hooks.close = null;
 	hooks.change = null;
-	throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+	return fail();
 }
 
 describe("what has to survive a power cut", () => {
+	it("includes the names of the directories that did not exist before", () => {
+		const root = temporaryDirectory();
+		open(`${root}/a/b/c`).close();
+		expect(calls.slice(0, 3)).toEqual(["sync b", "sync a", `sync ${basename(root)}`]);
+		calls.length = 0;
+		open(`${root}/a/b/c`).close();
+		expect(calls).toEqual([]);
+	});
+
 	it("is synced with its directory: the permit's creation and removal, and the new journal", () => {
 		const root = temporaryDirectory();
 		const { permit } = directoryPaths(root);
 		const draft = new PermitDraft(permit, false);
-		draft.complete(agent(1));
+		draft.complete(PERMIT);
 		draft.close();
 		expect(calls).toEqual(["sync buying-allowed", `sync ${basename(root)}`]);
 		calls.length = 0;
@@ -97,7 +116,8 @@ describe("what has to survive a power cut", () => {
 		open(root).close();
 		expect(calls).toEqual([
 			"sync journal.jsonl.new",
-			"rename journal.jsonl.new journal.jsonl",
+			"link journal.jsonl.new journal.jsonl",
+			"unlink journal.jsonl.new",
 			`sync ${basename(root)}`,
 			"sync journal-created",
 			`sync ${basename(root)}`,
@@ -129,33 +149,136 @@ describe("a file system that fails for a moment", () => {
 	});
 });
 
-describe("an authorization on a disk that fails at the permit", () => {
-	const PERMIT = "buying-allowed";
-
-	it.each([
-		["takes only a part of it", () => 20],
-		["does not take it", failOnce],
-	])("does not count, now or after a restart, when it %s", async (_, change) => {
+describe("a stop on a disk that fails for a moment", () => {
+	it("still ends buying, also for a buy that is being prepared", async () => {
 		const bench = await startBench();
-		hooks.change = (step, name) => (step === "write" && name === PERMIT ? change() : undefined);
-		expect(await bench.authorize(2)).toMatchObject({
-			refusal: { code: "NOT_AUTHORIZED", detail: { reason: "no-permit" } },
+		const buying = bench.buy();
+		hooks.stat = (path) => {
+			if (path === bench.directory) failOnce();
+		};
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null });
+		expect(resultOf(await buying)).toBe("STOPPED");
+		await bench.open();
+		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "person" } });
+	});
+});
+
+describe("a stop while another directory takes the place of this one", () => {
+	it("is not called durable when it was carried out there", async () => {
+		const [bench, other] = [await startBench(), await startBench()];
+		await other.executor.close();
+		const aside = `${bench.directory}.moved`;
+		hooks.change = (step) => {
+			if (step !== "unlink") return undefined;
+			hooks.change = null;
+			fs.renameSync(bench.directory, aside);
+			fs.renameSync(other.directory, bench.directory);
+			return undefined;
+		};
+		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null });
+		expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
+		fs.renameSync(bench.directory, other.directory);
+		fs.renameSync(aside, bench.directory);
+	});
+});
+
+describe("a stop for an order that the journal does not know", () => {
+	it.each([false, true])("says whether it outlives this process, disk dead: %s", async (isDead) => {
+		const [bench, other] = [await startBench(), await startBench()];
+		await other.buy("100", { requestId: "x" });
+		bench.exchange.orders.push(...other.exchange.orders);
+		if (isDead) hooks.change = fail;
+		expect(await bench.buy("100", { requestId: "x" })).toMatchObject({
+			refusal: { code: "DUPLICATE_ORDER", detail: { isDurable: String(!isDead) } },
 		});
 		hooks.change = null;
-		expect(resultOf(await bench.buy())).toBe("STOPPED");
-		await bench.open();
-		expect(resultOf(await bench.buy())).toBe("STOPPED");
+	});
+});
+
+describe("an authorization on a disk that fails at the permit", () => {
+	const FILE = "buying-allowed";
+
+	it.each([
+		["takes only a part of it", 35, false],
+		["takes only a part of it and then nothing more", 35, true],
+		["does not take it", null, false],
+		["does not take it or anything after it", null, true],
+	])(
+		"allows selling but not buying, says so, and stays so after a restart, when it %s",
+		async (_, most, isDeadThen) => {
+			const bench = await startBench();
+			let isDead = false;
+			hooks.change = (step, name) => {
+				if (isDead) fail();
+				if (step !== "write" || name !== FILE) return undefined;
+				isDead = isDeadThen;
+				if (isDead) hooks.lstat = (path) => (path === bench.paths.permit ? fail() : undefined);
+				return most ?? fail();
+			};
+			const answer = { kind: "authorized", authorization: { agent: agent(2) }, isBuyingAllowed: false };
+			expect(await bench.authorize(2)).toMatchObject(answer);
+			if (isDead) expect(fs.readFileSync(bench.paths.permit, "utf8")).toHaveLength(most ?? 0);
+			else expect(bench.executor.status().stop?.reason).toMatch("permit-not-written: ");
+			hooks.change = null;
+			hooks.lstat = null;
+			if (!isDead) expect(resultOf(await bench.buy())).toBe("STOPPED");
+			await bench.open();
+			expect(resultOf(await bench.buy())).toBe("STOPPED");
+			expect(resultOf(await bench.sell())).toBe("executed");
+		},
+	);
+
+	it("answers what happened also when the permit's file cannot be closed", async () => {
+		const bench = await startBench();
+		hooks.close = (name) => {
+			if (name === FILE) failOnce();
+		};
+		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized", isBuyingAllowed: true });
+		expect(resultOf(await bench.buy())).toBe("executed");
+	});
+
+	it("does not call buying stopped because the new permit cannot be read for a moment", async () => {
+		const bench = await startBench();
+		hooks.change = (step, name) => {
+			if (step !== "write" || name !== FILE) return undefined;
+			hooks.lstat = (path) => {
+				if (path === bench.paths.permit) fail();
+			};
+			return undefined;
+		};
+		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized", isBuyingAllowed: true });
+		expect(resultOf(await bench.buy())).toBe("PERMIT_UNREADABLE");
+		hooks.lstat = null;
+		expect(resultOf(await bench.buy())).toBe("executed");
+	});
+
+	it("does not begin when it cannot be told whether the permit's file is still there", async () => {
+		const bench = await startBench();
+		hooks.stat = (path) => {
+			if (path === bench.paths.permit) failOnce();
+		};
+		expect(await bench.authorize(2)).toMatchObject({ refusal: { detail: { reason: "no-permit", cause: "EIO" } } });
+		expect(resultOf(await bench.buy())).toBe("executed");
+	});
+
+	it("changes nothing when the old permit cannot be ended", async () => {
+		const bench = await startBench();
+		hooks.change = (step) => (step === "truncate" ? failOnce() : undefined);
+		expect(await bench.authorize(2)).toMatchObject({
+			refusal: { code: "NOT_AUTHORIZED", detail: { reason: "no-permit", cause: "EIO" } },
+		});
+		expect(bench.executor.status()).toMatchObject({ buying: "allowed", authorization: { agent: agent(1) } });
+		expect(await bench.authorize(2)).toMatchObject({ isBuyingAllowed: true });
 	});
 
 	it("counts, now and after a restart, once it is written, even if nothing can be flushed or changed any more", async () => {
 		const bench = await startBench();
 		let isDead = false;
 		hooks.change = (step, name) => {
-			isDead ||= step === "sync" && name === PERMIT;
-			if (isDead) throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
-			return undefined;
+			isDead ||= step === "sync" && name === FILE;
+			return isDead ? fail() : undefined;
 		};
-		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized" });
+		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized", isBuyingAllowed: true });
 		expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
 		hooks.change = null;
 		await bench.open();
@@ -214,6 +337,33 @@ describe("a directory that is replaced while it is being opened", () => {
 			fs.rmSync(root, { recursive: true });
 			fs.renameSync(aside, root);
 		}
+	});
+});
+
+describe("a journal that appears while a first one is being created", () => {
+	it("is not written over, and nothing else is left behind", () => {
+		const [root, other] = [temporaryDirectory(), temporaryDirectory()];
+		open(other).close();
+		const { journal } = directoryPaths(root);
+		const text = fs.readFileSync(directoryPaths(other).journal, "utf8");
+		hooks.change = (step, name) => {
+			if (step !== "sync" || name !== "journal.jsonl.new") return undefined;
+			hooks.change = null;
+			fs.writeFileSync(journal, `${text}more`, { mode: 0o600 });
+			return undefined;
+		};
+		expect(() => open(root)).toThrow("EEXIST");
+		expect(fs.readFileSync(journal, "utf8")).toBe(`${text}more`);
+		expect(fs.existsSync(`${journal}.new`)).toBe(false);
+	});
+
+	it("does not reuse a file that an interrupted start left, which may be another name of a journal", () => {
+		const root = temporaryDirectory();
+		const { journal } = directoryPaths(root);
+		fs.writeFileSync(`${root}/kept`, "kept", { mode: 0o600 });
+		fs.linkSync(`${root}/kept`, `${journal}.new`);
+		open(root).close();
+		expect(fs.readFileSync(`${root}/kept`, "utf8")).toBe("kept");
 	});
 });
 

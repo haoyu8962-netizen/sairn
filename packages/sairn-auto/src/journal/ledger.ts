@@ -17,7 +17,7 @@ export type AttemptState =
 	| "unknown"
 	| "executed"
 	| "rejected"
-	/** The executor decided against signing it. */
+	/** Certain that no byte of it left this computer. */
 	| "not-sent"
 	/** A person confirmed that the exchange never had it. */
 	| "not-executed";
@@ -96,6 +96,7 @@ export function isUnresolved(order: OrderAttempt): boolean {
 export class Ledger {
 	#genesis: JournalRecords["genesis"] | null = null;
 	#authorization: Authorization | null = null;
+	#permit: string | null = null;
 	#stop: Stop | null = null;
 	readonly #usedAgents = new Set<string>();
 	readonly #orders: OrderAttempt[] = [];
@@ -115,6 +116,11 @@ export class Ledger {
 
 	get authorization(): Authorization | null {
 		return this.#authorization;
+	}
+
+	/** What the permit has to say for buying under this authorization. */
+	get permit(): string | null {
+		return this.#permit;
 	}
 
 	/** Set until a new agent is authorized. */
@@ -172,13 +178,15 @@ export class Ledger {
 		}
 	}
 
-	#authorize(data: JournalRecords["authorized"], fail: (reason: string) => never): Change {
-		if (this.#authorization && this.#authorization.account !== data.account)
+	#authorize({ permit, ...authorization }: JournalRecords["authorized"], fail: (reason: string) => never): Change {
+		if (this.#authorization && this.#authorization.account !== authorization.account) {
 			fail("an authorization of another account");
-		if (this.#usedAgents.has(data.agent)) fail("an agent that was authorized before");
+		}
+		if (this.#usedAgents.has(authorization.agent)) fail("an agent that was authorized before");
 		return () => {
-			this.#authorization = { ...data };
-			this.#usedAgents.add(data.agent);
+			this.#authorization = authorization;
+			this.#permit = permit;
+			this.#usedAgents.add(authorization.agent);
 			this.#stop = null;
 		};
 	}

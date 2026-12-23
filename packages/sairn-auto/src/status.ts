@@ -12,6 +12,8 @@ export type BuyingState =
 	/** An order whose outcome nobody knows holds back every buy. */
 	| "waiting-for-outcome"
 	| "stopped"
+	/** Whether the permit is there cannot be told right now; nothing was stopped. */
+	| "permit-unreadable"
 	| "expiring"
 	| "expired"
 	/** The journal cannot be written, so not even a sell is sent. */
@@ -58,7 +60,8 @@ function buyingState({ ledger, permit, isJournalUsable, wallNow }: StatusInput, 
 	if (!authorization) return "not-authorized";
 	const remaining = remainingUntil(authorization.validUntil, now, wallNow);
 	if (remaining <= 0) return "expired";
-	if (stop || permit !== "present") return "stopped";
+	if (stop || permit === "missing") return "stopped";
+	if (permit === "unreadable") return "permit-unreadable";
 	if (remaining <= NO_BUY_BEFORE_EXPIRY_MS) return "expiring";
 	return unresolved.length > 0 ? "waiting-for-outcome" : "allowed";
 }
