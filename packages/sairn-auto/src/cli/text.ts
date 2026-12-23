@@ -78,6 +78,7 @@ const DATA_SOURCES: Readonly<Record<string, string>> = {
 
 const DELETE_THE_KEY = "请到 Hyperliquid 网页的 API 页面删除这把钥匙";
 const STOP_AT_RISK = `买入已经停止，但不能确认已经写进磁盘，重启后可能失效，${DELETE_THE_KEY}`;
+const OTHERS_MAY_BUY = `不能确认买入已经停止，别的执行器可能还在买入，${DELETE_THE_KEY}`;
 const STOP_FAILED = `没能停止买入，执行器可能还会继续买入，${DELETE_THE_KEY}`;
 
 const PRIVATE_RULE = "必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700";
@@ -131,7 +132,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 
 export function describeRefusal({ code, detail, retryAfterMs }: Refusal): string {
 	const wait = retryAfterMs === undefined ? "" : `（${formatDuration(retryAfterMs)}后可以再试）`;
-	const risk = detail.mayOthersBuy === "true" ? STOP_FAILED : STOP_AT_RISK;
+	const risk = detail.mayOthersBuy === "true" ? OTHERS_MAY_BUY : STOP_AT_RISK;
 	const warning = detail.isStopDurable === "false" ? `。${risk}` : "";
 	return `${REFUSALS[code](detail)}${wait}${warning}`;
 }
@@ -203,7 +204,7 @@ export function describeStatus(status: ExecutorStatus): string[] {
 	const { authorization, stop, usage, limits, unresolved, recent } = status;
 	const lines = [`网络：${status.network === "mainnet" ? "主网" : "测试网"}`, `状态：${BUYING[status.buying]}`];
 	if (stop) lines.push(`停止：${formatTime(stop.at)} ${STOPPED_BY[stop.by]}`);
-	if (status.isStopDurable === false) lines.push(`注意：${status.mayOthersBuy ? STOP_FAILED : STOP_AT_RISK}。`);
+	if (status.isStopDurable === false) lines.push(`注意：${status.mayOthersBuy ? OTHERS_MAY_BUY : STOP_AT_RISK}。`);
 	if (authorization) lines.push(`授权到期：${formatTime(authorization.validUntil)}`);
 	const estimate = usage.isEstimate ? "；按本机时间估算，买入前会用交易所时间再核对" : "";
 	lines.push(

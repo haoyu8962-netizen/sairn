@@ -158,7 +158,7 @@ describe("stopping", () => {
 		expect(observed()).toMatchObject({
 			buying: "allowed",
 			isStopDurable: null,
-			mayOthersBuy: false,
+			mayOthersBuy: null,
 			shouldRevoke: false,
 		});
 		expect(stopFromOutside(bench.directory)).toEqual({ kind: "stopped" });
@@ -537,7 +537,7 @@ describe("a closed executor", () => {
 		}
 		// Nothing was stopped, and it does not say so either.
 		expect(resultOf(await bench.buy())).toBe("executed");
-		const told = "没能停止买入，执行器可能还会继续买入";
+		const told = "不能确认买入已经停止，别的执行器可能还在买入";
 		expect(describeStatus(old.status()).join("\n")).toContain(`注意：${told}`);
 		const answer = await old.submit({ requestId: "x", market: "spot:BTC/USDC", side: "sell", size: "0.001" });
 		expect(answer).toMatchObject({

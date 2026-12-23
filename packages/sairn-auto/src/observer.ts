@@ -29,7 +29,7 @@ export function observeStatus(directory: string, wallNow: number): ExecutorStatu
 		permit: readPermit(paths.permit, ledger.permit),
 		isJournalUsable: true,
 		isStopDurable: null,
-		mayOthersBuy: false,
+		mayOthersBuy: null,
 		limits,
 		now: null,
 		wallNow,

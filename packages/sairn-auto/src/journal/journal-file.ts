@@ -9,6 +9,7 @@ import {
 	openSync,
 	readFileSync,
 	rmSync,
+	type Stats,
 	statSync,
 	unlinkSync,
 	writeSync,
@@ -193,6 +194,7 @@ export class JournalWriter {
 	readonly content: JournalContent;
 	readonly #path: string;
 	readonly #descriptor: number;
+	readonly #file: Stats;
 	readonly #operations: FileOperations;
 	readonly #now: () => number;
 	readonly #isOwner: () => boolean;
@@ -204,6 +206,7 @@ export class JournalWriter {
 		this.content = content;
 		this.#path = path;
 		this.#descriptor = descriptor;
+		this.#file = fstatSync(descriptor);
 		this.#operations = options.operations ?? NODE_FILE_OPERATIONS;
 		this.#now = options.now;
 		this.#isOwner = options.isOwner;
@@ -252,10 +255,13 @@ export class JournalWriter {
 		this.#requireSize(this.#length);
 	}
 
-	/** Whether the next writer will find what this one has recorded, which stays true when nothing can be added any more. */
+	/**
+	 * Whether the next writer will find what this one has recorded. That stays true when nothing can be added any more,
+	 * and when another writer has taken over and added to it.
+	 */
 	get isKept(): boolean {
 		try {
-			return this.#ownSize() >= this.#length;
+			return this.#size() >= this.#length;
 		} catch {
 			return false;
 		}
@@ -283,7 +289,8 @@ export class JournalWriter {
 	#requireSize(size: number): void {
 		if (this.#failure) throw this.#failure;
 		try {
-			if (this.#ownSize() !== size) throw new Error("another program changed the journal");
+			if (!this.#isOwner()) throw new Error("the lock file was removed or replaced");
+			if (this.#size() !== size) throw new Error("another program changed the journal");
 		} catch (error) {
 			throw this.#fail(error);
 		}
@@ -294,12 +301,12 @@ export class JournalWriter {
 		return this.#failure;
 	}
 
-	/** The length of the file this writer opened. Fails when the path no longer names it or this process is not its owner. */
-	#ownSize(): number {
-		if (!this.#isOwner()) throw new Error("the lock file was removed or replaced");
-		const own = fstatSync(this.#descriptor);
+	/** The length of the file this writer opened. Fails when the path no longer names it. */
+	#size(): number {
 		const named = statSync(this.#path, { throwIfNoEntry: false });
-		if (named?.ino !== own.ino || named.dev !== own.dev) throw new Error("the journal file was removed or replaced");
-		return own.size;
+		if (named?.ino !== this.#file.ino || named.dev !== this.#file.dev) {
+			throw new Error("the journal file was removed or replaced");
+		}
+		return named.size;
 	}
 }

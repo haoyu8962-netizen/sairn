@@ -29,12 +29,13 @@ export interface ExecutorStatus {
 	 */
 	stop: Stop | null;
 	/**
-	 * False when a stop that this executor knows of is not on the disk for certain: a restart could undo it. Null when
-	 * another process asks, which sees only the files: the executor may have stopped without being able to write it down.
+	 * False when a stop that this executor knows of is not on the disk for certain, or not any more: a restart could undo
+	 * it. Null when another process asks, which sees only the files: the executor may have stopped without being able to
+	 * write it down.
 	 */
 	isStopDurable: boolean | null;
-	/** The same as in the answer to `stop`, about the last one. */
-	mayOthersBuy: boolean;
+	/** As in the answer to `stop`, about the last stop and judged now. Null when another process asks. */
+	mayOthersBuy: boolean | null;
 	/** `isEstimate`: counted on this computer's clock alone, because the exchange's time is not known right now. */
 	usage: { spentUsd: string; remainingUsd: string; orders: number; sends: number; isEstimate: boolean };
 	limits: Limits;
@@ -57,7 +58,7 @@ export interface BuyingFacts {
 
 export interface StatusInput extends BuyingFacts {
 	isStopDurable: boolean | null;
-	mayOthersBuy: boolean;
+	mayOthersBuy: boolean | null;
 	limits: Limits;
 }
 

@@ -248,7 +248,7 @@ describe("the texts", () => {
 	it("add to any refusal that a restart could undo the stop, once", () => {
 		const warning =
 			"。买入已经停止，但不能确认已经写进磁盘，重启后可能失效，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
-		const failed = "。没能停止买入，执行器可能还会继续买入，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
+		const others = "。不能确认买入已经停止，别的执行器可能还在买入，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
 		for (const [code, detail] of [
 			["DUPLICATE_ORDER", { requestId: "x" }],
 			["JOURNAL_UNAVAILABLE", { reason: "EIO" }],
@@ -259,8 +259,8 @@ describe("the texts", () => {
 			const atRisk = { code, detail: { ...detail, isStopDurable: "false" }, retryAfterMs: 1_000 };
 			expect(plain).not.toContain("重启后可能失效");
 			expect(describeRefusal(atRisk)).toBe(`${plain}${warning}`);
-			const notStopped = { ...atRisk, detail: { ...atRisk.detail, mayOthersBuy: "true" } };
-			expect(describeRefusal(notStopped)).toBe(`${plain}${failed}`);
+			const uncertain = { ...atRisk, detail: { ...atRisk.detail, mayOthersBuy: "true" } };
+			expect(describeRefusal(uncertain)).toBe(`${plain}${others}`);
 		}
 	});
 
@@ -292,16 +292,16 @@ describe("the texts", () => {
 			expect(linesOf({ stop })[2]).toMatch(new RegExp(`^停止：\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d ${text}$`));
 		}
 		const atRisk = "注意：买入已经停止，但不能确认已经写进磁盘，重启后可能失效";
-		const failed = "注意：没能停止买入，执行器可能还会继续买入";
+		const others = "注意：不能确认买入已经停止，别的执行器可能还在买入";
 		const filesOnly = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。";
 		for (const [isStopDurable, mayOthersBuy, expected] of [
 			[true, false, []],
 			[false, false, [atRisk]],
-			[false, true, [failed]],
-			[null, false, [filesOnly]],
+			[false, true, [others]],
+			[null, null, [filesOnly]],
 		] as const) {
 			const text = linesOf({ isStopDurable, mayOthersBuy }).join("\n");
-			expect([atRisk, failed, filesOnly].filter((line) => text.includes(line))).toEqual(expected);
+			expect([atRisk, others, filesOnly].filter((line) => text.includes(line))).toEqual(expected);
 		}
 	});
 

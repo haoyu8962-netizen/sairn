@@ -101,9 +101,18 @@ export class Store {
 		}
 	}
 
-	/** Whether what was recorded lies where the next executor looks, also when nothing more can be recorded. */
+	/** Whether what was recorded lies where the next executor looks, also when that one has taken over by now. */
 	get isKept(): boolean {
 		return this.#writer.isKept;
+	}
+
+	/** Whether no other executor can use the directory. False also when that cannot be told. */
+	get isOwned(): boolean {
+		try {
+			return this.#lock.isHeld();
+		} catch {
+			return false;
+		}
 	}
 
 	/**

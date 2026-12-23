@@ -105,6 +105,16 @@ export class NetworkClosedError extends Error {
 	}
 }
 
+/** A stop of the authorization in force that this executor knows of, and what keeps it for the next one. */
+interface KnownStop {
+	by: StoppedBy;
+	reason: string;
+	/** The permit was removed for certain, which counts as long as none is there again. */
+	isRemoved: boolean;
+	/** The journal took it, which counts as long as the journal is there. */
+	isRecorded: boolean;
+}
+
 type JudgedOrder = Omit<SendingRecord, "digest" | "cloid" | "attempt">;
 
 function notSent(data: JournalRecords["not-sent"]): OutcomeRecord {
@@ -147,11 +157,8 @@ export class Executor {
 	#closing: Promise<void> | null = null;
 	/** How often this process was told to stop, so that an authorization notices a stop that came while it waited. */
 	#stopCount = 0;
-	/**
-	 * The last stop of the authorization in force that this process made or noticed. Not durable while the disk has
-	 * neither let go of the permit for certain nor taken the record: a restart could undo it.
-	 */
-	#lastStop: { by: StoppedBy; reason: string; isDurable: boolean } | null = null;
+	/** The last one that this process made or noticed. */
+	#lastStop: KnownStop | null = null;
 
 	private constructor(options: ExecutorOptions, store: Store) {
 		this.#port = options.port;
@@ -306,12 +313,12 @@ export class Executor {
 		this.#stopCount += 1;
 		const { ledger, paths } = this.#store;
 		// What an earlier stop has removed for certain and nobody has put back does not need this attempt.
-		let isWithdrawn = this.#lastStop?.isDurable === true && this.#store.isKept && isPermitGone(paths.permit);
+		let isRemoved = this.#lastStop?.isRemoved === true && this.#store.isOwned && isPermitGone(paths.permit);
 		try {
 			// A directory that has taken this one's place has a permit of its own, before or while this one's is removed.
 			if (this.#store.isInPlace()) {
 				withdrawBuying(paths.permit);
-				isWithdrawn = this.#store.isInPlace();
+				isRemoved = this.#store.isInPlace();
 			}
 		} catch {
 			// The permit may still be there, or come back after a power cut.
@@ -324,36 +331,49 @@ export class Executor {
 			}
 		}
 		// Without an authorization there is nothing to undo, as long as nobody else could have recorded one here.
-		const isRecorded = this.#store.isKept && (ledger.stop !== null || ledger.authorization === null);
-		const isDurable = isWithdrawn || isRecorded;
-		this.#lastStop = { by, reason, isDurable };
-		const buyInFlight = ledger.unresolved.find(({ side }) => side === "buy")?.requestId ?? null;
-		return { isDurable, mayOthersBuy: this.#mayOthersBuy, buyInFlight, seesOrders: this.#store.isKept };
+		const isRecorded = this.#store.isOwned && (ledger.stop !== null || ledger.authorization === null);
+		this.#lastStop = { by, reason, isRemoved, isRecorded };
+		return {
+			isDurable: !this.#isStopAtRisk,
+			mayOthersBuy: this.#mayOthersBuy,
+			buyInFlight: ledger.unresolved.find(({ side }) => side === "buy")?.requestId ?? null,
+			seesOrders: this.#store.isOwned,
+		};
+	}
+
+	get #knownStop(): KnownStop | null {
+		const { stop } = this.#store.ledger;
+		return this.#lastStop ?? (stop && { ...stop, isRemoved: false, isRecorded: true });
 	}
 
 	/**
-	 * Looks for a stop from another process, and tries again what the disk refused before: it may work again by now, and
-	 * the next executor must find the stop. Like any stop it removes whatever permit is there, even one that another
-	 * executor has written since the lock was deleted.
+	 * Looks for a stop from another process, and stops again when a stop is not certain: the disk may work again by now,
+	 * or somebody has put the permit back. That removes whatever permit is there. In a directory that another executor
+	 * may use, only a stop that never was certain is repeated: the permit may be a later authorization's.
 	 */
 	#secureStop(): void {
-		if (this.#lastStop?.isDurable === false) this.#stop(this.#lastStop.by, this.#lastStop.reason);
+		const stop = this.#knownStop;
+		const isIncomplete = stop !== null && this.#isStopAtRisk;
+		const isToRepeat = isIncomplete && (this.#store.isOwned || !(stop.isRemoved || stop.isRecorded));
+		if (isToRepeat) this.#stop(stop.by, stop.reason);
 		else this.#readPermit();
 	}
 
 	/**
-	 * Whether a stop is not certain to be there for the next executor. A permit that is gone from a directory that is not
-	 * this executor's any more is such a stop too: somebody made it, and it is no longer this executor's to secure.
+	 * Whether a stop is not certain to be there for the next executor, judged by what is there now. A permit that is gone
+	 * from a directory that another executor may use is such a stop too: somebody made it, and it is no longer this
+	 * executor's to secure.
 	 */
 	get #isStopAtRisk(): boolean {
-		if (this.#lastStop) return !this.#lastStop.isDurable;
-		const { ledger, isKept, paths } = this.#store;
-		return ledger.authorization !== null && ledger.stop === null && !isKept && isPermitGone(paths.permit);
+		const { ledger, paths, isKept, isOwned } = this.#store;
+		const stop = this.#knownStop;
+		if (stop) return !(stop.isRecorded && isKept) && !(stop.isRemoved && isPermitGone(paths.permit));
+		return ledger.authorization !== null && !isOwned && this.#store.isInPlace() && isPermitGone(paths.permit);
 	}
 
 	/** Whether another executor may buy in spite of the last stop. */
 	get #mayOthersBuy(): boolean {
-		if (this.#lastStop?.isDurable !== false || this.#store.isKept) return false;
+		if (!this.#isStopAtRisk || this.#store.isOwned) return false;
 		return !(this.#store.isInPlace() && isPermitGone(this.#store.paths.permit));
 	}
 
@@ -365,8 +385,8 @@ export class Executor {
 	#readPermit(): PermitState {
 		const { ledger, paths } = this.#store;
 		const permit = readPermit(paths.permit, ledger.permit);
-		const isKnown = ledger.authorization === null || ledger.stop !== null || this.#lastStop !== null;
-		if (permit === "missing" && !isKnown && this.#store.isKept) this.#stop("outside", "permit-missing");
+		const isKnown = ledger.authorization === null || this.#knownStop !== null;
+		if (permit === "missing" && !isKnown && this.#store.isOwned) this.#stop("outside", "permit-missing");
 		return permit;
 	}
 
