@@ -72,8 +72,8 @@ export interface StopAnswer {
 	/** False when a restart could undo the stop: neither the permit's removal nor the stop's record is certain. */
 	isDurable: boolean;
 	/**
-	 * True when this executor cannot tell that buying has stopped: the directory is not its own any more, and a permit is
-	 * there or may be. Another executor may then go on buying at once, without any restart.
+	 * True when this executor cannot tell that buying has stopped: the directory is not its own any more, nothing keeps
+	 * the stop, and a permit is there or may be. Another executor may then go on buying at once, without any restart.
 	 */
 	mayOthersBuy: boolean;
 	/** The buy that was handed to the exchange and whose outcome is not known yet: stopping cannot take it back. */
