@@ -13,7 +13,7 @@ import {
 	type OutcomeRecord,
 	readOutcome,
 } from "./journal/ledger.ts";
-import { PermitDraft, type PermitState, readPermit, withdrawBuying } from "./journal/permit.ts";
+import { isPermitGone, PermitDraft, type PermitState, readPermit, withdrawBuying } from "./journal/permit.ts";
 import type { JournalRecords, SendingRecord, StoppedBy } from "./journal/records.ts";
 import { Store } from "./journal/store.ts";
 import {
@@ -71,6 +71,11 @@ export type AuthorizeAnswer =
 export interface StopAnswer {
 	/** False when a restart could undo the stop: neither the permit's removal nor the stop's record is certain. */
 	isDurable: boolean;
+	/**
+	 * True when this executor cannot tell that buying has stopped: the directory is not its own any more, and the permit
+	 * could not be removed. Another executor may then go on buying at once, without any restart.
+	 */
+	mayOthersBuy: boolean;
 	/** The buy that was handed to the exchange and whose outcome is not known yet: stopping cannot take it back. */
 	buyInFlight: string | null;
 	/**
@@ -142,8 +147,11 @@ export class Executor {
 	#closing: Promise<void> | null = null;
 	/** How often this process was told to stop, so that an authorization notices a stop that came while it waited. */
 	#stopCount = 0;
-	/** The last stop, while the disk has neither let go of the permit nor taken the record: a restart would undo it. */
-	#unsafeStop: { by: StoppedBy; reason: string } | null = null;
+	/**
+	 * The last stop of the authorization in force that this process made or noticed. Not durable while the disk has
+	 * neither let go of the permit for certain nor taken the record: a restart could undo it.
+	 */
+	#lastStop: { by: StoppedBy; reason: string; isDurable: boolean } | null = null;
 
 	private constructor(options: ExecutorOptions, store: Store) {
 		this.#port = options.port;
@@ -187,7 +195,8 @@ export class Executor {
 		if (!this.#closing) this.#secureStop();
 		const facts = this.#buyingFacts();
 		const limits = this.#readLimits();
-		return structuredClone(describeStatus({ ...facts, isStopDurable: this.#unsafeStop === null, limits }));
+		const isStopDurable = !this.#isStopAtRisk;
+		return structuredClone(describeStatus({ ...facts, isStopDurable, mayOthersBuy: this.#mayOthersBuy, limits }));
 	}
 
 	/** Sends an order, or says why not. The same request ID never leads to a second order. */
@@ -228,7 +237,7 @@ export class Executor {
 		this.#store.close();
 	}
 
-	/** Tries again to keep a stop, whatever becomes of the call, and turns what refuses the call into its answer. */
+	/** Sees to a stop first, whatever becomes of the call, and turns what refuses the call into its answer. */
 	async #answer<Answer>(run: () => Promise<Answer>): Promise<Answer | { kind: "refused"; refusal: Refusal }> {
 		if (!this.#closing) this.#secureStop();
 		try {
@@ -257,12 +266,14 @@ export class Executor {
 		}
 	}
 
-	/** The error as an answer. Whatever was refused, it also tells of a stop that a restart could undo. */
+	/** The error as an answer. Whatever was refused, it also tells of a stop that is not certain. */
 	#refusalOf(error: unknown): Refusal {
 		if (!(error instanceof RefusedError) && !(error instanceof JournalUnavailableError)) throw error;
 		const isRefused = error instanceof RefusedError;
 		const told = isRefused ? error.refusal : refusal("JOURNAL_UNAVAILABLE", { reason: error.message });
-		return this.#unsafeStop ? { ...told, detail: { ...told.detail, isStopDurable: "false" } } : told;
+		if (!this.#isStopAtRisk) return told;
+		const risk = { isStopDurable: "false", ...(this.#mayOthersBuy ? { mayOthersBuy: "true" } : null) };
+		return { ...told, detail: { ...told.detail, ...risk } };
 	}
 
 	/** Read anew every time, so that the limits a person sees in the file are the ones in force. */
@@ -294,7 +305,8 @@ export class Executor {
 	#stop(by: StoppedBy, reason: string): StopAnswer {
 		this.#stopCount += 1;
 		const { ledger, paths } = this.#store;
-		let isWithdrawn = false;
+		// What an earlier stop has removed for certain and nobody has put back does not need this attempt.
+		let isWithdrawn = this.#lastStop?.isDurable === true && this.#store.isKept && isPermitGone(paths.permit);
 		try {
 			// A directory that has taken this one's place has a permit of its own, before or while this one's is removed.
 			if (this.#store.isInPlace()) {
@@ -302,7 +314,7 @@ export class Executor {
 				isWithdrawn = this.#store.isInPlace();
 			}
 		} catch {
-			isWithdrawn = false;
+			// The permit may still be there, or come back after a power cut.
 		}
 		if (ledger.authorization && !ledger.stop) {
 			try {
@@ -314,28 +326,47 @@ export class Executor {
 		// Without an authorization there is nothing to undo, as long as nobody else could have recorded one here.
 		const isRecorded = this.#store.isKept && (ledger.stop !== null || ledger.authorization === null);
 		const isDurable = isWithdrawn || isRecorded;
-		this.#unsafeStop = isDurable ? null : { by, reason };
+		this.#lastStop = { by, reason, isDurable };
 		const buyInFlight = ledger.unresolved.find(({ side }) => side === "buy")?.requestId ?? null;
-		return { isDurable, buyInFlight, seesOrders: this.#store.isKept };
+		return { isDurable, mayOthersBuy: this.#mayOthersBuy, buyInFlight, seesOrders: this.#store.isKept };
 	}
 
 	/**
-	 * Tries again what the disk refused before: it may work again by now, and the next executor must find the stop. Like
-	 * any stop it removes whatever permit is there, even one that another executor has written since the lock was deleted.
+	 * Looks for a stop from another process, and tries again what the disk refused before: it may work again by now, and
+	 * the next executor must find the stop. Like any stop it removes whatever permit is there, even one that another
+	 * executor has written since the lock was deleted.
 	 */
 	#secureStop(): void {
-		if (this.#unsafeStop) this.#stop(this.#unsafeStop.by, this.#unsafeStop.reason);
+		if (this.#lastStop?.isDurable === false) this.#stop(this.#lastStop.by, this.#lastStop.reason);
+		else this.#readPermit();
+	}
+
+	/**
+	 * Whether a stop is not certain to be there for the next executor. A permit that is gone from a directory that is not
+	 * this executor's any more is such a stop too: somebody made it, and it is no longer this executor's to secure.
+	 */
+	get #isStopAtRisk(): boolean {
+		if (this.#lastStop) return !this.#lastStop.isDurable;
+		const { ledger, isKept, paths } = this.#store;
+		return ledger.authorization !== null && ledger.stop === null && !isKept && isPermitGone(paths.permit);
+	}
+
+	/** Whether another executor may buy in spite of the last stop. */
+	get #mayOthersBuy(): boolean {
+		if (this.#lastStop?.isDurable !== false || this.#store.isKept) return false;
+		return !(this.#store.isInPlace() && isPermitGone(this.#store.paths.permit));
 	}
 
 	/**
 	 * What the permit says now, looked at once. One that is gone was withdrawn by another process: whoever finds that
-	 * records it, so that putting the file back does not undo the stop.
+	 * records it, so that putting the file back does not undo the stop. When the journal takes nothing any more, the
+	 * removal is at least flushed, because the other process may have failed to.
 	 */
 	#readPermit(): PermitState {
 		const { ledger, paths } = this.#store;
 		const permit = readPermit(paths.permit, ledger.permit);
-		const isNews = permit === "missing" && ledger.authorization !== null && ledger.stop === null;
-		if (isNews && this.#store.isUsable) this.#stop("outside", "permit-missing");
+		const isKnown = ledger.authorization === null || ledger.stop !== null || this.#lastStop !== null;
+		if (permit === "missing" && !isKnown && this.#store.isKept) this.#stop("outside", "permit-missing");
 		return permit;
 	}
 
@@ -360,7 +391,7 @@ export class Executor {
 		if (!authorization || unresolved.length === 0) return;
 		const settle = async (order: OrderAttempt, signal: AbortSignal) => {
 			const verdict = judgeLookup(order, await this.#port.findOrder(authorization.account, order.cloid, signal));
-			if (typeof verdict !== "string" && !signal.aborted) this.#store.record(verdict.type, verdict.data);
+			if (typeof verdict !== "string" && !signal.aborted) this.#store.recordFact(verdict.type, verdict.data);
 		};
 		await withDeadline(this.#local, SETTLE_TIMEOUT_MS, (signal) =>
 			Promise.allSettled(unresolved.map((order) => settle(order, signal))),
@@ -377,6 +408,8 @@ export class Executor {
 		);
 		const lookup = readLookup(answer) ?? refuse("DATA_UNAVAILABLE", { source: "order" });
 		if (lookup.kind === "absent") return;
+		// With another executor in this directory, the order may well be in the journal that is there now.
+		this.#store.check();
 		this.#stop("executor", "journal-incomplete");
 		refuse("DUPLICATE_ORDER", { requestId });
 	}
@@ -393,7 +426,7 @@ export class Executor {
 		const { agentValidUntil } = permissions;
 		if (agentValidUntil !== null && agentValidUntil < authorization.validUntil) {
 			try {
-				this.#store.record("shortened", { validUntil: agentValidUntil });
+				this.#store.recordFact("shortened", { validUntil: agentValidUntil });
 			} catch (error) {
 				this.#stop("executor", "end-not-recorded");
 				throw error;
@@ -506,10 +539,9 @@ export class Executor {
 	/** False when it could not be written down. This executor then knows it all the same, and the next one does not. */
 	#recordOutcome(outcome: OutcomeRecord): boolean {
 		try {
-			this.#store.record(outcome.type, outcome.data);
+			this.#store.recordFact(outcome.type, outcome.data);
 			return true;
 		} catch {
-			this.#store.remember(outcome);
 			return false;
 		}
 	}
@@ -540,7 +572,6 @@ export class Executor {
 		const { ledger, paths } = this.#store;
 		if (ledger.authorization && ledger.authorization.account !== account) refuse("ACCOUNT_MISMATCH");
 		if (ledger.wasAgentUsed(agent)) refuse("AGENT_REUSED");
-		this.#readPermit();
 		const stopsBefore = this.#stopCount;
 		const requireNoStop = () => {
 			if (this.#stopCount !== stopsBefore) refuse("STOPPED");
@@ -577,6 +608,7 @@ export class Executor {
 		needPermit(() => draft.clear());
 		if (ledger.authorization && !ledger.stop) this.#store.record("stopped", { by: "executor", reason: "replaced" });
 		this.#store.record("authorized", { ...authorization, permit });
+		this.#lastStop = null;
 		try {
 			draft.complete(permit);
 		} catch (error) {
@@ -599,7 +631,7 @@ export class Executor {
 			}),
 		);
 		if (typeof found !== "string") {
-			this.#store.record(found.type, found.data);
+			this.#store.recordFact(found.type, found.data);
 			return repeated(order);
 		}
 		if (wait > 0) refuse("CANNOT_SETTLE", { reason: "too-early" }, wait);

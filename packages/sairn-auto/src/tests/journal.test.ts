@@ -5,6 +5,7 @@ import {
 	copyFileSync,
 	existsSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	renameSync,
 	rmSync,
@@ -218,6 +219,13 @@ describe("the journal file", () => {
 		expect(() => decodeJournal(zeroed(1_100, 1_110))).toThrow("line 3: neither");
 		expect(() => decodeJournal(zeroed(1_600, bytes.length))).toThrow("line 3: neither");
 		expect(() => decodeJournal(zeroed(1_100, 1_110, zeroed(1_000, 1_024)))).toThrow("line 3: neither");
+		// What is there before a lost sector has to be the beginning of a line, up to its last byte.
+		expect(decodeJournal(zeroed(1_536, bytes.length))).toMatchObject({ length: 1_000 });
+		for (const changed of [1_020, 1_535]) {
+			const other = Buffer.from(bytes);
+			other[changed] = 0x01;
+			expect(() => decodeJournal(zeroed(1_536, bytes.length, other))).toThrow("line 3: neither");
+		}
 		// A lost sector that holds the end of one line and the beginning of the next: both of them were complete.
 		const { before: short, last: next } = journalWithLastLineAt(700);
 		expect(() => decodeJournal(zeroed(512, 1_024, Buffer.concat([short, next])))).toThrow("line 2: neither");
@@ -240,6 +248,12 @@ describe("the journal file", () => {
 		}
 		const cut = Buffer.concat([before, last.subarray(0, 300), next.subarray(0, 60)]);
 		expect(() => decodeJournal(cut)).toThrow("line 3: neither");
+		// The next line begins where a lost sector ends, in which the end of the line before it was.
+		const { last: full } = journalWithLastLineAt(1_000, 700 + 1_048 - last.length);
+		const lost = Buffer.concat([before, full, next.subarray(0, 60)]).fill(0, 1_536, 2_048);
+		expect(lost.subarray(2_048, 2_057).toString()).toBe('{"hash":"');
+		expect(() => decodeJournal(lost)).toThrow("line 3: neither");
+		expect(decodeJournal(lost.subarray(0, 2_048))).toMatchObject({ length: 1_000 });
 		// Sectors are missing in front of the end, which names a later line or is followed by something else.
 		const holed = Buffer.from(last).fill(0, 24, 536);
 		const kept = (end: string) => Buffer.concat([before, holed.subarray(0, -1), Buffer.from(end)]);
@@ -272,6 +286,44 @@ describe("the journal file", () => {
 		}
 		expect(ending(',"seq":4')).toBe("damaged");
 		expect(ending(',"seq":3}xx')).toBe("damaged");
+	});
+
+	it("does not take a line for one that was cut off when it goes on as no line can", () => {
+		const first = line({ seq: 1, at: 5, ...FIRST });
+		const text = 'a\\"\n\u0001é}';
+		const data = { by: "person", oid: null, attempt: 12, reason: text };
+		const last = line({ seq: 2, at: 6, type: "not-executed", data });
+		const texts = ["person", text].map((value) => {
+			const written = JSON.stringify(value).slice(1, -1);
+			return { start: last.indexOf(`"${written}"`) + 1, written };
+		});
+		/** Only an open text can go on with anything, and not in the middle of an escape. */
+		const isInText = (index: number) =>
+			texts.some(({ start, written }) => {
+				if (index < start || index > start + written.length) return false;
+				return !/\\(?:u[0-9a-f]{0,3})?$/.test(written.slice(0, index - start).replaceAll("\\\\", ""));
+			});
+		let inText = 0;
+		for (let index = 1; index < last.length - 1; index += 1) {
+			for (const more of ["#", "####################"]) {
+				const changed = Buffer.from(first + last.slice(0, index) + more);
+				expect([index, more, outcomeOf(changed)]).toEqual([index, more, isInText(index) ? "1" : "damaged"]);
+			}
+			if (isInText(index)) inText += 1;
+			expect(outcomeOf(Buffer.from(first + last.slice(0, index)))).toBe("1");
+		}
+		expect(inText).toBe(15);
+	});
+
+	it("does not take a line for one that was cut off when its data cannot begin like that", () => {
+		const first = line({ seq: 1, at: 5, ...FIRST });
+		const withData = (data: string) =>
+			outcomeOf(Buffer.from(`${first}{"hash":"${"0".repeat(64)}","entry":{"at":6,"type":"x","data":${data}`));
+		for (const data of ["{", '{"a":nul', '{"a":"x","b', '{"a":1,"b":2},"se', '{"a":"\\t']) {
+			expect([data, withData(data)]).toEqual([data, "1"]);
+		}
+		const impossible = ['{"a":"x""', '{"a":1"b', '{"a":1"b":2},"se', '{"a":"\t', '{"a":[', '{"a":{', '{"a":true', "{,"];
+		for (const data of impossible) expect([data, withData(data)]).toEqual([data, "damaged"]);
 	});
 
 	it.each<[string, (path: string) => void]>([
@@ -349,6 +401,30 @@ describe("the journal file", () => {
 		expect(syncs).toHaveLength(1);
 		const failing = { write: writeAll, sync: () => expect.fail("EIO") };
 		expect(() => JournalWriter.open(journal, { ...options, operations: failing }).settle()).toThrow("EIO");
+	});
+
+	it("is not repaired once it is not as it was read any more, or the lock is lost", () => {
+		const { journal, writer } = openWriter();
+		writer.append("x", {});
+		writer.close();
+		const whole = readFileSync(journal);
+		for (const ending of [Buffer.concat([whole, Buffer.from('{"hash')]), whole.subarray(0, -1), whole]) {
+			let isOwner = true;
+			const read = () => JournalWriter.open(journal, { first: null, now: () => 5, isOwner: () => isOwner });
+			writeFileSync(journal, ending);
+			const [late, robbed, next] = [read(), read(), read()];
+			isOwner = false;
+			expect(() => robbed.settle()).toThrow("lock file");
+			expect(readFileSync(journal)).toEqual(ending);
+			isOwner = true;
+			next.settle();
+			next.append("y", {});
+			const after = readFileSync(journal);
+			expect(() => late.settle()).toThrow("another program changed the journal");
+			expect(() => late.check()).toThrow(JournalUnavailableError);
+			expect(readFileSync(journal)).toEqual(after);
+			for (const opened of [late, robbed, next]) opened.close();
+		}
 	});
 
 	it("is not written to by a process that lost the lock", () => {
@@ -468,6 +544,29 @@ describe("the store", () => {
 		writeFileSync(journal, text, { mode: 0o600 });
 		expect(() => Store.open(root, { network: "testnet", now: () => 5 })).toThrow("newer");
 		expect(readFileSync(journal, "utf8")).toBe(text);
+	});
+
+	it("keeps no file open after a start that was refused", () => {
+		const root = temporaryDirectory();
+		const { journal } = directoryPaths(root);
+		const options = { network: "testnet", now: () => 5 } as const;
+		const operations = {
+			write: writeAll,
+			sync: () => {
+				throw new Error("full");
+			},
+		};
+		Store.open(root, options).close();
+		const whole = readFileSync(journal);
+		const before = readdirSync("/dev/fd").length;
+		for (let round = 0; round < 20; round += 1) {
+			expect(() => Store.open(root, { ...options, network: "mainnet" })).toThrow("belongs to testnet");
+			expect(() => Store.open(root, { ...options, operations })).toThrow("full");
+			writeFileSync(journal, "x\n");
+			expect(() => Store.open(root, options)).toThrow("line 1");
+			writeFileSync(journal, whole);
+		}
+		expect(readdirSync("/dev/fd").length - before).toBeLessThan(10);
 	});
 
 	it("never writes an entry that its own ledger would refuse", () => {

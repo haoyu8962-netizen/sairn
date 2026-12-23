@@ -1,7 +1,8 @@
 /**
  * Tells what lies behind a journal's last complete line. A line counts once it was synced, so what one interrupted write
  * can leave behind is an unfinished line that never counted; everything else is damage. A last line that another program
- * cut short looks the same as an interrupted write and cannot be told from one.
+ * cut short, or changed from inside a text, a number or a name on so that the rest still reads like that, looks the same
+ * as an interrupted write and cannot be told from one. Behind a lost sector only the line's end is checked.
  */
 
 /** No line is longer, so a longer rest holds more than one. The longest record there is takes about 2,030. */
@@ -11,11 +12,61 @@ export const MAX_LINE_BYTES = 2_200;
 const SECTOR_BYTES = 512;
 const NEWLINE = 0x0a;
 const LINE_START = '{"hash":"';
-const LINE_START_PATTERN = /^\{"hash":"[0-9a-f]{64}","entry":\{/;
-const LINE_START_EXAMPLE = `${LINE_START}${"0".repeat(64)}","entry":{`;
-/** A line up to the end of its data. No record holds an object, so that is the first closing brace outside a text. */
-const DATA_PATTERN =
-	/^\{"hash":"[0-9a-f]{64}","entry":\{"at":\d+,"type":"[a-z-]+","data":\{(?:[^"}]|"(?:[^"\\]|\\.)*")*\}/;
+
+/** The patterns of one part of a line: of the whole part, and of what is there of it when it is not whole. */
+interface Part {
+	whole: string;
+	start: string;
+}
+
+function fixed(text: string): Part {
+	const characters = Array.from(text, (character) => character.replace(/[{}]/, "\\$&"));
+	return {
+		whole: characters.join(""),
+		start: characters.reduceRight((rest, character) => `(?:${character}${rest})?`, ""),
+	};
+}
+
+function sequence(...parts: Part[]): Part {
+	return {
+		whole: parts.map(({ whole }) => whole).join(""),
+		start: parts.reduceRight((rest, { whole, start }) => `(?:${whole}${rest}|${start})`, ""),
+	};
+}
+
+const HASH: Part = { whole: "[0-9a-f]{64}", start: "[0-9a-f]{0,63}" };
+const NUMBER: Part = { whole: "\\d+", start: "" };
+const TYPE: Part = { whole: "[a-z-]+", start: "" };
+const FIELD: Part = { whole: "[a-zA-Z]+", start: "" };
+const CHARACTERS = String.raw`(?:[^"\\\x00-\x1f]|\\(?:["\\bfnrt]|u[0-9a-f]{4}))*`;
+const TEXT: Part = {
+	whole: `"${CHARACTERS}"`,
+	start: String.raw`(?:"${CHARACTERS}(?:\\(?:u[0-9a-f]{0,3})?)?)?`,
+};
+const NULL = fixed("null");
+/** What the records hold: no objects, no lists and no other values. */
+const VALUE: Part = {
+	whole: `(?:${TEXT.whole}|${NUMBER.whole}|${NULL.whole})`,
+	start: `(?:${TEXT.start}|${NULL.start})`,
+};
+const MEMBER = sequence(fixed('"'), FIELD, fixed('":'), VALUE);
+const MEMBERS: Part = {
+	whole: `(?:${MEMBER.whole}(?:,${MEMBER.whole})*)?`,
+	start: `(?:${MEMBER.whole},)*${MEMBER.start}`,
+};
+const LINE_UP_TO_NUMBER = sequence(
+	fixed(LINE_START),
+	HASH,
+	fixed('","entry":{"at":'),
+	NUMBER,
+	fixed(',"type":"'),
+	TYPE,
+	fixed('","data":{'),
+	MEMBERS,
+	fixed("}"),
+);
+const LINE_UP_TO_NUMBER_PATTERN = new RegExp(`^${LINE_UP_TO_NUMBER.whole}`);
+const LINE_UP_TO_NUMBER_START_PATTERN = new RegExp(`^${LINE_UP_TO_NUMBER.start}$`);
 
 export type Rest<Entry> =
 	/** One line that was not written completely; nobody was told that it counts. */
@@ -26,9 +77,9 @@ export type Rest<Entry> =
 
 /** Whether a line can begin like this. What follows its data is known: the number that belongs there. */
 function isLineStart(text: string, lineEnd: string): boolean {
-	if (!LINE_START_PATTERN.test(text + LINE_START_EXAMPLE.slice(text.length))) return false;
-	const data = DATA_PATTERN.exec(text)?.[0];
-	return data === undefined || lineEnd.startsWith(text.slice(data.length));
+	const upToNumber = LINE_UP_TO_NUMBER_PATTERN.exec(text)?.[0];
+	if (upToNumber === undefined) return LINE_UP_TO_NUMBER_START_PATTERN.test(text);
+	return lineEnd.startsWith(text.slice(upToNumber.length));
 }
 
 /**

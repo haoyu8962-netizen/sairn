@@ -1,12 +1,13 @@
 import * as fs from "node:fs";
 import { basename, dirname } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { describeRefusal, describeStatus } from "../cli/text.ts";
+import type { OrderAnswer } from "../executor.ts";
 import { directoryPaths } from "../journal/directory.ts";
 import { acquireInstanceLock } from "../journal/instance-lock.ts";
 import { PermitDraft, withdrawBuying } from "../journal/permit.ts";
 import { Store } from "../journal/store.ts";
-import { observeStatus } from "../observer.ts";
+import { observeStatus, stopFromOutside } from "../observer.ts";
 import { ACCOUNT, agent, Bench, DAY, PERMIT, resultOf, startBench, temporaryDirectory } from "./harness.ts";
 
 // The real file system, with every call that matters here written down and open to being made to fail.
@@ -78,8 +79,12 @@ vi.mock("node:fs", async (importOriginal) => {
 	};
 });
 
-afterEach(() => {
+// Not after a test: its executors are closed only then, which can add calls.
+beforeEach(() => {
 	calls.length = 0;
+});
+
+afterEach(() => {
 	hooks.stat = null;
 	hooks.lstat = null;
 	hooks.beforeLstat = null;
@@ -235,7 +240,12 @@ describe("a stop on a disk that fails for a moment", () => {
 		hooks.stat = (path) => {
 			if (path === bench.directory) failOnce();
 		};
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null, seesOrders: true });
+		expect(bench.executor.stop("person", "")).toEqual({
+			isDurable: true,
+			mayOthersBuy: false,
+			buyInFlight: null,
+			seesOrders: true,
+		});
 		expect(resultOf(await buying)).toBe("STOPPED");
 		await bench.open();
 		expect(bench.executor.status()).toMatchObject({ buying: "stopped", stop: { by: "person" } });
@@ -254,7 +264,12 @@ describe("a stop while another directory takes the place of this one", () => {
 			fs.renameSync(other.directory, bench.directory);
 			return undefined;
 		};
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null, seesOrders: false });
+		expect(bench.executor.stop("person", "")).toEqual({
+			isDurable: false,
+			mayOthersBuy: true,
+			buyInFlight: null,
+			seesOrders: false,
+		});
 		expect(resultOf(await bench.buy())).toBe("JOURNAL_UNAVAILABLE");
 		fs.renameSync(bench.directory, other.directory);
 		fs.renameSync(aside, bench.directory);
@@ -274,15 +289,22 @@ describe("a stop on a disk that takes nothing for a while", () => {
 	}
 
 	it("is told as one that a restart could undo, until the disk takes it", async () => {
-		const { bench, answer } = await stopInVain();
+		const { bench, answer, authorization } = await stopInVain();
 		const refusal = { code: "JOURNAL_UNAVAILABLE", detail: { isStopDurable: "false" } };
 		expect(answer).toMatchObject({ refusal });
 		expect(await bench.sell()).toMatchObject({ refusal });
 		expect(await bench.authorize(2)).toMatchObject({ refusal });
 		const status = { buying: "journal-unavailable", stop: null, isStopDurable: false, shouldRevoke: true };
-		expect(bench.executor.status()).toMatchObject(status);
+		// The earlier end holds here, although only this executor knows it.
+		const validUntil = authorization && authorization.validUntil - 20 * DAY;
+		expect(bench.executor.status()).toMatchObject({ ...status, authorization: { ...authorization, validUntil } });
 		expect(describeStatus(bench.executor.status()).join("\n")).toContain("重启后可能失效");
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: false, buyInFlight: null, seesOrders: true });
+		expect(bench.executor.stop("person", "")).toEqual({
+			isDurable: false,
+			mayOthersBuy: false,
+			buyInFlight: null,
+			seesOrders: true,
+		});
 		hooks.change = null;
 		expect(bench.executor.status()).toMatchObject({ isStopDurable: true });
 		expect(describeStatus(bench.executor.status()).join("\n")).not.toContain("重启后可能失效");
@@ -361,6 +383,140 @@ describe("a stop on a disk that takes nothing for a while", () => {
 		hooks.change = null;
 	});
 
+	it.each([false, true])(
+		"is told, and tried again, also when another process made it and this one's journal is dead, stopped before: %s",
+		async (wasStopped) => {
+			const bench = await startBench();
+			if (wasStopped) {
+				expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+				expect(await bench.authorize(2)).toMatchObject({ buying: "allowed" });
+			}
+			hooks.change = (step) => (step === "unlink" ? undefined : fail());
+			expect(resultOf(await bench.sell())).toBe("JOURNAL_UNAVAILABLE");
+			expect(bench.executor.status()).toMatchObject({ isStopDurable: true, shouldRevoke: false });
+			expect(stopFromOutside(bench.directory)).toMatchObject({ kind: "at-risk" });
+			const status = { buying: "journal-unavailable", isStopDurable: false, shouldRevoke: true };
+			expect(bench.executor.status()).toMatchObject(status);
+			expect(await bench.sell()).toMatchObject({ refusal: { detail: { isStopDurable: "false" } } });
+			hooks.change = null;
+			calls.length = 0;
+			expect(bench.executor.status()).toMatchObject({ ...status, isStopDurable: true });
+			expect(calls).toEqual(["unlink buying-allowed", `sync ${basename(bench.directory)}`]);
+			// Once it is certain, no later failure makes it uncertain again.
+			hooks.change = fail;
+			expect(bench.executor.status()).toMatchObject({ ...status, isStopDurable: true });
+			hooks.change = null;
+		},
+	);
+
+	it.each<[string, (bench: Bench) => Promise<unknown>]>([
+		["a buy", (bench) => bench.buy()],
+		["a sell", (bench) => bench.sell()],
+		["an order that makes no sense", (bench) => bench.submit({ side: "hold" })],
+		["an authorization", (bench) => bench.authorize(2)],
+		["a verdict", (bench) => bench.executor.settleByHand({ requestId: "x", verdict: "executed", reason: "" })],
+	])("is found, told and tried again by a call when another process made it, journal dead: %s", async (_, call) => {
+		const bench = await startBench();
+		hooks.change = (step) => (step === "unlink" ? undefined : fail());
+		expect(resultOf(await bench.sell())).toBe("JOURNAL_UNAVAILABLE");
+		expect(stopFromOutside(bench.directory)).toMatchObject({ kind: "at-risk" });
+		expect(await call(bench)).toMatchObject({ refusal: { detail: { isStopDurable: "false" } } });
+		hooks.change = null;
+		calls.length = 0;
+		expect(await call(bench)).not.toHaveProperty("refusal.detail.isStopDurable");
+		expect(calls).toEqual(["unlink buying-allowed", `sync ${basename(bench.directory)}`]);
+	});
+
+	it("is flushed at the latest when the executor closes, when another process made it, journal dead", async () => {
+		const bench = await startBench();
+		hooks.change = (step) => (step === "unlink" ? undefined : fail());
+		await bench.sell();
+		expect(stopFromOutside(bench.directory)).toMatchObject({ kind: "at-risk" });
+		hooks.change = null;
+		calls.length = 0;
+		await bench.executor.close();
+		expect(calls).toEqual(["unlink buying-allowed", `sync ${basename(bench.directory)}`]);
+	});
+
+	it("is not called certain when another process made it in a directory that is not this one's any more", async () => {
+		const bench = await startBench();
+		fs.unlinkSync(bench.paths.lock);
+		expect(bench.executor.status()).toMatchObject({ isStopDurable: true, shouldRevoke: false });
+		hooks.change = (step) => (step === "unlink" ? undefined : fail());
+		expect(stopFromOutside(bench.directory)).toMatchObject({ kind: "at-risk" });
+		const status = { isStopDurable: false, mayOthersBuy: false, shouldRevoke: true };
+		expect(bench.executor.status()).toMatchObject(status);
+		expect(await bench.sell()).toMatchObject({
+			refusal: { code: "JOURNAL_UNAVAILABLE", detail: { isStopDurable: "false" } },
+		});
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false, mayOthersBuy: false });
+		expect(bench.executor.status()).toMatchObject(status);
+		hooks.beforeLstat = (path) => (path === bench.paths.permit ? fail() : undefined);
+		expect(bench.executor.status()).toMatchObject({ ...status, mayOthersBuy: true });
+		hooks.beforeLstat = null;
+		hooks.stat = (path) => (path === bench.directory ? fail() : undefined);
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false, mayOthersBuy: true });
+		hooks.stat = null;
+		hooks.change = null;
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+	});
+
+	it("stays certain when only its repetition fails, unless somebody has put the permit back", async () => {
+		const bench = await startBench();
+		hooks.change = (step) => (step === "write" ? fail() : undefined);
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+		hooks.change = fail;
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+		expect(bench.executor.status()).toMatchObject({ isStopDurable: true });
+		bench.putPermitBack();
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false, mayOthersBuy: false });
+		hooks.change = (step) => (step === "unlink" ? undefined : fail());
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false });
+		hooks.change = null;
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+		fs.unlinkSync(bench.paths.lock);
+		expect(bench.executor.status()).toMatchObject({ isStopDurable: true });
+	});
+
+	it("is no longer certain when the record that kept it is gone and the removal was never flushed", async () => {
+		const bench = await startBench();
+		hooks.change = (step, name) => (step === "sync" && name === basename(bench.directory) ? fail() : undefined);
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
+		fs.truncateSync(bench.paths.journal, 100);
+		expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false, mayOthersBuy: false });
+		hooks.change = null;
+	});
+
+	it("is not made up for a directory that is not this one's any more when there was none, or a recorded one", async () => {
+		const [never, stopped] = [new Bench(), await startBench()];
+		await never.open();
+		stopped.executor.stop("person", "");
+		await stopped.open();
+		for (const { executor, paths } of [never, stopped]) {
+			fs.unlinkSync(paths.lock);
+			expect(executor.status()).toMatchObject({ buying: "journal-unavailable", isStopDurable: true });
+		}
+	});
+
+	it.each([1, 2])("is recorded and told by whichever look at the status finds it, look %i", async (look) => {
+		for (const isDead of [false, true]) {
+			const bench = await startBench();
+			fs.writeFileSync(bench.paths.config, isDead ? "{}" : "{", { mode: 0o600 });
+			let looks = 0;
+			hooks.lstat = (path) => {
+				if (path === bench.paths.permit) looks += 1;
+				if (looks !== look) return;
+				hooks.lstat = null;
+				fs.unlinkSync(path);
+				if (isDead) hooks.change = fail;
+			};
+			if (isDead) expect(bench.executor.status()).toMatchObject({ isStopDurable: false });
+			else expect(() => bench.executor.status()).toThrow("not-json");
+			hooks.change = null;
+			expect(bench.entryTypes.includes("stopped")).toBe(!isDead);
+		}
+	});
+
 	it("is not left behind in a directory that this executor has given back", async () => {
 		const { bench } = await stopInVain();
 		const closed = bench.executor;
@@ -395,19 +551,34 @@ describe("a stop on a disk that takes nothing for a while", () => {
 			refusal: { code: "INVALID_REQUEST", detail: { field: "side", ...isAtRisk } },
 		});
 		await bench.executor.close();
+		// Given back with the permit in it: whoever opens the directory next buys.
 		const answer = await bench.sell();
-		expect(answer).toMatchObject({ refusal: { code: "CLOSED", detail: isAtRisk } });
-		if (answer.kind === "refused") expect(describeRefusal(answer.refusal)).toContain("重启后可能失效");
+		expect(answer).toMatchObject({ refusal: { code: "CLOSED", detail: { ...isAtRisk, mayOthersBuy: "true" } } });
+		if (answer.kind === "refused") expect(describeRefusal(answer.refusal)).toContain("没能停止买入");
 		hooks.change = null;
 	});
 
 	it.each<[string, string, (bench: Bench, change: () => void) => void]>([
 		[
-			"STOPPED",
+			"JOURNAL_UNAVAILABLE",
 			"another process stopped before the order",
 			(bench, change) => {
 				fs.unlinkSync(bench.paths.permit);
 				change();
+			},
+		],
+		[
+			"STOPPED",
+			"another process stopped when the order had just begun",
+			(bench, change) => {
+				let looks = 0;
+				hooks.lstat = (path) => {
+					if (path === bench.paths.permit) looks += 1;
+					if (looks !== 2) return;
+					hooks.lstat = null;
+					fs.unlinkSync(path);
+					change();
+				};
 			},
 		],
 		[
@@ -458,6 +629,8 @@ describe("a stop on a disk that takes nothing for a while", () => {
 			await bench.sell();
 			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
 			expect(bench.executor.status()).toMatchObject({ buying: "journal-unavailable", isStopDurable: true });
+			bench.putPermitBack();
+			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: true });
 			fs.truncateSync(bench.paths.journal, 100);
 			expect(bench.executor.stop("person", "")).toMatchObject({ isDurable: false });
 			hooks.change = null;
@@ -467,8 +640,15 @@ describe("a stop on a disk that takes nothing for a while", () => {
 	it("is none when nothing was authorized", async () => {
 		const bench = new Bench();
 		await bench.open();
+		bench.executor.status();
+		expect(calls).not.toContain("unlink buying-allowed");
 		hooks.change = fail;
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight: null, seesOrders: true });
+		expect(bench.executor.stop("person", "")).toEqual({
+			isDurable: true,
+			mayOthersBuy: false,
+			buyInFlight: null,
+			seesOrders: true,
+		});
 		expect(bench.executor.status()).toMatchObject({ buying: "not-authorized", isStopDurable: true });
 		hooks.change = null;
 	});
@@ -491,7 +671,12 @@ describe("an outcome that the disk does not take", () => {
 		const status = bench.executor.status();
 		expect(status).toMatchObject({ buying: "journal-unavailable", usage: { spentUsd }, counts: { [state]: 1 } });
 		expect(status.unresolved.map(({ requestId }) => requestId)).toEqual(buyInFlight ? [buyInFlight] : []);
-		expect(bench.executor.stop("person", "")).toEqual({ isDurable: true, buyInFlight, seesOrders: true });
+		expect(bench.executor.stop("person", "")).toEqual({
+			isDurable: true,
+			mayOthersBuy: false,
+			buyInFlight,
+			seesOrders: true,
+		});
 		// The files know nothing of it, and the next executor has only them.
 		expect(observeStatus(bench.directory, bench.clock.wallNow())?.counts).toMatchObject({ sending: 1 });
 		hooks.change = null;
@@ -501,8 +686,34 @@ describe("an outcome that the disk does not take", () => {
 	});
 });
 
+describe("what a lookup finds out and the disk does not take", () => {
+	it.each<[string, (bench: Bench) => Promise<OrderAnswer>]>([
+		["the next order", (bench) => bench.sell()],
+		["a person's verdict", (bench) => bench.executor.settleByHand({ requestId: "x", verdict: "executed", reason: "" })],
+	])("is what this executor says from then on, found by %s", async (_, ask) => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("unknown");
+		hooks.change = (step) => (step === "write" ? fail() : undefined);
+		expect(resultOf(await ask(bench))).toBe("JOURNAL_UNAVAILABLE");
+		expect(bench.executor.status()).toMatchObject({
+			unresolved: [],
+			usage: { spentUsd: "98.8" },
+			counts: { executed: 1, unknown: 0 },
+		});
+		expect(bench.executor.stop("person", "")).toEqual({
+			isDurable: true,
+			mayOthersBuy: false,
+			buyInFlight: null,
+			seesOrders: true,
+		});
+		expect(observeStatus(bench.directory, bench.clock.wallNow())?.counts).toMatchObject({ executed: 0, unknown: 1 });
+		hooks.change = null;
+	});
+});
+
 describe("a stop from another process that comes at any look at the permit", () => {
-	it.each([1, 2, 3])("is in the journal whenever a buy was refused for it, look %i", async (look) => {
+	it.each([1, 2, 3, 4])("is in the journal whenever a buy was refused for it, look %i", async (look) => {
 		const bench = await startBench();
 		let looks = 0;
 		hooks.lstat = (path) => {
@@ -512,9 +723,9 @@ describe("a stop from another process that comes at any look at the permit", () 
 		};
 		const answer = await bench.buy();
 		hooks.lstat = null;
-		expect(resultOf(answer)).toBe(["STOPPED", "NOT_SENT", "executed"][look - 1]);
-		expect(bench.exchange.orders).toHaveLength(look === 3 ? 1 : 0);
-		if (look === 3) return;
+		expect(resultOf(answer)).toBe(["STOPPED", "STOPPED", "NOT_SENT", "executed"][look - 1]);
+		expect(bench.exchange.orders).toHaveLength(look === 4 ? 1 : 0);
+		if (look === 4) return;
 		bench.putPermitBack();
 		expect(bench.entryTypes).toContain("stopped");
 		expect(resultOf(await bench.buy())).toBe("STOPPED");
@@ -712,18 +923,28 @@ describe("a directory that is replaced while it is being opened", () => {
 		const { journal, lock, created } = directoryPaths(root);
 		open(root).close();
 		fs.appendFileSync(journal, '{"hash');
-		for (const moment of [lock, created, journal]) {
+		const replaced = "the directory was moved or replaced";
+		for (const [moment, message, isBeforeLock] of [
+			[lock, replaced, true],
+			[lock, "already using", false],
+			[created, replaced, false],
+			[journal, replaced, false],
+		] as const) {
 			const aside = `${root}.moved`;
 			const replace = (path: string) => {
 				if (path !== moment) return;
+				hooks.beforeOpen = null;
 				hooks.stat = null;
 				hooks.lstat = null;
 				fs.renameSync(root, aside);
 				fs.cpSync(aside, root, { recursive: true });
 			};
-			hooks.stat = replace;
-			hooks.lstat = replace;
-			expect(() => open(root)).toThrow(moment === lock ? "already using" : "moved or replaced");
+			if (isBeforeLock) hooks.beforeOpen = replace;
+			else {
+				hooks.stat = replace;
+				hooks.lstat = replace;
+			}
+			expect(() => open(root)).toThrow(message);
 			for (const path of [journal, directoryPaths(aside).journal]) {
 				expect(fs.readFileSync(path, "utf8").endsWith('{"hash')).toBe(true);
 			}

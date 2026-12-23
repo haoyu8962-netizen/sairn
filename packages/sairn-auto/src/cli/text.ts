@@ -45,7 +45,7 @@ const NOT_SENT_REASONS: Readonly<Record<string, string>> = {
 	clock: "时间校准失效",
 	"too-late": "订单剩余的有效时间不足 5 秒（准备太久，或者授权马上到期）",
 	stale: "向交易所问到的内容已经过时",
-	expired: "授权已到期，或剩余不到 24 小时不能再买入",
+	expired: "授权已到期，或只剩 24 小时以内，不能再买入",
 };
 
 /** The text of an own reason; the port's is shown as it is and named as such. */
@@ -77,7 +77,8 @@ const DATA_SOURCES: Readonly<Record<string, string>> = {
 };
 
 const DELETE_THE_KEY = "请到 Hyperliquid 网页的 API 页面删除这把钥匙";
-const STOP_AT_RISK = `买入已经停止，但没能写进磁盘，重启后可能失效，${DELETE_THE_KEY}`;
+const STOP_AT_RISK = `买入已经停止，但不能确认已经写进磁盘，重启后可能失效，${DELETE_THE_KEY}`;
+const STOP_FAILED = `没能停止买入，执行器可能还会继续买入，${DELETE_THE_KEY}`;
 
 const PRIVATE_RULE = "必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700";
 
@@ -95,7 +96,7 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 		`config.json 里的限额设置有误或读不出来，不能买入（${reason === "UNSAFE_PATH" ? PRIVATE_RULE : reason}）`,
 	NOT_AUTHORIZED: ({ reason }) => NOT_AUTHORIZED_REASONS[reason],
 	AUTH_EXPIRED: () => "授权已经到期，不再发出任何订单",
-	AUTH_EXPIRING: () => "授权剩余不到 24 小时，只能卖出，不能买入",
+	AUTH_EXPIRING: () => "授权只剩 24 小时以内，只能卖出，不能买入",
 	STOPPED: () => "已经停止买入，需要由人重新授权",
 	PERMIT_UNREADABLE: () => "读不到买入许可文件，现在不能买入，也没法确认有没有人停止过",
 	PENDING_UNKNOWN: ({ side, requestId }) =>
@@ -130,7 +131,8 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 
 export function describeRefusal({ code, detail, retryAfterMs }: Refusal): string {
 	const wait = retryAfterMs === undefined ? "" : `（${formatDuration(retryAfterMs)}后可以再试）`;
-	const warning = detail.isStopDurable === "false" ? `。${STOP_AT_RISK}` : "";
+	const risk = detail.mayOthersBuy === "true" ? STOP_FAILED : STOP_AT_RISK;
+	const warning = detail.isStopDurable === "false" ? `。${risk}` : "";
 	return `${REFUSALS[code](detail)}${wait}${warning}`;
 }
 
@@ -177,7 +179,7 @@ const BUYING: Readonly<Record<BuyingState, string>> = {
 	"waiting-for-outcome": "暂停买入：有订单结果不明",
 	stopped: "已停止买入",
 	"permit-unreadable": "读不到买入许可文件，现在不能买入",
-	expiring: "授权剩余不到 24 小时，只能卖出",
+	expiring: "授权只剩 24 小时以内，只能卖出",
 	expired: "授权已到期，什么都不会发出",
 	"journal-unavailable": "账本写不进去，什么都不会发出",
 };
@@ -201,7 +203,7 @@ export function describeStatus(status: ExecutorStatus): string[] {
 	const { authorization, stop, usage, limits, unresolved, recent } = status;
 	const lines = [`网络：${status.network === "mainnet" ? "主网" : "测试网"}`, `状态：${BUYING[status.buying]}`];
 	if (stop) lines.push(`停止：${formatTime(stop.at)} ${STOPPED_BY[stop.by]}`);
-	if (status.isStopDurable === false) lines.push(`注意：${STOP_AT_RISK}。`);
+	if (status.isStopDurable === false) lines.push(`注意：${status.mayOthersBuy ? STOP_FAILED : STOP_AT_RISK}。`);
 	if (authorization) lines.push(`授权到期：${formatTime(authorization.validUntil)}`);
 	const estimate = usage.isEstimate ? "；按本机时间估算，买入前会用交易所时间再核对" : "";
 	lines.push(
@@ -242,9 +244,6 @@ export function describeStopFailure(
 	{ kind, error }: Extract<OutsideStop, { error: unknown }>,
 	directory: string,
 ): string {
-	const text =
-		kind === "failed"
-			? `没能停止买入，执行器可能还会继续买入，${DELETE_THE_KEY}`
-			: `已停止买入，但断电后可能失效，${DELETE_THE_KEY}`;
+	const text = kind === "failed" ? STOP_FAILED : `已停止买入，但断电后可能失效，${DELETE_THE_KEY}`;
 	return `${text}。${describeError(error, directory)}`;
 }

@@ -20,6 +20,9 @@ export interface StoreOptions {
 	operations?: FileOperations;
 }
 
+/** What can be learned from the exchange about an order or the authorization. */
+type FactType = OutcomeRecord["type"] | "shortened";
+
 /** The journal on disk and what it says, owned by one process at a time. */
 export class Store {
 	readonly paths: DirectoryPaths;
@@ -103,9 +106,16 @@ export class Store {
 		return this.#writer.isKept;
 	}
 
-	/** False once the directory was moved or replaced: what happens under its path is then not about this journal. */
+	/**
+	 * False once the directory was moved or replaced, or when that cannot be told: what happens under its path may then not
+	 * be about this journal.
+	 */
 	isInPlace(): boolean {
-		return isSameFile(this.paths.root, this.#directory);
+		try {
+			return isSameFile(this.paths.root, this.#directory);
+		} catch {
+			return false;
+		}
 	}
 
 	/** Checks the record, writes it to disk and only then lets it count. Returns the time it was written with. */
@@ -117,12 +127,17 @@ export class Store {
 	}
 
 	/**
-	 * Lets an outcome count that the journal did not take, for what this process answers from now on. Only once the
-	 * journal has failed for good: a line behind the missing one would contradict what the next executor reads.
+	 * Records what the exchange said. It is true also when the journal does not take it, so it then counts all the same
+	 * for what this process answers from now on. That contradicts no later line: the journal has failed for good.
 	 */
-	remember({ type, data }: OutcomeRecord): void {
-		const at = 0; // An outcome keeps no time.
-		this.ledger.prepare({ seq: this.#writer.nextSeq, type, data })(at);
+	recordFact<Type extends FactType>(type: Type, data: JournalRecords[Type]): void {
+		try {
+			this.record(type, data);
+		} catch (error) {
+			const at = 0; // None of these keeps a time.
+			this.ledger.prepare({ seq: this.#writer.nextSeq, type, data })(at);
+			throw error;
+		}
 	}
 
 	close(): void {

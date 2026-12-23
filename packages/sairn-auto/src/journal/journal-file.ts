@@ -234,11 +234,14 @@ export class JournalWriter {
 	/**
 	 * Removes a cut-off last line, or gives a complete one the newline it lacks, and syncs the journal in any case: a line
 	 * that was read may never have reached the disk, because the process that wrote it was ended or its sync failed.
-	 * Until then nothing may be appended or relied on; the caller first makes sure it may write here.
+	 * Until then nothing may be appended or relied on. Fails when the journal no longer has the length it was read with:
+	 * another executor, for which the lock file was deleted meanwhile, may have repaired it already and added to it.
 	 */
 	settle(): void {
 		const { length, tornBytes, lacksNewline } = this.content;
-		if (tornBytes > 0) ftruncateSync(this.#descriptor, lacksNewline ? length - 1 : length);
+		const end = lacksNewline ? length - 1 : length;
+		this.#requireSize(end + tornBytes);
+		if (tornBytes > 0) ftruncateSync(this.#descriptor, end);
 		if (lacksNewline) writeAll(this.#operations, this.#descriptor, Uint8Array.of(NEWLINE));
 		else this.#operations.sync(this.#descriptor);
 		syncDirectory(dirname(this.#path));
@@ -246,12 +249,7 @@ export class JournalWriter {
 
 	/** Fails, and from then on always, when this process no longer writes to the journal that lies under its path. */
 	check(): void {
-		if (this.#failure) throw this.#failure;
-		try {
-			if (this.#ownSize() !== this.#length) throw new Error("another program changed the journal");
-		} catch (error) {
-			throw this.#fail(error);
-		}
+		this.#requireSize(this.#length);
 	}
 
 	/** Whether the next writer will find what this one has recorded, which stays true when nothing can be added any more. */
@@ -280,6 +278,15 @@ export class JournalWriter {
 	close(): void {
 		this.#failure ??= new JournalUnavailableError("the journal was closed");
 		closeSync(this.#descriptor);
+	}
+
+	#requireSize(size: number): void {
+		if (this.#failure) throw this.#failure;
+		try {
+			if (this.#ownSize() !== size) throw new Error("another program changed the journal");
+		} catch (error) {
+			throw this.#fail(error);
+		}
 	}
 
 	#fail(error: unknown): JournalUnavailableError {

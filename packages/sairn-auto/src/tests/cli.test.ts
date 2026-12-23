@@ -246,7 +246,9 @@ describe("the texts", () => {
 	});
 
 	it("add to any refusal that a restart could undo the stop, once", () => {
-		const warning = "。买入已经停止，但没能写进磁盘，重启后可能失效，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
+		const warning =
+			"。买入已经停止，但不能确认已经写进磁盘，重启后可能失效，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
+		const failed = "。没能停止买入，执行器可能还会继续买入，请到 Hyperliquid 网页的 API 页面删除这把钥匙";
 		for (const [code, detail] of [
 			["DUPLICATE_ORDER", { requestId: "x" }],
 			["JOURNAL_UNAVAILABLE", { reason: "EIO" }],
@@ -257,6 +259,8 @@ describe("the texts", () => {
 			const atRisk = { code, detail: { ...detail, isStopDurable: "false" }, retryAfterMs: 1_000 };
 			expect(plain).not.toContain("重启后可能失效");
 			expect(describeRefusal(atRisk)).toBe(`${plain}${warning}`);
+			const notStopped = { ...atRisk, detail: { ...atRisk.detail, mayOthersBuy: "true" } };
+			expect(describeRefusal(notStopped)).toBe(`${plain}${failed}`);
 		}
 	});
 
@@ -270,7 +274,7 @@ describe("the texts", () => {
 			"waiting-for-outcome": "暂停买入：有订单结果不明",
 			stopped: "已停止买入",
 			"permit-unreadable": "读不到买入许可文件，现在不能买入",
-			expiring: "授权剩余不到 24 小时，只能卖出",
+			expiring: "授权只剩 24 小时以内，只能卖出",
 			expired: "授权已到期，什么都不会发出",
 			"journal-unavailable": "账本写不进去，什么都不会发出",
 		};
@@ -287,15 +291,17 @@ describe("the texts", () => {
 			const stop = { by: by as StoppedBy, reason: "", at: status.authorization?.validUntil ?? 0 };
 			expect(linesOf({ stop })[2]).toMatch(new RegExp(`^停止：\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d ${text}$`));
 		}
-		const atRisk = "注意：买入已经停止，但没能写进磁盘，重启后可能失效";
+		const atRisk = "注意：买入已经停止，但不能确认已经写进磁盘，重启后可能失效";
+		const failed = "注意：没能停止买入，执行器可能还会继续买入";
 		const filesOnly = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。";
-		for (const [isStopDurable, own, other] of [
-			[true, false, false],
-			[false, true, false],
-			[null, false, true],
+		for (const [isStopDurable, mayOthersBuy, expected] of [
+			[true, false, []],
+			[false, false, [atRisk]],
+			[false, true, [failed]],
+			[null, false, [filesOnly]],
 		] as const) {
-			const lines = linesOf({ isStopDurable });
-			expect([lines.join("\n").includes(atRisk), lines.includes(filesOnly)]).toEqual([own, other]);
+			const text = linesOf({ isStopDurable, mayOthersBuy }).join("\n");
+			expect([atRisk, failed, filesOnly].filter((line) => text.includes(line))).toEqual(expected);
 		}
 	});
 
@@ -337,7 +343,7 @@ describe("the texts", () => {
 				[{ reason: "no-permit" }, "买入许可文件写不进去，没有启用"],
 			],
 			AUTH_EXPIRED: [[{}, "授权已经到期，不再发出任何订单"]],
-			AUTH_EXPIRING: [[{}, "授权剩余不到 24 小时，只能卖出，不能买入"]],
+			AUTH_EXPIRING: [[{}, "授权只剩 24 小时以内，只能卖出，不能买入"]],
 			STOPPED: [[{}, "已经停止买入，需要由人重新授权"]],
 			PERMIT_UNREADABLE: [[{}, "读不到买入许可文件，现在不能买入，也没法确认有没有人停止过"]],
 			PENDING_UNKNOWN: [
@@ -383,7 +389,7 @@ describe("the texts", () => {
 				[{ reason: "clock" }, "没有发出：时间校准失效"],
 				[{ reason: "too-late" }, "没有发出：订单剩余的有效时间不足 5 秒（准备太久，或者授权马上到期）"],
 				[{ reason: "stale" }, "没有发出：向交易所问到的内容已经过时"],
-				[{ reason: "expired" }, "没有发出：授权已到期，或剩余不到 24 小时不能再买入"],
+				[{ reason: "expired" }, "没有发出：授权已到期，或只剩 24 小时以内，不能再买入"],
 				[{ reason: "port: expired" }, "没有发出：交易所接口给的原因是 expired"],
 				[
 					{ reason: "clock", isRecorded: "false" },

@@ -29,10 +29,12 @@ export interface ExecutorStatus {
 	 */
 	stop: Stop | null;
 	/**
-	 * False when this executor stopped buying and the disk took nothing of it: a restart could undo that stop. Null when
+	 * False when a stop that this executor knows of is not on the disk for certain: a restart could undo it. Null when
 	 * another process asks, which sees only the files: the executor may have stopped without being able to write it down.
 	 */
 	isStopDurable: boolean | null;
+	/** The same as in the answer to `stop`, about the last one. */
+	mayOthersBuy: boolean;
 	/** `isEstimate`: counted on this computer's clock alone, because the exchange's time is not known right now. */
 	usage: { spentUsd: string; remainingUsd: string; orders: number; sends: number; isEstimate: boolean };
 	limits: Limits;
@@ -55,6 +57,7 @@ export interface BuyingFacts {
 
 export interface StatusInput extends BuyingFacts {
 	isStopDurable: boolean | null;
+	mayOthersBuy: boolean;
 	limits: Limits;
 }
 
@@ -88,7 +91,7 @@ export function buyingState(facts: BuyingFacts): BuyingState {
 
 /** What the journal and the permit say now; it reads and writes nothing, so any process may ask. */
 export function describeStatus(input: StatusInput): ExecutorStatus {
-	const { ledger, limits, wallNow, isStopDurable } = input;
+	const { ledger, limits, wallNow, isStopDurable, mayOthersBuy } = input;
 	const now = input.now ?? wallNow;
 	const isOver = ["stopped", "expired"].includes(allowedState(input));
 	const usage = readUsage(ledger.orders, now, wallNow);
@@ -99,6 +102,7 @@ export function describeStatus(input: StatusInput): ExecutorStatus {
 		authorization: ledger.authorization,
 		stop: ledger.stop,
 		isStopDurable,
+		mayOthersBuy,
 		usage: {
 			spentUsd: usage.spentUsd.toFixed(),
 			remainingUsd: remaining.gt(0) ? remaining.toFixed() : "0",
