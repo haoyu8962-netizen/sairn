@@ -164,6 +164,8 @@ export class Executor {
 	#lastStop: KnownStop | null = null;
 	/** The account of which the exchange has said to this process that it is used for nothing but spot trading. */
 	#dedicated: string | null = null;
+	/** The agent that the exchange did not list when it was last asked for it. */
+	#unlisted: string | null = null;
 
 	private constructor(options: ExecutorOptions, store: Store) {
 		this.#port = options.port;
@@ -437,7 +439,9 @@ export class Executor {
 	#buyingFacts() {
 		const permit = this.#readPermit();
 		const { ledger, isUsable: isJournalUsable } = this.#store;
-		return { ledger, permit, isJournalUsable, now: this.#exchange.now(), wallNow: this.#local.wallNow() };
+		const isApprovalGone = ledger.authorization !== null && ledger.authorization.agent === this.#unlisted;
+		const [now, wallNow] = [this.#exchange.now(), this.#local.wallNow()];
+		return { ledger, permit, isJournalUsable, isApprovalGone, now, wallNow };
 	}
 
 	/** Asks the exchange about every order whose outcome is unknown. A failure here changes nothing. */
@@ -481,6 +485,7 @@ export class Executor {
 			const read = (signal: AbortSignal) => this.#port.readAgentEnd(account, agent, signal);
 			return readEnd(await withDeadline(this.#local, timeoutMs, read));
 		});
+		this.#unlisted = end === null ? agent : null;
 		if (end !== null && end < validUntil) {
 			try {
 				this.#store.recordFact("shortened", { validUntil: end });
@@ -560,7 +565,7 @@ export class Executor {
 		if (request.side === "sell") await this.#recheckEnd();
 		else {
 			const end = await this.#readAgentEnd(authorization, READ_TIMEOUT_MS);
-			if (end === null) refuse("NOT_AUTHORIZED", { reason: "agent-not-listed" });
+			if (end === null) refuse("NOT_AUTHORIZED", { reason: "approval-gone" });
 			await this.#requireDedicated(account);
 		}
 		this.#requireUsable();

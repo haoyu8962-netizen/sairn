@@ -10,12 +10,12 @@ import { whenAskedToEnd } from "./ending.ts";
 import { openPrompt, type Prompt, PromptClosedError } from "./prompt.ts";
 import { openTestnetPort } from "./testnet.ts";
 import {
-	API_PAGE,
 	describeOrder,
 	describeOtherTrades,
 	describeRefusal,
 	describeStatus,
 	formatTime,
+	SOMEBODY_ELSE,
 	TESTNET_PAGE,
 } from "./text.ts";
 
@@ -54,7 +54,7 @@ async function review(executor: Executor, write: Write): Promise<void> {
 		for (const order of unresolved) await settleOrder(executor, prompt, order, write);
 		if (otherTrades) {
 			write(`\n${describeOtherTrades(otherTrades, network)}`);
-			write(`如果不是你自己做的，说明有别人在用这个账户：请马上到 ${API_PAGE} 删除钥匙。`);
+			write(SOMEBODY_ELSE);
 			const answer = await prompt.ask("都是我自己做的，恢复买入，请输入“是”；直接回车以后再说：");
 			if (answer === "是") executor.acceptOtherTrades(otherTrades.time);
 		}
@@ -69,7 +69,7 @@ async function serve(executor: Executor, port: ExchangePort, directory: string, 
 	const service = new Service({ executor, port, clock: systemClock, directory, write });
 	const end = new Promise<void>((resolve) => whenAskedToEnd(resolve));
 	const listener = await listenOnSocket(directory, (request) => service.answer(request));
-	write("\n执行器在运行，AI 可以下单了。按 Ctrl-C 或关掉这个窗口就停。");
+	write("\n执行器在运行，AI 可以连上来了。按 Ctrl-C 或关掉这个窗口就停。");
 	await end;
 	write(
 		"\n正在停止。如果有一笔正在发送，要等它的结果，最多约 20 秒；再按一次 Ctrl-C 会立刻退出，那一笔会记为结果不明。",

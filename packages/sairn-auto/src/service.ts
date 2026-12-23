@@ -47,7 +47,10 @@ export class Service {
 	readonly #options: ServiceOptions;
 	/** The IDs of the orders that are being handled. */
 	readonly #handling = new Set<unknown>();
-	/** The look at the account that is under way. Whoever asks meanwhile gets the same, so that many cost no more than one. */
+	/**
+	 * The look at the account that is under way. Whoever asks meanwhile gets the same, so that many cost no more than one;
+	 * after an order was sent, it may show the balances from before.
+	 */
 	#view: Promise<AccountView> | null = null;
 
 	constructor(options: ServiceOptions) {
@@ -96,13 +99,19 @@ export class Service {
 			case "get-status":
 				return this.#status();
 			case "get-account":
-				this.#view ??= this.#readAccount().finally(() => {
-					this.#view = null;
-				});
-				return accountAnswer(await this.#view);
+				return accountAnswer(await this.#viewAccount());
 			default:
 				return stopAnswer(executor.stop("ai", "asked by the AI"));
 		}
+	}
+
+	#viewAccount(): Promise<AccountView> {
+		if (this.#view) return this.#view;
+		const view = this.#readAccount().finally(() => {
+			if (this.#view === view) this.#view = null;
+		});
+		this.#view = view;
+		return view;
 	}
 
 	async #readAccount(): Promise<AccountView> {
@@ -116,7 +125,9 @@ export class Service {
 		const isFirst = !this.#handling.has(requestId);
 		this.#handling.add(requestId);
 		try {
-			return orderAnswer(await this.#options.executor.submit(order));
+			const answer = await this.#options.executor.submit(order);
+			if (answer.kind === "order" && !answer.isRepeat) this.#view = null;
+			return orderAnswer(answer);
 		} finally {
 			if (isFirst) this.#handling.delete(requestId);
 		}

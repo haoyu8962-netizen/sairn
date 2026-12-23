@@ -11,7 +11,7 @@ import { describeConnections } from "./connect.ts";
 import { runDemo } from "./demo.ts";
 import { isPersonPresent } from "./prompt.ts";
 import { run } from "./run.ts";
-import { describeError, describeStatus, describeStopFailure, describeUnusedKey } from "./text.ts";
+import { describeError, describeStatus, describeStopFailure, describeUnusedKey, MAYBE_BEING_APPROVED } from "./text.ts";
 
 const USAGE = `用法：
   authorize  授权一把新的交易钥匙（只有测试网；由你自己在终端窗口里运行）
@@ -38,7 +38,7 @@ function showStatus(status: ExecutorStatus | null, directory: string): number {
 	}
 	for (const line of describeStatus(status, directory)) write(line);
 	for (const agent of findUnusedKeys(directory, status.authorization)) {
-		write(describeUnusedKey(agent, "还在这台电脑上，重新授权时会删除"));
+		write(`${describeUnusedKey(agent, "还在这台电脑上，重新授权时会删除")}${MAYBE_BEING_APPROVED}`);
 	}
 	return 0;
 }

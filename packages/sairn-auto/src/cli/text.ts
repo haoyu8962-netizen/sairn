@@ -66,9 +66,15 @@ function notSentReason(reason: string): string {
 	return Object.hasOwn(NOT_SENT_REASONS, reason) ? NOT_SENT_REASONS[reason] : reason;
 }
 
+const AUTHORIZE_AGAIN = "要恢复买入，请用户先到执行器的窗口按 Ctrl-C，再运行 authorize 重新授权";
+
+/** Deleted on the web page, replaced by a new approval with the same name, or ended. */
+const APPROVAL_GONE = "交易所上已经没有这把钥匙的授权，买卖都会被拒绝";
+
 const NOT_AUTHORIZED_REASONS: Readonly<Record<string, string>> = {
 	"never-authorized": "还没有授权",
 	"agent-not-listed": "交易所上没有这把钥匙的授权",
+	"approval-gone": `${APPROVAL_GONE}。${AUTHORIZE_AGAIN}`,
 	"agent-without-name": "这把钥匙批准了，但交易所的列表里没有它：多半是批准时没有填名字",
 	"approval-ended": "这把钥匙的授权已经到期，没有启用",
 	"no-end": "交易所没有给出这把钥匙的到期时间，没有启用",
@@ -140,8 +146,6 @@ const HOLDINGS: Readonly<Record<string, string>> = {
 export const SETTLE_BY_HAND =
 	"过一分钟还是不明的话，请用户到执行器的窗口按 Ctrl-C，再重新运行 run，按提示登记这一笔有没有成交";
 
-const AUTHORIZE_AGAIN = "要恢复买入，请用户先到执行器的窗口按 Ctrl-C，再运行 authorize 重新授权";
-
 const PRIVATE_RULE = "必须是你自己的、别人不能读写的普通文件或目录：文件 chmod 600，目录 chmod 700";
 
 type Describe = (detail: Readonly<Record<string, string>>) => string;
@@ -176,7 +180,8 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 		side === "sell"
 			? `这个市场上一笔卖出 ${requestId} 的结果还不清楚，先等它不可能再成交`
 			: `订单 ${requestId} 的结果还不清楚，弄清之前不再买入。${SETTLE_BY_HAND}`,
-	DATA_UNAVAILABLE: ({ source }) => `没有及时读到可靠的${DATA_SOURCES[source] ?? "交易所数据"}`,
+	DATA_UNAVAILABLE: ({ source }) =>
+		`没有及时读到可靠的${DATA_SOURCES[source] ?? "交易所数据"}，可能是网络不通或者交易所暂时没有回答，请稍后再试`,
 	LEGAL_NOT_ALLOWED: () =>
 		`交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 ${TESTNET_PAGE} 查看`,
 	ACCOUNT_MODE: ({ mode }) => {
@@ -232,10 +237,25 @@ export function describeRefusal({ code, detail, retryAfterMs }: Refusal): string
 
 const FEES = { buy: "手续费从买到的币里扣", sell: "还没减去手续费" } as const;
 
-/** The one refusal that is part of ordinary trading is explained; any other is shown in the exchange's words. */
-function describeRejection({ side, limitPrice, reason }: OrderAttempt): string {
+/** Whether the exchange turned the order down because it does not know the key that signed it. */
+export function isForUnknownKey({ state, reason }: OrderAttempt): boolean {
+	return state === "rejected" && /user or api wallet .* does not exist/i.test(reason ?? "");
+}
+
+/** What a lookup leaves of a rejection: only the state of the order. */
+const FOUND_STATES: Readonly<Record<string, string>> = {
+	rejected: "交易所记录为被拒绝",
+	canceled: "交易所记录为已取消",
+};
+
+/** The refusals that a person will meet are explained; any other is shown in the exchange's words. */
+function describeRejection(order: OrderAttempt): string {
+	const { side, limitPrice, reason } = order;
 	if (!reason) return "被拒绝";
-	if (!/could not immediately match/i.test(reason)) return reason;
+	if (isForUnknownKey(order)) return APPROVAL_GONE;
+	// Seen on testnet right after a key was deleted too (2026-12-23), before the exchange stops knowing it.
+	if (/must deposit before performing actions/i.test(reason)) return "账户没有入过金，或者这把钥匙刚刚被删除";
+	if (!/could not immediately match/i.test(reason)) return FOUND_STATES[reason] ?? reason;
 	const price = formatNumber(limitPrice);
 	return side === "buy" ? `没有人在 ${price} 或更低的价格卖` : `没有人在 ${price} 或更高的价格买`;
 }
@@ -283,6 +303,7 @@ const BUYING: Readonly<Record<BuyingState, string>> = {
 	"waiting-for-outcome": "暂停买入：有订单结果不明",
 	"waiting-for-review": "暂停买入：账户里有不是执行器下的成交",
 	stopped: "已停止买入",
+	"approval-gone": APPROVAL_GONE,
 	"permit-unreadable": "读不到买入许可文件，现在不能买入",
 	expiring: "授权只剩 24 小时以内，只能卖出",
 	expired: "授权已到期，什么都不会发出",
@@ -307,6 +328,9 @@ export function formatClock(ms: number): string {
 	return `${formatTime(ms).slice(11)}:${pad(new Date(ms).getSeconds())}`;
 }
 
+/** What trades mean that are neither the executor's nor the person's own. */
+export const SOMEBODY_ELSE = `如果不是你自己做的，说明有别人在用这个账户：请马上到 ${API_PAGE} 删除钥匙。`;
+
 export function describeOtherTrades(trades: OtherTrades, network: DraftNetwork): string {
 	const { count, coin, side, size, price, time } = trades;
 	const market = Object.entries(DRAFT_SPOT_PAIRS[network]).find(([, pair]) => coin === `@${pair}`);
@@ -321,13 +345,16 @@ export function describeUnusedKey(agent: string, state: string): string {
 	return `有一把没有在用的钥匙，${state}：${agent}。如果批准过它，请到 ${API_PAGE} 删除。`;
 }
 
+/** What only the status has to add: it cannot see whether a person is approving that key right now. */
+export const MAYBE_BEING_APPROVED = "如果授权窗口还开着，这就是正在等批准的那一把，先不要删除。";
+
 const FILES_ONLY = "以上只是磁盘上的内容：正在运行的执行器如果写不进磁盘，它知道的停止、故障或订单结果这里看不到。";
 
 /** The command that a person has to run before anything can be bought, if one helps. */
 function describeNextStep(buying: BuyingState, directory: string): string[] {
 	const command = `  ${commandLine("authorize", directory)}`;
 	if (buying === "not-authorized") return ["要先由用户自己在终端窗口里授权：", command];
-	if (!["stopped", "expiring", "expired"].includes(buying)) return [];
+	if (!["stopped", "approval-gone", "expiring", "expired"].includes(buying)) return [];
 	return ["要恢复买入，用户先到执行器的窗口按 Ctrl-C（如果开着），再自己在终端窗口里运行：", command];
 }
 
@@ -353,7 +380,7 @@ export function describeStatus(status: ExecutorStatus, directory: string): strin
 	return lines;
 }
 
-const WAY_OUT = `为了安全，执行器不会自己修复它。处理方法：先到 ${API_PAGE} 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（新的账本不记得以前的订单）。`;
+const WAY_OUT = `为了安全，执行器不会自己修复它。处理方法：先到 ${API_PAGE} 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙。新的账本不记得以前的订单；24 小时额度会在下单时按交易所的成交记录补算，状态里看不到。`;
 
 /** What a person can do about an error that ended the command; null for one that is a bug. */
 export function describeFailure(error: unknown, directory: string): string | null {

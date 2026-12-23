@@ -1,3 +1,4 @@
+import { EventEmitter, once } from "node:events";
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { setTimeout as wait } from "node:timers/promises";
@@ -58,17 +59,53 @@ describe("the local socket", () => {
 		rude.close();
 	});
 
-	it("leaves no timer behind once there is an answer", async () => {
+	it("leaves no timer behind once whoever asked has gone", async () => {
 		const { directory, path } = socketDirectory();
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
 			const listener = await listenOnSocket(directory, echo);
 			await askExecutor(path, 1, 50_000);
-			expect(vi.getTimerCount()).toBe(0);
 			await listener.close();
+			// The connection ends a turn or two after the listener has let go of it.
+			for (let turn = 0; turn < 5; turn += 1) await new Promise(setImmediate);
+			expect(vi.getTimerCount()).toBe(0);
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it("leaves no timer behind either when whoever asked had gone before the answer", async () => {
+		const { directory, path } = socketDirectory();
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			const answer = new EventEmitter();
+			const listener = await listenOnSocket(directory, () => once(answer, "given"));
+			const socket = connect(path, () => socket.write("1\n"));
+			await once(socket, "connect");
+			for (let turn = 0; turn < 5; turn += 1) await new Promise(setImmediate);
+			socket.destroy();
+			await listener.close();
+			for (let turn = 0; turn < 5; turn += 1) await new Promise(setImmediate);
+			answer.emit("given");
+			for (let turn = 0; turn < 5; turn += 1) await new Promise(setImmediate);
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("hangs up on whoever keeps the connection after the answer, so that it can close", async () => {
+		const { directory, path } = socketDirectory();
+		const listener = await listenOnSocket(directory, echo);
+		const socket = connect({ path, allowHalfOpen: true }, () => socket.write("1\n"));
+		socket.on("error", () => undefined);
+		const [text] = await once(socket.setEncoding("utf8"), "data");
+		expect(text).toBe('{"asked":1}\n');
+		const beganAt = Date.now();
+		await listener.close();
+		expect(Date.now() - beganAt).toBeGreaterThan(1_000);
+		expect(Date.now() - beganAt).toBeLessThan(4_000);
+		socket.destroy();
 	});
 
 	it("takes the place of a socket that was left behind, but of nothing else", async () => {

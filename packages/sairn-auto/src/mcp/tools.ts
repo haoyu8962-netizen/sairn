@@ -97,13 +97,14 @@ export class ExecutorTools {
 	}
 
 	get #notRunning(): ExecutorAnswer {
-		const text = `执行器没有在运行，这次什么都没有做。${this.#startHint}\n以前下过的订单，启动以后仍然用原来的编号查询。`;
+		const text = `执行器没有在运行，这次什么都没有做。${this.#startHint}\n还没有授权的话要先授权，先看 get_status。以前下过的订单，启动以后仍然用原来的编号查询。`;
 		return { isError: true, text, data: { code: "EXECUTOR_NOT_RUNNING" } };
 	}
 
 	#statusFromDisk(): ExecutorAnswer {
 		const data = { code: "EXECUTOR_NOT_RUNNING" };
-		const head = `执行器没有在运行，现在不能下单。${this.#startHint}`;
+		const idle = "执行器没有在运行，现在不能下单。";
+		const head = `${idle}${this.#startHint}`;
 		try {
 			const status = observeStatus(this.#directory, Date.now());
 			if (!status) {
@@ -115,7 +116,13 @@ export class ExecutorTools {
 				};
 			}
 			const answer = statusAnswer(status, this.#directory);
-			return { ...answer, text: `${head}\n\n磁盘上的记录：\n${answer.text}`, data: { ...answer.data, ...data } };
+			// Without an authorization in force an executor does nothing: the status names what comes first.
+			const needsKey = ["not-authorized", "expired"].includes(status.buying);
+			return {
+				...answer,
+				text: `${needsKey ? idle : head}\n\n磁盘上的记录：\n${answer.text}`,
+				data: { ...answer.data, ...data },
+			};
 		} catch (error) {
 			const text = describeError(error, this.#directory);
 			return { isError: true, text: `${head}\n\n${text}`, data };

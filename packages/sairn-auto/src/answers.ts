@@ -6,6 +6,7 @@ import {
 	describeStatus,
 	describeStop,
 	formatTime,
+	isForUnknownKey,
 	SETTLE_BY_HAND,
 	TESTNET_PAGE,
 } from "./cli/text.ts";
@@ -40,10 +41,13 @@ function orderData(order: OrderAttempt) {
 
 const ASK_AGAIN = `弄清之前不会再买入。请稍后用同一个编号查询，不要换编号重新下单。${SETTLE_BY_HAND}。`;
 const ID_IS_USED = "要再下请用新编号。";
+const KEY_IS_UNKNOWN =
+	"请用户先到执行器的窗口按 Ctrl-C，再运行 authorize 重新授权，之后再用新编号下；在那之前换编号也没有用。";
 const NOT_RECORDED = "注意：这个结果没能记进账本，执行器不会再发出任何订单；重启后这一笔会显示为结果不明。";
 
 function adviceOn(order: OrderAttempt): string {
 	if (isUnresolved(order)) return ASK_AGAIN;
+	if (isForUnknownKey(order)) return KEY_IS_UNKNOWN;
 	return order.state === "rejected" || order.state === "not-executed" ? ID_IS_USED : "";
 }
 

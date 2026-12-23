@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
@@ -7,7 +7,7 @@ import { createServer } from "../mcp/server.ts";
 import { ExecutorTools } from "../mcp/tools.ts";
 import type { ExecutorAnswer } from "../socket/protocol.ts";
 import { listenOnSocket } from "../socket/server.ts";
-import { startBench, temporaryDirectory } from "./harness.ts";
+import { Bench, startBench, temporaryDirectory } from "./harness.ts";
 
 const ANSWER: ExecutorAnswer = { isError: false, text: "好", data: { a: 1 } };
 
@@ -62,6 +62,7 @@ describe("the tools of the AI's process", () => {
 			expect(answer.text).toContain("这次什么都没有做");
 			expect(answer.text).toContain("不要替用户启动");
 			expect(answer.text).toMatch(/cli\/main\.ts'? run --directory \//);
+			expect(answer.text).toContain("还没有授权的话要先授权，先看 get_status。");
 		}
 	});
 
@@ -81,6 +82,23 @@ describe("the tools of the AI's process", () => {
 		await listener.close();
 	});
 
+	it("name `run` only when an authorization is in force", async () => {
+		const bench = new Bench();
+		bench.clock.advance(Date.now() - bench.clock.wallNow());
+		for (const [change, buying, isNamed] of [
+			[() => undefined, "not-authorized", false],
+			[() => bench.authorize(), "allowed", true],
+			[() => rmSync(bench.paths.permit), "stopped", true],
+		] as const) {
+			await bench.open();
+			await change();
+			await bench.executor.close();
+			const answer = await new ExecutorTools(bench.directory).getStatus();
+			expect(answer.data).toMatchObject({ code: "EXECUTOR_NOT_RUNNING", buying });
+			expect(/cli\/main\.ts'? run --directory \//.test(answer.text)).toBe(isNamed);
+		}
+	});
+
 	it("read the status from the disk when no executor is running", async () => {
 		const { directory } = await endedExecutor();
 		const answer = await new ExecutorTools(directory).getStatus();
@@ -90,6 +108,9 @@ describe("the tools of the AI's process", () => {
 		});
 		expect(answer.text).toContain("现在不能下单");
 		expect(answer.text).toContain("网络：测试网");
+		// What comes first is a new authorization, so that is the only command that is named.
+		expect(answer.text).toMatch(/cli\/main\.ts'? authorize --directory \//);
+		expect(answer.text).not.toMatch(/cli\/main\.ts'? run --directory \//);
 		const empty = await new ExecutorTools(temporaryDirectory()).getStatus();
 		expect(empty.text).toContain("还没有授权");
 		expect(empty.text).toMatch(/cli\/main\.ts'? authorize --directory \//);

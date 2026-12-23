@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -72,6 +72,7 @@ describe("authorize", () => {
 		expect(await terminal.exitCode).toBe(1);
 		expect(terminal.output).toContain(text);
 		expect(terminal.output).toContain("没有生成钥匙");
+		expect(terminal.output).not.toContain("请检查这台电脑能不能连上");
 		expect(listAgents(directory)).toEqual([]);
 	});
 
@@ -142,6 +143,72 @@ describe("authorize", () => {
 		expect(await terminal.exitCode).toBe(1);
 		expect(terminal.output).toContain("新钥匙已经从这台电脑上删除，没有授权。");
 		expect(listAgents(world.directory)).toEqual([agent]);
+	});
+
+	it("says that a key of the same name may be gone when the person gives up a second approval", async () => {
+		const mayBeGone = "同名的旧钥匙可能已经失效，那就要重新授权一次";
+		const world = await createWorld();
+		const { terminal } = await untilApproval(world);
+		terminal.closeInput();
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).not.toContain(mayBeGone);
+		await authorize(world);
+		const second = world.start("authorize");
+		await second.answer(CONFIRM, "同意");
+		await second.waitFor(APPROVED);
+		expect(await second.end("SIGINT")).toBe(1);
+		expect(second.output).toContain(mayBeGone);
+	});
+
+	it("tells where to delete the approval even when the key's file cannot be deleted", async () => {
+		const world = await createWorld();
+		const { directory } = world;
+		const { terminal, agent } = await untilApproval(world);
+		renameSync(directory, `${directory}-moved`);
+		expect(await terminal.end("SIGINT")).toBe(1);
+		expect(terminal.output).toContain("没有授权。新钥匙没能从这台电脑上删除，文件可能还在。");
+		expect(terminal.output).toContain(
+			`如果已经批准过它，请到批准它的页面（https://app.hyperliquid-testnet.xyz/API）删除：${agent}\n`,
+		);
+		expect(terminal.output).not.toContain("新钥匙已经从这台电脑上删除");
+		expect(listAgents(`${directory}-moved`)).toEqual([agent]);
+	});
+
+	it("shows trades that are not the executor's before it stops waiting for a look at them", async () => {
+		const world = await createWorld();
+		await authorize(world);
+		world.exchange.otherFills.push({
+			cloid: null,
+			coin: "@1035",
+			side: "sell",
+			size: "2",
+			price: "25",
+			time: Date.now() + 1,
+		});
+		const executor = await startExecutor(world);
+		const order = { requestId: "a", market: "spot:HYPE/USDC", side: "buy", notional: "100" };
+		const { socket } = directoryPaths(world.directory);
+		const answer = await askExecutor(socket, { type: "place-order", order, askedAt: Date.now() }, 10_000);
+		expect(answer).toMatchObject({ data: { code: "OTHER_TRADES" } });
+		await executor.end("SIGINT");
+		const { output } = await authorize(world, false);
+		const shown = output.indexOf("1 笔，最近一笔是");
+		expect(shown).toBeGreaterThan(-1);
+		expect(shown).toBeLessThan(output.indexOf("账户 B："));
+		expect(output).toContain("说明有别人在用这个账户：请马上到 https://app.hyperliquid-testnet.xyz/API 删除钥匙。");
+		expect(output).toContain("重新授权以后，不会再为它停止买入。");
+		expect((await startExecutor(world)).output).toContain("状态：可以买入");
+	});
+
+	it("says what to look at when the exchange does not answer", async () => {
+		const world = await createWorld();
+		world.hyperliquid.answers.set("userAbstraction", null);
+		const terminal = world.start("authorize");
+		await terminal.answer(CONFIRM, "同意");
+		await terminal.answer(ACCOUNT_QUESTION, ACCOUNT);
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).toContain("可能是网络不通或者交易所暂时没有回答，请稍后再试。没有生成钥匙");
+		expect(terminal.output).toContain("请检查这台电脑能不能连上 https://api.hyperliquid-testnet.xyz");
 	});
 
 	it("does not start next to a running executor", async () => {
@@ -234,8 +301,11 @@ describe("authorize", () => {
 		const left = createAgentKey(directory);
 		const status = world.start("status");
 		expect(await status.exitCode).toBe(0);
+		const mayBeWaiting = "如果授权窗口还开着，这就是正在等批准的那一把，先不要删除。";
 		const place = "如果批准过它，请到 https://app.hyperliquid-testnet.xyz/API 删除。";
-		expect(status.output).toContain(`有一把没有在用的钥匙，还在这台电脑上，重新授权时会删除：${left}。${place}\n`);
+		expect(status.output).toContain(
+			`有一把没有在用的钥匙，还在这台电脑上，重新授权时会删除：${left}。${place}${mayBeWaiting}\n`,
+		);
 		expect(status.output).not.toContain(agent);
 		const terminal = world.start("authorize");
 		await terminal.answer(CONFIRM, "同意");

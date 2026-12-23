@@ -97,7 +97,10 @@ describe("an order that the AI asks for", () => {
 		expect(answer.text).toMatch(/没有成交（.+）。要再下请用新编号。$/);
 		expect((await ask({ type: "get-order", requestId: "a" })).text).toMatch(/要再下请用新编号。$/);
 		const order = bench.executor.status().recent[0];
-		expect(foundOrderAnswer("a", { ...order, state: "not-executed" }).text).toMatch(/要再下请用新编号。$/);
+		for (const reason of [null, `User or API Wallet ${agent(1)} does not exist.`]) {
+			const settled = foundOrderAnswer("a", { ...order, state: "not-executed", reason });
+			expect(settled.text).toMatch(/要再下请用新编号。$/);
+		}
 	});
 
 	it("does not say that nothing was ordered when another one is being handled", async () => {
@@ -224,6 +227,50 @@ describe("a look at the account", () => {
 		expect(await ask({ type: "get-account" })).toMatchObject({ isError: false });
 	});
 
+	it("is taken anew after an order, although one from before it is still under way", async () => {
+		const bench = await startBench();
+		const { ask, place } = serve(bench);
+		const countOf = () => bench.exchange.reads.filter((read) => read === "spotMeta").length;
+		await place({ requestId: "a" });
+		bench.exchange.readFaults.set("spotMeta", "silent");
+		const old = ask({ type: "get-account" });
+		await new Promise(setImmediate);
+		bench.exchange.readFaults.clear();
+		await place({ requestId: "b", side: "sell", notional: undefined, size: "3.95" });
+		const fresh = await ask({ type: "get-account" });
+		expect(fresh.data.markets).toContainEqual(expect.objectContaining({ id: HYPE, total: "0.007228" }));
+
+		// The one from before ends while the next is under way, and does not take its place.
+		bench.clock.advance(1_000);
+		bench.exchange.readFaults.set("spotMeta", "silent");
+		const next = ask({ type: "get-account" });
+		await new Promise(setImmediate);
+		const asked = countOf();
+		bench.clock.advance(4_000);
+		expect(await old).toMatchObject({ isError: true, data: { code: "DATA_UNAVAILABLE" } });
+		const same = ask({ type: "get-account" });
+		await new Promise(setImmediate);
+		expect(countOf()).toBe(asked);
+		bench.clock.advance(1_000);
+		expect(await next).toEqual(await same);
+	});
+
+	it("is not taken anew for an order that was sent before", async () => {
+		const bench = await startBench();
+		const { ask, place } = serve(bench);
+		await place({ requestId: "a" });
+		bench.exchange.readFaults.set("market", "silent");
+		const first = ask({ type: "get-account" });
+		await new Promise(setImmediate);
+		const asked = bench.exchange.reads.length;
+		expect(await place({ requestId: "a" })).toMatchObject({ data: { isRepeat: true } });
+		const second = ask({ type: "get-account" });
+		await new Promise(setImmediate);
+		expect(bench.exchange.reads).toHaveLength(asked);
+		bench.clock.advance(5_000);
+		expect(await first).toEqual(await second);
+	});
+
 	it.each([
 		["LEGAL_NOT_ALLOWED", (bench: Bench) => Object.assign(bench.exchange.permissions, { legalAllowed: false })],
 		["ACCOUNT_MODE", (bench: Bench) => Object.assign(bench.exchange, { mode: "unifiedAccount" })],
@@ -301,6 +348,30 @@ describe("the status and the stop", () => {
 		});
 		expect(existsSync(bench.paths.permit)).toBe(false);
 		expect(bench.entries.at(-1)).toMatchObject({ type: "stopped", data: { by: "ai" } });
+	});
+
+	it("tell that the exchange does not know the key any more, to a buy, a sell and whoever asks", async () => {
+		const bench = await startBench();
+		const { place, ask } = serve(bench);
+		const gone = "交易所上已经没有这把钥匙的授权，买卖都会被拒绝";
+		bench.exchange.permissions.agentValidUntil = null;
+		const buy = await place({ requestId: "a" });
+		expect(buy).toMatchObject({ isError: true, data: { code: "NOT_AUTHORIZED", detail: { reason: "approval-gone" } } });
+		expect(buy.text).toContain(`${gone}。要恢复买入，请用户先到执行器的窗口按 Ctrl-C，再运行 authorize 重新授权`);
+		const status = await ask({ type: "get-status" });
+		expect(status.data).toMatchObject({ buying: "approval-gone" });
+		expect(status.text).toContain(`状态：${gone}`);
+		expect(status.text).toMatch(
+			/要恢复买入，用户先到执行器的窗口按 Ctrl-C（如果开着）.*\n {2}.* authorize --directory /,
+		);
+		bench.exchange.placeSpotIoc = async () => {
+			return { kind: "rejected", reason: `User or API Wallet ${agent(1)} does not exist.` };
+		};
+		const sale = await place({ requestId: "b", side: "sell", notional: undefined, size: "1", market: "spot:BTC/USDC" });
+		expect(sale).toMatchObject({ isError: false, data: { order: { state: "rejected" } } });
+		expect(sale.text).toContain(gone);
+		expect(sale.text).toContain("在那之前换编号也没有用");
+		expect(sale.text).not.toContain("要再下请用新编号");
 	});
 
 	it("name a buy that is on its way", async () => {

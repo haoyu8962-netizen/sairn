@@ -15,6 +15,8 @@ export type BuyingState =
 	/** Somebody has to say whether trades that the journal does not know were their own. */
 	| "waiting-for-review"
 	| "stopped"
+	/** The exchange has said that it does not list the key any more, so it takes no order at all, sells included. */
+	| "approval-gone"
 	/** Whether the permit is there cannot be told right now, and so not whether somebody stopped either. */
 	| "permit-unreadable"
 	| "expiring"
@@ -54,6 +56,8 @@ export interface BuyingFacts {
 	ledger: Ledger;
 	permit: PermitState;
 	isJournalUsable: boolean;
+	/** What the exchange said last when it was asked for the key; false while it has not been, as in another process. */
+	isApprovalGone: boolean;
 	/** Exchange time; null while it is not known. */
 	now: number | null;
 	/** This computer's time. */
@@ -75,12 +79,13 @@ function countByState(orders: readonly OrderAttempt[]): Record<AttemptState, num
 }
 
 /** What the authorization, the permit and unknown outcomes allow, as long as the journal can be written. */
-function allowedState({ ledger, permit, now, wallNow }: BuyingFacts): BuyingState {
+function allowedState({ ledger, permit, isApprovalGone, now, wallNow }: BuyingFacts): BuyingState {
 	const { authorization, stop, unresolved } = ledger;
 	if (!authorization) return "not-authorized";
 	const remaining = remainingUntil(authorization.validUntil, now ?? wallNow, wallNow);
 	if (remaining <= 0) return "expired";
 	if (stop || permit === "missing") return "stopped";
+	if (isApprovalGone) return "approval-gone";
 	if (permit === "unreadable") return "permit-unreadable";
 	if (remaining <= NO_BUY_BEFORE_EXPIRY_MS) return "expiring";
 	if (unresolved.length > 0) return "waiting-for-outcome";

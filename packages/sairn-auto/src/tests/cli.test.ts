@@ -228,7 +228,7 @@ describe("the texts", () => {
 		]);
 	});
 
-	it("explain in words the one refusal that ordinary trading brings, and leave the others as they are", async () => {
+	it("explain in words the refusals that a person will meet, and leave the others as they are", async () => {
 		const bench = await startBench();
 		const answer = await bench.buy();
 		if (answer.kind !== "order") throw new Error("refused");
@@ -244,6 +244,14 @@ describe("the texts", () => {
 			"（Insufficient spot balance asset=11035）",
 		);
 		expect(text({ reason: undefined })).toContain("没有成交（被拒绝）");
+		for (const [said, meaning] of [
+			[`User or API Wallet ${agent(1)} does not exist.`, "交易所上已经没有这把钥匙的授权，买卖都会被拒绝"],
+			[`Must deposit before performing actions. User: ${agent(1)}`, "账户没有入过金，或者这把钥匙刚刚被删除"],
+			["rejected", "交易所记录为被拒绝"],
+			["canceled", "交易所记录为已取消"],
+		]) {
+			expect(text({ reason: said })).toBe(`买入 0.00104 BTC：没有成交（${meaning}）`);
+		}
 	});
 
 	it("say what was bought or sold, for how much, and where the fee comes from", async () => {
@@ -262,7 +270,7 @@ describe("the texts", () => {
 		const textOf = (change: Partial<ExecutorStatus>) => describeStatus({ ...status, ...change }, "/d e").join("\n");
 		const command = /^ {2}\S*node .*authorize --directory '\/d e'$/m;
 		expect(textOf({ buying: "not-authorized" })).toMatch(/要先由用户自己在终端窗口里授权：\n {2}/);
-		for (const buying of ["not-authorized", "stopped", "expiring", "expired"] as const) {
+		for (const buying of ["not-authorized", "stopped", "approval-gone", "expiring", "expired"] as const) {
 			expect(textOf({ buying })).toMatch(command);
 			if (buying !== "not-authorized") {
 				expect(textOf({ buying })).toContain("要恢复买入，用户先到执行器的窗口按 Ctrl-C（如果开着）");
@@ -340,6 +348,7 @@ describe("the texts", () => {
 			"waiting-for-outcome": "暂停买入：有订单结果不明",
 			"waiting-for-review": "暂停买入：账户里有不是执行器下的成交",
 			stopped: "已停止买入",
+			"approval-gone": "交易所上已经没有这把钥匙的授权，买卖都会被拒绝",
 			"permit-unreadable": "读不到买入许可文件，现在不能买入",
 			expiring: "授权只剩 24 小时以内，只能卖出",
 			expired: "授权已到期，什么都不会发出",
@@ -375,7 +384,7 @@ describe("the texts", () => {
 	it("say what a person can do about each failure, and call every other one a bug", () => {
 		const failure = (error: unknown) => describeFailure(error, "/d");
 		const wayOut =
-			"为了安全，执行器不会自己修复它。处理方法：先到 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙（新的账本不记得以前的订单）。";
+			"为了安全，执行器不会自己修复它。处理方法：先到 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙。新的账本不记得以前的订单；24 小时额度会在下单时按交易所的成交记录补算，状态里看不到。";
 		expect(failure(new AlreadyRunningError())).toBe(
 			"另一个窗口里的执行器（或授权）正在使用这个目录。请先到那个窗口按 Ctrl-C 停下，再运行这个命令。",
 		);
@@ -417,6 +426,7 @@ describe("the texts", () => {
 			NOT_AUTHORIZED: [
 				[{ reason: "never-authorized" }, "还没有授权"],
 				[{ reason: "agent-not-listed" }, "交易所上没有这把钥匙的授权"],
+				[{ reason: "approval-gone" }, `交易所上已经没有这把钥匙的授权，买卖都会被拒绝。${AUTHORIZE_AGAIN}`],
 				[{ reason: "approval-ended" }, "这把钥匙的授权已经到期，没有启用"],
 				[{ reason: "no-permit" }, "买入许可文件写不进去，没有启用"],
 				[{ reason: "no-end" }, "交易所没有给出这把钥匙的到期时间，没有启用"],
@@ -440,15 +450,18 @@ describe("the texts", () => {
 				[{ side: "sell", requestId: "x" }, "这个市场上一笔卖出 x 的结果还不清楚，先等它不可能再成交"],
 			],
 			DATA_UNAVAILABLE: [
-				[{ source: "time" }, "没有及时读到可靠的交易所时间"],
-				[{ source: "spot-meta" }, "没有及时读到可靠的市场列表"],
-				[{ source: "order" }, "没有及时读到可靠的历史订单"],
-				[{ source: "permissions" }, "没有及时读到可靠的授权状态"],
-				[{ source: "market" }, "没有及时读到可靠的行情"],
-				[{ source: "account" }, "没有及时读到可靠的账户信息"],
-				[{ source: "activity" }, "没有及时读到可靠的挂单和成交记录"],
-				[{ source: "holdings" }, "没有及时读到可靠的账户里的其他资产"],
-				[{ source: "exchange" }, "没有及时读到可靠的交易所数据"],
+				[{ source: "time" }, "没有及时读到可靠的交易所时间，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
+				[{ source: "spot-meta" }, "没有及时读到可靠的市场列表，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
+				[{ source: "order" }, "没有及时读到可靠的历史订单，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
+				[{ source: "permissions" }, "没有及时读到可靠的授权状态，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
+				[{ source: "market" }, "没有及时读到可靠的行情，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
+				[{ source: "account" }, "没有及时读到可靠的账户信息，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
+				[{ source: "activity" }, "没有及时读到可靠的挂单和成交记录，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
+				[
+					{ source: "holdings" },
+					"没有及时读到可靠的账户里的其他资产，可能是网络不通或者交易所暂时没有回答，请稍后再试",
+				],
+				[{ source: "exchange" }, "没有及时读到可靠的交易所数据，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
 			],
 			LEGAL_NOT_ALLOWED: [
 				[

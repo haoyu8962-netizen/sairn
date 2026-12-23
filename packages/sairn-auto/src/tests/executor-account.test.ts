@@ -168,6 +168,48 @@ describe("a sell", () => {
 	});
 });
 
+describe("a key that the exchange does not list any more", () => {
+	const buyingOf = (bench: Bench) => bench.executor.status().buying;
+
+	it("is told by the status as soon as anything has asked for it, and not any more once it is listed again", async () => {
+		const bench = await startBench();
+		const { agentValidUntil } = bench.exchange.permissions;
+		for (const ask of [() => bench.buy(), () => bench.sell(), () => bench.open()]) {
+			bench.exchange.permissions.agentValidUntil = null;
+			await ask();
+			expect(buyingOf(bench)).toBe("approval-gone");
+			bench.exchange.permissions.agentValidUntil = agentValidUntil;
+			expect(resultOf(await bench.buy())).toBe("executed");
+			expect(buyingOf(bench)).toBe("allowed");
+		}
+		expect(bench.entryTypes).not.toContain("stopped");
+	});
+
+	it("stays what is known when the exchange does not answer the next time", async () => {
+		const bench = await startBench();
+		bench.exchange.permissions.agentValidUntil = null;
+		await bench.buy();
+		bench.exchange.readFaults.set("permissions", "fails");
+		expect(resultOf(await bench.buy())).toBe("DATA_UNAVAILABLE");
+		expect(buyingOf(bench)).toBe("approval-gone");
+	});
+
+	it("gives way to a stop and to the end of the authorization, and is over with a new key", async () => {
+		const bench = await startBench();
+		bench.exchange.permissions.agentValidUntil = null;
+		await bench.buy();
+		bench.executor.stop("person", "");
+		expect(buyingOf(bench)).toBe("stopped");
+		expect(await bench.authorize(2)).toMatchObject({ kind: "authorized" });
+		expect(buyingOf(bench)).toBe("allowed");
+		bench.exchange.permissions.agentValidUntil = null;
+		await bench.buy();
+		expect(buyingOf(bench)).toBe("approval-gone");
+		bench.clock.advance(31 * DAY);
+		expect(buyingOf(bench)).toBe("expired");
+	});
+});
+
 describe("the questions that one order asks", () => {
 	it("are not begun for a buy while the exchange would stop answering", async () => {
 		const bench = await startBench();

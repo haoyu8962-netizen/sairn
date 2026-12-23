@@ -6,6 +6,8 @@ import { socketPath } from "./path.ts";
 
 const MAX_REQUEST_BYTES = 8 * 1024;
 const REQUEST_TIMEOUT_MS = 5_000;
+/** How long whoever asked may keep the connection after the answer. The executor cannot end while one is open. */
+const HANG_UP_TIMEOUT_MS = 2_000;
 
 export interface SocketListener {
 	/** Takes no new requests, and gives back the ones that are being answered once they are. */
@@ -34,6 +36,9 @@ export async function listenOnSocket(
 		try {
 			const line = await readLine(socket, MAX_REQUEST_BYTES, REQUEST_TIMEOUT_MS);
 			socket.end(`${JSON.stringify(await answer(JSON.parse(line)))}\n`);
+			if (socket.destroyed) return;
+			const timer = setTimeout(() => socket.destroy(), HANG_UP_TIMEOUT_MS);
+			socket.once("close", () => clearTimeout(timer));
 		} catch {
 			socket.destroy();
 		}

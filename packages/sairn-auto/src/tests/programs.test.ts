@@ -108,7 +108,7 @@ describe("the programs together", () => {
 		for (const text of answers) expect(text.toLowerCase()).not.toContain(agent.slice(2));
 	});
 
-	it("leave an order open that the exchange turned down as a whole, until a person says what became of it", async () => {
+	it("leave an order open that the exchange turned down as a whole, and say how a person settles it", async () => {
 		const world = await createWorld();
 		const { directory, hyperliquid } = world;
 		const { agent } = await authorize(world);
@@ -174,6 +174,7 @@ describe("the programs together", () => {
 		const { call } = await connectClient(directory);
 		expect(await call("stop_buying")).toMatchObject({ isError: false, data: { stop: "stopped" } });
 		const second = await authorize(world, false);
+		expect(second.output).not.toContain("没能从这台电脑上删除");
 		expect(second.agent).not.toBe(first.agent);
 		expect(readdirSync(directory).filter((name) => name.endsWith(".key"))).toEqual([`agent-${second.agent}.key`]);
 		const executor = await startExecutor(world);
