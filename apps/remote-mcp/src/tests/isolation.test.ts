@@ -129,3 +129,41 @@ test("work a handler leaves running after its answer cannot reach upstream", asy
 	await expect(late).rejects.toBeDefined();
 	expect(upstream.requests).toEqual([]);
 });
+
+test("a market load that ended with the request before it does not fail the next one", async () => {
+	const { createMcpRequestHandler } = await import("@sairn/agent/mcp");
+	const { answerOf } = await import("./capacity-model.ts");
+	for (const first of ["get_account", "get_quote"]) {
+		let refuses = true;
+		const log = collectLog();
+		const entry = createRemoteMcpEntry({
+			config: testConfig(),
+			createHandler: (options) => createMcpRequestHandler(options as Parameters<typeof createMcpRequestHandler>[0]),
+			fetch: async (_input, init) => {
+				const { type } = JSON.parse(String(init.body)) as { type: string };
+				const isMarket = type.endsWith("AndAssetCtxs");
+				if (refuses && type !== "metaAndAssetCtxs") return new Response("", { status: 400 });
+				if (isMarket) {
+					await new Promise((resolve, reject) => {
+						const timer = setTimeout(resolve, 60);
+						init.signal?.addEventListener("abort", () => {
+							clearTimeout(timer);
+							reject(init.signal?.reason);
+						});
+					});
+				}
+				return Response.json(answerOf(type, Date.now()));
+			},
+			log: log.sink,
+		});
+		const ask = async (name: string, args: Record<string, unknown>) =>
+			(await entry(mcpRequest("/v1/mainnet", { body: toolCall(name, args) }))).text();
+		expect(await ask(first, first === "get_account" ? { account: ACCOUNT_A } : { market: "perp:BTC" })).toContain(
+			"isError",
+		);
+		refuses = false;
+		const draft = await ask("draft_order", { market: "perp:BTC", side: "buy", type: "market", notional: "100" });
+		expect(draft, first).toContain("confirmUrl");
+		expect(log.parsed().at(-1)).toMatchObject({ upstreamRequests: 2, toolCalls: [{ errorCode: null }] });
+	}
+});

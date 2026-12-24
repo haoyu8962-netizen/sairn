@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { hasAwsCli, withAwsCli } from "../aws-cli-harness.mjs";
 import { AI_IP_SET_NAME, createRateRule, createRateRules } from "./config.mjs";
+import { AwsError, createAwsCli } from "./operate.mjs";
 import { CLIENTS, createRateLimiter, holds, readArgs, readList, readRanges, refresh } from "./rate-limit.mjs";
 
 const TOOL = resolve(dirname(fileURLToPath(import.meta.url)), "rate-limit.mjs");
@@ -18,21 +20,24 @@ function withDirectory(run) {
 }
 
 /** The parts of AWS WAF this tool uses: an update replaces everything, needs the last lock, and defaults are filled in. */
-function createWorld({ acl = {}, ipSet = null } = {}) {
+function createWorld({ acl = {}, ipSet = null, unavailable = 0 } = {}) {
 	const world = {
 		calls: [],
 		said: [],
-		aclArn: ACL_ARN,
+		distribution: { acl: ACL_ARN, reference: "sairn-remote-mcp", origin: "sairn-remote-mcp" },
+		waits: 0,
 		lock: 1,
 		acl: { DefaultAction: { Allow: {} }, Description: "remote", VisibilityConfig: { MetricName: "acl" }, Rules: [createRateRule()], ...acl },
 		ipSet,
 	};
 	const answers = {
-		"cloudfront get-distribution": () => world.aclArn,
+		"cloudfront get-distribution": () => world.distribution,
 		"wafv2 get-web-acl": () => ({ LockToken: `l${world.lock}`, WebACL: { Name: "remote-mcp", Id: "1", ARN: ACL_ARN, Capacity: 4, LabelNamespace: "x", ...structuredClone(world.acl) } }),
 		"wafv2 update-web-acl": ({ LockToken, Name, Scope, Id, ...settings }) => {
 			assert.deepEqual([Name, Scope, Id], ["remote-mcp", "CLOUDFRONT", "11111111-2222-4333-8444-555555555555"]);
 			assert.equal(LockToken, `l${world.lock}`);
+			assert.notEqual(settings.Description, "", "AWS takes no empty description");
+			if (unavailable-- > 0) throw new AwsError("aws wafv2 update-web-acl failed: WAFUnavailableEntityException", "WAFUnavailableEntityException");
 			world.lock += 1;
 			world.acl = structuredClone(settings);
 			for (const rule of world.acl.Rules) rule.AddedByAws = true;
@@ -51,12 +56,12 @@ function createWorld({ acl = {}, ipSet = null } = {}) {
 			return {};
 		},
 	};
-	const aws = (args, { input } = {}) => {
+	const aws = (args, { body } = {}) => {
 		const name = args.slice(0, 2).join(" ");
 		world.calls.push(name);
-		return structuredClone(answers[name](input));
+		return structuredClone(answers[name](body));
 	};
-	world.tool = createRateLimiter({ aws, say: (text) => world.said.push(text), list: () => LIST });
+	world.tool = createRateLimiter({ aws, say: (text) => world.said.push(text), list: () => world.list ?? LIST, pause: async () => (world.waits += 1) });
 	return world;
 }
 
@@ -78,49 +83,90 @@ test("every address falls under exactly one of the two rules, and the AI clients
 	assert.equal(others.Name, createRateRule().Name, "the rule that is online is replaced, not joined by another");
 });
 
+const ID = { distributionId: "E1" };
+
 test("apply saves what was there, writes both rules, keeps every other setting, and restore brings it back", () =>
-	withDirectory((directory) => {
+	withDirectory(async (directory) => {
 		const world = createWorld();
 		const before = structuredClone(world.acl);
 		const backup = join(directory, "acl.json");
-		world.tool.apply({ distributionId: "E1", backup });
+		await world.tool.apply({ ...ID, backup });
 		assert.deepEqual(world.ipSet, LIST.ranges);
 		assert.ok(holds(world.acl.Rules, createRateRules("arn:ip-set")));
 		const { Rules: _rules, ...others } = world.acl;
 		assert.deepEqual(others, { DefaultAction: { Allow: {} }, Description: "remote", VisibilityConfig: { MetricName: "acl" } });
-		world.tool.show({ distributionId: "E1" });
+		world.tool.show(ID);
 		assert.match(world.said.at(-3), /AI clients, 30000 requests per IP in 300 seconds, then Block\n.*everybody else, 2000 requests/);
 		assert.equal(world.said.at(-1), "They are the same.");
-
-		world.tool.apply({ distributionId: "E1", backup: join(directory, "second.json") });
-		assert.equal(world.acl.Rules.length, 2, "applying it again changes nothing");
-		assert.throws(() => world.tool.apply({ distributionId: "E1", backup }), /exists; nothing was changed/);
-
-		world.tool.restore({ distributionId: "E1", backup });
+		await assert.rejects(world.tool.apply({ ...ID, backup }), /exists: choose another name; nothing was changed/);
+		await world.tool.restore({ ...ID, backup });
 		assert.ok(holds(world.acl, before));
 		assert.equal(world.acl.Rules.length, 1);
+		assert.match(world.said.at(-1), /stay as an unused IP set/);
 	}));
 
-test("a web ACL with rules or settings of somebody else, or none at all, is refused before a change", () =>
-	withDirectory((directory) => {
-		const backup = join(directory, "acl.json");
+test("a later apply that wrote a wrong list is taken back with its addresses", () =>
+	withDirectory(async (directory) => {
+		const world = createWorld();
+		await world.tool.apply({ ...ID, backup: join(directory, "1.json") });
+		world.list = { readAt: "2027-01-24", ranges: ["203.0.113.0/24"] };
+		await world.tool.apply({ ...ID, backup: join(directory, "2.json") });
+		assert.equal(world.acl.Rules.length, 2, "the rules are replaced, not added to");
+		assert.deepEqual(world.ipSet, ["203.0.113.0/24"]);
+		await world.tool.restore({ ...ID, backup: join(directory, "2.json") });
+		assert.deepEqual(world.ipSet, LIST.ranges);
+		assert.equal(world.acl.Rules.length, 2);
+		assert.match(world.said.at(-1), /addresses of the AI clients included/);
+	}));
+
+test("a web ACL without a description is written without one", () =>
+	withDirectory(async (directory) => {
+		const world = createWorld({ acl: { Description: "" } });
+		await world.tool.apply({ ...ID, backup: join(directory, "acl.json") });
+		assert.ok(!Object.hasOwn(world.acl, "Description"));
+	}));
+
+test("a new IP set that AWS does not know everywhere yet is waited for, and in the end the message says what holds", () =>
+	withDirectory(async (directory) => {
+		const world = createWorld({ unavailable: 3 });
+		await world.tool.apply({ ...ID, backup: join(directory, "1.json") });
+		assert.equal(world.waits, 3);
+		assert.equal(world.acl.Rules.length, 2);
+		const never = createWorld({ unavailable: 99 });
+		await assert.rejects(never.tool.apply({ ...ID, backup: join(directory, "2.json") }), /WAFUnavailableEntityException; the rules of the web ACL are as they were/);
+		assert.equal(never.waits, 19);
+		assert.equal(never.acl.Rules.length, 1);
+	}));
+
+test("another distribution, or rules and settings of somebody else, are refused before a change, by restore as well", () =>
+	withDirectory(async (directory) => {
+		const saved = join(directory, "saved.json");
+		await createWorld().tool.apply({ ...ID, backup: saved });
 		const foreign = { ...createRateRule(), Name: "added-by-hand" };
-		for (const [world, reason] of [
-			[createWorld({ acl: { Rules: [createRateRule(), foreign] } }), /rules this tool does not write \(added-by-hand\)/],
-			[createWorld({ acl: { NewSetting: {} } }), /would lose \(NewSetting\)/],
-			[Object.assign(createWorld(), { aclArn: "" }), /no web ACL/],
+		const rules = { acl: { Rules: [createRateRule(), foreign] } };
+		const other = (distribution) => Object.assign(createWorld(), { distribution });
+		for (const [create, reason] of [
+			[() => createWorld(rules), /rules this tool does not write \(added-by-hand\)/],
+			[() => createWorld({ acl: { NewSetting: {} } }), /would lose \(NewSetting\)/],
+			[() => other({ acl: "", reference: "sairn-remote-mcp", origin: "sairn-remote-mcp" }), /no web ACL/],
+			[() => other({ acl: ACL_ARN, reference: "terminal", origin: "s3" }), /is not the distribution of the remote MCP address/],
 		]) {
-			assert.throws(() => world.tool.apply({ distributionId: "E1", backup }), reason);
-			assert.deepEqual(changesOf(world), []);
+			for (const [command, backup] of [["apply", join(directory, "new.json")], ["restore", saved]]) {
+				const world = create();
+				await assert.rejects(world.tool[command]({ ...ID, backup }), reason, command);
+				assert.deepEqual(changesOf(world), []);
+			}
 		}
+		const moved = other({ acl: ACL_ARN.replace("11111111", "99999999"), reference: "sairn-remote-mcp", origin: "sairn-remote-mcp" });
+		await assert.rejects(moved.tool.restore({ ...ID, backup: saved }), /saved from another web ACL; nothing was changed/);
 	}));
 
 test("an answer that does not hold what was written is an error", () =>
-	withDirectory((directory) => {
+	withDirectory(async (directory) => {
 		const world = createWorld();
 		const settle = world.acl;
 		Object.defineProperty(world, "acl", { get: () => settle, set: () => {} });
-		assert.throws(() => world.tool.apply({ distributionId: "E1", backup: join(directory, "acl.json") }), /does not hold the two rules/);
+		await assert.rejects(world.tool.apply({ ...ID, backup: join(directory, "acl.json") }), /does not hold the two rules/);
 	}));
 
 test("the lists are read from the form their owners publish them in, and anything else is refused", () => {
@@ -177,10 +223,39 @@ test("without --execute nothing is contacted, and options are checked first", ()
 });
 
 test("a file that holds no rules is not restored", () =>
-	withDirectory((directory) => {
+	withDirectory(async (directory) => {
 		const backup = join(directory, "acl.json");
 		writeFileSync(backup, '{"settings":{"Rules":[]}}');
 		const world = createWorld();
-		assert.throws(() => world.tool.restore({ distributionId: "E1", backup }), /holds no rules/);
+		await assert.rejects(world.tool.restore({ distributionId: "E1", backup }), /holds no rules/);
 		assert.deepEqual(changesOf(world), []);
+	}));
+
+test("the real AWS CLI takes what apply and restore send", { skip: hasAwsCli ? false : "AWS CLI 2 is not installed" }, () =>
+	withDirectory(async (directory) => {
+		const aclArn = ACL_ARN.replace("<ACCOUNT_ID>", "1");
+		const acl = (Rules) => ({ LockToken: "11111111-2222-4333-8444-555555555555", WebACL: { Name: "remote-mcp", Id: "1", ARN: aclArn, DefaultAction: { Allow: {} }, Description: "", VisibilityConfig: { SampledRequestsEnabled: false, CloudWatchMetricsEnabled: true, MetricName: "acl" }, Rules } });
+		const one = acl([createRateRule()]);
+		const two = acl(createRateRules("arn:aws:wafv2:us-east-1:1:global/ipset/x/1"));
+		const Summary = { Name: AI_IP_SET_NAME, Id: "11111111-2222-4333-8444-555555555555", ARN: "arn:aws:wafv2:us-east-1:1:global/ipset/x/1" };
+		const distribution = `<Distribution><Id>E1</Id><DistributionConfig><CallerReference>sairn-remote-mcp</CallerReference><Origins><Quantity>1</Quantity><Items><Origin><Id>sairn-remote-mcp</Id><DomainName>x</DomainName></Origin></Items></Origins><WebACLId>${aclArn}</WebACLId></DistributionConfig></Distribution>`;
+		const answers = {
+			"GET /2020-05-31/distribution/E1": distribution,
+			GetWebACL: [one, two, two, one],
+			ListIPSets: { IPSets: [] },
+			CreateIPSet: { Summary },
+			UpdateWebACL: { NextLockToken: "11111111-2222-4333-8444-555555555555" },
+		};
+		await withAwsCli(answers, async ({ env, read }) => {
+			const tool = createRateLimiter({ aws: createAwsCli({ profile: "test", region: "us-east-1", env }), say: () => {}, list: () => LIST, pause: async () => {} });
+			const backup = join(directory, "acl.json");
+			await tool.apply({ ...ID, backup });
+			await tool.restore({ ...ID, backup });
+			const sent = read().filter(({ operation }) => /^(?:Create|Update)/.test(operation));
+			assert.deepEqual(sent.map(({ operation }) => operation), ["CreateIPSet", "UpdateWebACL", "UpdateWebACL"]);
+			assert.deepEqual(sent[0].input.Addresses, LIST.ranges);
+			assert.deepEqual(sent[1].input.Rules, createRateRules(Summary.ARN));
+			assert.ok(!Object.hasOwn(sent[1].input, "Description"));
+			assert.deepEqual(sent[2].input.Rules, [createRateRule()]);
+		});
 	}));

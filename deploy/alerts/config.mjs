@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FUNCTION_NAME as MCP_FUNCTION, FUNCTION_SETTINGS, LOG_GROUP as MCP_LOG_GROUP } from "../remote-mcp/config.mjs";
 
-export { MCP_LOG_GROUP };
+export { MCP_FUNCTION, MCP_LOG_GROUP };
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -61,6 +61,7 @@ export const FILTERS = Object.freeze([
 	mcp("McpUpstreamFailed", '{ $.toolCalls[*].errorCode = "UPSTREAM_ERROR" }', { part: "error" }),
 	mcp("McpUpstreamFailed", '{ $.toolCalls[*].errorCode = "UPSTREAM_TIMEOUT" }', { part: "timeout" }),
 	mcp("McpUpstreamFailed", '{ $.toolCalls[*].errorCode = "UPSTREAM_INVALID" }', { part: "invalid" }),
+	mcp("McpUpstreamFailed", '{ $.toolCalls[*].errorCode = "STALE_DATA" }', { part: "stale" }),
 	mcp("McpUpstreamFailed", '{ $.event = "mcp_request" && $.outcome = "timeout" }', { part: "late" }),
 	mcp("McpSlow", `{ $.event = "mcp_request" && ${TOOL_ROUTES} && $.durationMs > 10000 }`),
 	mcp("McpUpstreamRequests", '{ $.route = "mainnet" && $.upstreamRequests > 0 }', { value: "$.upstreamRequests" }),
@@ -69,6 +70,7 @@ export const FILTERS = Object.freeze([
 	web("GeoBudget", "geo_lookup_failure", "budget_exhausted", false),
 	...CRASH_KINDS.map((kind) => web("BrowserCrashes", "client_runtime_error", kind)),
 	{ id: "GeoProbeAnswers", group: RELAY_LOG_GROUP, metric: "GeoProbeAnswers", pattern: '{ $.event = "geo_probe" && $.ok IS TRUE }', value: "1" },
+	{ id: "GeoProbeFailures", group: RELAY_LOG_GROUP, metric: "GeoProbeFailures", pattern: '{ $.event = "geo_probe" && $.ok IS FALSE }', value: "1" },
 ]);
 
 const MINUTES = 60;
@@ -95,11 +97,12 @@ const alarm = (id, level, title, effect, first, { metrics, threshold, minutes = 
 	of,
 });
 
-export const MAIN_ALARMS = Object.freeze([
-	alarm("geo-probe", URGENT, "地区检查不可用", "整个网站不能下单。", `打开 https://${readHosts().app}/api/geo 看是否报错；多半是 IPdata 的额度用完或它出了故障。`, {
-		metrics: [own("GeoProbeAnswers")],
+export const createMainAlarms = (mcpConcurrency = FUNCTION_SETTINGS.reservedConcurrency) => [
+	alarm("geo-probe", URGENT, "地区检查不可用", "整个网站不能下单。", `打开 https://${readHosts().app}/api/geo 看是否报错；多半是 IPdata 的额度用完或它出了故障。`, { metrics: [own("GeoProbeFailures")], threshold: 1 }),
+	alarm("geo-silent", IMPORTANT, "地区检查没有人在探测", "它坏了也不会马上知道。", "看转发函数 sairn-alert-relay 和它的定时任务还在不在。", {
+		metrics: [own("GeoProbeAnswers"), own("GeoProbeFailures")],
 		threshold: 1,
-		minutes: 15,
+		minutes: 30,
 		when: "LessThanThreshold",
 		missing: "breaching",
 	}),
@@ -113,11 +116,11 @@ export const MAIN_ALARMS = Object.freeze([
 		threshold: 1,
 	}),
 	alarm("mcp-rate-limited", IMPORTANT, "AI 地址被限频", "一部分用户的 AI 会被要求等一会儿。", "看是不是用的人多了：是就按扩容手册进入下一步。", { metrics: [own("McpRateLimited")], threshold: 3 }),
-	alarm("mcp-upstream", IMPORTANT, "AI 地址读不到行情或账户", "一部分用户的 AI 查询失败。", "看 Hyperliquid 是否故障；用的是付费来源时，看它的状态，必要时改回官方接口。", { metrics: [own("McpUpstreamFailed")], threshold: 5 }),
+	alarm("mcp-upstream", IMPORTANT, "AI 地址读不到行情或账户", "一部分用户的 AI 查询失败。", "看 Hyperliquid 是否故障或落后；用的是付费来源时，看它的状态，必要时改回官方接口。", { metrics: [own("McpUpstreamFailed")], threshold: 5 }),
 	alarm("mcp-throttled", IMPORTANT, "AI 地址拒绝了请求", "同时用的人超过上限，一部分请求没有处理。", "看并发和用量；有意停用时这是正常的。", { metrics: [lambda("Throttles", MCP_FUNCTION)], threshold: 5 }),
 	alarm("mcp-half-full", IMPORTANT, "AI 地址用到一半容量", "现在还正常，再多就会有人被拒绝。", "准备扩容。", {
 		metrics: [lambda("ConcurrentExecutions", MCP_FUNCTION)],
-		threshold: FUNCTION_SETTINGS.reservedConcurrency / 2,
+		threshold: mcpConcurrency / 2,
 		minutes: 1,
 		stat: "Maximum",
 		periods: 3,
@@ -127,11 +130,14 @@ export const MAIN_ALARMS = Object.freeze([
 	alarm("mcp-usage", IMPORTANT, "AI 地址向上游问得太多", "用付费来源时会很快用掉额度。", "看是用户多了还是有人在刷；有人刷就先停用地址或收紧限速。", { metrics: [own("McpUpstreamRequests")], threshold: 30_000, minutes: 60 }),
 	alarm("geo-budget", IMPORTANT, "有人在大量查询地区", "通常只影响那一个网络。", "同时有“地区检查不可用”时按那一条处理，否则先观察。", { metrics: [own("GeoBudget")], threshold: 30 }),
 	alarm("browser-crashes", IMPORTANT, "用户的页面在崩溃", "有用户看到错误页或白屏，分不清是一个人还是多个人。", "刚发布过网站就先检查那次改动。", { metrics: [own("BrowserCrashes")], threshold: 5 }),
-]);
+];
 
-/** It cannot report its own failure through itself, so this one goes to a topic with nothing but the e-mail. */
-export const RELAY_ALARM = alarm("relay", URGENT, "Telegram 报警发不出去", "之后的报警只会发到这个邮箱。", "确认机器人还在群里；重新运行 set-telegram。", {
-	metrics: [lambda("Errors", RELAY_FUNCTION), lambda("Throttles", RELAY_FUNCTION)],
+/**
+ * It cannot report its own failure through itself, so this one goes to a topic with nothing but the e-mail. It counts
+ * what Lambda gave up: an error or a throttle is tried again and usually still arrives.
+ */
+export const RELAY_ALARM = alarm("relay", URGENT, "有报警没能发到 Telegram", "那一条只在这个邮箱里；没修好之前后面的也是。", "确认机器人还在群里；重新运行 set-telegram，再运行 test。", {
+	metrics: [lambda("AsyncEventsDropped", RELAY_FUNCTION)],
 	threshold: 1,
 });
 
@@ -148,8 +154,13 @@ const PROBE_REGIONS = ["us-east-1", "ap-northeast-1", "eu-west-1"];
 
 const logicalId = (id) => id.replace(/(?:^|-)([a-z0-9])/g, (_, letter) => letter.toUpperCase());
 
+/**
+ * CloudWatch goes on with old data points as long as there are enough of them, whatever `missing` says: a count that is
+ * written only when something fails would keep its alarm on, or off, long after the last one. FILL makes each quiet
+ * period a 0. A check from outside reports all the time and needs none.
+ */
 function createAlarm({ id, message, metrics, threshold, period, stat, when, missing, periods, of }, topic) {
-	const single = metrics.length === 1;
+	const single = metrics.length === 1 && metrics[0].Namespace === "AWS/Route53";
 	return {
 		Type: "AWS::CloudWatch::Alarm",
 		Properties: {
@@ -206,7 +217,7 @@ const assumedBy = (service, condition) => ({
 	Statement: [{ Effect: "Allow", Principal: { Service: service }, Action: "sts:AssumeRole", ...(condition ? { Condition: condition } : {}) }],
 });
 
-export function createMainTemplate() {
+export function createMainTemplate({ mcpConcurrency = FUNCTION_SETTINGS.reservedConcurrency } = {}) {
 	const { app } = readHosts();
 	const relayArn = { "Fn::GetAtt": ["Relay", "Arn"] };
 	const parameterArn = { "Fn::Sub": `arn:aws:ssm:\${AWS::Region}:\${AWS::AccountId}:parameter${TELEGRAM_PARAMETER}` };
@@ -236,7 +247,7 @@ export function createMainTemplate() {
 			FailureTopic: { Type: "AWS::SNS::Topic", Properties: { TopicName: FAILURE_TOPIC } },
 			Mail: createMail("Topic", { alarmsOnly: true }),
 			FailureMail: createMail("FailureTopic", { alarmsOnly: false }),
-			RelayLogs: { Type: "AWS::Logs::LogGroup", DeletionPolicy: "Retain", UpdateReplacePolicy: "Retain", Properties: { LogGroupName: RELAY_LOG_GROUP, RetentionInDays: 30 } },
+			RelayLogs: { Type: "AWS::Logs::LogGroup", DeletionPolicy: "RetainExceptOnCreate", UpdateReplacePolicy: "Retain", Properties: { LogGroupName: RELAY_LOG_GROUP, RetentionInDays: 30 } },
 			RelayRole: {
 				Type: "AWS::IAM::Role",
 				Properties: {
@@ -269,7 +280,7 @@ export function createMainTemplate() {
 					MemorySize: 256,
 					Timeout: 90,
 					/** Its own share, so that alarms still go out while the website uses up everything else. */
-					ReservedConcurrentExecutions: 2,
+					ReservedConcurrentExecutions: 5,
 					LoggingConfig: { LogGroup: { Ref: "RelayLogs" } },
 					Role: { "Fn::GetAtt": ["RelayRole", "Arn"] },
 					Code: { ZipFile: readRelaySource() },
@@ -284,7 +295,8 @@ export function createMainTemplate() {
 							EDGE_TOPIC: topicArn(EDGE_REGION, TOPIC),
 							GEO_URL: `https://${app}/api/geo`,
 							MCP_FUNCTION,
-							MCP_CONCURRENCY: String(FUNCTION_SETTINGS.reservedConcurrency),
+							MCP_CONCURRENCY: String(mcpConcurrency),
+							WEB_LOG_GROUP,
 						},
 					},
 				},
@@ -300,9 +312,9 @@ export function createMainTemplate() {
 				},
 			},
 			DailySummary: schedule("cron(0 9 * * ? *)", "day", "Asia/Shanghai"),
-			GeoProbe: schedule("rate(10 minutes)", "probe"),
+			GeoProbe: schedule("rate(5 minutes)", "probe"),
 			...Object.fromEntries(filters),
-			...Object.fromEntries(MAIN_ALARMS.map((entry) => [`Alarm${logicalId(entry.id)}`, createAlarm(entry, "Topic")])),
+			...Object.fromEntries(createMainAlarms(mcpConcurrency).map((entry) => [`Alarm${logicalId(entry.id)}`, createAlarm(entry, "Topic")])),
 			AlarmRelay: createAlarm(RELAY_ALARM, "FailureTopic"),
 		},
 		Outputs: { RelayArn: { Value: relayArn } },

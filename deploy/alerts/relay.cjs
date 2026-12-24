@@ -14,8 +14,14 @@ function formatTime(date) {
 	return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}（北京时间）`;
 }
 
-/** What an alarm says is written in its description (`config.mjs`); its first line is `<level>｜<title>`. */
-function formatAlarm({ AlarmName, AlarmDescription, NewStateValue, StateChangeTime }) {
+/**
+ * What an alarm says is written in its description (`config.mjs`); its first line is `<level>｜<title>`. An alarm that was
+ * just made tells of its first state, too: that it is fine, or that it has no data yet. Neither is news, so both are
+ * null; one that stays without data is in the daily summary.
+ */
+function formatAlarm({ AlarmName, AlarmDescription, NewStateValue, OldStateValue, NewStateReason, StateChangeTime }) {
+	const isNew = OldStateValue === "INSUFFICIENT_DATA";
+	if (isNew && (NewStateValue === "OK" || /no datapoints were received/.test(NewStateReason ?? ""))) return null;
 	const description = AlarmDescription || `🟠 重要｜${AlarmName}`;
 	const time = formatTime(new Date(StateChangeTime));
 	if (NewStateValue === "ALARM") return `${description}\n时间：${time}`;
@@ -24,7 +30,7 @@ function formatAlarm({ AlarmName, AlarmDescription, NewStateValue, StateChangeTi
 	return NewStateValue === "OK" ? `🟢 已恢复｜${title}\n时间：${time}` : `⚪ 没有数据｜${title}\n时间：${time}`;
 }
 
-/** Alarms come as CloudWatch writes them, everything of our own as `{ text }`. */
+/** Alarms come as CloudWatch writes them, everything of our own as `{ text }`. Null for what nobody has to read. */
 function formatMessage(message) {
 	let content;
 	try {
@@ -87,6 +93,12 @@ function createRelay({ env, aws, fetch, now = Date.now, wait = (ms) => new Promi
 		log(JSON.stringify({ event: "geo_probe", ok }));
 	}
 
+	/** A query that failed comes back empty and must not pass for a quiet day. */
+	function requireComplete(results) {
+		if (results.some(({ StatusCode }) => StatusCode !== undefined && StatusCode !== "Complete")) throw new Error("the metrics cannot be read in full");
+		return results;
+	}
+
 	async function readDay() {
 		const end = new Date(Math.floor(now() / 60_000) * 60_000);
 		const range = { StartTime: new Date(end.getTime() - DAY_SECONDS * 1_000), EndTime: end };
@@ -99,6 +111,7 @@ function createRelay({ env, aws, fetch, now = Date.now, wait = (ms) => new Promi
 			own("asked", "McpUpstreamRequests"),
 			own("health", "McpHealthChecks"),
 			own("crashes", "BrowserCrashes"),
+			{ Id: "weblogs", MetricStat: { Metric: { Namespace: "AWS/Logs", MetricName: "IncomingLogEvents", Dimensions: [{ Name: "LogGroupName", Value: env.WEB_LOG_GROUP }] }, Period: DAY_SECONDS, Stat: "Sum" } },
 			{
 				Id: "busiest",
 				MetricStat: {
@@ -108,7 +121,7 @@ function createRelay({ env, aws, fetch, now = Date.now, wait = (ms) => new Promi
 				},
 			},
 		];
-		const results = await aws.readMetrics(env.AWS_REGION, { ...range, MetricDataQueries: queries });
+		const results = requireComplete(await aws.readMetrics(env.AWS_REGION, { ...range, MetricDataQueries: queries }));
 		const valueOf = (id) => {
 			const values = results.find((result) => result.Id === id)?.Values ?? [];
 			return id === "busiest" ? Math.max(0, ...values) : values.reduce((sum, value) => sum + value, 0);
@@ -120,9 +133,9 @@ function createRelay({ env, aws, fetch, now = Date.now, wait = (ms) => new Promi
 	async function readCertificateDays() {
 		const range = { StartTime: new Date(now() - 2 * DAY_SECONDS * 1_000), EndTime: new Date(now()) };
 		const Expression = `SEARCH('{AWS/CertificateManager,CertificateArn} MetricName="DaysToExpiry"', 'Minimum', ${DAY_SECONDS})`;
-		const results = await aws.readMetrics(env.EDGE_REGION, { ...range, MetricDataQueries: [{ Id: "days", Expression }] });
+		const results = requireComplete(await aws.readMetrics(env.EDGE_REGION, { ...range, MetricDataQueries: [{ Id: "days", Expression }] }));
 		const latest = results.flatMap(({ Values }) => (Values?.length ? [Values[0]] : []));
-		return latest.length > 0 ? Math.min(...latest) : null;
+		return { least: latest.length > 0 ? Math.min(...latest) : null };
 	}
 
 	const titleOf = ({ AlarmName, AlarmDescription }) => AlarmDescription?.split("\n")[0].split("｜").at(-1) ?? AlarmName;
@@ -131,27 +144,38 @@ function createRelay({ env, aws, fetch, now = Date.now, wait = (ms) => new Promi
 		const alarms = (await Promise.all([env.AWS_REGION, env.EDGE_REGION].map((region) => aws.readAlarms(region, env.ALARM_PREFIX)))).flat();
 		return {
 			firing: alarms.filter(({ StateValue }) => StateValue === "ALARM").map(titleOf),
-			silent: alarms.filter(({ StateValue }) => StateValue === "INSUFFICIENT_DATA").map(titleOf),
+			unclear: alarms.filter(({ StateValue }) => StateValue === "INSUFFICIENT_DATA").map(titleOf),
 			disabled: alarms.filter(({ ActionsEnabled }) => ActionsEnabled === false).map(titleOf),
 		};
 	}
 
-	async function readUnconfirmed() {
-		const topics = [[env.AWS_REGION, env.TOPIC], [env.EDGE_REGION, env.EDGE_TOPIC], [env.AWS_REGION, env.FAILURE_TOPIC]];
-		const subscriptions = (await Promise.all(topics.map(([region, topic]) => aws.readSubscriptions(region, topic)))).flat();
-		const mails = subscriptions.filter(({ Protocol }) => Protocol === "email");
-		return { mails: mails.length, unconfirmed: mails.filter(({ SubscriptionArn }) => !SubscriptionArn.startsWith("arn:")).length };
+	/** The topics that no confirmed e-mail hangs on. AWS deletes a subscription nobody confirmed after two days. */
+	async function readWithoutMail() {
+		const topics = [["告警", env.AWS_REGION, env.TOPIC], ["网站探测", env.EDGE_REGION, env.EDGE_TOPIC], ["转发失败", env.AWS_REGION, env.FAILURE_TOPIC]];
+		const missing = await Promise.all(
+			topics.map(async ([name, region, topic]) => {
+				const subscriptions = await aws.readSubscriptions(region, topic);
+				return subscriptions.some(({ Protocol, SubscriptionArn }) => Protocol === "email" && SubscriptionArn.startsWith("arn:")) ? [] : [name];
+			}),
+		);
+		return missing.flat();
 	}
 
-	/** Goes the way of the alarms, through the topics of both regions, so that a morning without it means a broken way. */
+	/**
+	 * Goes the way of the alarms, through the topics of both regions, so that a morning without it means a broken way. The
+	 * other region goes first and may fail: then the summary says so, and is not sent again because of it.
+	 */
 	async function sendDay() {
+		const edge = await aws
+			.publish(env.EDGE_REGION, env.EDGE_TOPIC, JSON.stringify({ text: "⚪ 网站探测这一路的报警也通。两条都收到，说明报警在工作。" }))
+			.then(() => true, () => false);
 		const unread = [];
 		const read = (what, ask) => ask().catch(() => unread.push(what) && null);
-		const [day, days, alarms, mail] = await Promise.all([
+		const [day, certificates, alarms, withoutMail] = await Promise.all([
 			read("用量", readDay),
 			read("证书", readCertificateDays),
 			read("告警状态", readAlarms),
-			read("邮件订阅", readUnconfirmed),
+			read("邮件订阅", readWithoutMail),
 		]);
 		const list = (items) => (items.length > 0 ? items.join("、") : "无");
 		const lines = [`⚪ 每日汇总｜${formatTime(new Date(now()))}`];
@@ -163,23 +187,28 @@ function createRelay({ env, aws, fetch, now = Date.now, wait = (ms) => new Promi
 				`浏览器崩溃 ${day.crashes} 次`,
 			);
 		}
+		if (certificates?.least != null) lines.push(`证书最短还剩 ${certificates.least} 天`);
 		const problems = [];
+		if (!edge) problems.push("网站探测这一路发不出消息（us-east-1 的模板还没部署，或坏了）");
 		if (unread.length > 0) problems.push(`读不到：${unread.join("、")}`);
 		if (day && day.health === 0) problems.push("AI 地址一天没有一条日志（停用时是正常的）");
-		if (days !== null && days < 20) problems.push(`有证书还剩 ${days} 天到期`);
-		if (alarms?.silent.length) problems.push(`没有数据的告警：${list(alarms.silent)}`);
+		if (day && day.weblogs === 0) problems.push("网站接口一天没有一条日志，它的告警可能都失灵了");
+		if (certificates && certificates.least === null) problems.push("没有查到证书的剩余天数");
+		if (certificates?.least != null && certificates.least < 20) problems.push("有证书快到期，没有自动续上");
+		if (alarms?.unclear.length) problems.push(`状态不明的告警：${list(alarms.unclear)}`);
 		if (alarms?.disabled.length) problems.push(`被关掉通知的告警：${list(alarms.disabled)}`);
-		if (mail?.mails === 0) problems.push("没有后备邮箱");
-		if (mail?.unconfirmed) problems.push(`有 ${mail.unconfirmed} 个后备邮箱订阅没有点确认`);
+		if (withoutMail?.length) problems.push(`没有已确认的后备邮箱：${list(withoutMail)}`);
 		lines.push(problems.length > 0 ? `要看一下：\n· ${problems.join("\n· ")}` : "自检：正常");
 		await aws.publish(env.AWS_REGION, env.TOPIC, JSON.stringify({ text: lines.join("\n") }));
-		await aws.publish(env.EDGE_REGION, env.EDGE_TOPIC, JSON.stringify({ text: "⚪ 网站探测这一路的报警也通。两条都收到，说明报警在工作。" }));
 	}
 
 	return async function handle(event) {
 		if (event?.task === "probe") return probe();
 		if (event?.task === "day") return sendDay();
-		for (const { Sns } of event?.Records ?? []) await send(formatMessage(Sns.Message));
+		for (const { Sns } of event?.Records ?? []) {
+			const text = formatMessage(Sns.Message);
+			if (text !== null) await send(text);
+		}
 	};
 }
 

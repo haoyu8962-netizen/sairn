@@ -15,10 +15,9 @@ export const TOOL_TIME_LIMIT_MS = 20_000;
 const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 250;
 const DEFAULT_RETRY_AFTER_SECONDS = 10;
+/** A source of our own counts requests by the second, the official interface by the minute. */
+const SOURCE_RETRY_AFTER_SECONDS = 2;
 const MAX_RETRY_AFTER_SECONDS = 300;
-/** A source of our own limits requests per second, so a short wait helps; the official interface counts per minute. */
-const MAX_LIMITED_RETRIES = 2;
-const LIMITED_WAIT_MS = 1_000;
 
 /**
  * Another server that answers the same `/info` requests, for a network whose official interface allows too few of them
@@ -35,12 +34,21 @@ export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 /** The deadline of one tool call: aborted when its time is up. */
 export interface CallScope {
 	signal: AbortSignal;
+	/** For a shared load: the call that began it. */
+	beganBy?: CallScope;
+}
+
+/** Whether the call, or the one a shared load was begun by, is over. */
+function isOver(scope: CallScope): boolean {
+	return scope.signal.aborted || (scope.beganBy !== undefined && isOver(scope.beganBy));
 }
 
 interface CacheEntry {
 	expiresAt: number;
 	value?: unknown;
 	pending?: Promise<unknown>;
+	/** The call that began the pending load. */
+	beganBy?: CallScope;
 }
 
 function timeoutError(): ToolError {
@@ -51,9 +59,9 @@ function timeoutError(): ToolError {
 	);
 }
 
-function readRetryAfter(response: Response): number {
+function readRetryAfter(response: Response, otherwise: number): number {
 	const seconds = Number(response.headers.get("retry-after"));
-	if (!Number.isFinite(seconds) || seconds <= 0) return DEFAULT_RETRY_AFTER_SECONDS;
+	if (!Number.isFinite(seconds) || seconds <= 0) return otherwise;
 	return Math.min(Math.ceil(seconds), MAX_RETRY_AFTER_SECONDS);
 }
 
@@ -100,8 +108,6 @@ export interface InfoClientOptions {
 	loadTimeoutMs?: number;
 	/** Answers every request in place of the official interface. There is no way back to it when the source fails. */
 	source?: InfoSource;
-	/** From 0 up to 1; spreads the retries of a limited source. */
-	random?: () => number;
 }
 
 /**
@@ -117,8 +123,7 @@ export class InfoClient {
 	readonly now: () => number;
 	readonly #url: string;
 	readonly #request: Pick<RequestInit, "headers" | "redirect">;
-	readonly #limitedRetries: number;
-	readonly #random: () => number;
+	readonly #retryAfterSeconds: number;
 	readonly #fetch: FetchLike;
 	readonly #loadTimeoutMs: number;
 	readonly #cache = new Map<string, CacheEntry>();
@@ -132,14 +137,12 @@ export class InfoClient {
 		this.#request = options.source
 			? { headers: token === undefined ? headers : { ...headers, "x-token": token }, redirect: "error" }
 			: { headers };
-		this.#limitedRetries = options.source ? MAX_LIMITED_RETRIES : 0;
-		this.#random = options.random ?? Math.random;
+		this.#retryAfterSeconds = options.source ? SOURCE_RETRY_AFTER_SECONDS : DEFAULT_RETRY_AFTER_SECONDS;
 		this.#fetch = options.fetch;
 		this.#loadTimeoutMs = options.loadTimeoutMs ?? TOOL_TIME_LIMIT_MS;
 	}
 
 	async post(body: Record<string, unknown>, scope: CallScope): Promise<unknown> {
-		let limited = 0;
 		for (let attempt = 1; ; attempt += 1) {
 			let response: Response;
 			try {
@@ -164,14 +167,8 @@ export class InfoClient {
 					"Wait a few seconds and call the tool once more. Do not guess the missing data.",
 				);
 			}
-			if (response.status === 429 && limited < this.#limitedRetries) {
-				limited += 1;
-				attempt -= 1;
-				await wait(LIMITED_WAIT_MS * (1 + this.#random()), scope.signal);
-				continue;
-			}
 			if (response.status === 429) {
-				const retryAfterSeconds = readRetryAfter(response);
+				const retryAfterSeconds = readRetryAfter(response, this.#retryAfterSeconds);
 				throw new ToolError(
 					"RATE_LIMITED",
 					`Hyperliquid is limiting requests. Wait ${retryAfterSeconds} seconds before trying again.`,
@@ -210,6 +207,9 @@ export class InfoClient {
 	}
 
 	/**
+	 * The entry point can end every request a call has open as soon as that call is over, a shared load with it. So a load
+	 * whose call is over is not joined, and one that fails for a caller after its call ended is begun again.
+	 *
 	 * The value under `key` while it is younger than its time to live; otherwise loads it once for every concurrent
 	 * caller. `load` receives the load's own scope and must use it for its requests. `ttlMs` may depend on the value
 	 * (an incomplete market list is kept for a shorter time).
@@ -222,12 +222,18 @@ export class InfoClient {
 	): Promise<T> {
 		const cacheKey = `${this.network}:${key}`;
 		const entry = this.#cache.get(cacheKey);
-		if (entry?.pending) return raceDeadline(entry.pending as Promise<T>, scope.signal);
+		if (entry?.pending && entry.beganBy && !isOver(entry.beganBy)) {
+			const { beganBy, pending } = entry;
+			return raceDeadline(pending as Promise<T>, scope.signal).catch((error: unknown) => {
+				if (isOver(scope) || !isOver(beganBy)) throw error;
+				return this.cached(key, ttlMs, scope, load);
+			});
+		}
 		if (entry && entry.expiresAt > this.now()) return Promise.resolve(entry.value as T);
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), this.#loadTimeoutMs);
 		const pending: Promise<T> = raceDeadline(
-			Promise.resolve().then(() => load({ signal: controller.signal })),
+			Promise.resolve().then(() => load({ signal: controller.signal, beganBy: scope })),
 			controller.signal,
 		).then(
 			(value) => {
@@ -249,7 +255,7 @@ export class InfoClient {
 				controller.abort();
 			},
 		);
-		this.#cache.set(cacheKey, { expiresAt: 0, pending });
+		this.#cache.set(cacheKey, { expiresAt: 0, pending, beganBy: scope });
 		return raceDeadline(pending, scope.signal);
 	}
 

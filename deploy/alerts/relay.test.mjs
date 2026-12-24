@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { createEdgeTemplate, createMainTemplate, MAIN_ALARMS } from "./config.mjs";
+import { createEdgeTemplate, createMainAlarms, createMainTemplate } from "./config.mjs";
 
 const { createRelay, formatMessage } = createRequire(import.meta.url)("./relay.cjs");
 const TOKEN = `12345678:${"T".repeat(35)}`;
@@ -52,6 +52,19 @@ test("an alarm says what the description says and when, in Beijing time; its end
 	assert.match(formatMessage(JSON.stringify(alarm({ AlarmDescription: null }))), /^🟠 重要｜sairn-alert-geo-lookups\n/);
 	assert.equal(formatMessage('{"text":"⚪ 每日"}'), "⚪ 每日");
 	for (const strange of ["", "text", "null", "[]", "{}", '{"AlarmName":"x"}']) assert.match(formatMessage(strange), /读不懂的报警/);
+});
+
+test("an alarm that was just made is no news, one that found trouble at once is", async () => {
+	const born = { OldStateValue: "INSUFFICIENT_DATA" };
+	assert.equal(formatMessage(JSON.stringify(alarm({ ...born, NewStateValue: "OK" }))), null);
+	const noData = "Threshold Crossed: no datapoints were received for 2 periods and 2 missing datapoints were treated as [Breaching].";
+	assert.equal(formatMessage(JSON.stringify(alarm({ ...born, NewStateReason: noData }))), null);
+	assert.match(formatMessage(JSON.stringify(alarm({ ...born, NewStateReason: "Threshold Crossed: 1 datapoint [0.0] was less than the threshold (1.0)." }))), /^🔴/);
+	assert.match(formatMessage(JSON.stringify(alarm({ NewStateReason: noData }))), /^🔴/, "one that falls silent later is news");
+	const world = createWorld();
+	await world.relay(records(alarm({ ...born, NewStateValue: "OK" })));
+	assert.equal(world.asked.length, 0);
+	assert.equal(world.reads, 0, "a new alarm does not fail for want of a token");
 });
 
 test("a message goes to the group once, and the token is read again only after a while", async () => {
@@ -131,22 +144,23 @@ test("the daily message goes through the topics of both regions and not to Teleg
 	const world = createWorld();
 	await world.relay({ task: "day" });
 	assert.equal(world.asked.length, 0);
-	assert.deepEqual(world.published.map(({ region, topic }) => [region, topic]), [["ap-northeast-1", "arn:main"], ["us-east-1", "arn:edge"]]);
+	assert.deepEqual(world.published.map(({ region, topic }) => [region, topic]), [["us-east-1", "arn:edge"], ["ap-northeast-1", "arn:main"]]);
 	assert.equal(
-		world.published[0].text,
+		world.published[1].text,
 		[
 			"⚪ 每日汇总｜12-24 09:00（北京时间）",
 			"还没恢复的告警：无",
 			"AI 地址：25 次请求；被限频 25，上游出错 25，内部错误 25",
 			`最忙时同时处理 14 个，上限 ${ENV.MCP_CONCURRENCY}；向上游问了 25 次`,
 			"浏览器崩溃 25 次",
+			"证书最短还剩 45 天",
 			"自检：正常",
 		].join("\n"),
 	);
 });
 
 test("the daily message names what needs a look, and what could not be read", async () => {
-	const [first] = MAIN_ALARMS;
+	const [first] = createMainAlarms();
 	const [edge] = Object.values(createEdgeTemplate().Resources).filter(({ Type }) => Type === "AWS::CloudWatch::Alarm");
 	const world = createWorld({
 		aws: {
@@ -155,17 +169,45 @@ test("the daily message names what needs a look, and what could not be read", as
 				region === "us-east-1"
 					? [{ AlarmName: "x", AlarmDescription: edge.Properties.AlarmDescription, StateValue: "INSUFFICIENT_DATA", ActionsEnabled: false }]
 					: [{ AlarmName: "y", AlarmDescription: first.message, StateValue: "ALARM", ActionsEnabled: true }],
-			readSubscriptions: async () => [{ Protocol: "email", SubscriptionArn: "PendingConfirmation" }, { Protocol: "lambda", SubscriptionArn: "arn:x" }],
+			readSubscriptions: async (_, topic) => (topic === "arn:main" ? [{ Protocol: "email", SubscriptionArn: "arn:ok" }] : topic === "arn:edge" ? [{ Protocol: "email", SubscriptionArn: "PendingConfirmation" }] : [{ Protocol: "lambda", SubscriptionArn: "arn:x" }]),
 		},
 	});
 	await world.relay({ task: "day" });
-	const { text } = world.published[0];
+	const { text } = world.published[1];
 	assert.match(text, /还没恢复的告警：地区检查不可用\n/);
-	assert.match(text, /要看一下：\n· AI 地址一天没有一条日志（停用时是正常的）\n· 有证书还剩 12 天到期\n· 没有数据的告警：网站打不开\n· 被关掉通知的告警：网站打不开\n· 有 3 个后备邮箱订阅没有点确认$/);
+	assert.match(text, /证书最短还剩 12 天\n/);
+	assert.deepEqual(text.split("要看一下：\n")[1].split("\n"), [
+		"· AI 地址一天没有一条日志（停用时是正常的）",
+		"· 网站接口一天没有一条日志，它的告警可能都失灵了",
+		"· 有证书快到期，没有自动续上",
+		"· 状态不明的告警：网站打不开",
+		"· 被关掉通知的告警：网站打不开",
+		"· 没有已确认的后备邮箱：网站探测、转发失败",
+	]);
 
 	const refuse = () => Promise.reject(new Error("AccessDenied"));
 	const blind = createWorld({ aws: { readMetrics: refuse, readAlarms: refuse, readSubscriptions: refuse } });
 	await blind.relay({ task: "day" });
-	assert.match(blind.published[0].text, /要看一下：\n· 读不到：用量、证书、告警状态、邮件订阅$/);
-	assert.equal(blind.published.length, 2);
+	assert.match(blind.published[1].text, /要看一下：\n· 读不到：用量、证书、告警状态、邮件订阅$/);
+});
+
+test("a query that failed is no zero, and no certificate found is said", async () => {
+	const failed = createWorld({ aws: { readMetrics: async (region) => (region === "us-east-1" ? [] : [{ Id: "internal", Values: [], StatusCode: "InternalError" }]) } });
+	await failed.relay({ task: "day" });
+	const { text } = failed.published[1];
+	assert.doesNotMatch(text, /内部错误/);
+	assert.match(text, /要看一下：\n· 读不到：用量\n· 没有查到证书的剩余天数$/);
+});
+
+test("without the other region the summary goes out once and says so; without its own it fails", async () => {
+	const publish = (closed) => async (region, topic, message) => {
+		if (region === closed) throw new Error("NotFound");
+		published.push(JSON.parse(message).text);
+	};
+	let published = [];
+	await createWorld({ aws: { publish: publish("us-east-1") } }).relay({ task: "day" });
+	assert.equal(published.length, 1);
+	assert.match(published[0], /要看一下：\n· 网站探测这一路发不出消息（us-east-1 的模板还没部署，或坏了）$/);
+	published = [];
+	await assert.rejects(createWorld({ aws: { publish: publish("ap-northeast-1") } }).relay({ task: "day" }));
 });

@@ -42,6 +42,14 @@ const SCOPE = {
 	openOrders: "main_perp_dex_and_spot",
 	otherPerpDexs: "not_read",
 } as const;
+const OPEN_ORDERS_NOT_READ = "not_read";
+
+/** A section that is null in the answer; the AI must not take it for an empty one. */
+function noteOnMissingSections(include: ReadonlySet<Section>): string {
+	const missing = SECTIONS.filter((section) => !include.has(section));
+	if (missing.length === 0) return "";
+	return ` Not listed because they were not asked for: ${missing.join(", ")}; null there does not mean that there are none. Before saying anything about them, call get_account again with include ${JSON.stringify(SECTIONS)}.`;
+}
 
 export type EquityBasis = "unified-spot-balances" | "perp-plus-spot" | "unavailable";
 
@@ -257,7 +265,7 @@ export const getAccount: ToolDefinition = {
 	name: "get_account",
 	title: "Read an account",
 	description:
-		"Read one account's mode, equity, available USDC, spot balances, main-DEX perp positions (size, entry, PnL, leverage, liquidation price and distance) and, only with include openOrders, open orders on the main perp DEX and spot. openOrders null means they were not read, not that there are none. Other perp DEXs (HIP-3) are not read; scope says what is covered. Account data is public on Hyperliquid; this tool needs the address. Follow summary.note when adding values: never add perp.accountValue to a unified account's equity.",
+		"Read one account's mode, equity, available USDC, spot balances, main-DEX perp positions (size, entry, PnL, leverage, liquidation price and distance) and, only when include names openOrders, open orders on the main perp DEX and spot. openOrders null means they were not read, not that there are none. Other perp DEXs (HIP-3) are not read; scope says what is covered. Account data is public on Hyperliquid; this tool needs the address. Follow summary.note when adding values: never add perp.accountValue to a unified account's equity.",
 	inputSchema: objectArguments({
 		account: ACCOUNT_ARGUMENT,
 		include: {
@@ -266,7 +274,7 @@ export const getAccount: ToolDefinition = {
 			uniqueItems: true,
 			maxItems: SECTIONS.length,
 			description:
-				"Sections to list. Default: balances and positions. Add openOrders before saying anything about open orders. The summary is always included.",
+				"Sections to list; the others are null, which does not mean that there are none. Default: balances and positions. For open orders ask for all three. The summary is always included.",
 		},
 	}),
 	outputSchema: resultSchema({
@@ -276,7 +284,7 @@ export const getAccount: ToolDefinition = {
 		scope: S.object({
 			spotBalances: S.enumOf([SCOPE.spotBalances]),
 			perpDexs: S.enumOf([SCOPE.perpDexs]),
-			openOrders: S.enumOf([SCOPE.openOrders]),
+			openOrders: S.enumOf([SCOPE.openOrders, OPEN_ORDERS_NOT_READ]),
 			otherPerpDexs: S.enumOf([SCOPE.otherPerpDexs]),
 		}),
 		summary: S.object({
@@ -344,7 +352,7 @@ export const getAccount: ToolDefinition = {
 			pricesAsOf: pricesAsOf(perp, spot),
 			accountMode: mode.value,
 			untrustedText: untrustedFields({ accountMode: mode.text }),
-			scope: SCOPE,
+			scope: include.has("openOrders") ? SCOPE : { ...SCOPE, openOrders: OPEN_ORDERS_NOT_READ },
 			summary: {
 				equityUsdc,
 				equityBasis: basis,
@@ -377,11 +385,7 @@ export const getAccount: ToolDefinition = {
 				openOrders: include.has("openOrders") ? totals.openOrders - kept.openOrders : 0,
 			},
 			unreadableOpenOrders,
-			note: `Positions and open orders are from the main perp DEX and spot only (see scope). A non-zero omitted count means the list was cut to fit; ask the user to see the rest in Sairn.${
-				include.has("openOrders")
-					? ""
-					: " Open orders were not read: call get_account again with include openOrders before saying whether there are any."
-			}${
+			note: `Positions and open orders are from the main perp DEX and spot only (see scope). A non-zero omitted count means the list was cut to fit; ask the user to see the rest in Sairn.${noteOnMissingSections(include)}${
 				unreadableOpenOrders > 0
 					? " unreadableOpenOrders counts open orders Sairn could not read; they are not in openOrders."
 					: ""

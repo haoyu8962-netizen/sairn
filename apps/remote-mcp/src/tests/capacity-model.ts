@@ -136,7 +136,7 @@ const SPOT_TOKENS = [
 ];
 const SUMMARY = { accountValue: "1000", totalNtlPos: "0", totalRawUsd: "1000", totalMarginUsed: "0" };
 
-function answerOf(type: string, time: number): unknown {
+export function answerOf(type: string, time: number): unknown {
 	switch (type) {
 		case "metaAndAssetCtxs":
 			return [{ universe: [{ name: "BTC", szDecimals: 5, maxLeverage: 40 }], collateralToken: 0 }, [PERP_CONTEXT]];

@@ -9,8 +9,8 @@ import { dirname, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
 import { resolveAwsProfile } from "../cloudfront/deploy.mjs";
-import { AI_IP_SET_NAME, createRateRule, createRateRules } from "./config.mjs";
-import { createAwsCli, createRedactor } from "./operate.mjs";
+import { AI_IP_SET_NAME, createRateRule, createRateRules, FUNCTION_NAME, ORIGIN_ID } from "./config.mjs";
+import { AwsError, createAwsCli, createRedactor } from "./operate.mjs";
 
 export const LIST_FILE = resolve(dirname(fileURLToPath(import.meta.url)), "ai-egress.json");
 const SCOPE = ["--scope", "CLOUDFRONT"];
@@ -70,10 +70,17 @@ function describeRule({ Name, Statement, Action }) {
 	return `  ${Name}: ${whose}, ${rate.Limit} requests per ${rate.AggregateKeyType} in ${rate.EvaluationWindowSec ?? 300} seconds, then ${Object.keys(Action ?? {}).join()}`;
 }
 
-export function createRateLimiter({ aws, say, list = readList, now = () => new Date() }) {
-	/** The query keeps the rest of the distribution, which holds the edge secret, out of the answer. */
+export function createRateLimiter({ aws, say, list = readList, now = () => new Date(), pause = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
+	const ownRules = new Set([AI_IP_SET_NAME, createRateRule().Name]);
+
+	/**
+	 * The web ACL of the remote address, and of no other distribution. The query keeps the rest of the distribution, which
+	 * holds the edge secret, out of the answer.
+	 */
 	function readAcl(distributionId) {
-		const arn = aws(["cloudfront", "get-distribution", "--id", distributionId, "--query", "Distribution.DistributionConfig.WebACLId"]);
+		const query = "Distribution.DistributionConfig.{acl:WebACLId,reference:CallerReference,origin:Origins.Items[0].Id}";
+		const { acl: arn, reference, origin } = aws(["cloudfront", "get-distribution", "--id", distributionId, "--query", query]) ?? {};
+		if (reference !== FUNCTION_NAME || origin !== ORIGIN_ID) throw new Error("--distribution-id is not the distribution of the remote MCP address; nothing was changed");
 		const [, name, id] = /:global\/webacl\/([^/]+)\/([^/]+)$/.exec(arn ?? "") ?? [];
 		if (!id) throw new Error("the distribution has no web ACL; nothing was changed");
 		const { WebACL, LockToken } = aws(["wafv2", "get-web-acl", ...SCOPE, "--name", name, "--id", id]);
@@ -82,11 +89,28 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 		return { name, id, lock: LockToken, acl: WebACL };
 	}
 
-	function writeAcl({ name, id, lock }, settings) {
-		aws(["wafv2", "update-web-acl", "--cli-input-json", "file:///dev/stdin"], { input: { Name: name, Scope: "CLOUDFRONT", Id: id, LockToken: lock, ...settings } });
+	/** An empty description comes back from AWS but is not taken by it. */
+	const settingsOf = (acl) => Object.fromEntries([...KEPT_SETTINGS, "Rules"].filter((key) => acl[key] !== undefined && acl[key] !== "").map((key) => [key, acl[key]]));
+
+	function requireOwnRules(acl) {
+		const others = acl.Rules.filter(({ Name }) => !ownRules.has(Name)).map(({ Name }) => Name);
+		if (others.length > 0) throw new Error(`the web ACL has rules this tool does not write (${others.join(", ")}); nothing was changed`);
 	}
 
-	const settingsOf = (acl) => Object.fromEntries([...KEPT_SETTINGS, "Rules"].filter((key) => acl[key] !== undefined).map((key) => [key, acl[key]]));
+	/** AWS can take some minutes until a new IP set may be named in a rule. */
+	async function writeAcl({ name, id, lock }, settings) {
+		const body = { Name: name, Scope: "CLOUDFRONT", Id: id, LockToken: lock, ...settings };
+		for (let attempt = 1; ; attempt += 1) {
+			try {
+				return aws(["wafv2", "update-web-acl"], { body });
+			} catch (error) {
+				if (!(error instanceof AwsError)) throw error;
+				if (error.code !== "WAFUnavailableEntityException" || attempt === 20) throw new Error(`${error.message}; the rules of the web ACL are as they were`);
+				if (attempt === 1) say("AWS is still spreading the new addresses; waiting up to five minutes.");
+				await pause(15_000);
+			}
+		}
+	}
 
 	function readIpSet() {
 		const found = aws(["wafv2", "list-ip-sets", ...SCOPE, "--limit", "100"]).IPSets.find(({ Name }) => Name === AI_IP_SET_NAME);
@@ -95,13 +119,13 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 		return { id: found.Id, arn: found.ARN, lock: LockToken, ranges: [...IPSet.Addresses].sort() };
 	}
 
-	function writeIpSet(current, { ranges, readAt }) {
-		const common = { Name: AI_IP_SET_NAME, Scope: "CLOUDFRONT", Description: `AI clients, lists of ${readAt}`, Addresses: ranges };
+	function writeIpSet(current, { ranges, source }) {
+		const body = { Name: AI_IP_SET_NAME, Scope: "CLOUDFRONT", Description: `AI clients, ${source}`, Addresses: ranges };
 		if (current) {
-			aws(["wafv2", "update-ip-set", "--cli-input-json", "file:///dev/stdin"], { input: { ...common, Id: current.id, LockToken: current.lock } });
+			aws(["wafv2", "update-ip-set"], { body: { ...body, Id: current.id, LockToken: current.lock } });
 			return current.arn;
 		}
-		return aws(["wafv2", "create-ip-set", "--cli-input-json", "file:///dev/stdin"], { input: { ...common, IPAddressVersion: "IPV4" } }).Summary.ARN;
+		return aws(["wafv2", "create-ip-set"], { body: { ...body, IPAddressVersion: "IPV4" } }).Summary.ARN;
 	}
 
 	function requireSame(distributionId, settings, what) {
@@ -119,29 +143,36 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 			if (ipSet) say(isDeepStrictEqual(ipSet.ranges, ranges) ? "They are the same." : "They differ: run apply.");
 		},
 
-		apply({ distributionId, backup }) {
-			if (existsSync(backup)) throw new Error("--backup names a file that exists; nothing was changed");
+		async apply({ distributionId, backup }) {
+			if (existsSync(backup)) throw new Error("--backup names a file that exists: choose another name; nothing was changed");
 			const found = readAcl(distributionId);
-			const own = new Set([AI_IP_SET_NAME, createRateRule().Name]);
-			const others = found.acl.Rules.filter(({ Name }) => !own.has(Name)).map(({ Name }) => Name);
-			if (others.length > 0) throw new Error(`the web ACL has rules this tool does not write (${others.join(", ")}); nothing was changed`);
+			requireOwnRules(found.acl);
 			const ipSet = readIpSet();
 			const before = settingsOf(found.acl);
-			writeFileSync(backup, `${JSON.stringify({ savedAt: now().toISOString(), settings: before }, null, "\t")}\n`, { flag: "wx", mode: 0o600 });
-			say(`Saved what the web ACL held to ${backup}.`);
-			const arn = writeIpSet(ipSet, list());
+			const saved = { savedAt: now().toISOString(), webAcl: found.id, settings: before, addresses: ipSet?.ranges ?? null };
+			writeFileSync(backup, `${JSON.stringify(saved, null, "\t")}\n`, { flag: "wx", mode: 0o600 });
+			say(`Saved the rules and the addresses that were online to ${backup}.`);
+			const { readAt, ranges } = list();
+			const arn = writeIpSet(ipSet, { ranges, source: `lists of ${readAt}` });
 			const settings = { ...before, Rules: createRateRules(arn) };
-			writeAcl(found, settings);
+			await writeAcl(found, settings);
 			requireSame(distributionId, settings, "the two rules");
 			say("The web ACL holds both rules. It can take a few minutes until every edge has them.");
 		},
 
-		restore({ distributionId, backup }) {
-			const { settings } = JSON.parse(readFileSync(backup, "utf8"));
+		async restore({ distributionId, backup }) {
+			const { webAcl, settings, addresses } = JSON.parse(readFileSync(backup, "utf8"));
 			if (!Array.isArray(settings?.Rules) || settings.Rules.length === 0) throw new Error("--backup holds no rules; nothing was changed");
-			writeAcl(readAcl(distributionId), settings);
+			const found = readAcl(distributionId);
+			if (found.id !== webAcl) throw new Error("--backup was saved from another web ACL; nothing was changed");
+			requireOwnRules(found.acl);
+			if (addresses !== null) {
+				const ipSet = readIpSet();
+				if (ipSet) writeIpSet(ipSet, { ranges: addresses, source: "restored" });
+			}
+			await writeAcl(found, settings);
 			requireSame(distributionId, settings, "what was saved");
-			say("The web ACL holds what was saved. The addresses of the AI clients stay as an unused IP set.");
+			say(`The web ACL holds what was saved${addresses === null ? "; the addresses of the AI clients stay as an unused IP set" : ", the addresses of the AI clients included"}.`);
 		},
 	};
 }
@@ -164,7 +195,7 @@ const VALUE_OPTIONS = { "--distribution-id": "distributionId", "--backup": "back
 export const COMMANDS = Object.freeze({
 	refresh: { required: [], does: "Reads the official address lists of the AI clients into ai-egress.json." },
 	show: { required: ["--distribution-id"], does: "Reads the rules and the addresses that are online." },
-	apply: { required: ["--distribution-id", "--backup"], changes: true, does: "Saves the web ACL to --backup, writes the committed addresses into an IP set, replaces the rate rule by one for the AI clients and one for everybody else, and reads both back." },
+	apply: { required: ["--distribution-id", "--backup"], changes: true, does: "Saves the rules and the addresses to --backup, writes the committed addresses into an IP set, replaces the rate rule by one for the AI clients and one for everybody else, and reads both back." },
 	restore: { required: ["--distribution-id", "--backup"], changes: true, does: "Writes back what apply saved." },
 });
 
@@ -199,7 +230,7 @@ async function main(argv) {
 		if (command === "refresh") return await refresh({ say });
 		const aws = createAwsCli({ profile: resolveAwsProfile({ profile }), region: REGION });
 		if (/:root$/.test(aws(["sts", "get-caller-identity"])?.Arn ?? ":root")) throw new Error("refusing to run as the account root");
-		createRateLimiter({ aws, say })[command](options);
+		await createRateLimiter({ aws, say })[command](options);
 	} catch (error) {
 		process.stderr.write(`${redact(error instanceof Error ? error.message : "failed")}\n`);
 		process.exitCode = 1;

@@ -26,9 +26,17 @@ describe("people who look at their account and have an order drafted", () => {
 		expect(outcome.linked).toBeGreaterThanOrEqual(495);
 	}, 60_000);
 
-	test("a hundred within five minutes, from one address at the official interface", async () => {
-		const outcome = await simulate({ people: 100, withinMs: 5 * MINUTE, concurrency, upstream: OFFICIAL });
-		expect(outcome.linked).toBe(100);
+	test("a hundred and fifty within five minutes, from one address at the official interface", async () => {
+		const outcome = await simulate({ people: 150, withinMs: 5 * MINUTE, concurrency, upstream: OFFICIAL });
+		expect(outcome.linked).toBe(150);
+	}, 60_000);
+
+	test("more than a source answers costs those it turns away, and nobody else", async () => {
+		const upstream = { kind: "source", requestsPerSecond: 50 } as const;
+		const outcome = await simulate({ people: 1_000, withinMs: MINUTE, concurrency, upstream });
+		expect(outcome.otherFailures).toEqual([]);
+		expect(outcome.refusedByLambda).toBe(0);
+		expect(outcome.linked).toBeGreaterThanOrEqual(800);
 	}, 60_000);
 
 	test("the model turns people away where the limits are", async () => {

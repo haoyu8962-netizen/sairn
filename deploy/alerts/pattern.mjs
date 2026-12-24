@@ -1,6 +1,6 @@
 // Runs a CloudWatch Logs filter pattern on a line, for the tests: only the parts of the syntax that `config.mjs` uses,
 // and anything else throws. AWS itself has the last word (`operate.mjs check-filters`).
-const TOKEN = /\s*(&&|\|\||\(|\)|!=|=|>|IS TRUE|\$\.[A-Za-z]+(?:\[\*\]\.[A-Za-z]+)?|"[^"]*"|\d+)/y;
+const TOKEN = /\s*(&&|\|\||\(|\)|!=|=|>|IS TRUE|IS FALSE|\$\.[A-Za-z]+(?:\[\*\]\.[A-Za-z]+)?|"[^"]*"|\d+)/y;
 
 function readJson(line) {
 	try {
@@ -43,6 +43,7 @@ function matchesJson(source, line) {
 		const values = valuesOf(record, take());
 		const operator = take();
 		if (operator === "IS TRUE") return values.includes(true);
+		if (operator === "IS FALSE") return values.includes(false);
 		const operand = JSON.parse(take());
 		if (operator === "=") return values.includes(operand);
 		if (operator === "!=") return values.some((value) => value !== operand);

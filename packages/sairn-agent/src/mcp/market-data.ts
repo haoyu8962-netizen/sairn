@@ -23,9 +23,13 @@ import {
 	upstreamInvalid,
 } from "./upstream.ts";
 
-/** Per instance: the market list for 60 seconds, prices for five (ADR 0071). Every answer says when they were read. */
+/**
+ * Per instance: the market list for 60 seconds, prices until five seconds after they were asked for (ADR 0071). Prices
+ * whose answer took longer than that still serve the call that waited for them. Every answer says when they were read.
+ */
 export const MARKET_LIST_TTL_MS = 60_000;
 export const PRICE_TTL_MS = 5_000;
+const SLOW_PRICE_TTL_MS = 1_000;
 const BOOK_KEY = "marketBook";
 
 export interface MarketBook {
@@ -156,7 +160,8 @@ export class MarketData {
 	}
 
 	#snapshot<Snapshot>(type: string, read: (value: unknown) => Snapshot, scope: CallScope): Promise<Timed<Snapshot>> {
-		return this.#info.cached(type, PRICE_TTL_MS, scope, async (loadScope) => {
+		const ttl = ({ readAt }: Timed<Snapshot>) => Math.max(readAt + PRICE_TTL_MS - this.#info.now(), SLOW_PRICE_TTL_MS);
+		return this.#info.cached(type, ttl, scope, async (loadScope) => {
 			const readAt = this.#info.now();
 			return { ...read(await this.#info.post({ type }, loadScope)), readAt };
 		});

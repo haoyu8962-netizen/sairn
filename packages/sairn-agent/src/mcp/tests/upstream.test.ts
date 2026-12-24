@@ -147,10 +147,10 @@ describe("another source for a network", () => {
 	/** Answers like Hyperliquid and keeps what was asked, after `limited` answers of 429. */
 	function limitedSource(limited: number, headers: Record<string, string> = {}) {
 		const info = fakeInfo();
-		const asked: { url: string; init: RequestInit; at: number }[] = [];
+		const asked: { url: string; init: RequestInit }[] = [];
 		let left = limited;
 		const fetch: typeof info.fetch = async (url, init) => {
-			asked.push({ url, init, at: performance.now() });
+			asked.push({ url, init });
 			if (JSON.parse(String(init.body)).type === "l2Book" && left > 0) {
 				left -= 1;
 				return new Response("secret-token at https://node.example/secret-path/info", { status: 429, headers });
@@ -189,51 +189,13 @@ describe("another source for a network", () => {
 		await usual.close();
 	});
 
-	test.concurrent(
-		"a limit per second is waited out twice, one to two seconds each",
-		async () => {
-			const { info, asked } = limitedSource(2);
-			const session = await connect({ info, handler: { infoSource: SOURCE } });
-			await callOk(session, "get_quote", { market: "perp:BTC" });
-			const times = asked.filter(({ init }) => String(init.body).includes("l2Book")).map(({ at }) => at);
-			expect(times).toHaveLength(3);
-			for (const [earlier, later] of [times.slice(0, 2), times.slice(1)]) {
-				expect(later - earlier).toBeGreaterThanOrEqual(995);
-				expect(later - earlier).toBeLessThan(2_300);
-			}
-			await session.close();
-		},
-		10_000,
-	);
-
-	test.concurrent(
-		"a third refusal is RATE_LIMITED, and no answer holds the address or the token",
-		async () => {
-			const { info, asked } = limitedSource(9);
-			const session = await connect({ info, handler: { infoSource: SOURCE } });
-			const error = await callError(session, "get_quote", { market: "perp:BTC" });
-			expect(error.code).toBe("RATE_LIMITED");
-			expect(JSON.stringify(error)).not.toMatch(/secret|node\.example/);
-			expect(asked.filter(({ init }) => String(init.body).includes("l2Book"))).toHaveLength(3);
-			await session.close();
-		},
-		10_000,
-	);
-
-	test("the official interface counts by the minute, so its refusal is passed on at once", async () => {
-		const { info, asked } = limitedSource(1);
-		const session = await connect({ info });
-		expect((await callError(session, "get_quote", { market: "perp:BTC" })).code).toBe("RATE_LIMITED");
+	test("its refusal is passed on at once, like the official one, and says to wait a moment", async () => {
+		const { info, asked } = limitedSource(9);
+		const session = await connect({ info, handler: { infoSource: SOURCE } });
+		const error = await callError(session, "get_quote", { market: "perp:BTC" });
+		expect(error).toMatchObject({ code: "RATE_LIMITED", retryAfterSeconds: 2 });
+		expect(JSON.stringify(error)).not.toMatch(/secret|node\.example/);
 		expect(asked.filter(({ init }) => String(init.body).includes("l2Book"))).toHaveLength(1);
-		await session.close();
-	});
-
-	test("the wait ends with the call's own time", async () => {
-		const { info } = limitedSource(9);
-		const session = await connect({ info, handler: { infoSource: SOURCE, timeoutMs: 300 } });
-		const startedAt = performance.now();
-		expect((await callError(session, "get_quote", { market: "perp:BTC" })).code).toBe("UPSTREAM_TIMEOUT");
-		expect(performance.now() - startedAt).toBeLessThan(900);
 		await session.close();
 	});
 
@@ -274,6 +236,34 @@ describe("cache", () => {
 		await callOk(session, "get_quote", { market: "perp:BTC" });
 		expect(session.info.count("metaAndAssetCtxs")).toBe(2);
 		expect(session.info.count("l2Book")).toBe(4);
+		await session.close();
+	});
+
+	test("prices count from the moment they were asked for, and an answer that took long serves only its own call", async () => {
+		const session = await connect();
+		let takes = 3_000;
+		session.info.routes.metaAndAssetCtxs = () => {
+			session.clock.now += takes;
+			return perpSnapshot();
+		};
+		await callOk(session, "get_markets", {});
+		takes = 0;
+		session.clock.now += 1_900;
+		await callOk(session, "get_markets", {});
+		expect(session.info.count("metaAndAssetCtxs")).toBe(1);
+		session.clock.now += 200;
+		await callOk(session, "get_markets", {});
+		expect(session.info.count("metaAndAssetCtxs")).toBe(2);
+		takes = 8_000;
+		session.clock.now += 6_000;
+		const slow = await callOk(session, "get_markets", {});
+		expect(session.info.count("metaAndAssetCtxs")).toBe(3);
+		const age = Date.parse(String(slow.structured?.asOf)) - Date.parse(String(slow.structured?.pricesAsOf));
+		expect(age).toBe(8_000);
+		takes = 0;
+		session.clock.now += 1_100;
+		await callOk(session, "get_markets", {});
+		expect(session.info.count("metaAndAssetCtxs")).toBe(4);
 		await session.close();
 	});
 

@@ -14,6 +14,7 @@ import {
 	FAILURE_TOPIC,
 	FILTERS,
 	MAIN_REGION,
+	MCP_FUNCTION,
 	MCP_LOG_GROUP,
 	PREFIX,
 	RELAY_LOG_GROUP,
@@ -40,7 +41,7 @@ export const COMMANDS = Object.freeze({
 	"set-telegram": {
 		required: [],
 		changes: true,
-		does: ["Asks for the bot's token without showing it, lists the groups the bot was added to, sends a message to the one you choose and stores both, encrypted."],
+		does: ["Asks for the bot's token without showing it, lists the groups the bot was added to, stores the token and the group you choose, encrypted, and then sends a message there."],
 	},
 	test: { required: [], changes: true, does: ["Sends a test alarm through the topic of each region. Two messages must reach Telegram, and two e-mails the fallback."] },
 });
@@ -67,7 +68,7 @@ export function readArgs(argv) {
 
 /** What to do about a stack that takes no update. */
 const STUCK = {
-	ROLLBACK_COMPLETE: "its first creation failed, so it holds nothing: delete the stack in the console, then run this again",
+	ROLLBACK_COMPLETE: "its first creation failed and was taken back: read why under Events in the console, delete the stack, then run this again",
 	ROLLBACK_FAILED: "its first creation failed and was not cleaned up: delete the stack in the console, then run this again",
 	UPDATE_ROLLBACK_FAILED: "an update failed and could not be taken back: choose Continue update rollback in the console",
 	REVIEW_IN_PROGRESS: "a creation was prepared and never run: delete the stack in the console, then run this again",
@@ -96,11 +97,21 @@ export function createOperator({
 	const accountOf = () => at(MAIN_REGION)(["sts", "get-caller-identity"]).Account;
 	const topicOf = (region, name) => `arn:aws:sns:${region}:${accountOf()}:${name}`;
 
+	function hasLogGroup(group) {
+		const { logGroups } = at(MAIN_REGION)(["logs", "describe-log-groups", "--log-group-name-prefix", group]);
+		return logGroups.some(({ logGroupName }) => logGroupName === group);
+	}
+
 	function requireLogGroups() {
-		for (const group of [MCP_LOG_GROUP, WEB_LOG_GROUP]) {
-			const { logGroups } = at(MAIN_REGION)(["logs", "describe-log-groups", "--log-group-name-prefix", group]);
-			if (!logGroups.some(({ logGroupName }) => logGroupName === group)) throw new Error(`the log group ${group} does not exist in ${MAIN_REGION}; nothing was changed`);
-		}
+		for (const group of [MCP_LOG_GROUP, WEB_LOG_GROUP]) if (!hasLogGroup(group)) throw new Error(`the log group ${group} does not exist in ${MAIN_REGION}; nothing was changed`);
+		/** It outlives a deleted stack, and a new stack cannot be made over it. */
+		if (readStack(STACKS.main) === null && hasLogGroup(RELAY_LOG_GROUP)) throw new Error(`the log group ${RELAY_LOG_GROUP} is left from an earlier stack: delete it in the console, then run this again; nothing was changed`);
+	}
+
+	/** The alarm for half the capacity goes by what is online, which can be behind the number in the code. */
+	function readMcpConcurrency() {
+		const reserved = at(MAIN_REGION)(["lambda", "get-function-concurrency", "--function-name", MCP_FUNCTION])?.ReservedConcurrentExecutions;
+		return reserved > 0 ? reserved : undefined;
 	}
 
 	async function waitFor(read, isOver, label) {
@@ -126,8 +137,8 @@ export function createOperator({
 			.filter(([key, value]) => value !== null || !known.has(key))
 			.map(([ParameterKey, value]) => ({ ParameterKey, ParameterValue: value ?? "" }));
 		for (const [ParameterKey, value] of Object.entries(parameters)) if (value === null && known.has(ParameterKey)) Parameters.push({ ParameterKey, UsePreviousValue: true });
-		call(["cloudformation", "create-change-set", "--cli-input-json", "file:///dev/stdin"], {
-			input: { StackName: stack.name, ChangeSetName: name, ChangeSetType: current ? "UPDATE" : "CREATE", TemplateBody: JSON.stringify(template), Parameters, Capabilities: ["CAPABILITY_IAM"] },
+		call(["cloudformation", "create-change-set"], {
+			body: { StackName: stack.name, ChangeSetName: name, ChangeSetType: current ? "UPDATE" : "CREATE", TemplateBody: JSON.stringify(template), Parameters, Capabilities: ["CAPABILITY_IAM"] },
 		});
 		const prepared = await waitFor(() => call(["cloudformation", "describe-change-set", ...id]), ({ Status }) => ["CREATE_COMPLETE", "FAILED"].includes(Status), "preparing the changes");
 		const drop = () => call(["cloudformation", "delete-change-set", ...id]);
@@ -157,6 +168,11 @@ export function createOperator({
 		return address;
 	}
 
+	function describeMails(count, open) {
+		if (count === 0) return "NO e-mail: run the deployment again with another address, then once more with this one";
+		return `${count} e-mail, ${open === 0 ? "confirmed" : `${open} NOT confirmed: open the message AWS sent and confirm it, within two days`}`;
+	}
+
 	function readAlarms(region) {
 		return at(region)(["cloudwatch", "describe-alarms", "--alarm-name-prefix", `${PREFIX}-`]).MetricAlarms;
 	}
@@ -169,13 +185,13 @@ export function createOperator({
 			for (const { region } of Object.values(STACKS)) {
 				const alarms = readAlarms(region);
 				const inState = (state) => alarms.filter(({ StateValue }) => StateValue === state).map(({ AlarmName }) => AlarmName);
-				say(`${region}: ${alarms.length} alarms, ${inState("OK").length} fine; firing: ${inState("ALARM").join(", ") || "none"}; without data: ${inState("INSUFFICIENT_DATA").join(", ") || "none"}`);
+				say(`${region}: ${alarms.length} alarms, ${inState("OK").length} fine; firing: ${inState("ALARM").join(", ") || "none"}; not judged yet: ${inState("INSUFFICIENT_DATA").join(", ") || "none"}`);
 			}
 			for (const [region, name] of [[MAIN_REGION, TOPIC], [MAIN_REGION, FAILURE_TOPIC], [EDGE_REGION, TOPIC]]) {
 				const answer = orNull(() => at(region)(["sns", "list-subscriptions-by-topic", "--topic-arn", topicOf(region, name)]), ["NotFound", "NotFoundException"]);
 				const mails = (answer?.Subscriptions ?? []).filter(({ Protocol }) => Protocol === "email");
 				const open = mails.filter(({ SubscriptionArn }) => !SubscriptionArn.startsWith("arn:")).length;
-				say(`${region} ${name}: ${answer ? `${mails.length} e-mail, ${open === 0 ? "confirmed" : `${open} NOT confirmed: open the message AWS sent and confirm it`}` : "does not exist yet"}`);
+				say(`${region} ${name}: ${answer ? describeMails(mails.length, open) : "does not exist yet"}`);
 			}
 		},
 
@@ -183,7 +199,7 @@ export function createOperator({
 			let wrong = 0;
 			for (const { id, group, pattern } of FILTERS) {
 				const lines = SAMPLES[group].map(({ line }) => line);
-				const { matches } = at(MAIN_REGION)(["logs", "test-metric-filter", "--cli-input-json", "file:///dev/stdin"], { input: { filterPattern: pattern, logEventMessages: lines } });
+				const { matches } = at(MAIN_REGION)(["logs", "test-metric-filter"], { body: { filterPattern: pattern, logEventMessages: lines } });
 				const found = matches.map(({ eventNumber }) => eventNumber - 1).sort((left, right) => left - right);
 				const expected = SAMPLES[group].flatMap(({ matches: ids }, index) => (ids.includes(id) ? [index] : []));
 				if (found.join() === expected.join()) continue;
@@ -197,7 +213,9 @@ export function createOperator({
 		async "deploy-main"({ allowReplacement }) {
 			requireLogGroups();
 			const AlertEmail = await askMail(STACKS.main);
-			await deploy(STACKS.main, createMainTemplate(), { AlertEmail }, allowReplacement);
+			const mcpConcurrency = readMcpConcurrency();
+			await deploy(STACKS.main, createMainTemplate({ mcpConcurrency }), { AlertEmail }, allowReplacement);
+			say(`The alarm for half the capacity goes by ${mcpConcurrency ?? "the planned number of"} concurrent executions. Run this again after that number changes.`);
 			say("Confirm the two e-mails AWS sent to the fallback address. Then run set-telegram, unless a token is stored.");
 		},
 
@@ -222,18 +240,19 @@ export function createOperator({
 			say(["Groups the bot is in:", ...groups.map(({ title }, index) => `  ${index + 1}. ${title}`)].join("\n"));
 			const chosen = groups.length === 1 ? groups[0] : groups[Number(await ask("Number of the group: ")) - 1];
 			if (!chosen) throw new Error("there is no group with that number; nothing was changed");
+			await telegram.check(token, chosen.id);
+			/** The value goes through the pipe alone; AWS stores the JSON text. */
+			at(MAIN_REGION)(["ssm", "put-parameter", "--name", TELEGRAM_PARAMETER, "--type", "SecureString", "--overwrite", "--value", "file:///dev/stdin"], { input: { token, chatId: chosen.id } });
+			say("Stored. The relay uses it within five minutes.");
 			await telegram.send(token, chosen.id, "✅ Sairn 报警已接到这个群。");
-			at(MAIN_REGION)(["ssm", "put-parameter", "--cli-input-json", "file:///dev/stdin"], {
-				input: { Name: TELEGRAM_PARAMETER, Type: "SecureString", Overwrite: true, Value: JSON.stringify({ token, chatId: chosen.id }) },
-			});
-			say(`Stored. The group “${chosen.title}” got a message. The relay uses the new token within five minutes.`);
+			say(`The group “${chosen.title}” got a message.`);
 		},
 
 		test() {
 			const AlarmDescription = "⚪ 演练｜这是一次测试\n影响：没有。\n先做：不用做什么。";
 			for (const { region } of Object.values(STACKS)) {
 				const message = { AlarmName: `${PREFIX}-test`, AlarmDescription: `${AlarmDescription}\n来自：${region}`, NewStateValue: "ALARM", StateChangeTime: stamp() };
-				at(region)(["sns", "publish", "--cli-input-json", "file:///dev/stdin"], { input: { TopicArn: topicOf(region, TOPIC), Message: JSON.stringify(message) } });
+				at(region)(["sns", "publish"], { body: { TopicArn: topicOf(region, TOPIC), Message: JSON.stringify(message) } });
 			}
 			say("Sent through both regions. Two messages must arrive in Telegram and two e-mails within a minute; if one is missing, run status.");
 		},
@@ -250,14 +269,15 @@ const askTelegram = {
 			redirect: "error",
 			signal: AbortSignal.timeout(15_000),
 		}).catch(() => {
-			throw new Error("Telegram cannot be reached from this computer; nothing was changed");
+			throw new Error("Telegram cannot be reached from this computer");
 		});
-		if (!response.ok) throw new Error(`Telegram answered ${response.status}${response.status === 401 ? ": the token is not valid" : ""}; nothing was changed`);
+		if (!response.ok) throw new Error(`Telegram answered ${response.status}${response.status === 401 ? ": the token is not valid" : ""}`);
 		return (await response.json()).result;
 	},
 	async groups(token) {
 		return readGroups(await askTelegram.call(token, "getUpdates", { allowed_updates: ["message", "my_chat_member"] }));
 	},
+	check: (token, chatId) => askTelegram.call(token, "getChat", { chat_id: chatId }),
 	send: (token, chatId, text) => askTelegram.call(token, "sendMessage", { chat_id: chatId, text }),
 };
 

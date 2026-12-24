@@ -40,6 +40,7 @@ export const SAMPLES = Object.freeze({
 		sample(mcpRequest({ errorCodes: ["UPSTREAM_ERROR"] }), "McpRequests", "McpUpstreamFailed:error"),
 		sample(mcpRequest({ errorCodes: ["UPSTREAM_TIMEOUT"] }), "McpRequests", "McpUpstreamFailed:timeout"),
 		sample(mcpRequest({ errorCodes: ["UPSTREAM_INVALID"] }), "McpRequests", "McpUpstreamFailed:invalid"),
+		sample(mcpRequest({ errorCodes: ["STALE_DATA"] }), "McpRequests", "McpUpstreamFailed:stale"),
 		sample(mcpRequest({ errorCodes: ["INVALID_ARGUMENT"] }), "McpRequests"),
 		sample(mcpRequest({ status: 504, outcome: "timeout", errorCodes: [], durationMs: 20_000 }), "McpRequests", "McpUpstreamFailed:late", "McpSlow"),
 		sample(mcpRequest({ status: 502, outcome: "handler-error", errorCodes: [] }), "McpRequests", "McpInternal:outcome"),
@@ -57,5 +58,5 @@ export const SAMPLES = Object.freeze({
 		sample(throughConsole("ERROR", '{"event":"api_handler_failure","path":"/api/geo","message":"Error"}'), "WebFailures"),
 		sample("REPORT RequestId: 11111111-2222-4333-8444-555555555555\tDuration: 3.52 ms\tBilled Duration: 4 ms"),
 	],
-	[RELAY_LOG_GROUP]: [sample('{"event":"geo_probe","ok":true}', "GeoProbeAnswers"), sample('{"event":"geo_probe","ok":false}')],
+	[RELAY_LOG_GROUP]: [sample('{"event":"geo_probe","ok":true}', "GeoProbeAnswers"), sample('{"event":"geo_probe","ok":false}', "GeoProbeFailures")],
 });

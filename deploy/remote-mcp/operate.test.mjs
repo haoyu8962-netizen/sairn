@@ -112,7 +112,7 @@ test("the first release ends with one secret on both sides, the settings of the 
 	const world = createWorld();
 	await world.run("create-function", { roleArn: ROLE });
 	assert.deepEqual(Object.keys(world.live().environment), ["SAIRN_MCP_EDGE_SECRET"]);
-	assert.equal(world.live().description, "commit=0123abc");
+	assert.equal(world.live().description, "commit=0123abc source=yes");
 	assert.equal(world.state.concurrency, 0);
 	assert.deepEqual(world.live().settings, {
 		Role: ROLE,
@@ -180,7 +180,7 @@ test("an update broken off with code that does not answer is named by the next r
 	world.afterCall = null;
 	await assert.rejects(world.run("update"), /version 2 was live already and does not answer: use roll-back/);
 	await world.run("status");
-	assert.match(world.said.join("\n"), / version 1: commit=0123abc\n {2}version 2: commit=0123abc/);
+	assert.match(world.said.join("\n"), / version 1: commit=0123abc source=yes\n {2}version 2: commit=0123abc source=yes/);
 	await world.run("roll-back", { to: "1" });
 	assert.equal(world.answer(), 200);
 });
@@ -242,7 +242,7 @@ test("a rollback runs the old code with the environment of today, also from befo
 	await world.run("rotate");
 	await world.run("roll-back", { to: "1" });
 	assert.equal(Buffer.from(world.live().code, "base64").toString(), "code-1");
-	assert.equal(world.live().description, "commit=0123abc");
+	assert.equal(world.live().description, "commit=0123abc source=yes");
 	assert.deepEqual(world.live().environment, { SAIRN_MCP_EDGE_SECRET: world.secrets[1], SAIRN_MCP_ALLOWED_ORIGINS: "https://b.example" });
 	assert.equal(world.answer(), 200);
 	await assert.rejects(world.run("roll-back", { to: "99" }), /ResourceNotFoundException/);
@@ -624,7 +624,7 @@ test("reopen refuses an address without the rate limit, also one that loses it m
 		world.afterCall = null;
 		change("");
 	};
-	await assert.rejects(world.run("reopen"), /so it is stopped again/);
+	await assert.rejects(world.run("reopen"), /so the address is STOPPED now/);
 	assert.equal(world.state.concurrency, 0);
 });
 
@@ -900,30 +900,89 @@ test("reopen gives an open address the number of the plan without stopping it", 
 	assert.ok(world.said.includes("Not stopped: 100 concurrent executions are reserved."));
 });
 
-test("an open address keeps its number when AWS refuses the new one", async () => {
-	const world = await openWith(20);
-	world.beforeCall = (name) => {
-		if (name !== "lambda put-function-concurrency" || world.calls.at(-1).args.at(-1) !== "100") return;
-		throw new AwsError("aws lambda put-function-concurrency failed: InvalidParameterValueException", "InvalidParameterValueException");
-	};
-	await assert.rejects(world.run("reopen"), /InvalidParameterValueException; the address serves with 20 concurrent executions, as before/);
-	assert.equal(world.state.concurrency, 20);
-	assert.equal(world.answer(), 200);
+const refusal = (code) => new AwsError(`aws lambda put-function-concurrency failed: ${code ?? "no answer that could be read"}`, code);
+
+test("what AWS refuses leaves an open address as it was, whatever was reserved, and nothing is written after it", async () => {
+	for (const before of [20, null]) {
+		const world = await openWith(before);
+		world.beforeCall = (name) => {
+			if (name === "lambda put-function-concurrency") throw refusal("InvalidParameterValueException");
+		};
+		await assert.rejects(world.run("reopen"), /InvalidParameterValueException; nothing was changed, the address serves as before/);
+		assert.equal(world.state.concurrency, before);
+		assert.equal(world.answer(), 200);
+		assert.equal(world.calls.filter(({ name }) => name === "lambda put-function-concurrency").length, 1);
+	}
 });
 
-test("an open address goes back to its number when the comparison fails once, and stops when it cannot be made", async () => {
-	for (const [failures, expected] of [[1, 20], [Number.POSITIVE_INFINITY, 0]]) {
-		const world = await openWith(20);
-		let left = failures;
-		world.beforeCall = (name) => {
-			const isWritten = world.calls.some((call) => call.name === "lambda put-function-concurrency");
-			if (name !== "lambda get-alias" || !isWritten || left === 0) return;
-			left -= 1;
-			throw new AwsError("aws lambda get-alias failed: Throttling", "Throttling");
-		};
-		await assert.rejects(world.run("reopen"), /Throttling/);
-		assert.equal(world.state.concurrency, expected);
+/** Reads fail `failures` times once the new number was written. */
+function failAfterWrite(world, failures) {
+	let left = failures;
+	world.beforeCall = (name) => {
+		const isWritten = world.calls.some((call) => call.name === "lambda put-function-concurrency");
+		if (name !== "lambda get-alias" || !isWritten || left === 0) return;
+		left -= 1;
+		throw new AwsError("aws lambda get-alias failed: Throttling", "Throttling");
+	};
+}
+
+test("an open address gets the new number after a hiccup, its own back after more, and says so when it had to be stopped", async () => {
+	const hiccup = await openWith(20);
+	failAfterWrite(hiccup, 2);
+	await hiccup.run("reopen");
+	assert.equal(hiccup.state.concurrency, RESERVED);
+
+	const longer = await openWith(20);
+	failAfterWrite(longer, 3);
+	await assert.rejects(longer.run("reopen"), /Throttling; the address serves with 20 concurrent executions, as before/);
+	assert.equal(longer.state.concurrency, 20);
+
+	for (const before of [20, null]) {
+		const gone = await openWith(before);
+		failAfterWrite(gone, Number.POSITIVE_INFINITY);
+		await assert.rejects(gone.run("reopen"), /Throttling, so the address is STOPPED now: look at status, then run reopen/);
+		assert.equal(gone.state.concurrency, 0);
 	}
+});
+
+test("a number that may have been written is taken back, and when nothing can be written the message says what to run", async () => {
+	const world = await openWith(20);
+	world.beforeCall = (name) => {
+		if (name === "lambda put-function-concurrency" && world.calls.at(-1).args.at(-1) === String(RESERVED)) {
+			world.state.concurrency = RESERVED;
+			throw refusal();
+		}
+	};
+	await assert.rejects(world.run("reopen"), /serves with 20 concurrent executions, as before/);
+	assert.equal(world.state.concurrency, 20);
+	world.beforeCall = (name) => {
+		if (name === "lambda put-function-concurrency") throw refusal();
+	};
+	await assert.rejects(world.run("reopen"), /could not be stopped, so it may be open: run stop/);
+});
+
+test("a source is never carried to a version whose code does not know it", async () => {
+	const world = await firstRelease();
+	const old = world.live();
+	old.description = "commit=0000000";
+	await assert.rejects(setSource(world), /does not know a source of our own: run update first; nothing was changed/);
+	assert.deepEqual(world.asked, [], "nothing is typed for nothing");
+	world.source = "code-2";
+	await world.run("update");
+	await setSource(world);
+	const { version } = world.live();
+	await assert.rejects(world.run("roll-back", { to: old.version }), /does not know a source.*configure --info-source official; nothing was changed/);
+	assert.deepEqual(world.calls.filter(({ name }) => !READS.test(name)), []);
+	assert.equal(world.live().version, version);
+	await world.run("configure", { infoSource: "official" });
+	await world.run("roll-back", { to: old.version });
+	assert.equal(world.live().description, "commit=0000000");
+
+	const other = await firstRelease();
+	await setSource(other);
+	other.live().description = "commit=0000000";
+	await other.run("status");
+	assert.ok(other.said.includes("Mainnet is read from the official interface. A source is set, but this version does not know it: run update."));
 });
 
 test("a stop that crosses reopen on an open address holds, whether AWS takes the new number or not", async () => {
@@ -1036,7 +1095,7 @@ test("status names what is wrong", async () => {
 	assert.match(world.said.join("\n"), /no function with an alias live yet/);
 	const released = await firstRelease();
 	await released.run("status", { distributionId: "E1" });
-	assert.match(released.said.join("\n"), /version 1 \(commit=0123abc\), allowed origins: https:\/\/a\.example/);
+	assert.match(released.said.join("\n"), /version 1 \(commit=0123abc source=yes\), allowed origins: https:\/\/a\.example/);
 	assert.match(released.said.join("\n"), /enabled on mcp\.example\.test, deployed, web ACL attached/);
 	assert.match(released.said.join("\n"), /sends the value the live version accepts/);
 	released.live().environment.SAIRN_MCP_EDGE_SECRET = "e".repeat(64);

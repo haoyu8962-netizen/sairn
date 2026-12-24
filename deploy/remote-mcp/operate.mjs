@@ -241,7 +241,7 @@ const AWS_ERROR_CODES = new Set([
 	...["ResourceNotFoundException", "ResourceConflictException", "PreconditionFailedException", "InvalidParameterValueException", "CodeStorageExceededException", "CodeVerificationFailedException"],
 	...["NoSuchDistribution", "NoSuchOriginRequestPolicy", "DistributionAlreadyExists", "TooManyDistributions", "PreconditionFailed", "InvalidIfMatchVersion", "IllegalUpdate", "InvalidArgument", "InvalidOrigin"],
 	...["InvalidViewerCertificate", "CNAMEAlreadyExists", "InvalidWebACLId", "MissingBody"],
-	...["ValidationError", "NotFound", "NotFoundException", "ParameterNotFound", "WAFOptimisticLockException", "WAFInvalidParameterException", "WAFNonexistentItemException", "WAFLimitsExceededException"],
+	...["ValidationError", "NotFound", "NotFoundException", "ParameterNotFound", "WAFOptimisticLockException", "WAFInvalidParameterException", "WAFNonexistentItemException", "WAFUnavailableEntityException", "WAFLimitsExceededException"],
 ]);
 
 /** What the AWS CLI's own exit codes mean. */
@@ -259,10 +259,13 @@ export class AwsError extends Error {
 }
 
 /**
- * The AWS CLI: `input` is what `file:///dev/stdin` in `args` reads. It goes through `cat`, because Node gives a child a
- * socket as its standard input, which cannot be opened by name. Answers are parsed and returned, never printed. Nor is
- * what the CLI writes when it fails: it can quote its input, and an answer it cannot parse in full, including a secret
- * this process has not read yet. Only a known error code, or the meaning of the exit code, is repeated.
+ * The AWS CLI: `input` is what `file:///dev/stdin` in `args` reads, for one parameter that holds a secret. The CLI reads
+ * that name twice when it is given to --cli-input-json and then finds nothing, so a whole request goes as `body`: a file
+ * only this user can read, deleted as soon as the CLI has ended. No secret may be in a body. `input` goes through `cat`,
+ * because Node gives a child a socket as its standard input, which cannot be opened by name. Answers are parsed and
+ * returned, never printed. Nor is what the CLI writes when it fails: it can quote its input, and an answer it cannot
+ * parse in full, including a secret this process has not read yet. Only a known error code, or the meaning of the exit
+ * code, is repeated.
  */
 export function createAwsCli({ profile, region, env = process.env }) {
 	const childEnv = { ...env, AWS_PAGER: "", AWS_CLI_AUTO_PROMPT: "off" };
@@ -273,12 +276,21 @@ export function createAwsCli({ profile, region, env = process.env }) {
 	if (history.stdout.trim() === "enabled") {
 		throw new Error("the AWS CLI keeps a history of its requests (cli_history = enabled), which would store the secret: turn it off first");
 	}
-	return (args, { input } = {}) => {
+	const run = (full, input) =>
+		input === undefined ? spawnSync("aws", full, options()) : spawnSync("/bin/sh", ["-c", 'cat | aws "$@"', "aws", ...full], options(JSON.stringify(input)));
+	function runWithBody(full, body) {
+		const directory = mkdtempSync(join(tmpdir(), "aws-request-"));
+		try {
+			const file = join(directory, "body.json");
+			writeFileSync(file, JSON.stringify(body), { mode: 0o600 });
+			return run([...full, "--cli-input-json", `file://${file}`]);
+		} finally {
+			rmSync(directory, { recursive: true, force: true });
+		}
+	}
+	return (args, { input, body } = {}) => {
 		const full = [...args, ...common];
-		const result =
-			input === undefined
-				? spawnSync("aws", full, options())
-				: spawnSync("/bin/sh", ["-c", 'cat | aws "$@"', "aws", ...full], options(JSON.stringify(input)));
+		const result = body === undefined ? run(full, input) : runWithBody(full, body);
 		const name = args.slice(0, args[1] === "wait" ? 3 : 2).join(" ");
 		if (result.error || result.status !== 0) {
 			const found = /An error occurred \((\w+)\) when calling/.exec(result.stderr ?? "")?.[1];
@@ -325,6 +337,10 @@ async function askHealth(host) {
 		return "no answer";
 	}
 }
+
+/** Versions from before ADR 0071 ignore the source without an error, so a version says that its code knows it. */
+const KNOWS_SOURCE = "source=yes";
+const describeCommit = (commit) => `commit=${commit} ${KNOWS_SOURCE}`;
 
 export function createOperator({
 	aws,
@@ -467,40 +483,54 @@ export function createOperator({
 
 	/**
 	 * Reserves the concurrency if nothing changed since `state` was read, and takes it back if something did meanwhile.
-	 * An address that was serving goes on with what it had when the new share cannot be written or checked.
+	 * What AWS refuses leaves the address as it was. When the new number was or may have been written and cannot be
+	 * compared, an address that was serving gets its old number back; only when that cannot be told either is it stopped,
+	 * because somebody may have stopped it. Every way that ends stopped says so.
 	 */
-	function openFunction(distributionId, state) {
-		const changed = () => {
-			const now = readState(distributionId);
-			return now.live.revision !== state.live.revision || now.distribution.etag !== state.distribution.etag;
-		};
+	async function openFunction(distributionId, state) {
 		const reason = "somebody stopped the address or changed it since this command began";
-		if (changed()) throw new Error(`${reason}, so nothing was opened: look at status before reopening`);
-		const overtaken = () => new Error(`${reason}, so it is stopped again: look at status before reopening`);
-		/** Whoever stopped the address after this comparison wrote their 0 later, so it holds. */
-		const share = (count) => {
-			reserve(count);
-			let stays = false;
-			try {
-				stays = !changed();
-			} finally {
-				if (!stays) reserve(0);
+		const isChanged = async () => {
+			for (let attempt = 1; ; attempt += 1) {
+				try {
+					const now = readState(distributionId);
+					return now.live.revision !== state.live.revision || now.distribution.etag !== state.distribution.etag;
+				} catch (error) {
+					if (!(error instanceof AwsError) || attempt === 3) throw error;
+					await pause(1_000);
+				}
 			}
-			return stays;
 		};
-		const before = state.concurrency ?? 0;
-		let opened;
-		try {
-			opened = share(FUNCTION_SETTINGS.reservedConcurrency);
-		} catch (error) {
-			if (before === 0) {
-				reserve(0);
-				throw error;
+		/** `kept`: written and nobody else changed anything. Whoever stops the address later writes their 0 later. */
+		const attempt = async (count) => {
+			let isWritten = false;
+			try {
+				reserve(count);
+				isWritten = true;
+				return (await isChanged()) ? { problem: reason, isWritten } : { kept: true };
+			} catch (error) {
+				if (!(error instanceof AwsError)) throw error;
+				/** With an error code AWS has answered: it wrote nothing. Without one nobody knows. */
+				return { problem: error.message, isWritten: isWritten || error.code === undefined };
 			}
-			if (!share(before)) throw overtaken();
-			throw new Error(`${error.message}; the address serves with ${before} concurrent executions, as before`);
+		};
+		if (await isChanged()) throw new Error(`${reason}, so nothing was opened: look at status before reopening`);
+		const { concurrency: before } = state;
+		const opened = await attempt(FUNCTION_SETTINGS.reservedConcurrency);
+		if (opened.kept) return;
+		if (!opened.isWritten) throw new Error(`${opened.problem}; nothing was changed, the address ${before === 0 ? "is still stopped" : "serves as before"}`);
+		let { problem } = opened;
+		if (before > 0 && problem !== reason) {
+			const restored = await attempt(before);
+			if (restored.kept) throw new Error(`${problem}; the address serves with ${before} concurrent executions, as before`);
+			problem = restored.problem;
 		}
-		if (!opened) throw overtaken();
+		try {
+			reserve(0);
+		} catch (error) {
+			if (!(error instanceof AwsError)) throw error;
+			throw new Error(`${problem}, and the address could not be stopped, so it may be open: run stop`);
+		}
+		throw new Error(`${problem}, so the address is STOPPED now: look at status, then run reopen`);
 	}
 
 	function waitForUpdate() {
@@ -508,12 +538,15 @@ export function createOperator({
 	}
 
 	/** The environment of the next version: the live one's with `changes`; an empty value takes a setting out. */
-	function environment(variables, changes) {
+	function environment(variables, changes, description) {
 		const unknown = Object.keys(variables).filter((name) => !VARIABLES.includes(name));
 		if (unknown.length > 0) {
 			throw new Error(`the live version has settings this tool does not know (${unknown.join(", ")}): use the tool of the commit that wrote them; nothing was changed`);
 		}
 		const merged = { ...variables, ...changes };
+		if (merged[INFO_URL_VARIABLE] && !description.includes(KNOWS_SOURCE)) {
+			throw new Error("that version's code does not know a source of our own and would read the official interface without a word: run update first, or configure --info-source official; nothing was changed");
+		}
 		return Object.fromEntries(VARIABLES.filter((name) => merged[name]).map((name) => [name, merged[name]]));
 	}
 
@@ -594,7 +627,7 @@ export function createOperator({
 	/** New code for an address whose secret does not change; the version before holds the same secret and can come back. */
 	async function ship(state, { code, description, changes = {} }) {
 		const { live, distribution, stopped } = state;
-		const version = publish({ code, description, variables: environment(live.variables, changes), role: live.role });
+		const version = publish({ code, description, variables: environment(live.variables, changes, description), role: live.role });
 		const revision = pointAlias(version, live.revision);
 		if ((await isHealthy({ enabled: distribution.config.Enabled, stopped })) === false) {
 			if (live.version === version) {
@@ -632,7 +665,8 @@ export function createOperator({
 			const versions = aws(["lambda", "list-versions-by-function", ...fn]).Versions.filter(({ Version }) => Version !== "$LATEST");
 			for (const { Environment } of versions) learnSecrets(Environment?.Variables);
 			for (const { Version, Description } of versions.slice(-8)) say(`  version ${Version}: ${Description || "no description"}`);
-			say(`Mainnet is read from ${live.variables[INFO_URL_VARIABLE] ? "a source of our own" : "the official interface"}.`);
+			const hasSource = Boolean(live.variables[INFO_URL_VARIABLE]);
+			say(`Mainnet is read from ${hasSource && live.description.includes(KNOWS_SOURCE) ? "a source of our own" : "the official interface"}.${hasSource && !live.description.includes(KNOWS_SOURCE) ? " A source is set, but this version does not know it: run update." : ""}`);
 			const concurrency = readConcurrency();
 			say(concurrency === 0 ? "Stopped: the reserved concurrency is 0." : `Not stopped: ${concurrency ?? "no"} concurrent executions are reserved.`);
 			if (distributionId === undefined) return;
@@ -645,7 +679,7 @@ export function createOperator({
 		async "create-function"({ roleArn, allowedOrigins = "" }) {
 			if (unlessMissing(readLive) !== null) throw new Error(`the alias ${FUNCTION_ALIAS} exists: use update`);
 			const { commit, code } = await bundle();
-			const variables = environment({}, { [EDGE_SECRET_VARIABLE]: newSecret(), [ALLOWED_ORIGINS_VARIABLE]: allowedOrigins });
+			const variables = environment({}, { [EDGE_SECRET_VARIABLE]: newSecret(), [ALLOWED_ORIGINS_VARIABLE]: allowedOrigins }, "");
 			if (unlessMissing(() => readVersion("$LATEST")) === null) {
 				const s = FUNCTION_SETTINGS;
 				const directory = mkdtempSync(join(tmpdir(), "remote-mcp-"));
@@ -658,7 +692,7 @@ export function createOperator({
 				}
 				aws(["lambda", "wait", "function-active-v2", ...fn]);
 			}
-			const version = publish({ code, description: `commit=${commit}`, variables, role: roleArn });
+			const version = publish({ code, description: describeCommit(commit), variables, role: roleArn });
 			reserve(0);
 			aws(["lambda", "create-alias", ...fn, "--name", FUNCTION_ALIAS, "--function-version", version]);
 			say(`The alias ${FUNCTION_ALIAS} names version ${version}. The function is stopped until reopen.`);
@@ -682,12 +716,13 @@ export function createOperator({
 			const { commit, code } = await bundle();
 			const state = readState(distributionId);
 			requireSettled(state);
-			await ship(state, { code, description: `commit=${commit}`, changes: allowedOrigins === undefined ? {} : { [ALLOWED_ORIGINS_VARIABLE]: allowedOrigins } });
+			await ship(state, { code, description: describeCommit(commit), changes: allowedOrigins === undefined ? {} : { [ALLOWED_ORIGINS_VARIABLE]: allowedOrigins } });
 		},
 
 		async configure({ distributionId, infoSource }) {
 			const changes = { [INFO_URL_VARIABLE]: "", [INFO_TOKEN_VARIABLE]: "" };
 			if (infoSource === "own") {
+				if (!readLive().description.includes(KNOWS_SOURCE)) throw new Error("the live version does not know a source of our own: run update first; nothing was changed");
 				const url = learn(await ask("Address of the source (https, not shown): "));
 				const token = learn(await ask("Its token for the header x-token, or Enter for none (not shown): "));
 				if (!isInfoSource({ url, token })) throw new Error("that is no https address, or no token, the function would accept; nothing was changed");
@@ -715,7 +750,7 @@ export function createOperator({
 			const { live, distribution, stopped } = readState(distributionId);
 			const secret = newSecret();
 			const code = await codeOf(live);
-			const variables = environment(live.variables, { [EDGE_SECRET_VARIABLE]: secret });
+			const variables = environment(live.variables, { [EDGE_SECRET_VARIABLE]: secret }, live.description);
 			const version = publish({ code, description: live.description, variables, role: live.role });
 			pointAlias(version, live.revision);
 			say("The live version accepts only the new value. The address refuses requests until the distribution sends it.");
@@ -738,7 +773,7 @@ export function createOperator({
 			requireSettled(state);
 			if (!state.distribution.config.Enabled) throw new Error("the distribution is disabled, so nothing was reopened: run enable, add the DNS record, then run this again");
 			requireRateLimit(state.distribution.config);
-			if (state.concurrency !== FUNCTION_SETTINGS.reservedConcurrency) openFunction(distributionId, state);
+			if (state.concurrency !== FUNCTION_SETTINGS.reservedConcurrency) await openFunction(distributionId, state);
 			let healthy = false;
 			try {
 				healthy = await isHealthy({ enabled: true, stopped: false });

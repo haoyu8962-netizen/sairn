@@ -6,11 +6,11 @@ import { createMcpRequestHandler } from "../../packages/sairn-agent/src/mcp/hand
 import { FUNCTION_SETTINGS } from "../remote-mcp/config.mjs";
 import {
 	createEdgeTemplate,
+	createMainAlarms,
 	createMainTemplate,
 	createProbes,
 	EDGE_REGION,
 	FILTERS,
-	MAIN_ALARMS,
 	MCP_LOG_GROUP,
 	NAMESPACE,
 	readRelaySource,
@@ -79,27 +79,29 @@ test("the filters match what the real remote function writes when something fail
 	assert.equal(count("McpUpstreamRequests"), 4);
 	const [request] = lines.filter((line) => line.includes("RATE_LIMITED")).map((line) => JSON.parse(line));
 	assert.deepEqual(Object.keys(request), Object.keys(JSON.parse(mcpRequest())), "the samples have the fields of a real line");
-	for (const code of ["INTERNAL_ERROR", "RATE_LIMITED", "UPSTREAM_ERROR", "UPSTREAM_TIMEOUT", "UPSTREAM_INVALID"]) assert.ok(TOOL_ERROR_CODES.includes(code));
+	for (const code of ["INTERNAL_ERROR", "RATE_LIMITED", "UPSTREAM_ERROR", "UPSTREAM_TIMEOUT", "UPSTREAM_INVALID", "STALE_DATA"]) assert.ok(TOOL_ERROR_CODES.includes(code));
 	assert.deepEqual(TOOL_ERROR_CODES.filter((code) => code.startsWith("UPSTREAM_")).length, 3, "a new upstream error needs a filter");
 });
 
 test("every alarm reads a metric that a filter or AWS writes, and says what happened, whom it hits and what to do", () => {
 	const written = new Set(FILTERS.map(({ metric }) => metric));
-	const all = [...MAIN_ALARMS, RELAY_ALARM];
+	const all = [...createMainAlarms(), RELAY_ALARM];
 	assert.equal(new Set(all.map(({ id }) => id)).size, all.length);
 	for (const { id, message, metrics } of all) {
 		for (const { Namespace, MetricName } of metrics) assert.ok(Namespace === "AWS/Lambda" || (Namespace === NAMESPACE && written.has(MetricName)), `${id}: ${MetricName}`);
 		assert.match(message, /^(?:🔴 紧急|🟠 重要)｜[^\n]+\n影响：[^\n]+\n先做：[^\n]+$/, id);
 	}
-	const half = MAIN_ALARMS.find(({ id }) => id === "mcp-half-full");
-	assert.equal(half.threshold, FUNCTION_SETTINGS.reservedConcurrency / 2);
+	const half = (alarms) => alarms.find(({ id }) => id === "mcp-half-full").threshold;
+	assert.equal(half(createMainAlarms()), FUNCTION_SETTINGS.reservedConcurrency / 2);
+	assert.equal(half(createMainAlarms(20)), 10);
+	assert.equal(createMainTemplate({ mcpConcurrency: 20 }).Resources.Relay.Properties.Environment.Variables.MCP_CONCURRENCY, "20");
 });
 
 test("missing data is fine for a count of errors and trouble for what has to report by itself; every alarm tells of its end", () => {
 	const mainAlarms = alarmsOf(createMainTemplate());
 	const edgeAlarms = alarmsOf(createEdgeTemplate());
 	const breaching = [...mainAlarms, ...edgeAlarms].filter(({ Properties }) => Properties.TreatMissingData === "breaching").map(({ Properties }) => Properties.AlarmName);
-	assert.deepEqual(breaching, ["sairn-alert-geo-probe", ...createProbes().map(({ id }) => `sairn-alert-probe-${id}`)]);
+	assert.deepEqual(breaching, ["sairn-alert-geo-silent", ...createProbes().map(({ id }) => `sairn-alert-probe-${id}`)]);
 	for (const { Properties } of [...mainAlarms, ...edgeAlarms]) {
 		assert.ok(["breaching", "notBreaching"].includes(Properties.TreatMissingData), Properties.AlarmName);
 		assert.deepEqual(Properties.OKActions, Properties.AlarmActions);
@@ -107,7 +109,19 @@ test("missing data is fine for a count of errors and trouble for what has to rep
 		assert.ok(Properties.AlarmDescription.length <= 1024);
 		assert.ok(Properties.DatapointsToAlarm <= Properties.EvaluationPeriods);
 	}
-	assert.equal(mainAlarms.length, MAIN_ALARMS.length + 1);
+	assert.equal(mainAlarms.length, createMainAlarms().length + 1);
+});
+
+test("a quiet period is a 0 for everything that is written only when something happens", () => {
+	for (const template of [createMainTemplate(), createEdgeTemplate()]) {
+		for (const { Properties } of alarmsOf(template)) {
+			if (Properties.Namespace === "AWS/Route53") continue;
+			assert.equal(Properties.MetricName, undefined, Properties.AlarmName);
+			const [total, ...metrics] = Properties.Metrics;
+			assert.equal(total.Expression, metrics.map(({ Id }) => `FILL(${Id},0)`).join("+"));
+			assert.deepEqual(Properties.Metrics.filter(({ ReturnData }) => ReturnData), [total]);
+		}
+	}
 });
 
 test("the relay's own failure goes to the topic that does not lead to the relay", () => {
@@ -143,7 +157,7 @@ test("the relay may read one parameter, write its own log and publish to two top
 	]);
 	assert.match(actions["ssm:GetParameter"]["Fn::Sub"], new RegExp(`parameter${TELEGRAM_PARAMETER}$`));
 	assert.equal(actions["sns:Publish"].length, 2);
-	assert.equal(Resources.Relay.Properties.ReservedConcurrentExecutions, 2);
+	assert.equal(Resources.Relay.Properties.ReservedConcurrentExecutions, 5);
 	assert.equal(Resources.Relay.Properties.Code.ZipFile, readRelaySource());
 	const sources = [Resources.TopicMayInvoke, Resources.EdgeTopicMayInvoke].map(({ Properties }) => JSON.stringify(Properties.SourceArn));
 	assert.match(sources[1], new RegExp(`:sns:${EDGE_REGION}:`));
@@ -154,7 +168,7 @@ test("log groups that exist are named and not created; the relay's own stays whe
 	const { Resources } = createMainTemplate();
 	const groups = Object.values(Resources).filter(({ Type }) => Type === "AWS::Logs::LogGroup");
 	assert.deepEqual(groups.map(({ Properties }) => Properties.LogGroupName), [RELAY_LOG_GROUP]);
-	assert.equal(groups[0].DeletionPolicy, "Retain");
+	assert.equal(groups[0].DeletionPolicy, "RetainExceptOnCreate", "a first deployment that fails leaves nothing in the way of the next");
 	const filters = Object.values(Resources).filter(({ Type }) => Type === "AWS::Logs::MetricFilter");
 	assert.equal(filters.length, FILTERS.length);
 	for (const { Properties } of filters) assert.equal(Properties.MetricTransformations[0].Dimensions, undefined, "no dimension could carry something personal");

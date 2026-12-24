@@ -247,10 +247,16 @@ describe("get_account", () => {
 		expect(structured).toMatchObject({ openOrders: null, omitted: { openOrders: 0 } });
 		expect(structured?.balances).toHaveLength(3);
 		expect(structured?.positions).toHaveLength(1);
-		expect(structured?.note).toContain("Open orders were not read: call get_account again with include openOrders");
+		expect(structured?.scope).toMatchObject({ openOrders: "not_read" });
+		expect(structured?.note).toContain("not asked for: openOrders; null there does not mean that there are none");
+		expect(structured?.note).toContain('with include ["balances","positions","openOrders"]');
 		const whole = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(whole.structured?.openOrders).toHaveLength(1);
-		expect(whole.structured?.note).not.toContain("not read: call");
+		expect(whole.structured?.scope).toMatchObject({ openOrders: "main_perp_dex_and_spot" });
+		expect(whole.structured?.note).not.toContain("not asked for");
+		const orders = await callOk(session, "get_account", { account: ACCOUNT, include: ["openOrders"] });
+		expect(orders.structured).toMatchObject({ balances: null, positions: null });
+		expect(orders.structured?.note).toContain("not asked for: balances, positions;");
 		await session.close();
 	});
 
