@@ -16,17 +16,21 @@ function formatTime(date) {
 
 /**
  * What an alarm says is written in its description (`config.mjs`); its first line is `<level>｜<title>`. An alarm that was
- * just made tells of its first state, too: that it is fine, or that it has no data yet. Neither is news, so both are
- * null; one that stays without data is in the daily summary.
+ * just made tells of its first state, too. That it is fine is no news, so it is null. One that takes missing data for
+ * trouble starts with an alarm before its first data came: said without the red, because CloudWatch tells of changes
+ * only, and nothing more would come if the trouble were real.
  */
 function formatAlarm({ AlarmName, AlarmDescription, NewStateValue, OldStateValue, NewStateReason, StateChangeTime }) {
 	const isNew = OldStateValue === "INSUFFICIENT_DATA";
-	if (isNew && (NewStateValue === "OK" || /no datapoints were received/.test(NewStateReason ?? ""))) return null;
+	if (isNew && NewStateValue === "OK") return null;
 	const description = AlarmDescription || `🟠 重要｜${AlarmName}`;
 	const time = formatTime(new Date(StateChangeTime));
-	if (NewStateValue === "ALARM") return `${description}\n时间：${time}`;
 	const [first] = description.split("\n");
 	const title = first.split("｜").at(-1);
+	if (isNew && NewStateValue === "ALARM" && /no datapoints were received/.test(NewStateReason ?? "")) {
+		return `⚪ 还没有数据｜${title}\n刚开始盯这一项。几分钟内会收到“已恢复”；没有收到，就当它真的出了事。\n时间：${time}`;
+	}
+	if (NewStateValue === "ALARM") return `${description}\n时间：${time}`;
 	return NewStateValue === "OK" ? `🟢 已恢复｜${title}\n时间：${time}` : `⚪ 没有数据｜${title}\n时间：${time}`;
 }
 

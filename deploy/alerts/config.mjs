@@ -35,7 +35,7 @@ export function readHosts() {
  * The metric filters. The remote function writes bare JSON lines, so its patterns are JSON patterns. The website's
  * function writes through `console`, and Lambda puts a time and a request number before each line: that is no JSON any
  * more, and only patterns of quoted words match it. A pattern that matches nothing fails without a sound, so
- * `deploy/alerts/filters.test.mjs` and `alert-filters-contract.test.ts` of the terminal run every one of them on lines
+ * `deploy/alerts/config.test.mjs` and `alert-filters-contract.test.ts` of the terminal run every one of them on lines
  * the real code wrote, and `operate.mjs check-filters` has AWS do the same.
  */
 const TOOL_ROUTES = '($.route = "mainnet" || $.route = "testnet")';
@@ -157,7 +157,9 @@ const logicalId = (id) => id.replace(/(?:^|-)([a-z0-9])/g, (_, letter) => letter
 /**
  * CloudWatch goes on with old data points as long as there are enough of them, whatever `missing` says: a count that is
  * written only when something fails would keep its alarm on, or off, long after the last one. FILL makes each quiet
- * period a 0. A check from outside reports all the time and needs none.
+ * period a 0. AWS does not say what it makes of a metric that was never written; the filters write a 0 from their first
+ * minute with any line on (`DefaultValue`), so that there is none. A check from outside reports all the time and needs
+ * neither.
  */
 function createAlarm({ id, message, metrics, threshold, period, stat, when, missing, periods, of }, topic) {
 	const single = metrics.length === 1 && metrics[0].Namespace === "AWS/Route53";
@@ -226,7 +228,7 @@ export function createMainTemplate({ mcpConcurrency = FUNCTION_SETTINGS.reserved
 		{
 			Type: "AWS::Logs::MetricFilter",
 			...(group === RELAY_LOG_GROUP ? { DependsOn: "RelayLogs" } : {}),
-			Properties: { LogGroupName: group, FilterPattern: pattern, MetricTransformations: [{ MetricNamespace: NAMESPACE, MetricName: metric, MetricValue: value }] },
+			Properties: { LogGroupName: group, FilterPattern: pattern, MetricTransformations: [{ MetricNamespace: NAMESPACE, MetricName: metric, MetricValue: value, DefaultValue: 0 }] },
 		},
 	]);
 	const schedule = (expression, task, timezone) => ({

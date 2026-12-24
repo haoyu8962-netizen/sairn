@@ -1,4 +1,10 @@
-import { createMcpHandler, fromJsonSchema, type jsonSchemaValidator, McpServer } from "@modelcontextprotocol/server";
+import {
+	createMcpHandler,
+	fromJsonSchema,
+	type jsonSchemaValidator,
+	type McpRequestContext,
+	McpServer,
+} from "@modelcontextprotocol/server";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { readArguments } from "./arguments.ts";
 import { ToolError, type ToolErrorCode, toToolError } from "./errors.ts";
@@ -119,7 +125,7 @@ export function createMcpRequestHandler(options: McpRequestHandlerOptions): (req
 	});
 	const markets = new MarketData(info);
 
-	async function callTool(tool: ToolDefinition, parameters: unknown) {
+	async function callTool(tool: ToolDefinition, parameters: unknown, requestSignal: AbortSignal | undefined) {
 		const startedAt = performance.now();
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -131,7 +137,7 @@ export function createMcpRequestHandler(options: McpRequestHandlerOptions): (req
 				appOrigin,
 				info,
 				markets,
-				scope: { signal: controller.signal },
+				scope: { signal: requestSignal ? AbortSignal.any([controller.signal, requestSignal]) : controller.signal },
 				now,
 				randomBytes: options.randomBytes,
 			};
@@ -155,7 +161,7 @@ export function createMcpRequestHandler(options: McpRequestHandlerOptions): (req
 		}
 	}
 
-	function createServer() {
+	function createServer({ requestInfo }: McpRequestContext) {
 		const server = new McpServer(SERVER_INFO, {
 			instructions: INSTRUCTIONS,
 			capabilities: { tools: { listChanged: false } },
@@ -170,7 +176,7 @@ export function createMcpRequestHandler(options: McpRequestHandlerOptions): (req
 					inputSchema: fromJsonSchema(tool.inputSchema as never, ACCEPT_ANY),
 					outputSchema: fromJsonSchema(tool.outputSchema as never),
 				},
-				(parameters: unknown) => callTool(tool, parameters) as never,
+				(parameters: unknown) => callTool(tool, parameters, requestInfo?.signal) as never,
 			);
 		}
 		return server;

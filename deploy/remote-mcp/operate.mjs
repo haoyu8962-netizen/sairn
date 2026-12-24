@@ -244,6 +244,10 @@ const AWS_ERROR_CODES = new Set([
 	...["ValidationError", "NotFound", "NotFoundException", "ParameterNotFound", "WAFOptimisticLockException", "WAFInvalidParameterException", "WAFNonexistentItemException", "WAFUnavailableEntityException", "WAFLimitsExceededException"],
 ]);
 
+/** With these AWS does not say whether it wrote. Any other code is a refusal: it wrote nothing. */
+const UNCLEAR_CODES = new Set(["InternalError", "ServiceException", "ServiceUnavailable"]);
+export const hasRefused = (error) => error instanceof AwsError && error.code !== undefined && !UNCLEAR_CODES.has(error.code);
+
 /** What the AWS CLI's own exit codes mean. */
 const AWS_EXIT_REASONS = {
 	252: "the AWS CLI did not accept the command",
@@ -481,6 +485,29 @@ export function createOperator({
 		if (unmarked) say("The alias could not be marked: if another command is running, wait for it to end and run stop again.");
 	}
 
+	/** What the address has now, for a message; it can have been stopped by somebody else since this command began. */
+	function describeShare() {
+		try {
+			const now = readConcurrency();
+			if (now === 0) return ", and the address is stopped";
+			return `, and the address serves with ${now === null ? "the account's shared capacity" : `${now} concurrent executions`}`;
+		} catch (error) {
+			if (!(error instanceof AwsError)) throw error;
+			return ": look at status";
+		}
+	}
+
+	/** Ends a command that opened the address and may not leave it open. */
+	function stopAgain(problem, advice = "look at status, then run reopen") {
+		try {
+			reserve(0);
+		} catch (error) {
+			if (!(error instanceof AwsError)) throw error;
+			throw new Error(`${problem}, and the address could not be stopped, so it may be open: run stop`);
+		}
+		throw new Error(`${problem}, so the address is STOPPED now: ${advice}`);
+	}
+
 	/**
 	 * Reserves the concurrency if nothing changed since `state` was read, and takes it back if something did meanwhile.
 	 * What AWS refuses leaves the address as it was. When the new number was or may have been written and cannot be
@@ -509,28 +536,21 @@ export function createOperator({
 				return (await isChanged()) ? { problem: reason, isWritten } : { kept: true };
 			} catch (error) {
 				if (!(error instanceof AwsError)) throw error;
-				/** With an error code AWS has answered: it wrote nothing. Without one nobody knows. */
-				return { problem: error.message, isWritten: isWritten || error.code === undefined };
+				return { problem: error.message, isWritten: isWritten || !hasRefused(error) };
 			}
 		};
 		if (await isChanged()) throw new Error(`${reason}, so nothing was opened: look at status before reopening`);
 		const { concurrency: before } = state;
 		const opened = await attempt(FUNCTION_SETTINGS.reservedConcurrency);
 		if (opened.kept) return;
-		if (!opened.isWritten) throw new Error(`${opened.problem}; nothing was changed, the address ${before === 0 ? "is still stopped" : "serves as before"}`);
+		if (!opened.isWritten) throw new Error(`${opened.problem}; this command changed nothing${describeShare()}`);
 		let { problem } = opened;
 		if (before > 0 && problem !== reason) {
 			const restored = await attempt(before);
 			if (restored.kept) throw new Error(`${problem}; the address serves with ${before} concurrent executions, as before`);
 			problem = restored.problem;
 		}
-		try {
-			reserve(0);
-		} catch (error) {
-			if (!(error instanceof AwsError)) throw error;
-			throw new Error(`${problem}, and the address could not be stopped, so it may be open: run stop`);
-		}
-		throw new Error(`${problem}, so the address is STOPPED now: look at status, then run reopen`);
+		stopAgain(problem);
 	}
 
 	function waitForUpdate() {
@@ -774,15 +794,18 @@ export function createOperator({
 			if (!state.distribution.config.Enabled) throw new Error("the distribution is disabled, so nothing was reopened: run enable, add the DNS record, then run this again");
 			requireRateLimit(state.distribution.config);
 			if (state.concurrency !== FUNCTION_SETTINGS.reservedConcurrency) await openFunction(distributionId, state);
-			let healthy = false;
+			let healthy;
 			try {
 				healthy = await isHealthy({ enabled: true, stopped: false });
-			} finally {
-				if (!healthy && state.stopped) reserve(0);
+			} catch (error) {
+				if (state.stopped) stopAgain(error.message);
+				throw error;
 			}
 			if (healthy === null) throw new Error("the address is stopped");
 			if (!healthy) {
-				throw new Error(`the address did not answer and ${state.stopped ? "is stopped again" : "is still open: it was open before this command; if it should not serve, for example after a reopen that was broken off, run stop"}; look at the function log, then use update or roll-back`);
+				const advice = "look at the function log, then use update or roll-back";
+				if (state.stopped) stopAgain("the address did not answer", advice);
+				throw new Error(`the address did not answer and is still open: it was open before this command; if it should not serve, for example after a reopen that was broken off, run stop; ${advice}`);
 			}
 			say("The address is open.");
 		},

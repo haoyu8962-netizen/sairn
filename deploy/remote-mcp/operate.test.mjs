@@ -639,7 +639,7 @@ test("a reopen killed before it asked /healthz leaves the address open, the next
 	await assert.rejects(world.run("reopen"), /did not answer and is still open: .*run stop/);
 	assert.equal(state.concurrency, RESERVED);
 	await world.run("stop");
-	await assert.rejects(world.run("reopen"), /is stopped again/);
+	await assert.rejects(world.run("reopen"), /did not answer, so the address is STOPPED now: look at the function log/);
 	assert.equal(state.concurrency, 0);
 });
 
@@ -664,7 +664,7 @@ test("stopping holds through every command, and only reopen ends it", async () =
 		assert.equal(world.state.concurrency, 0, command);
 	}
 	world.healthOverride = () => 502;
-	await assert.rejects(world.run("reopen"), /stopped again/);
+	await assert.rejects(world.run("reopen"), /so the address is STOPPED now/);
 	assert.equal(world.state.concurrency, 0);
 	world.healthOverride = null;
 	await world.run("reopen");
@@ -908,7 +908,7 @@ test("what AWS refuses leaves an open address as it was, whatever was reserved, 
 		world.beforeCall = (name) => {
 			if (name === "lambda put-function-concurrency") throw refusal("InvalidParameterValueException");
 		};
-		await assert.rejects(world.run("reopen"), /InvalidParameterValueException; nothing was changed, the address serves as before/);
+		await assert.rejects(world.run("reopen"), new RegExp(`InvalidParameterValueException; this command changed nothing, and the address serves with ${before === null ? "the account's shared capacity" : "20 concurrent executions"}`));
 		assert.equal(world.state.concurrency, before);
 		assert.equal(world.answer(), 200);
 		assert.equal(world.calls.filter(({ name }) => name === "lambda put-function-concurrency").length, 1);
@@ -959,6 +959,46 @@ test("a number that may have been written is taken back, and when nothing can be
 		if (name === "lambda put-function-concurrency") throw refusal();
 	};
 	await assert.rejects(world.run("reopen"), /could not be stopped, so it may be open: run stop/);
+});
+
+test("an answer that leaves open whether AWS wrote is no refusal, and a stop by somebody else is told", async () => {
+	const failing = await openWith(0);
+	let left = 1;
+	failing.beforeCall = (name) => {
+		if (name !== "lambda put-function-concurrency" || left-- <= 0) return;
+		failing.state.concurrency = RESERVED;
+		throw refusal("ServiceException");
+	};
+	await assert.rejects(failing.run("reopen"), /ServiceException, so the address is STOPPED now/);
+	assert.equal(failing.state.concurrency, 0);
+
+	const world = await openWith(20);
+	world.beforeCall = (name) => {
+		if (name !== "lambda put-function-concurrency") return;
+		world.state.concurrency = 0;
+		throw refusal("InvalidParameterValueException");
+	};
+	await assert.rejects(world.run("reopen"), /InvalidParameterValueException; this command changed nothing, and the address is stopped/);
+});
+
+test("reopen that cannot leave the address open says whether it could stop it", async () => {
+	for (const refuses of [false, true]) {
+		const world = await openWith(0);
+		world.healthOverride = () => 503;
+		world.beforeCall = (name) => {
+			if (refuses && name === "lambda put-function-concurrency" && world.calls.at(-1).args.at(-1) === "0") throw refusal("Throttling");
+		};
+		await assert.rejects(world.run("reopen"), refuses ? /did not answer, and the address could not be stopped, so it may be open: run stop/ : /did not answer, so the address is STOPPED now: look at the function log/);
+		assert.equal(world.state.concurrency, refuses ? RESERVED : 0);
+	}
+	const unread = await openWith(0);
+	let wasAsked = false;
+	unread.healthOverride = () => ((wasAsked = true), 503);
+	unread.beforeCall = (name) => {
+		if (name === "lambda get-function-concurrency" && wasAsked) throw new AwsError("aws lambda get-function-concurrency failed: Throttling", "Throttling");
+	};
+	await assert.rejects(unread.run("reopen"), /Throttling, so the address is STOPPED now/);
+	assert.equal(unread.state.concurrency, 0);
 });
 
 test("a source is never carried to a version whose code does not know it", async () => {

@@ -58,7 +58,8 @@ test("an alarm that was just made is no news, one that found trouble at once is"
 	const born = { OldStateValue: "INSUFFICIENT_DATA" };
 	assert.equal(formatMessage(JSON.stringify(alarm({ ...born, NewStateValue: "OK" }))), null);
 	const noData = "Threshold Crossed: no datapoints were received for 2 periods and 2 missing datapoints were treated as [Breaching].";
-	assert.equal(formatMessage(JSON.stringify(alarm({ ...born, NewStateReason: noData }))), null);
+	const early = formatMessage(JSON.stringify(alarm({ ...born, NewStateReason: noData })));
+	assert.match(early, /^⚪ 还没有数据｜[^\n]+\n.*没有收到，就当它真的出了事。\n时间：/, "CloudWatch says nothing more if the trouble is real");
 	assert.match(formatMessage(JSON.stringify(alarm({ ...born, NewStateReason: "Threshold Crossed: 1 datapoint [0.0] was less than the threshold (1.0)." }))), /^🔴/);
 	assert.match(formatMessage(JSON.stringify(alarm({ NewStateReason: noData }))), /^🔴/, "one that falls silent later is news");
 	const world = createWorld();

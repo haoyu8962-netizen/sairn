@@ -171,7 +171,11 @@ test("log groups that exist are named and not created; the relay's own stays whe
 	assert.equal(groups[0].DeletionPolicy, "RetainExceptOnCreate", "a first deployment that fails leaves nothing in the way of the next");
 	const filters = Object.values(Resources).filter(({ Type }) => Type === "AWS::Logs::MetricFilter");
 	assert.equal(filters.length, FILTERS.length);
-	for (const { Properties } of filters) assert.equal(Properties.MetricTransformations[0].Dimensions, undefined, "no dimension could carry something personal");
+	for (const { Properties } of filters) {
+		const [transformation] = Properties.MetricTransformations;
+		assert.equal(transformation.Dimensions, undefined, "no dimension could carry something personal");
+		assert.equal(transformation.DefaultValue, 0, "a metric that was never written is nothing to add up");
+	}
 });
 
 test("the templates hold no account number, address or key", () => {

@@ -16,6 +16,7 @@ import {
 	MAIN_REGION,
 	MCP_FUNCTION,
 	MCP_LOG_GROUP,
+	NAMESPACE,
 	PREFIX,
 	RELAY_LOG_GROUP,
 	STACKS,
@@ -96,6 +97,17 @@ export function createOperator({
 	const outputOf = (stack, key) => stack?.Outputs?.find(({ OutputKey }) => OutputKey === key)?.OutputValue;
 	const accountOf = () => at(MAIN_REGION)(["sts", "get-caller-identity"]).Account;
 	const topicOf = (region, name) => `arn:aws:sns:${region}:${accountOf()}:${name}`;
+
+	/** Ours have data as long as their logs have lines; those of Lambda may have none until something fails. */
+	const countsOwnMetrics = ({ Metrics = [] }) => Metrics.some(({ MetricStat }) => MetricStat?.Metric.Namespace === NAMESPACE);
+
+	/** Whether what an alarm adds up gives anything at all. AWS shows an alarm on nothing as fine. */
+	function hasData(region, { Metrics }) {
+		const end = Date.parse(stamp());
+		const range = { StartTime: new Date(end - 3 * 3_600_000).toISOString(), EndTime: new Date(end).toISOString() };
+		const { MetricDataResults } = at(region)(["cloudwatch", "get-metric-data"], { body: { MetricDataQueries: Metrics, ...range } });
+		return MetricDataResults.some(({ Values }) => Values.length > 0);
+	}
 
 	function hasLogGroup(group) {
 		const { logGroups } = at(MAIN_REGION)(["logs", "describe-log-groups", "--log-group-name-prefix", group]);
@@ -186,6 +198,8 @@ export function createOperator({
 				const alarms = readAlarms(region);
 				const inState = (state) => alarms.filter(({ StateValue }) => StateValue === state).map(({ AlarmName }) => AlarmName);
 				say(`${region}: ${alarms.length} alarms, ${inState("OK").length} fine; firing: ${inState("ALARM").join(", ") || "none"}; not judged yet: ${inState("INSUFFICIENT_DATA").join(", ") || "none"}`);
+				const blind = alarms.filter((alarm) => countsOwnMetrics(alarm) && !hasData(region, alarm)).map(({ AlarmName }) => AlarmName);
+				if (blind.length > 0) say(`${region}: no data in the last three hours for ${blind.join(", ")}. That is normal in the first hour; later their logs or filters are broken, and these alarms may never go off.`);
 			}
 			for (const [region, name] of [[MAIN_REGION, TOPIC], [MAIN_REGION, FAILURE_TOPIC], [EDGE_REGION, TOPIC]]) {
 				const answer = orNull(() => at(region)(["sns", "list-subscriptions-by-topic", "--topic-arn", topicOf(region, name)]), ["NotFound", "NotFoundException"]);

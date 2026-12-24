@@ -37,6 +37,7 @@ function createWorld({ acl = {}, ipSet = null, unavailable = 0 } = {}) {
 			assert.deepEqual([Name, Scope, Id], ["remote-mcp", "CLOUDFRONT", "11111111-2222-4333-8444-555555555555"]);
 			assert.equal(LockToken, `l${world.lock}`);
 			assert.notEqual(settings.Description, "", "AWS takes no empty description");
+			world.beforeUpdate?.(settings);
 			if (unavailable-- > 0) throw new AwsError("aws wafv2 update-web-acl failed: WAFUnavailableEntityException", "WAFUnavailableEntityException");
 			world.lock += 1;
 			world.acl = structuredClone(settings);
@@ -124,6 +125,24 @@ test("a web ACL without a description is written without one", () =>
 		const world = createWorld({ acl: { Description: "" } });
 		await world.tool.apply({ ...ID, backup: join(directory, "acl.json") });
 		assert.ok(!Object.hasOwn(world.acl, "Description"));
+	}));
+
+test("a write whose answer got lost is looked up, and only a refusal is told as unchanged", () =>
+	withDirectory(async (directory) => {
+		const lost = (world, code, writes) => {
+			world.beforeUpdate = (settings) => {
+				if (writes) world.acl = structuredClone(settings);
+				throw new AwsError(`aws wafv2 update-web-acl failed: ${code ?? "no answer that could be read"}`, code);
+			};
+			return world;
+		};
+		for (const [index, code] of ["WAFOptimisticLockException", undefined, "InternalError"].entries()) {
+			const written = lost(createWorld(), code, true);
+			await written.tool.apply({ ...ID, backup: join(directory, `${index}a.json`) });
+			assert.match(written.said.at(-1), /holds both rules/);
+			await assert.rejects(lost(createWorld(), code, false).tool.apply({ ...ID, backup: join(directory, `${index}b.json`) }), /does not hold the new rules, somebody else may have changed it: run show/);
+		}
+		await assert.rejects(lost(createWorld(), "WAFInvalidParameterException", false).tool.apply({ ...ID, backup: join(directory, "c.json") }), /WAFInvalidParameterException; the rules of the web ACL are as they were/);
 	}));
 
 test("a new IP set that AWS does not know everywhere yet is waited for, and in the end the message says what holds", () =>

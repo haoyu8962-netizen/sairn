@@ -167,3 +167,39 @@ test("a market load that ended with the request before it does not fail the next
 		expect(log.parsed().at(-1)).toMatchObject({ upstreamRequests: 2, toolCalls: [{ errorCode: null }] });
 	}
 });
+
+test("a request that joined a market load gets its own when the request that began it runs out of time", async () => {
+	const { createMcpRequestHandler } = await import("@sairn/agent/mcp");
+	const { answerOf } = await import("./capacity-model.ts");
+	let asked = 0;
+	const entry = createRemoteMcpEntry({
+		config: testConfig(),
+		createHandler: (options) => createMcpRequestHandler(options as Parameters<typeof createMcpRequestHandler>[0]),
+		timeoutMs: 300,
+		fetch: async (_input, init) => {
+			const { type } = JSON.parse(String(init.body)) as { type: string };
+			if (type !== "metaAndAssetCtxs") return Response.json(answerOf(type, Date.now()));
+			asked += 1;
+			if (asked > 1) return Response.json(answerOf(type, Date.now()));
+			const endless = new ReadableStream({
+				start: (stream) => init.signal?.addEventListener("abort", () => stream.error(init.signal?.reason)),
+			});
+			return new Response(endless);
+		},
+		log: collectLog().sink,
+	});
+	const draft = async () =>
+		(
+			await entry(
+				mcpRequest("/v1/mainnet", {
+					body: toolCall("draft_order", { market: "perp:BTC", side: "buy", type: "market", notional: "100" }),
+				}),
+			)
+		).text();
+	const first = draft();
+	await new Promise((resolve) => setTimeout(resolve, 150));
+	const second = draft();
+	expect(await first).not.toContain("confirmUrl");
+	expect(await second).toContain("confirmUrl");
+	expect(asked).toBe(2);
+});

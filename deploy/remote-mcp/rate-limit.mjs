@@ -10,7 +10,7 @@ import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
 import { resolveAwsProfile } from "../cloudfront/deploy.mjs";
 import { AI_IP_SET_NAME, createRateRule, createRateRules, FUNCTION_NAME, ORIGIN_ID } from "./config.mjs";
-import { AwsError, createAwsCli, createRedactor } from "./operate.mjs";
+import { AwsError, createAwsCli, createRedactor, hasRefused } from "./operate.mjs";
 
 export const LIST_FILE = resolve(dirname(fileURLToPath(import.meta.url)), "ai-egress.json");
 const SCOPE = ["--scope", "CLOUDFRONT"];
@@ -97,14 +97,23 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 		if (others.length > 0) throw new Error(`the web ACL has rules this tool does not write (${others.join(", ")}); nothing was changed`);
 	}
 
-	/** AWS can take some minutes until a new IP set may be named in a rule. */
-	async function writeAcl({ name, id, lock }, settings) {
+	/**
+	 * AWS can take some minutes until a new IP set may be named in a rule. An answer can get lost after AWS has written;
+	 * the CLI then asks again by itself and is told that its lock is an old one. So only a refusal counts as unchanged,
+	 * and after anything else the rules are read.
+	 */
+	async function writeAcl(distributionId, { name, id, lock }, settings) {
 		const body = { Name: name, Scope: "CLOUDFRONT", Id: id, LockToken: lock, ...settings };
 		for (let attempt = 1; ; attempt += 1) {
 			try {
-				return aws(["wafv2", "update-web-acl"], { body });
+				aws(["wafv2", "update-web-acl"], { body });
+				return;
 			} catch (error) {
 				if (!(error instanceof AwsError)) throw error;
+				if (error.code === "WAFOptimisticLockException" || !hasRefused(error)) {
+					if (holds(settingsOf(readAcl(distributionId).acl), settings)) return;
+					throw new Error(`${error.message}; the web ACL does not hold the new rules, somebody else may have changed it: run show`);
+				}
 				if (error.code !== "WAFUnavailableEntityException" || attempt === 20) throw new Error(`${error.message}; the rules of the web ACL are as they were`);
 				if (attempt === 1) say("AWS is still spreading the new addresses; waiting up to five minutes.");
 				await pause(15_000);
@@ -155,7 +164,7 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 			const { readAt, ranges } = list();
 			const arn = writeIpSet(ipSet, { ranges, source: `lists of ${readAt}` });
 			const settings = { ...before, Rules: createRateRules(arn) };
-			await writeAcl(found, settings);
+			await writeAcl(distributionId, found, settings);
 			requireSame(distributionId, settings, "the two rules");
 			say("The web ACL holds both rules. It can take a few minutes until every edge has them.");
 		},
@@ -170,7 +179,7 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 				const ipSet = readIpSet();
 				if (ipSet) writeIpSet(ipSet, { ranges: addresses, source: "restored" });
 			}
-			await writeAcl(found, settings);
+			await writeAcl(distributionId, found, settings);
 			requireSame(distributionId, settings, "what was saved");
 			say(`The web ACL holds what was saved${addresses === null ? "; the addresses of the AI clients stay as an unused IP set" : ", the addresses of the AI clients included"}.`);
 		},
