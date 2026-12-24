@@ -10,7 +10,7 @@
   "summary": "@sairn/auto 能在测试网下现货单：本机生成钥匙、前台执行器、本机套接字、MCP 五个工具；端到端只对本机假服务器测过，还没有在测试网下过单，主网仍关闭，未合入 main",
   "thread": null,
   "baseCommit": "f53d51abcceaf979ba2e09875382c6e92e408191",
-  "commits": ["656fc3ddbda7839e3a6c72649993002b1f953750", "ac0efd44f88eefe46c18b4923bcc7ee8fb63f0c3", "e5553cf707bd3a970748108020b03d4978bdad0d", "2be421b7119a154cdbddb181b834874e0b69df67"],
+  "commits": ["656fc3ddbda7839e3a6c72649993002b1f953750", "ac0efd44f88eefe46c18b4923bcc7ee8fb63f0c3", "e5553cf707bd3a970748108020b03d4978bdad0d", "2be421b7119a154cdbddb181b834874e0b69df67", "615cbf8ce6d491a5c7c8bd067abd107b34d439ac"],
   "sources": [{"path": "docs/adr/0070-testnet-executor.md"}, {"path": "docs/adr/0066-local-executor-core.md"}, {"path": "packages/sairn-auto/README.md"}, {"path": "packages/sairn-auto/src/service.ts"}, {"path": "packages/sairn-auto/src/mcp/server.ts"}, {"path": "packages/sairn-auto/src/hyperliquid/testnet-port.ts"}],
   "supersedes": []
 }
@@ -69,5 +69,6 @@
 ## 后续与替代关系
 
 - 下第一笔测试单之前，先告诉运营方要准备什么；要实测的事项列在 ADR 0070 的“验证”。
-- 外部成交是否改成只提醒、不挡买入，`place_order` 每次强制弹确认的代价（`claude -p` 下不了单、远程控制不能一键批准）能否接受，由运营方决定。
+- 运营方 2026-12-24 的三项决定（对建议回“按建议来执行”）：B 上出现账本里没有的成交，仍然先停止买入，等人确认；`place_order` 每次弹确认，接受 `claude -p` 下不了单、远程控制不能一键批准；测试网实测完以后，请 Claude Fable 5.2 验收整个第二步。
+- 2026-12-24 09:25（UTC+8）起准备实测时，测试网公开接口对所有请求返回 502（网页能打开，官方状态页写着正常），只读演练没有做成。实测之前先用只读请求确认接口恢复。
 - 第三步（永续）、主网都要另外批准。
