@@ -301,11 +301,13 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 			fakeInfo: (routes: Record<string, (body: Record<string, unknown>) => unknown>) => {
 				fetch: (input: string, init: RequestInit) => Promise<Response>;
 			};
+			clearinghouseState: (overrides: Record<string, unknown>) => unknown;
 			spotClearinghouseState: (overrides: Record<string, unknown>) => unknown;
 		};
 		createHandler = (options) => handlerModule.createMcpRequestHandler(options);
 		client = await importPackageEntry<ClientModule>(AGENT_DIR, "@modelcontextprotocol/client");
 		const info = harness.fakeInfo({
+			clearinghouseState: () => harness.clearinghouseState({ time: Date.now() }),
 			spotClearinghouseState: (body) =>
 				harness.spotClearinghouseState({
 					balances: [

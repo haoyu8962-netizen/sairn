@@ -1,20 +1,25 @@
 import { describe, expect, test } from "vitest";
 import { TOOL_ERROR_CODES, ToolError } from "../errors.ts";
+import { createMcpRequestHandler } from "../handler.ts";
 import { INFO_URLS, TOOL_TIME_LIMIT_MS } from "../info-client.ts";
 import { RESULT_CHARACTER_LIMIT, toCallToolResult } from "../result.ts";
 import {
 	ACCOUNT,
+	APP_ORIGIN,
 	type CallOutcome,
 	call,
 	callError,
 	callOk,
 	connect,
 	fakeInfo,
+	NOW,
+	PRICES_EXPIRE_MS,
 	perpContext,
 	perpSnapshot,
 	type Route,
 	type Session,
 	spotSnapshot,
+	WHOLE_ACCOUNT,
 } from "./harness.ts";
 
 const never = () => new Promise<never>(() => {});
@@ -107,14 +112,139 @@ describe("upstream failures", () => {
 			{ userAbstraction: () => 0 },
 		] as Record<string, Route>[]) {
 			const session = await connect({ routes });
-			expect((await callError(session, "get_account", { account: ACCOUNT })).code).toBe("UPSTREAM_INVALID");
+			expect((await callError(session, "get_account", WHOLE_ACCOUNT)).code).toBe("UPSTREAM_INVALID");
 			await session.close();
 		}
 	});
 });
 
+describe("the age of prices", () => {
+	test("every answer with prices names the moment they were asked for, not the moment of the answer", async () => {
+		const session = await connect();
+		await callOk(session, "get_markets", {});
+		session.clock.now += 3_000;
+		const readAt = new Date(NOW).toISOString();
+		const quote = await callOk(session, "get_quote", { market: "perp:BTC" });
+		expect(quote.structured).toMatchObject({ pricesAsOf: readAt, asOf: new Date(NOW + 3_000).toISOString() });
+		expect((await callOk(session, "get_markets", {})).structured).toMatchObject({ pricesAsOf: readAt });
+		expect((await callOk(session, "get_account", { account: ACCOUNT })).structured).toMatchObject({
+			pricesAsOf: readAt,
+		});
+		const draft = { market: "perp:BTC", side: "buy", type: "market", size: "0.01" };
+		const { structured } = await callOk(session, "draft_order", draft);
+		expect(structured?.estimate).toMatchObject({ pricesAsOf: readAt });
+		expect((structured?.warnings as string[])[0]).toContain(`Estimates use the prices of ${readAt};`);
+		session.clock.now += PRICES_EXPIRE_MS;
+		const later = await callOk(session, "draft_order", draft);
+		expect(later.structured?.estimate).toMatchObject({ pricesAsOf: new Date(session.clock.now).toISOString() });
+		await session.close();
+	});
+});
+
+describe("another source for a network", () => {
+	const SOURCE = { url: "https://node.example/secret-path/info", token: "secret-token" };
+
+	/** Answers like Hyperliquid and keeps what was asked, after `limited` answers of 429. */
+	function limitedSource(limited: number, headers: Record<string, string> = {}) {
+		const info = fakeInfo();
+		const asked: { url: string; init: RequestInit; at: number }[] = [];
+		let left = limited;
+		const fetch: typeof info.fetch = async (url, init) => {
+			asked.push({ url, init, at: performance.now() });
+			if (JSON.parse(String(init.body)).type === "l2Book" && left > 0) {
+				left -= 1;
+				return new Response("secret-token at https://node.example/secret-path/info", { status: 429, headers });
+			}
+			return info.fetch(url, init);
+		};
+		return { info: { ...info, fetch }, asked };
+	}
+
+	test("gets every request, with its token, and the official address none", async () => {
+		const { info, asked } = limitedSource(0);
+		const session = await connect({ info, handler: { infoSource: SOURCE } });
+		await callOk(session, "get_quote", { market: "perp:BTC" });
+		await callOk(session, "get_account", WHOLE_ACCOUNT);
+		await callOk(session, "get_history", { account: ACCOUNT, type: "fills" });
+		expect(asked.length).toBeGreaterThan(7);
+		for (const { url, init } of asked) {
+			expect(url).toBe(SOURCE.url);
+			expect(init).toMatchObject({ redirect: "error", headers: { "x-token": "secret-token" } });
+		}
+		await session.close();
+	});
+
+	test("without a token no such header is sent, and the official interface never gets one", async () => {
+		const { info, asked } = limitedSource(0);
+		const session = await connect({ info, handler: { infoSource: { url: SOURCE.url } } });
+		await callOk(session, "get_quote", { market: "perp:BTC" });
+		expect(asked.every(({ init }) => !("x-token" in (init.headers as object)))).toBe(true);
+		await session.close();
+		const official = limitedSource(0);
+		const usual = await connect({ info: official.info });
+		await callOk(usual, "get_quote", { market: "perp:BTC" });
+		expect(official.asked.every(({ url, init }) => url === INFO_URLS.mainnet && init.redirect === undefined)).toBe(
+			true,
+		);
+		await usual.close();
+	});
+
+	test.concurrent(
+		"a limit per second is waited out twice, one to two seconds each",
+		async () => {
+			const { info, asked } = limitedSource(2);
+			const session = await connect({ info, handler: { infoSource: SOURCE } });
+			await callOk(session, "get_quote", { market: "perp:BTC" });
+			const times = asked.filter(({ init }) => String(init.body).includes("l2Book")).map(({ at }) => at);
+			expect(times).toHaveLength(3);
+			for (const [earlier, later] of [times.slice(0, 2), times.slice(1)]) {
+				expect(later - earlier).toBeGreaterThanOrEqual(995);
+				expect(later - earlier).toBeLessThan(2_300);
+			}
+			await session.close();
+		},
+		10_000,
+	);
+
+	test.concurrent(
+		"a third refusal is RATE_LIMITED, and no answer holds the address or the token",
+		async () => {
+			const { info, asked } = limitedSource(9);
+			const session = await connect({ info, handler: { infoSource: SOURCE } });
+			const error = await callError(session, "get_quote", { market: "perp:BTC" });
+			expect(error.code).toBe("RATE_LIMITED");
+			expect(JSON.stringify(error)).not.toMatch(/secret|node\.example/);
+			expect(asked.filter(({ init }) => String(init.body).includes("l2Book"))).toHaveLength(3);
+			await session.close();
+		},
+		10_000,
+	);
+
+	test("the official interface counts by the minute, so its refusal is passed on at once", async () => {
+		const { info, asked } = limitedSource(1);
+		const session = await connect({ info });
+		expect((await callError(session, "get_quote", { market: "perp:BTC" })).code).toBe("RATE_LIMITED");
+		expect(asked.filter(({ init }) => String(init.body).includes("l2Book"))).toHaveLength(1);
+		await session.close();
+	});
+
+	test("the wait ends with the call's own time", async () => {
+		const { info } = limitedSource(9);
+		const session = await connect({ info, handler: { infoSource: SOURCE, timeoutMs: 300 } });
+		const startedAt = performance.now();
+		expect((await callError(session, "get_quote", { market: "perp:BTC" })).code).toBe("UPSTREAM_TIMEOUT");
+		expect(performance.now() - startedAt).toBeLessThan(900);
+		await session.close();
+	});
+
+	test.each(["http://node.example/secret", "node.example/secret", ""])("%j is refused without repeating it", (url) => {
+		const start = () => createMcpRequestHandler({ network: "mainnet", appOrigin: APP_ORIGIN, infoSource: { url } });
+		expect(start).toThrow(new TypeError("infoSource must have an https address"));
+	});
+});
+
 describe("cache", () => {
-	test("prices are reused for one second and concurrent calls share one request", async () => {
+	test("prices are reused for five seconds and concurrent calls share one request", async () => {
 		let release: () => void = () => {};
 		const gate = new Promise<void>((resolve) => {
 			release = resolve;
@@ -137,7 +267,7 @@ describe("cache", () => {
 		const outcomes: CallOutcome[] = await pending;
 		expect(outcomes.every((outcome) => !outcome.isError)).toBe(true);
 		expect(session.info.count("metaAndAssetCtxs")).toBe(1);
-		session.clock.now += 900;
+		session.clock.now += PRICES_EXPIRE_MS - 200;
 		await callOk(session, "get_quote", { market: "perp:BTC" });
 		expect(session.info.count("metaAndAssetCtxs")).toBe(1);
 		session.clock.now += 200;
@@ -198,7 +328,7 @@ describe("cache", () => {
 			handler: { timeoutMs: 1_000 },
 		});
 		const [account, quote] = await Promise.all([
-			call(session, "get_account", { account: ACCOUNT }),
+			call(session, "get_account", WHOLE_ACCOUNT),
 			call(session, "get_quote", { market: "perp:BTC" }),
 		]);
 		expect(account.json.code).toBe("UPSTREAM_INVALID");
@@ -212,7 +342,7 @@ describe("cache", () => {
 			const info = fakeInfo();
 			const session = await connect({ info, handler: { network } });
 			await callOk(session, "get_quote", { market: "perp:BTC" });
-			await callOk(session, "get_account", { account: ACCOUNT });
+			await callOk(session, "get_account", WHOLE_ACCOUNT);
 			expect(new Set(info.requests.map((request) => request.url))).toEqual(new Set([INFO_URLS[network]]));
 			await session.close();
 		}
@@ -259,7 +389,7 @@ test("every error code has a path that produces it", async () => {
 		},
 	});
 	await callOk(changing, "get_markets", {});
-	changing.clock.now += 1_100;
+	changing.clock.now += PRICES_EXPIRE_MS;
 	await expectCode(changing, "STALE_DATA", "draft_order", draft);
 	await expectCode(
 		await connect({ routes: { metaAndAssetCtxs: () => perpSnapshot({ BTC: perpContext({ markPx: "0" }) }) } }),

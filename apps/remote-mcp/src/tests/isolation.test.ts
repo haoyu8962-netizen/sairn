@@ -42,6 +42,7 @@ test("concurrent requests on one instance each get only their own account, and l
 	const lines = log.parsed();
 	expect(lines).toHaveLength(7);
 	for (const line of lines) expect(line.toolCalls).toHaveLength(1);
+	expect(lines.map((line) => line.upstreamRequests).sort()).toEqual([0, 1, 1, 1, 1, 1, 1]);
 	expect(lines.filter((line) => line.toolCalls[0].tool === "get_quote")).toHaveLength(1);
 	expect(lines.find((line) => line.toolCalls[0].tool === "get_quote")?.route).toBe("testnet");
 });

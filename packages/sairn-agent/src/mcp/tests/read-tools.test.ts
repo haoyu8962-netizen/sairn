@@ -12,6 +12,7 @@ import {
 	NOW,
 	spotClearinghouseState,
 	spotSnapshot,
+	WHOLE_ACCOUNT,
 } from "./harness.ts";
 
 describe("get_markets", () => {
@@ -192,7 +193,7 @@ describe("get_account", () => {
 
 	test("a unified account's equity is its spot balances only; perp value is never added", async () => {
 		const session = await connect();
-		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		const { structured } = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(structured).toMatchObject({ account: "0x1111...1111", accountMode: "unifiedAccount" });
 		expect(structured?.summary).toMatchObject({
 			equityBasis: "unified-spot-balances",
@@ -233,9 +234,37 @@ describe("get_account", () => {
 		await session.close();
 	});
 
+	test("open orders are read only when asked for, and the answer says that they were not", async () => {
+		const session = await connect();
+		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		expect(session.info.requests.map(({ body }) => body.type).sort()).toEqual([
+			"clearinghouseState",
+			"metaAndAssetCtxs",
+			"spotClearinghouseState",
+			"spotMetaAndAssetCtxs",
+			"userAbstraction",
+		]);
+		expect(structured).toMatchObject({ openOrders: null, omitted: { openOrders: 0 } });
+		expect(structured?.balances).toHaveLength(3);
+		expect(structured?.positions).toHaveLength(1);
+		expect(structured?.note).toContain("Open orders were not read: call get_account again with include openOrders");
+		const whole = await callOk(session, "get_account", WHOLE_ACCOUNT);
+		expect(whole.structured?.openOrders).toHaveLength(1);
+		expect(whole.structured?.note).not.toContain("not read: call");
+		await session.close();
+	});
+
+	test("an account state older than a minute is STALE_DATA", async () => {
+		const session = await connect({ routes: { clearinghouseState: () => clearinghouseState({ time: NOW - 60_000 }) } });
+		await callOk(session, "get_account", { account: ACCOUNT });
+		session.clock.now += 1;
+		expect((await callError(session, "get_account", { account: ACCOUNT })).code).toBe("STALE_DATA");
+		await session.close();
+	});
+
 	test("an unsupported mode adds nothing up", async () => {
 		const session = await connect({ routes: { userAbstraction: () => "dexAbstraction" } });
-		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		const { structured } = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(structured?.summary).toMatchObject({ equityBasis: "unavailable", equityUsdc: null });
 		await session.close();
 	});
@@ -248,7 +277,7 @@ describe("get_account", () => {
 				spotMetaAndAssetCtxs: () => spotSnapshot({ "@300": { markPx: "0" } }),
 			},
 		});
-		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		const { structured } = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(structured?.summary).toMatchObject({ equityUsdc: "0", unpricedTokens: ["EVIL"], unpricedCount: 1 });
 		expect(String((structured?.summary as { note: string }).note)).toContain("left out of equity");
 		expect(String((structured?.summary as { note: string }).note)).not.toContain("EVIL");
@@ -260,18 +289,18 @@ describe("get_account", () => {
 		const broken = clearinghouseState();
 		(broken.assetPositions[0] as { position: Record<string, unknown> }).position.unrealizedPnl = undefined;
 		const session = await connect({ routes: { clearinghouseState: () => broken } });
-		expect((await callError(session, "get_account", { account: ACCOUNT })).code).toBe("UPSTREAM_INVALID");
+		expect((await callError(session, "get_account", WHOLE_ACCOUNT)).code).toBe("UPSTREAM_INVALID");
 		await session.close();
 		const badOrder = await connect({
 			routes: { frontendOpenOrders: () => [frontendOrder(), { ...frontendOrder({ oid: 78 }), side: "X" }] },
 		});
-		const { structured } = await callOk(badOrder, "get_account", { account: ACCOUNT });
+		const { structured } = await callOk(badOrder, "get_account", WHOLE_ACCOUNT);
 		expect(structured).toMatchObject({ unreadableOpenOrders: 1, omitted: { openOrders: 0 } });
 		expect((structured?.openOrders as { orderId: string }[]).map((order) => order.orderId)).toEqual(["77"]);
 		expect(String(structured?.note)).toContain("unreadableOpenOrders");
 		await badOrder.close();
 		const duplicate = await connect({ routes: { frontendOpenOrders: () => [frontendOrder(), frontendOrder()] } });
-		expect((await callError(duplicate, "get_account", { account: ACCOUNT })).code).toBe("UPSTREAM_INVALID");
+		expect((await callError(duplicate, "get_account", WHOLE_ACCOUNT)).code).toBe("UPSTREAM_INVALID");
 		await duplicate.close();
 	});
 });

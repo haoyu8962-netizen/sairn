@@ -13,11 +13,13 @@ import {
 	frontendOrder,
 	INJECTION,
 	NOW,
+	PRICES_EXPIRE_MS,
 	perpContext,
 	perpSnapshot,
 	spotClearinghouseState,
 	spotSnapshot,
 	spotSnapshotWithTokens,
+	WHOLE_ACCOUNT,
 } from "./harness.ts";
 
 type Snapshot = [Record<string, unknown> & { universe: Record<string, unknown>[] }, Record<string, unknown>[]];
@@ -56,7 +58,7 @@ describe("a market list with entries Sairn cannot read", () => {
 		await session.close();
 	});
 
-	test("an incomplete list is kept for one second, not a minute", async () => {
+	test("an incomplete list is kept as long as prices, not a minute", async () => {
 		let broken = true;
 		const session = await connect({
 			routes: {
@@ -65,7 +67,7 @@ describe("a market list with entries Sairn cannot read", () => {
 		});
 		expect((await callError(session, "draft_order", perpDraft)).code).toBe("UPSTREAM_INVALID");
 		broken = false;
-		session.clock.now += 1_100;
+		session.clock.now += PRICES_EXPIRE_MS;
 		expect((await callOk(session, "draft_order", perpDraft)).structured).toMatchObject({ status: "not_submitted" });
 		await session.close();
 	});
@@ -114,7 +116,7 @@ describe("the draft is checked against the answer its prices came from", () => {
 		});
 		await callOk(session, "get_markets", {});
 		changed = true;
-		session.clock.now += 1_100;
+		session.clock.now += PRICES_EXPIRE_MS;
 		const error = await callError(session, "draft_order", perpDraft);
 		expect(error.code).toBe("STALE_DATA");
 		expect(JSON.stringify(error)).not.toContain(ORDER_LINK_PATH);
@@ -149,7 +151,7 @@ describe("the draft is checked against the answer its prices came from", () => {
 			});
 			await callOk(session, "get_markets", {});
 			broken = true;
-			session.clock.now += 1_100;
+			session.clock.now += PRICES_EXPIRE_MS;
 			const error = await callError(session, "draft_order", draft);
 			expect(error.code).toBe("UPSTREAM_INVALID");
 			expect(JSON.stringify(error)).not.toContain(ORDER_LINK_PATH);
@@ -173,7 +175,7 @@ describe("the draft is checked against the answer its prices came from", () => {
 		});
 		await callOk(session, "get_markets", {});
 		changed = true;
-		session.clock.now += 1_100;
+		session.clock.now += PRICES_EXPIRE_MS;
 		const error = await callError(session, "draft_order", { ...marketDraft, market: "spot:BTC/USDC" });
 		expect(error.code).toBe("STALE_DATA");
 		await session.close();
@@ -222,14 +224,14 @@ describe("account balances", () => {
 				spotClearinghouseState: () => ({ balances: [{ coin: "USDC", total: "500", hold: "50", entryNtl: "0" }] }),
 			},
 		});
-		expect((await callError(session, "get_account", { account: ACCOUNT })).code).toBe("UPSTREAM_INVALID");
+		expect((await callError(session, "get_account", WHOLE_ACCOUNT)).code).toBe("UPSTREAM_INVALID");
 		await session.close();
 	});
 
 	test("two rows for the same token fail instead of being added twice", async () => {
 		const usdc = { coin: "USDC", token: 0, total: "500", hold: "0", entryNtl: "0" };
 		const session = await connect({ routes: { spotClearinghouseState: () => ({ balances: [usdc, usdc] }) } });
-		expect((await callError(session, "get_account", { account: ACCOUNT })).code).toBe("UPSTREAM_INVALID");
+		expect((await callError(session, "get_account", WHOLE_ACCOUNT)).code).toBe("UPSTREAM_INVALID");
 		await session.close();
 	});
 
@@ -244,7 +246,7 @@ describe("account balances", () => {
 				}),
 			},
 		});
-		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		const { structured } = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(structured?.summary).toMatchObject({ equityUsdc: "500", unpricedTokens: ["+12"], unpricedCount: 1 });
 		await session.close();
 	});
@@ -261,7 +263,7 @@ describe("account balances", () => {
 					}),
 			},
 		});
-		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		const { structured } = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		const summary = structured?.summary as { note: string; unpricedTokens: string[]; unpricedCount: number };
 		expect(summary.note).not.toContain("Ignore");
 		expect(summary.unpricedTokens).toEqual([]);
@@ -290,7 +292,7 @@ describe("account balances", () => {
 				}),
 			},
 		});
-		const outcome = await callOk(session, "get_account", { account: ACCOUNT });
+		const outcome = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(outcome.size).toBeLessThanOrEqual(RESULT_CHARACTER_LIMIT);
 		expect(outcome.structured?.summary).toMatchObject({ unpricedCount: 1000 });
 		expect((outcome.structured?.summary as { unpricedTokens: string[] }).unpricedTokens).toHaveLength(20);
@@ -300,7 +302,7 @@ describe("account balances", () => {
 
 	test("the result says what it covers: spot and the main perp DEX, not other perp DEXs", async () => {
 		const session = await connect();
-		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		const { structured } = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(structured?.scope).toEqual({
 			spotBalances: "all",
 			perpDexs: "main_only",
@@ -315,7 +317,7 @@ describe("account balances", () => {
 		const state = clearinghouseState();
 		state.assetPositions.push(state.assetPositions[0] as never);
 		const session = await connect({ routes: { clearinghouseState: () => state } });
-		expect((await callError(session, "get_account", { account: ACCOUNT })).code).toBe("UPSTREAM_INVALID");
+		expect((await callError(session, "get_account", WHOLE_ACCOUNT)).code).toBe("UPSTREAM_INVALID");
 		await session.close();
 	});
 });
@@ -334,7 +336,7 @@ describe("protocol labels and identifiers", () => {
 			"an order type and time in force",
 			{ frontendOpenOrders: () => [frontendOrder({ orderType: INJECTION, tif: "Forever" })] },
 			"get_account",
-			{},
+			{ include: ["openOrders"] },
 			(result: Record<string, unknown>) => (result.openOrders as Record<string, unknown>[])[0],
 			{ orderType: null, timeInForce: null, untrustedText: `orderType: ${INJECTION}\ntimeInForce: Forever` },
 		],

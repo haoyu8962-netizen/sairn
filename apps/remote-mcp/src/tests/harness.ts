@@ -14,6 +14,7 @@ export function testConfig(overrides: Partial<RemoteMcpConfig> = {}): RemoteMcpC
 		edgeSecret: SECRET,
 		allowedOrigins: new Set(["https://allowed.example"]),
 		appOrigins: APP_ORIGINS,
+		infoSource: null,
 		...overrides,
 	};
 }

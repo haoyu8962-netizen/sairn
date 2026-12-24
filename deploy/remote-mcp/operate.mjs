@@ -4,13 +4,15 @@
 //
 // Nobody ever sees or types the secret. This process generates it, gives it to the function and to the distribution,
 // and otherwise reads it back from AWS into memory. It goes to the AWS CLI through a pipe, never in an argument, a file
-// or the environment, and everything printed passes `redact`. Without `--execute` a command only says what it would do
+// or the environment, and everything printed passes `redact`. The same holds for the source of mainnet (ADR 0071), which
+// the operator types at a prompt that shows nothing. Without `--execute` a command only says what it would do
 // and contacts nothing; `status` reads and changes nothing. An authorized operator runs this, one approval per command.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { resolveAwsProfile } from "../cloudfront/deploy.mjs";
 import {
@@ -18,18 +20,23 @@ import {
 	createDistributionConfig,
 	EDGE_SECRET,
 	EDGE_SECRET_VARIABLE,
+	INFO_TOKEN_VARIABLE,
+	INFO_URL_VARIABLE,
 	FUNCTION_ALIAS,
 	FUNCTION_NAME,
 	FUNCTION_SETTINGS,
 	isAllowedOrigins,
+	isInfoSource,
 	LOG_GROUP,
 	ORIGIN_ID,
 	readApexDomain,
 	REPOSITORY_ROOT,
 	requireRateLimit,
+	SECRET_VARIABLES,
 	sentSecret,
 	toLive,
 	toStaged,
+	VARIABLES,
 	withSentSecret,
 	ZIP,
 } from "./config.mjs";
@@ -43,6 +50,7 @@ const VALUE_OPTIONS = {
 	"--certificate-arn": "certificateArn",
 	"--role-arn": "roleArn",
 	"--origin-request-policy-id": "originRequestPolicyId",
+	"--info-source": "infoSource",
 };
 
 /** `does` is what `--execute` does, in order; without it a command prints this and nothing else. */
@@ -77,7 +85,7 @@ export const COMMANDS = Object.freeze({
 		optional: ["--allowed-origins"],
 		does: [
 			"Bundles and scans the package from a clean worktree.",
-			"Publishes it with the secret and the allowed origins live has now (--allowed-origins replaces them), checks the version, moves the alias.",
+			"Publishes it with the settings live has now (--allowed-origins replaces the allowed origins), checks the version, moves the alias.",
 			"Asks /healthz; when it does not answer 200 the alias goes back to the version it named before.",
 		],
 	},
@@ -85,8 +93,17 @@ export const COMMANDS = Object.freeze({
 		required: ["--region", "--distribution-id", "--to"],
 		optional: [],
 		does: [
-			"Takes the code of version --to and publishes it again with the secret and the allowed origins live has now; an old version's own environment is never used.",
+			"Takes the code of version --to and publishes it again with the settings live has now; an old version's own environment is never used.",
 			"Then as update.",
+		],
+	},
+	configure: {
+		required: ["--region", "--distribution-id", "--info-source"],
+		optional: [],
+		does: [
+			"--info-source own: asks for the address and the token of a source for mainnet, shows neither, and refuses one that does not answer or is a minute behind (ADR 0071).",
+			"--info-source official: takes that source out again. This is the way back when it fails; nothing falls back by itself.",
+			"Publishes the code live runs with the changed setting, then as update. The checked-out commit is not shipped.",
 		],
 	},
 	rotate: {
@@ -113,7 +130,8 @@ export const COMMANDS = Object.freeze({
 		optional: [],
 		does: [
 			`Opens the address, also the first time: reserves ${FUNCTION_SETTINGS.reservedConcurrency} concurrent executions and asks /healthz; when it does not answer 200, or somebody runs stop meanwhile, an address that was stopped is stopped again.`,
-			"Broken off: run stop, then reopen. An address that is open already is only checked and stays open.",
+			`An address that is open already stays open: with another number reserved it gets ${FUNCTION_SETTINGS.reservedConcurrency}, or keeps its own when AWS refuses.`,
+			"Broken off: run stop, then reopen.",
 			"Refuses while the distribution is not enabled on its domain name, not deployed, without a web ACL, or does not send the secret the live version accepts.",
 			"After a leak run rotate first: reopen cannot know that a value leaked.",
 		],
@@ -149,6 +167,7 @@ export function readArgs(argv) {
 	if (options.allowedOrigins !== undefined && !isAllowedOrigins(options.allowedOrigins)) {
 		throw new Error("--allowed-origins must be https origins separated by commas, or empty for none");
 	}
+	if (options.infoSource !== undefined && !["official", "own"].includes(options.infoSource)) throw new Error("--info-source must be official or own");
 	if (options.roleArn !== undefined && !/^arn:aws:iam::[0-9]+:role\//.test(options.roleArn)) throw new Error("--role-arn must be the ARN of an IAM role");
 	return options;
 }
@@ -158,6 +177,42 @@ function usage() {
 		["  ", name, ...required.map((flag) => ` ${flag} <value>`), ...optional.map((flag) => ` [${flag} <value>]`)].join(""),
 	);
 	return ["usage: node deploy/remote-mcp/operate.mjs <command> [--profile <name>] [--execute]", ...lines].join("\n");
+}
+
+/** Asks at the terminal without showing what is typed; the answer goes nowhere but back to the caller. */
+export async function askHidden(question, { input = process.stdin, output = process.stderr } = {}) {
+	if (!input.isTTY) throw new Error("this needs a terminal: the address and the token are typed, never passed on");
+	const reader = createInterface({ input, output, terminal: true });
+	output.write(question);
+	/** readline writes what is typed itself; from here on it writes nothing. */
+	reader._writeToOutput = () => {};
+	try {
+		return await new Promise((resolve, reject) => {
+			reader.once("line", (line) => resolve(line.trim()));
+			reader.once("close", () => reject(new Error("nothing was entered, so nothing was changed")));
+		});
+	} finally {
+		reader.close();
+		output.write("\n");
+	}
+}
+
+/** How far the clock of a source is behind this computer's, in seconds; every way it can fail says no more than that. */
+async function askSource({ url, token }) {
+	try {
+		const response = await fetch(url, {
+			method: "POST",
+			headers: { "content-type": "application/json", ...(token ? { "x-token": token } : {}) },
+			body: JSON.stringify({ type: "exchangeStatus" }),
+			redirect: "error",
+			signal: AbortSignal.timeout(10_000),
+		});
+		const { time } = await response.json();
+		if (response.ok && Number.isFinite(time)) return Math.round((Date.now() - time) / 1000);
+	} catch {
+		/** The reason can quote the address. */
+	}
+	return null;
 }
 
 /**
@@ -173,7 +228,7 @@ export function createRedactor() {
 		},
 		redact(text) {
 			let result = String(text);
-			for (const secret of secrets) result = result.replaceAll(secret, "<edge secret>");
+			for (const secret of secrets) result = result.replaceAll(secret, "<secret>");
 			return result.replace(/\barn:aws[a-z-]*:[^\s"',]+/g, "<arn>").replace(/\b[0-9]{12}\b/g, "<account>");
 		},
 	};
@@ -278,16 +333,22 @@ export function createOperator({
 	bundle = bundleCheckout,
 	fetchCode = download,
 	health = askHealth,
+	ask = askHidden,
+	source = askSource,
 	pause = (ms) => new Promise((done) => setTimeout(done, ms)),
 	generateSecret = () => randomBytes(32).toString("hex"),
 }) {
 	const fn = ["--function-name", FUNCTION_NAME];
 	const newSecret = () => learn(generateSecret());
 
+	function learnSecrets(variables = {}) {
+		for (const name of SECRET_VARIABLES) learn(variables[name]);
+	}
+
 	function readVersion(qualifier) {
 		const version = aws(["lambda", "get-function-configuration", ...fn, "--qualifier", qualifier]);
 		const variables = version.Environment?.Variables ?? {};
-		learn(variables[EDGE_SECRET_VARIABLE]);
+		learnSecrets(variables);
 		return { version: version.Version, sha256: version.CodeSha256, description: version.Description ?? "", variables, role: version.Role, added: addedSettings(version), changed: changedSettings(version) };
 	}
 
@@ -403,7 +464,10 @@ export function createOperator({
 		if (unmarked) say("The alias could not be marked: if another command is running, wait for it to end and run stop again.");
 	}
 
-	/** Reserves the concurrency if nothing changed since `state` was read, and takes it back if something did meanwhile. */
+	/**
+	 * Reserves the concurrency if nothing changed since `state` was read, and takes it back if something did meanwhile.
+	 * An address that was serving goes on with what it had when the new share cannot be written or checked.
+	 */
 	function openFunction(distributionId, state) {
 		const changed = () => {
 			const now = readState(distributionId);
@@ -411,22 +475,45 @@ export function createOperator({
 		};
 		const reason = "somebody stopped the address or changed it since this command began";
 		if (changed()) throw new Error(`${reason}, so nothing was opened: look at status before reopening`);
-		let keep = false;
+		const overtaken = () => new Error(`${reason}, so it is stopped again: look at status before reopening`);
+		/** Whoever stopped the address after this comparison wrote their 0 later, so it holds. */
+		const share = (count) => {
+			reserve(count);
+			let stays = false;
+			try {
+				stays = !changed();
+			} finally {
+				if (!stays) reserve(0);
+			}
+			return stays;
+		};
+		const before = state.concurrency ?? 0;
+		let opened;
 		try {
-			reserve(FUNCTION_SETTINGS.reservedConcurrency);
-			keep = !changed();
-		} finally {
-			if (!keep) reserve(0);
+			opened = share(FUNCTION_SETTINGS.reservedConcurrency);
+		} catch (error) {
+			if (before === 0) {
+				reserve(0);
+				throw error;
+			}
+			if (!share(before)) throw overtaken();
+			throw new Error(`${error.message}; the address serves with ${before} concurrent executions, as before`);
 		}
-		if (!keep) throw new Error(`${reason}, so it is stopped again: look at status before reopening`);
+		if (!opened) throw overtaken();
 	}
 
 	function waitForUpdate() {
 		aws(["lambda", "wait", "function-updated-v2", ...fn]);
 	}
 
-	function environment(secret, origins) {
-		return { Variables: { [EDGE_SECRET_VARIABLE]: secret, ...(origins ? { [ALLOWED_ORIGINS_VARIABLE]: origins } : {}) } };
+	/** The environment of the next version: the live one's with `changes`; an empty value takes a setting out. */
+	function environment(variables, changes) {
+		const unknown = Object.keys(variables).filter((name) => !VARIABLES.includes(name));
+		if (unknown.length > 0) {
+			throw new Error(`the live version has settings this tool does not know (${unknown.join(", ")}): use the tool of the commit that wrote them; nothing was changed`);
+		}
+		const merged = { ...variables, ...changes };
+		return Object.fromEntries(VARIABLES.filter((name) => merged[name]).map((name) => [name, merged[name]]));
 	}
 
 	/**
@@ -504,9 +591,9 @@ export function createOperator({
 	}
 
 	/** New code for an address whose secret does not change; the version before holds the same secret and can come back. */
-	async function ship(state, { code, description, origins }) {
+	async function ship(state, { code, description, changes = {} }) {
 		const { live, distribution, stopped } = state;
-		const version = publish({ code, description, variables: environment(live.variables[EDGE_SECRET_VARIABLE], origins).Variables, role: live.role });
+		const version = publish({ code, description, variables: environment(live.variables, changes), role: live.role });
 		const revision = pointAlias(version, live.revision);
 		if ((await isHealthy({ enabled: distribution.config.Enabled, stopped })) === false) {
 			if (live.version === version) {
@@ -542,9 +629,11 @@ export function createOperator({
 			if (live === null) return say(`There is no function with an alias ${FUNCTION_ALIAS} yet.`);
 			say(`Live: version ${live.version} (${live.description || "no description"}), allowed origins: ${live.variables[ALLOWED_ORIGINS_VARIABLE] ?? "none"}.`);
 			const versions = aws(["lambda", "list-versions-by-function", ...fn]).Versions.filter(({ Version }) => Version !== "$LATEST");
-			for (const { Environment } of versions) learn(Environment?.Variables?.[EDGE_SECRET_VARIABLE]);
+			for (const { Environment } of versions) learnSecrets(Environment?.Variables);
 			for (const { Version, Description } of versions.slice(-8)) say(`  version ${Version}: ${Description || "no description"}`);
-			say(readConcurrency() === 0 ? "Stopped: the reserved concurrency is 0." : "Not stopped.");
+			say(`Mainnet is read from ${live.variables[INFO_URL_VARIABLE] ? "a source of our own" : "the official interface"}.`);
+			const concurrency = readConcurrency();
+			say(concurrency === 0 ? "Stopped: the reserved concurrency is 0." : `Not stopped: ${concurrency ?? "no"} concurrent executions are reserved.`);
 			if (distributionId === undefined) return;
 			const { distribution, sameSecret } = readState(distributionId);
 			const { config } = distribution;
@@ -555,7 +644,7 @@ export function createOperator({
 		async "create-function"({ roleArn, allowedOrigins = "" }) {
 			if (unlessMissing(readLive) !== null) throw new Error(`the alias ${FUNCTION_ALIAS} exists: use update`);
 			const { commit, code } = await bundle();
-			const { Variables: variables } = environment(newSecret(), allowedOrigins);
+			const variables = environment({}, { [EDGE_SECRET_VARIABLE]: newSecret(), [ALLOWED_ORIGINS_VARIABLE]: allowedOrigins });
 			if (unlessMissing(() => readVersion("$LATEST")) === null) {
 				const s = FUNCTION_SETTINGS;
 				const directory = mkdtempSync(join(tmpdir(), "remote-mcp-"));
@@ -592,21 +681,40 @@ export function createOperator({
 			const { commit, code } = await bundle();
 			const state = readState(distributionId);
 			requireSettled(state);
-			await ship(state, { code, description: `commit=${commit}`, origins: allowedOrigins ?? state.live.variables[ALLOWED_ORIGINS_VARIABLE] });
+			await ship(state, { code, description: `commit=${commit}`, changes: allowedOrigins === undefined ? {} : { [ALLOWED_ORIGINS_VARIABLE]: allowedOrigins } });
+		},
+
+		async configure({ distributionId, infoSource }) {
+			const changes = { [INFO_URL_VARIABLE]: "", [INFO_TOKEN_VARIABLE]: "" };
+			if (infoSource === "own") {
+				const url = learn(await ask("Address of the source (https, not shown): "));
+				const token = learn(await ask("Its token for the header x-token, or Enter for none (not shown): "));
+				if (!isInfoSource({ url, token })) throw new Error("that is no https address, or no token, the function would accept; nothing was changed");
+				const behind = await source({ url, token });
+				if (behind === null || Math.abs(behind) > 60) {
+					throw new Error(`the source ${behind === null ? "does not answer" : `is ${behind} seconds behind`}, so nothing was changed`);
+				}
+				say(`The source answers; it is ${behind} seconds behind.`);
+				Object.assign(changes, { [INFO_URL_VARIABLE]: url, [INFO_TOKEN_VARIABLE]: token });
+			}
+			const state = readState(distributionId);
+			requireSettled(state);
+			await ship(state, { code: await codeOf(state.live), description: state.live.description, changes });
+			say(`Mainnet is read from ${infoSource === "own" ? "the source" : "the official interface"} now. /healthz does not ask it: call a tool on mainnet to see that it answers.`);
 		},
 
 		async "roll-back"({ distributionId, to }) {
 			const state = readState(distributionId);
 			requireSettled(state);
 			const target = readVersion(to);
-			await ship(state, { code: await codeOf(target), description: target.description, origins: state.live.variables[ALLOWED_ORIGINS_VARIABLE] });
+			await ship(state, { code: await codeOf(target), description: target.description });
 		},
 
 		async rotate({ distributionId }) {
 			const { live, distribution, stopped } = readState(distributionId);
 			const secret = newSecret();
 			const code = await codeOf(live);
-			const { Variables: variables } = environment(secret, live.variables[ALLOWED_ORIGINS_VARIABLE]);
+			const variables = environment(live.variables, { [EDGE_SECRET_VARIABLE]: secret });
 			const version = publish({ code, description: live.description, variables, role: live.role });
 			pointAlias(version, live.revision);
 			say("The live version accepts only the new value. The address refuses requests until the distribution sends it.");

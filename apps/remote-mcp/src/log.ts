@@ -35,6 +35,8 @@ export interface RequestLogRecord {
 	outcome: RequestOutcome;
 	durationMs: number;
 	toolCalls: readonly ToolCallRecord[];
+	/** How often Hyperliquid, or the source in its place, was asked: what a paid source counts. */
+	upstreamRequests: number;
 }
 
 /**
@@ -105,6 +107,7 @@ export function formatRequestLog(record: RequestLogRecord): string {
 			durationMs: call.durationMs,
 			errorCode: call.errorCode,
 		})),
+		upstreamRequests: record.upstreamRequests,
 	});
 }
 

@@ -2,8 +2,8 @@ import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { ToolError } from "./errors.ts";
 
 /**
- * The one upstream these tools read: Hyperliquid's public, read-only `/info` interface, fixed per network. Nothing
- * in this package builds a signed request or knows any other Hyperliquid path.
+ * What these tools read unless they are given another source: Hyperliquid's public, read-only `/info` interface, fixed
+ * per network. Nothing in this package builds a signed request or knows any other Hyperliquid path.
  */
 export const INFO_URLS: Readonly<Record<DraftNetwork, string>> = {
 	mainnet: "https://api.hyperliquid.xyz/info",
@@ -16,6 +16,19 @@ const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 250;
 const DEFAULT_RETRY_AFTER_SECONDS = 10;
 const MAX_RETRY_AFTER_SECONDS = 300;
+/** A source of our own limits requests per second, so a short wait helps; the official interface counts per minute. */
+const MAX_LIMITED_RETRIES = 2;
+const LIMITED_WAIT_MS = 1_000;
+
+/**
+ * Another server that answers the same `/info` requests, for a network whose official interface allows too few of them
+ * (ADR 0071). Both fields are secrets: they are never part of an error, an answer or a log line.
+ */
+export interface InfoSource {
+	url: string;
+	/** Sent as the header `x-token`. */
+	token?: string;
+}
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -81,10 +94,14 @@ function raceDeadline<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 export interface InfoClientOptions {
 	network: DraftNetwork;
 	fetch: FetchLike;
-	/** Milliseconds since the epoch; only the cache reads it. */
+	/** Milliseconds since the epoch. */
 	now: () => number;
 	/** Deadline of one shared cache load, retries included; defaults to the tool time limit. */
 	loadTimeoutMs?: number;
+	/** Answers every request in place of the official interface. There is no way back to it when the source fails. */
+	source?: InfoSource;
+	/** From 0 up to 1; spreads the retries of a limited source. */
+	random?: () => number;
 }
 
 /**
@@ -96,28 +113,40 @@ export interface InfoClientOptions {
  */
 export class InfoClient {
 	readonly network: DraftNetwork;
+	/** Milliseconds since the epoch. */
+	readonly now: () => number;
 	readonly #url: string;
+	readonly #request: Pick<RequestInit, "headers" | "redirect">;
+	readonly #limitedRetries: number;
+	readonly #random: () => number;
 	readonly #fetch: FetchLike;
-	readonly #now: () => number;
 	readonly #loadTimeoutMs: number;
 	readonly #cache = new Map<string, CacheEntry>();
 
 	constructor(options: InfoClientOptions) {
 		this.network = options.network;
-		this.#url = INFO_URLS[options.network];
+		this.now = options.now;
+		this.#url = options.source?.url ?? INFO_URLS[options.network];
+		const headers = { "content-type": "application/json" };
+		const token = options.source?.token;
+		this.#request = options.source
+			? { headers: token === undefined ? headers : { ...headers, "x-token": token }, redirect: "error" }
+			: { headers };
+		this.#limitedRetries = options.source ? MAX_LIMITED_RETRIES : 0;
+		this.#random = options.random ?? Math.random;
 		this.#fetch = options.fetch;
-		this.#now = options.now;
 		this.#loadTimeoutMs = options.loadTimeoutMs ?? TOOL_TIME_LIMIT_MS;
 	}
 
 	async post(body: Record<string, unknown>, scope: CallScope): Promise<unknown> {
+		let limited = 0;
 		for (let attempt = 1; ; attempt += 1) {
 			let response: Response;
 			try {
 				response = await raceDeadline(
 					this.#fetch(this.#url, {
+						...this.#request,
 						method: "POST",
-						headers: { "content-type": "application/json" },
 						body: JSON.stringify(body),
 						signal: scope.signal,
 					}),
@@ -134,6 +163,12 @@ export class InfoClient {
 					"Sairn could not reach Hyperliquid.",
 					"Wait a few seconds and call the tool once more. Do not guess the missing data.",
 				);
+			}
+			if (response.status === 429 && limited < this.#limitedRetries) {
+				limited += 1;
+				attempt -= 1;
+				await wait(LIMITED_WAIT_MS * (1 + this.#random()), scope.signal);
+				continue;
 			}
 			if (response.status === 429) {
 				const retryAfterSeconds = readRetryAfter(response);
@@ -188,7 +223,7 @@ export class InfoClient {
 		const cacheKey = `${this.network}:${key}`;
 		const entry = this.#cache.get(cacheKey);
 		if (entry?.pending) return raceDeadline(entry.pending as Promise<T>, scope.signal);
-		if (entry && entry.expiresAt > this.#now()) return Promise.resolve(entry.value as T);
+		if (entry && entry.expiresAt > this.now()) return Promise.resolve(entry.value as T);
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), this.#loadTimeoutMs);
 		const pending: Promise<T> = raceDeadline(
@@ -198,7 +233,7 @@ export class InfoClient {
 			(value) => {
 				if (this.#cache.get(cacheKey)?.pending === pending) {
 					const ttl = typeof ttlMs === "function" ? ttlMs(value) : ttlMs;
-					this.#cache.set(cacheKey, { value, expiresAt: this.#now() + ttl });
+					this.#cache.set(cacheKey, { value, expiresAt: this.now() + ttl });
 				}
 				return value;
 			},

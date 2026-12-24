@@ -7,9 +7,11 @@ import {
 	fill,
 	frontendOrder,
 	NOW,
+	PRICES_EXPIRE_MS,
 	perpSnapshot,
 	type Route,
 	spotSnapshot,
+	WHOLE_ACCOUNT,
 } from "./harness.ts";
 
 type SpotMeta = { tokens: Record<string, unknown>[]; universe: Record<string, unknown>[] };
@@ -146,8 +148,8 @@ describe("drafting resolves the name again in fresh answers", () => {
 		});
 		await callOk(session, "get_markets", {});
 		listed = true;
-		session.clock.now += 1_100;
-		await callOk(session, "get_account", { account: ACCOUNT });
+		session.clock.now += PRICES_EXPIRE_MS;
+		await callOk(session, "get_account", WHOLE_ACCOUNT);
 		const error = await callError(session, "draft_order", {
 			market: "ETH",
 			side: "buy",
@@ -175,7 +177,7 @@ describe("drafting resolves the name again in fresh answers", () => {
 		});
 		await callOk(session, "get_markets", {});
 		removed = true;
-		session.clock.now += 1_100;
+		session.clock.now += PRICES_EXPIRE_MS;
 		const error = await callError(session, "draft_order", {
 			market: "ETH",
 			side: "buy",
@@ -204,7 +206,7 @@ describe("a collateral other than USDC", () => {
 		for (let round = 0; round < 2; round += 1) {
 			const { structured } = await callOk(session, "get_quote", { market: "perp:BTC" });
 			expect(structured).toMatchObject({ market: "perp:BTC", mark: "95000" });
-			session.clock.now += 1_100;
+			session.clock.now += PRICES_EXPIRE_MS;
 		}
 		const { structured } = await callOk(session, "get_markets", { query: "BTC", kind: "perp" });
 		expect((structured?.markets as Record<string, unknown>[])[0]).toMatchObject({ quote: "PURR", canDraft: false });
@@ -232,7 +234,7 @@ describe("outcome markets and records Sairn cannot read", () => {
 				}),
 			},
 		});
-		const account = await callOk(session, "get_account", { account: ACCOUNT });
+		const account = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(
 			(account.structured?.openOrders as Record<string, unknown>[]).map((order) => [order.coin, order.market]),
 		).toEqual([
@@ -271,7 +273,7 @@ describe("outcome markets and records Sairn cannot read", () => {
 		expect((fills.structured?.fills as unknown[]).length).toBe(1);
 		const orders = await callOk(session, "get_history", { account: ACCOUNT, type: "orders" });
 		expect(orders.structured).toMatchObject({ skippedRecords: 1 });
-		const account = await callOk(session, "get_account", { account: ACCOUNT });
+		const account = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(account.structured).toMatchObject({ unreadableOpenOrders: 1 });
 		await session.close();
 	});
@@ -423,7 +425,7 @@ test("a take profit or stop loss on the whole position is explained, not shown a
 			historicalOrders: () => [{ order: positionSized, status: "open", statusTimestamp: NOW }],
 		},
 	});
-	const account = await callOk(session, "get_account", { account: ACCOUNT });
+	const account = await callOk(session, "get_account", WHOLE_ACCOUNT);
 	const orders = await callOk(session, "get_history", { account: ACCOUNT, type: "orders" });
 	for (const { structured } of [account, orders]) {
 		expect(String(structured?.note)).toContain("take profit or stop loss on the whole position");
@@ -654,7 +656,7 @@ describe("conditional orders", () => {
 		});
 		const one = (await callOk(session, "get_order_status", { account: ACCOUNT, id: "77" })).structured;
 		const history = (await callOk(session, "get_history", { account: ACCOUNT, type: "orders" })).structured;
-		const account = (await callOk(session, "get_account", { account: ACCOUNT })).structured;
+		const account = (await callOk(session, "get_account", WHOLE_ACCOUNT)).structured;
 		await session.close();
 		return {
 			one,

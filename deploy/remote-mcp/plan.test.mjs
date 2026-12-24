@@ -72,7 +72,7 @@ test("allowed origins follow the function's rule", () => {
 });
 
 test("the function settings keep the reserved concurrency, the time limits, the log retention and the rate rule", () => {
-	assert.equal(FUNCTION_SETTINGS.reservedConcurrency, 20);
+	assert.equal(FUNCTION_SETTINGS.reservedConcurrency, 100);
 	assert.ok(FUNCTION_SETTINGS.timeoutSeconds > 21 && FUNCTION_SETTINGS.timeoutSeconds < 30);
 	assert.equal(FUNCTION_SETTINGS.logRetentionDays, 30);
 	assert.deepEqual(createExecutionRolePolicy().Statement[0].Action, ["logs:CreateLogStream", "logs:PutLogEvents"]);
@@ -97,7 +97,7 @@ test("every step names who runs it, and every step that changes something needs 
 		for (const command of step.commands) if (/^(aws|curl) |operate\.mjs/.test(command)) assert.equal(step.who, "operator", `${step.id}: ${command}`);
 	}
 	assert.equal(plan[0].id, "check-concurrency");
-	assert.match(plan[0].check, /120/);
+	assert.match(plan[0].check, /at least 900 /);
 });
 
 test("every printed command is one a shell takes as it is, and every operate.mjs command is one it accepts", () => {

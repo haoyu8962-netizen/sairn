@@ -2,7 +2,8 @@ import { readOrderSource } from "@sairn/hl-core/cloid";
 import { USDC_TOKEN_INDEX } from "@sairn/hl-core/market-ids";
 import Big from "big.js";
 import { ACCOUNT_ARGUMENT, objectArguments } from "../arguments.ts";
-import { type MarketBook, spotTokenUsdcPrices } from "../market-data.ts";
+import { ToolError } from "../errors.ts";
+import { type MarketBook, pricesAsOf, spotTokenUsdcPrices } from "../market-data.ts";
 import { POSITION_SIZED_NOTE } from "../order-state.ts";
 import { commonFields, fitPrefix, type StructuredResult, untrustedFields } from "../result.ts";
 import { type JsonSchema, requireAccount, resultSchema, S, type ToolDefinition } from "../tool.ts";
@@ -22,6 +23,10 @@ import {
 
 const SECTIONS = ["balances", "positions", "openOrders"] as const;
 type Section = (typeof SECTIONS)[number];
+/** Open orders take a request of their own, so they are read only when asked for. */
+const DEFAULT_SECTIONS: readonly Section[] = ["balances", "positions"];
+/** An account state older than this, by the server clock, is not shown: a source of our own can fall behind. */
+export const ACCOUNT_MAX_AGE_MS = 60_000;
 const MAX_LIST = 100;
 /** Unpriced tokens are listed by name up to this many; unpricedCount always has the whole number. */
 const MAX_UNPRICED_NAMES = 20;
@@ -252,7 +257,7 @@ export const getAccount: ToolDefinition = {
 	name: "get_account",
 	title: "Read an account",
 	description:
-		"Read one account's mode, equity, available USDC, spot balances, main-DEX perp positions (size, entry, PnL, leverage, liquidation price and distance) and open orders on the main perp DEX and spot. Other perp DEXs (HIP-3) are not read; scope says what is covered. Account data is public on Hyperliquid; this tool needs the address. Follow summary.note when adding values: never add perp.accountValue to a unified account's equity.",
+		"Read one account's mode, equity, available USDC, spot balances, main-DEX perp positions (size, entry, PnL, leverage, liquidation price and distance) and, only with include openOrders, open orders on the main perp DEX and spot. openOrders null means they were not read, not that there are none. Other perp DEXs (HIP-3) are not read; scope says what is covered. Account data is public on Hyperliquid; this tool needs the address. Follow summary.note when adding values: never add perp.accountValue to a unified account's equity.",
 	inputSchema: objectArguments({
 		account: ACCOUNT_ARGUMENT,
 		include: {
@@ -260,10 +265,12 @@ export const getAccount: ToolDefinition = {
 			items: { type: "string", enum: SECTIONS },
 			uniqueItems: true,
 			maxItems: SECTIONS.length,
-			description: "Sections to list. Default: all three. The summary is always included.",
+			description:
+				"Sections to list. Default: balances and positions. Add openOrders before saying anything about open orders. The summary is always included.",
 		},
 	}),
 	outputSchema: resultSchema({
+		pricesAsOf: S.string,
 		accountMode: S.nullableEnumOf(ACCOUNT_MODES),
 		untrustedText: S.nullableString,
 		scope: S.object({
@@ -297,7 +304,7 @@ export const getAccount: ToolDefinition = {
 	}),
 	async run(args, context) {
 		const account = requireAccount(args);
-		const include = new Set<Section>((args.include as Section[] | undefined) ?? SECTIONS);
+		const include = new Set<Section>((args.include as Section[] | undefined) ?? DEFAULT_SECTIONS);
 		const scope = context.scope;
 		const [mode, perpState, spotState, orders, book, perp, spot] = await Promise.all([
 			context.info.post({ type: "userAbstraction", user: account }, scope).then(readUserAbstraction),
@@ -310,6 +317,13 @@ export const getAccount: ToolDefinition = {
 			context.markets.perpSnapshot(scope),
 			context.markets.spotSnapshot(scope),
 		]);
+		if (context.now() - perpState.time > ACCOUNT_MAX_AGE_MS) {
+			throw new ToolError(
+				"STALE_DATA",
+				"The account state Sairn received is older than a minute.",
+				"Call get_account again in a moment. Do not use older account data to decide.",
+			);
+		}
 		const basis = equityBasis(mode.value);
 		const orderList = orders?.records ?? null;
 		const unreadableOpenOrders = orders?.skipped.length ?? 0;
@@ -327,6 +341,7 @@ export const getAccount: ToolDefinition = {
 		};
 		const render = (kept: { balances: number; positions: number; openOrders: number }): StructuredResult => ({
 			...commonFields(context.network, account, context.now()),
+			pricesAsOf: pricesAsOf(perp, spot),
 			accountMode: mode.value,
 			untrustedText: untrustedFields({ accountMode: mode.text }),
 			scope: SCOPE,
@@ -363,6 +378,10 @@ export const getAccount: ToolDefinition = {
 			},
 			unreadableOpenOrders,
 			note: `Positions and open orders are from the main perp DEX and spot only (see scope). A non-zero omitted count means the list was cut to fit; ask the user to see the rest in Sairn.${
+				include.has("openOrders")
+					? ""
+					: " Open orders were not read: call get_account again with include openOrders before saying whether there are any."
+			}${
 				unreadableOpenOrders > 0
 					? " unreadableOpenOrders counts open orders Sairn could not read; they are not in openOrders."
 					: ""

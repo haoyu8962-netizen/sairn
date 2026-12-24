@@ -2,7 +2,7 @@ import type { MarketEntry } from "@sairn/hl-core/market-ids";
 import { ORDER_MIN_NOTIONAL_USD } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
 import { objectArguments } from "../arguments.ts";
-import { canDraft } from "../market-data.ts";
+import { canDraft, pricesAsOf } from "../market-data.ts";
 import { commonFields, fitPrefix, untrustedText } from "../result.ts";
 import { resultSchema, S, type ToolDefinition } from "../tool.ts";
 
@@ -45,6 +45,7 @@ export const getMarkets: ToolDefinition = {
 		limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT },
 	}),
 	outputSchema: resultSchema({
+		pricesAsOf: S.string,
 		markets: S.array(marketSchema),
 		matched: S.integer,
 		truncated: S.boolean,
@@ -116,6 +117,7 @@ export const getMarkets: ToolDefinition = {
 			].filter((note) => note !== null);
 			return {
 				...commonFields(context.network, null, context.now()),
+				pricesAsOf: pricesAsOf(perp, spot),
 				markets: kept,
 				matched: found.length,
 				truncated,

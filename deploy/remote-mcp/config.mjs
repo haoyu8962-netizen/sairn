@@ -22,7 +22,7 @@ export const ORIGIN_REQUEST_POLICY_NAME = FUNCTION_NAME;
 export const EDGE_SECRET_HEADER = "X-Sairn-Edge-Secret";
 export const MANAGED_CACHE_DISABLED = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
 
-/** The function's settings (plan §21.5): the reserved concurrency is both its floor and its ceiling. */
+/** The function's settings (plan §21.5, ADR 0071): the reserved concurrency is both its floor and its ceiling. */
 export const FUNCTION_SETTINGS = Object.freeze({
 	runtime: "nodejs22.x",
 	architecture: "arm64",
@@ -30,10 +30,13 @@ export const FUNCTION_SETTINGS = Object.freeze({
 	memoryMb: 512,
 	/** Above the entry's 20-second limit plus its 1-second margin, below CloudFront's 30-second origin read timeout. */
 	timeoutSeconds: 25,
-	reservedConcurrency: 20,
+	reservedConcurrency: 100,
 	logRetentionDays: 30,
-	/** AWS keeps at least this many unreserved; the account needs reservedConcurrency more before the step. */
-	unreservedFloor: 100,
+	/**
+	 * What stays for the website and the other functions of the account, before all for /api/geo, without which nobody
+	 * can trade on the website. The account needs reservedConcurrency more before the step (AWS itself insists on 100).
+	 */
+	unreservedFloor: 800,
 });
 
 /** Headers CloudFront passes to the function. No cookie, no query string, never `Host` (a function URL needs its own). */
@@ -68,6 +71,12 @@ export function createOriginRequestPolicyConfig() {
 
 export const EDGE_SECRET_VARIABLE = "SAIRN_MCP_EDGE_SECRET";
 export const ALLOWED_ORIGINS_VARIABLE = "SAIRN_MCP_ALLOWED_ORIGINS";
+/** Where mainnet is read in place of the official interface (ADR 0071). The address can hold a key, like the token. */
+export const INFO_URL_VARIABLE = "SAIRN_MCP_INFO_URL";
+export const INFO_TOKEN_VARIABLE = "SAIRN_MCP_INFO_TOKEN";
+/** The function's whole environment. Every release carries all of it over; a name that is not here stops it. */
+export const VARIABLES = Object.freeze([EDGE_SECRET_VARIABLE, ALLOWED_ORIGINS_VARIABLE, INFO_URL_VARIABLE, INFO_TOKEN_VARIABLE]);
+export const SECRET_VARIABLES = Object.freeze([EDGE_SECRET_VARIABLE, INFO_URL_VARIABLE, INFO_TOKEN_VARIABLE]);
 /** What `operate.mjs` generates; the function itself accepts any 32 or more visible ASCII characters. */
 export const EDGE_SECRET = /^[0-9a-f]{64}$/;
 export const ZIP = "apps/remote-mcp/dist/remote-mcp.zip";
@@ -84,6 +93,13 @@ export function isAllowedOrigins(value) {
 			return false;
 		}
 	});
+}
+
+/** The function's own rule for the source of mainnet (`apps/remote-mcp/src/config.ts`): a bad one stops it. */
+export function isInfoSource({ url, token }) {
+	if (!URL.canParse(url) || url.length > 2048) return false;
+	const { protocol, username, password, hash } = new URL(url);
+	return protocol === "https:" && username === "" && password === "" && hash === "" && /^[\x21-\x7e]{0,2048}$/.test(token);
 }
 
 /** The certificate and domain name part of the distribution; `staged` can be reached only by the CloudFront name. */
@@ -203,6 +219,29 @@ export function createRateRule() {
 			MetricName: `${FUNCTION_NAME}-per-ip`,
 		},
 	};
+}
+
+/**
+ * The hosted AI clients call from a few addresses that all their users share, so those addresses get a rule of their
+ * own (ADR 0071). Every address falls under exactly one of the two rules.
+ */
+export const AI_RATE_LIMIT = Object.freeze({ requests: 30_000, windowSeconds: 300 });
+export const AI_IP_SET_NAME = `${FUNCTION_NAME}-ai-clients`;
+
+export function createRateRules(ipSetArn) {
+	const isAiClient = { IPSetReferenceStatement: { ARN: ipSetArn } };
+	const rule = createRateRule();
+	const withScope = ({ name, priority, limit, scope }) => ({
+		...rule,
+		Name: name,
+		Priority: priority,
+		Statement: { RateBasedStatement: { ...rule.Statement.RateBasedStatement, Limit: limit, ScopeDownStatement: scope } },
+		VisibilityConfig: { ...rule.VisibilityConfig, MetricName: name },
+	});
+	return [
+		withScope({ name: AI_IP_SET_NAME, priority: 1, limit: AI_RATE_LIMIT.requests, scope: isAiClient }),
+		withScope({ name: rule.Name, priority: rule.Priority, limit: RATE_LIMIT.requests, scope: { NotStatement: { Statement: isAiClient } } }),
+	];
 }
 
 /** The execution role may write to its own log group and nothing else. */

@@ -27,7 +27,7 @@ export const getQuote: ToolDefinition = {
 	name: "get_quote",
 	title: "Get a quote",
 	description:
-		"Read one market's best bid and ask, mid and mark price, 24-hour change and volume, funding rate (perps) and order book levels. An empty side is returned empty, never estimated.",
+		"Read one market's best bid and ask, mid and mark price, 24-hour change and volume, funding rate (perps) and order book levels. The order book is from bookTime; mark, oracle, change, volume and funding are from pricesAsOf, up to a few seconds earlier. An empty side is returned empty, never estimated.",
 	inputSchema: objectArguments(
 		{ market: MARKET_ARGUMENT, depth: { type: "integer", minimum: 1, maximum: MAX_DEPTH, default: DEFAULT_DEPTH } },
 		["market"],
@@ -41,6 +41,7 @@ export const getQuote: ToolDefinition = {
 		bestAsk: S.nullableDecimal,
 		mid: S.nullableDecimal,
 		mark: S.decimal,
+		pricesAsOf: S.string,
 		oracle: S.nullableDecimal,
 		previousDayPrice: S.decimal,
 		change24hPercent: S.nullableDecimal,
@@ -55,7 +56,7 @@ export const getQuote: ToolDefinition = {
 	async run(args, context) {
 		const depth = (args.depth as number | undefined) ?? DEFAULT_DEPTH;
 		const { market } = await context.markets.resolve(args.market as string, context.scope);
-		const [{ prices }, rawBook] = await Promise.all([
+		const [{ prices, pricesAsOf }, rawBook] = await Promise.all([
 			context.markets.fresh(market, context.scope),
 			context.info.post({ type: "l2Book", coin: market.coin }, context.scope),
 		]);
@@ -82,6 +83,7 @@ export const getQuote: ToolDefinition = {
 			bestAsk,
 			mid,
 			mark: prices.mark,
+			pricesAsOf,
 			oracle: prices.perp?.oraclePx ?? null,
 			previousDayPrice: prices.prevDay,
 			change24hPercent: percentChange(prices.mark, prices.prevDay),
