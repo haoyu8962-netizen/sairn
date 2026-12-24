@@ -43,7 +43,7 @@ const ACCOUNT_HELP = `账户 B 是只给 AI 用的独立账户，不要用你日
   3. 用浏览器钱包登录 B，接受条款，把账户类型（Account Type）改成 Standard，把 USDC 放在现货（Spot）里。
 地址请填 B 登录 ${TESTNET_PAGE} 以后显示的那一个。`;
 
-const CONNECTION_HELP = `一直这样的话，请检查这台电脑能不能连上 ${TESTNET_ORIGIN}。这个程序不使用浏览器里设置的代理。`;
+const CONNECTION_HELP = `可能是测试网自己出了故障，过几分钟再试。一直这样的话，请检查这台电脑能不能连上 ${TESTNET_ORIGIN}。这个程序不使用浏览器里设置的代理。`;
 
 function describeSteps(agent: string): string {
 	return `

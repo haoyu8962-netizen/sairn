@@ -227,6 +227,7 @@ describe("authorize", () => {
 		await terminal.answer(ACCOUNT_QUESTION, ACCOUNT);
 		expect(await terminal.exitCode).toBe(1);
 		expect(terminal.output).toContain("可能是网络不通或者交易所暂时没有回答，请稍后再试。没有生成钥匙");
+		expect(terminal.output).toContain("可能是测试网自己出了故障，过几分钟再试");
 		expect(terminal.output).toContain("请检查这台电脑能不能连上 https://api.hyperliquid-testnet.xyz");
 	});
 
@@ -554,6 +555,7 @@ describe("connect", () => {
 		const text = describeConnections(directory);
 		expect(text).toContain(`claude mcp add --scope user sairn-auto -- ${shellLine(words)}\n`);
 		expect(text).toContain(`codex mcp add sairn-auto -- ${shellLine(words)}\n`);
+		expect(text).toContain(`\n  [mcp_servers.sairn-auto.tools.place_order]\n  approval_mode = "prompt"\n`);
 		const settings = JSON.parse(text.slice(text.indexOf("{"), text.indexOf("\n}") + 2));
 		expect(settings).toEqual({ mcpServers: { "sairn-auto": { command: words[0], args: words.slice(1) } } });
 		expect(text).toContain(`claude mcp remove --scope user sairn-auto`);

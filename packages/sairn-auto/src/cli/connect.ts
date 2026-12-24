@@ -21,6 +21,9 @@ export function describeConnections(directory: string): string {
 
 【Codex CLI】在终端里运行：
   codex mcp add ${SERVER} -- ${line}
+再在 ~/.codex/config.toml 的最后加上下面两行。不加的话，下单的确认框里可能有“以后都允许”一类的选项，选过一次就不再问：
+  [mcp_servers.${SERVER}.tools.place_order]
+  approval_mode = "prompt"
 
 【Claude Desktop】打开“设置（Settings）→ 开发者（Developer）→ 编辑配置（Edit Config）”，在 claude_desktop_config.json 里写上：
 ${settings}
@@ -29,7 +32,8 @@ ${settings}
 
 注意：
   · Claude Code 每次下单前都会先问你，跳过确认的模式也一样；没有人能回答的时候（例如 claude -p）下不了单。
-  · 其他客户端正常情况下也会先问。请不要把下单工具（place_order）设成自动允许：开着跳过确认的模式时，AI 会直接下单。
+  · 其他客户端正常情况下也会先问。请不要把下单工具（place_order）设成自动允许。
+    Codex 开着跳过确认的模式（--dangerously-bypass-approvals-and-sandbox）时，加了上面两行也会直接下单。
   · 这里没有钥匙，钥匙只在执行器那边。下单要先在另一个终端窗口里启动执行器。
   · 移动了这个仓库，或者换了 Node，要重新运行这个命令，照新的内容再接一次。
     Claude Code 要先运行 claude mcp remove --scope user ${SERVER}，再添加。
