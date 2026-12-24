@@ -241,6 +241,7 @@ const AWS_ERROR_CODES = new Set([
 	...["ResourceNotFoundException", "ResourceConflictException", "PreconditionFailedException", "InvalidParameterValueException", "CodeStorageExceededException", "CodeVerificationFailedException"],
 	...["NoSuchDistribution", "NoSuchOriginRequestPolicy", "DistributionAlreadyExists", "TooManyDistributions", "PreconditionFailed", "InvalidIfMatchVersion", "IllegalUpdate", "InvalidArgument", "InvalidOrigin"],
 	...["InvalidViewerCertificate", "CNAMEAlreadyExists", "InvalidWebACLId", "MissingBody"],
+	...["ValidationError", "NotFound", "NotFoundException", "ParameterNotFound", "WAFOptimisticLockException", "WAFInvalidParameterException", "WAFNonexistentItemException", "WAFLimitsExceededException"],
 ]);
 
 /** What the AWS CLI's own exit codes mean. */
