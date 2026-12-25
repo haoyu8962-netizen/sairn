@@ -5,6 +5,7 @@ import shared from "./vite.config";
 const mock = fileURLToPath(new URL("./locale-dialogs.browser.ts", import.meta.url));
 const balances = fileURLToPath(new URL("./account-tables-balances.browser.ts", import.meta.url));
 const guard = fileURLToPath(new URL("./locale-dialogs-guard.browser.ts", import.meta.url));
+const fastPrices = fileURLToPath(new URL("./fast-market-prices.browser.ts", import.meta.url));
 const markets = fileURLToPath(new URL("./account-tables-markets.browser.ts", import.meta.url));
 export default mergeConfig(
 	{ ...shared, resolve: undefined, optimizeDeps: undefined },
@@ -16,6 +17,7 @@ export default mergeConfig(
 			alias: [
 				{ find: /^@\/lib\/hyperliquid$/u, replacement: mock },
 				{ find: /^@\/lib\/hyperliquid\/markets\/use-markets$/u, replacement: markets },
+				{ find: /^@\/lib\/hyperliquid\/hooks\/use-fast-market-prices$/u, replacement: fastPrices },
 				{ find: /^@\/hooks\/wallet\/use-wallet-session$/u, replacement: mock },
 				{ find: /^@\/hooks\/trade\/use-account-abstraction-guard$/u, replacement: guard },
 				{ find: /^@\/lib\/hyperliquid\/markets\/use-spot-tokens$/u, replacement: mock },
