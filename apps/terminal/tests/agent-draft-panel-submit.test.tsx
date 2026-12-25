@@ -366,6 +366,7 @@ import {
 	storeOpenedOrderLink,
 	updateStoredOrderDraft,
 } from "@/lib/agents/order-draft-session";
+import { createFakeLockManager, installFakeLockManager } from "@/lib/tests/harness/fake-lock-manager";
 import { resetWalletSessionStage } from "@/lib/tests/harness/wallet-session-stage";
 import { resetLeverageChangesForTests } from "@/lib/trade/leverage-change-tracker";
 import { getDefaultOrderSubmissionFeedbackMessage } from "@/lib/trade/order-submission-feedback";
@@ -471,6 +472,8 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 	let root: Root;
 	let query: QueryClient;
 	let surface: Surface;
+	let locks: LockManager;
+	let restoreLocks: () => void;
 
 	function tree(current: Surface) {
 		return createElement(
@@ -523,13 +526,18 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 
 	async function confirmAfterLock() {
 		state.clock += FORCED_REVIEW_ACTIVATION_DELAY_MS;
+		const previous = getOrderQueueItems().at(-1)?.id;
 		await act(async () => {
 			confirmButton().click();
-			await new Promise((resolve) => setTimeout(resolve, 30));
+			await vi.waitFor(() => {
+				const attempt = getOrderQueueItems().at(-1);
+				expect(attempt?.id).toBeDefined();
+				expect(attempt?.id).not.toBe(previous);
+				expect(attempt?.status).not.toBe("pending");
+			}, { interval: 5 });
 		});
-		await act(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 30));
-		});
+		// Once the queue reports the result, the submitter settles the claim in the background.
+		await act(async () => locks.request("sairn-agent-draft-claims-v1", () => undefined));
 	}
 
 	beforeEach(async () => {
@@ -543,13 +551,8 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			`hyperliquid_agent_registration_session_Mainnet_${OWNER}`,
 			JSON.stringify({ version: 1, epoch: "agent-draft-panel-submit", state: "active" }),
 		);
-		Object.defineProperty(navigator, "locks", {
-			configurable: true,
-			value: {
-				request: async (name: string, _options: LockOptions, callback: (lock: Lock) => unknown) =>
-					callback({ name, mode: "exclusive" }),
-			},
-		});
+		locks = createFakeLockManager();
+		restoreLocks = installFakeLockManager(locks);
 		vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 		resetWalletSessionStage("connected");
 		resetOrderDraftSessionForTests();
@@ -591,6 +594,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 		await act(async () => root?.unmount());
 		container.remove();
 		query.clear();
+		restoreLocks();
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
 	});
@@ -836,6 +840,10 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 					await vi.waitFor(() => expect(state.readOrderStatus).toHaveBeenCalledTimes(1), { interval: 5 });
 				});
 				if (failure === "times out") {
+					expect(orderButton().disabled).toBe(true);
+					await pressOrderButton();
+					expect(state.readOrderStatus).toHaveBeenCalledTimes(1);
+					expect(document.querySelector('[data-testid="order-confirmation-rows"]')).toBeNull();
 					const signal = state.readOrderStatus.mock.calls[0]?.[1] as AbortSignal | undefined;
 					const cap = timeouts.find((entry) => entry.controller.signal === signal);
 					expect(cap, "the check carries its own time limit").toBeDefined();
@@ -845,8 +853,13 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 					});
 				}
 				await act(async () => {
-					await vi.waitFor(() => expect(readDraftClaimState(OWNER, DRAFT_ID)).toBe("none"), { interval: 5 });
+					// The mirror can be clear while the transaction and the first submission are still pending.
+					await vi.waitFor(() => {
+						expect(getOrderQueueItems().at(-1)).toMatchObject({ status: "failed", error: { code: "ai-draft-unchecked" } });
+					}, { interval: 5 });
 				});
+				expect(readDraftClaimState(OWNER, DRAFT_ID)).toBe("none");
+				expect(orderButton().disabled).toBe(false);
 				expect(state.order).not.toHaveBeenCalled();
 				expect(getAgentDraft()).toMatchObject({ phase: "filled", idStatus: "unused" });
 				vi.mocked(AbortSignal.timeout).mockRestore();
@@ -1040,19 +1053,16 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			state.clock += FORCED_REVIEW_ACTIVATION_DELAY_MS;
 			await act(async () => {
 				confirmButton().click();
-				await new Promise((resolve) => setTimeout(resolve, 30));
+				await vi.waitFor(() => expect(state.readOrderStatus).toHaveBeenCalledTimes(1), { interval: 5 });
 			});
-			expect(state.readOrderStatus).toHaveBeenCalledTimes(1);
+			expect(orderButton().disabled).toBe(true);
 			state.owner = OTHER_OWNER;
 			state.session.active = false;
 			state.session = { id: Symbol("another account"), active: true };
 			await render();
 			await act(async () => {
 				answer({ status: "unknownOid" });
-				await new Promise((resolve) => setTimeout(resolve, 30));
-			});
-			await act(async () => {
-				await new Promise((resolve) => setTimeout(resolve, 30));
+				await vi.waitFor(() => expect(getOrderQueueItems().at(-1)?.status).toBe("failed"), { interval: 5 });
 			});
 			expect(state.order).not.toHaveBeenCalled();
 			expect(readDraftClaimState(OWNER, DRAFT_ID)).toBe("none");
