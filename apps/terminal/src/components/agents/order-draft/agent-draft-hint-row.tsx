@@ -56,7 +56,7 @@ export function AgentDraftHintRow({ variant, phase, text, actions }: Props) {
 			<output
 				ref={textRef}
 				data-slot="agent-draft-hint-text"
-				className={cn("min-w-0", mobile ? "grow basis-32 py-2 leading-4 break-words" : "flex-1 truncate")}
+				className={cn("min-w-0", mobile ? "grow basis-32 py-2 leading-4 break-words" : "flex-1 truncate leading-5")}
 			>
 				{text}
 			</output>

@@ -9039,34 +9039,34 @@ msgstr "Este rascunho de IA venceu há mais de 12 horas, então não vale mais. 
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Este rascunho de IA venceu há mais de 12 horas, então não foi preenchido. Peça à sua IA para preparar a ordem de novo."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Este rascunho da IA pode já ter sido enviado. Nada foi enviado desta vez. Confira suas ordens primeiro."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Este rascunho de IA já foi enviado ({0}). Peça à sua IA para redigir uma nova ordem."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Este rascunho de IA já foi enviado ({0}). Confira suas ordens primeiro."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Este rascunho de IA já foi enviado deste navegador, então não vale mais. Limpe o formulário antes de enviar uma ordem."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Este rascunho de IA já foi enviado deste navegador. Peça à sua IA para redigir uma nova ordem."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Este rascunho de IA já foi enviado deste navegador. Confira suas ordens primeiro."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Este rascunho de IA já foi enviado, então não vale mais. Limpe o formulário antes de enviar uma ordem."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Este rascunho de IA já foi enviado, então nada foi enviado. Peça à sua IA para redigir uma nova ordem."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Este rascunho de IA já foi enviado. Peça à sua IA para redigir uma nova ordem."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Este rascunho de IA já foi enviado. Confira suas ordens primeiro."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Este rascunho da IA não foi enviado: talvez já tenha sido enviado ou este navegador não consegue verificar. Peça à sua IA para redigir a ordem novamente."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Este rascunho de IA já foi enviado. Nada foi enviado desta vez. Confira suas ordens primeiro."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."

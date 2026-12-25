@@ -10245,34 +10245,34 @@ msgstr "这份 AI 草稿已过期超过 12 小时，不再适用。请先清空�
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "这份 AI 草稿已过期超过 12 小时，所以没有填入。请让 AI 重新起草订单。"
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "这份 AI 草稿可能已经提交过。本次未发送订单。请先核对订单。"
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "这份 AI 草稿已经提交过（{0}）。请让你的 AI 起草一笔新订单。"
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "这份 AI 草稿已经提交过（{0}）。请先核对订单。"
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "这份 AI 草稿已在本浏览器提交过，不再适用。请先清空表单再下单。"
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "这份 AI 草稿已在本浏览器提交过。请让你的 AI 起草一笔新订单。"
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "这份 AI 草稿已在本浏览器提交过。请先核对订单。"
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "这份 AI 草稿已经提交过，不再适用。请先清空表单再下单。"
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "这份 AI 草稿已经提交过，所以什么都没有发出。请让你的 AI 重新起草一笔订单。"
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "这份 AI 草稿已经提交过。请让你的 AI 起草一笔新订单。"
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "这份 AI 草稿已经提交过。请先核对订单。"
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "这份 AI 草稿未发送：它可能已经提交过，或此浏览器无法核对。请让你的 AI 重新起草这笔订单。"
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "这份 AI 草稿已经提交过。本次未发送订单。请先核对订单。"
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."

@@ -10245,34 +10245,34 @@ msgstr "This AI draft is more than 12 hours past its expiry, so it no longer app
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "This AI draft was already submitted ({0}). Check your orders first."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "This AI draft was already submitted from this browser. Check your orders first."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "This AI draft was already submitted. Ask your AI to draft a new order."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "This AI draft was already submitted. Check your orders first."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
 
 #: src/lib/trade/order-submission-feedback.ts
 #~ msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Clear the form and place the order yourself."

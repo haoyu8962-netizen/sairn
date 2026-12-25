@@ -9039,34 +9039,34 @@ msgstr "Draf AI ini sudah lewat lebih dari 12 jam sejak kedaluwarsa, jadi tidak 
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Draf AI ini sudah lewat lebih dari 12 jam sejak kedaluwarsa, jadi tidak diisikan. Minta AI Anda menyusun order lagi."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Draf AI ini mungkin sudah pernah dikirim. Kali ini tidak ada yang dikirim. Periksa order Anda terlebih dahulu."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Draf AI ini sudah dikirim ({0}). Minta AI Anda menyusun order baru."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Draf AI ini sudah dikirim ({0}). Periksa order Anda terlebih dahulu."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Draf AI ini sudah dikirim dari browser ini, jadi tidak berlaku lagi. Kosongkan formulir sebelum memasang order."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Draf AI ini sudah dikirim dari browser ini. Minta AI Anda menyusun order baru."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Draf AI ini sudah dikirim dari browser ini. Periksa order Anda terlebih dahulu."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Draf AI ini sudah dikirim, jadi tidak berlaku lagi. Kosongkan formulir sebelum memasang order."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Draf AI ini sudah dikirim sebelumnya, jadi tidak ada yang dikirim. Minta AI Anda menyusun order baru."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Draf AI ini sudah dikirim. Minta AI Anda menyusun order baru."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Draf AI ini sudah dikirim. Periksa order Anda terlebih dahulu."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Draf AI ini tidak dikirim: mungkin sudah pernah dikirim, atau browser ini tidak dapat memeriksanya. Minta AI Anda menyusun ulang order tersebut."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Draf AI ini sudah dikirim. Kali ini tidak ada yang dikirim. Periksa order Anda terlebih dahulu."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."

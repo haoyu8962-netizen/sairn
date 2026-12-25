@@ -9039,34 +9039,34 @@ msgstr "Срок этого черновика ИИ истёк более 12 ч�
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Срок этого черновика ИИ истёк более 12 часов назад, поэтому он не был заполнен. Попросите ИИ подготовить ордер заново."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Возможно, этот черновик ИИ уже был отправлен. На этот раз ничего не отправлено. Сначала проверьте свои ордера."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Этот черновик ИИ уже отправлен ({0}). Попросите ИИ составить новый ордер."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Этот черновик ИИ уже отправлен ({0}). Сначала проверьте свои ордера."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Этот черновик ИИ уже отправлен из этого браузера, поэтому он больше не действует. Очистите форму, прежде чем размещать ордер."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Этот черновик ИИ уже отправлен из этого браузера. Попросите ИИ составить новый ордер."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Этот черновик ИИ уже отправлен из этого браузера. Сначала проверьте свои ордера."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Этот черновик ИИ уже отправлен, поэтому он больше не действует. Очистите форму, прежде чем размещать ордер."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Этот черновик ИИ уже отправлен, поэтому ничего не отправлено. Попросите ИИ составить новый ордер."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Этот черновик ИИ уже отправлен. Попросите ИИ составить новый ордер."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Этот черновик ИИ уже отправлен. Сначала проверьте свои ордера."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Этот черновик ИИ не отправлен: возможно, он уже был отправлен, или этот браузер не может это проверить. Попросите ИИ заново составить ордер."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Этот черновик ИИ уже отправлен. На этот раз ничего не отправлено. Сначала проверьте свои ордера."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+
 import { i18n } from "@lingui/core";
 import { encodeOrderFragment, type OrderDraft } from "@sairn/hl-core/order-link";
+import { IDBFactory } from "fake-indexeddb";
 import { act, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -245,6 +247,7 @@ describe("AI draft on the trade page", () => {
 		vi.spyOn(Date, "now").mockReturnValue(NOW);
 		restoreLocks = installFakeLockManager();
 		sessionStorage.clear();
+		vi.stubGlobal("indexedDB", new IDBFactory());
 		localStorage.clear();
 		resetOrderDraftSessionForTests();
 		Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
@@ -278,6 +281,7 @@ describe("AI draft on the trade page", () => {
 		container.remove();
 		restoreLocks();
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	it("fills side, type, size, limit price, time in force and TP/SL, never leverage or margin", () => {
@@ -744,7 +748,7 @@ describe("AI draft on the trade page", () => {
 			acceptLink();
 			render();
 			expect(env.toastInfo.mock.calls[0][0]).toBe(
-				"This AI draft was already submitted (Canceled). Ask your AI to draft a new order.",
+				"This AI draft was already submitted (Canceled). Check your orders first.",
 			);
 			env.toastInfo.mockReset();
 			env.orderStatus = answered({
@@ -755,7 +759,7 @@ describe("AI draft on the trade page", () => {
 			expect(() => render()).not.toThrow();
 			expect(getAgentDraft()).toBeNull();
 			const notice = String(env.toastInfo.mock.calls[0][0]);
-			expect(notice).toBe("This AI draft was already submitted. Ask your AI to draft a new order.");
+			expect(notice).toBe("This AI draft was already submitted. Check your orders first.");
 		});
 
 		it("treats a failed check as unknown, not unused, and retries on request", () => {

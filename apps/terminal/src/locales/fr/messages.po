@@ -10245,34 +10245,34 @@ msgstr "Ce brouillon IA a expiré il y a plus de 12 heures, il ne s’applique d
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Ce brouillon IA a expiré il y a plus de 12 heures, il n’a donc pas été rempli. Demandez à votre IA de préparer l’ordre à nouveau."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Ce brouillon de l’IA a peut-être déjà été envoyé. Rien n’a été envoyé cette fois-ci. Vérifiez d’abord vos ordres."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Ce brouillon IA a déjà été envoyé ({0}). Demandez à votre IA de rédiger un nouvel ordre."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Ce brouillon IA a déjà été envoyé ({0}). Vérifiez d’abord vos ordres."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Ce brouillon IA a déjà été envoyé depuis ce navigateur, il ne s’applique donc plus. Effacez le formulaire avant de passer un ordre."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Ce brouillon IA a déjà été envoyé depuis ce navigateur. Demandez à votre IA de rédiger un nouvel ordre."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Ce brouillon IA a déjà été envoyé depuis ce navigateur. Vérifiez d’abord vos ordres."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Ce brouillon IA a déjà été envoyé, il ne s’applique donc plus. Effacez le formulaire avant de passer un ordre."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Ce brouillon IA a déjà été envoyé, rien n’a donc été envoyé. Demandez à votre IA de rédiger un nouvel ordre."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Ce brouillon IA a déjà été envoyé. Demandez à votre IA de rédiger un nouvel ordre."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Ce brouillon IA a déjà été envoyé. Vérifiez d’abord vos ordres."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Ce brouillon de l’IA n’a pas été envoyé : il a peut-être déjà été soumis, ou ce navigateur ne peut pas le vérifier. Demandez à votre IA de rédiger à nouveau l’ordre."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Ce brouillon IA a déjà été envoyé. Rien n’a été envoyé cette fois-ci. Vérifiez d’abord vos ordres."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."

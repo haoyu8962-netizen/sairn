@@ -10,13 +10,14 @@
     "order-entry",
     "hyperliquid-api"
   ],
-  "summary": "在现有只读请求预算中校验日期和快照，说明计价范围、草稿金额与跨设备确认限制。",
+  "summary": "在现有只读请求预算中校验日期和快照，说明计价范围与草稿金额，修正同一浏览器跨标签重复提交并验证防重边界。",
   "thread": null,
   "baseCommit": "d659579bee62f064450c79825afd8db737cc2564",
   "commits": [
     "17a49269da4bc9f589d9a843b4019e5e580a2a84",
     "dbb4e01e60009ceca9049a83658000cb752f2cea",
-    "a01bb5132feaac18477305867674c213000d2bec"
+    "a01bb5132feaac18477305867674c213000d2bec",
+    "bc33fb4c0db74daea66eff4618c01b65be839614"
   ],
   "sources": [
     {
@@ -69,6 +70,30 @@
     },
     {
       "path": "packages/sairn-agent/src/mcp/tests/read-tools.test.ts"
+    },
+    {
+      "path": "apps/terminal/src/lib/agents/draft-claims.ts"
+    },
+    {
+      "path": "apps/terminal/src/lib/agents/draft-claim-journal.ts"
+    },
+    {
+      "path": "apps/terminal/src/components/agents/order-draft/agent-draft-hint-row.tsx"
+    },
+    {
+      "path": "apps/terminal/src/components/agents/order-draft/agent-draft-host.tsx"
+    },
+    {
+      "path": "apps/terminal/src/lib/trade/order-submission-feedback.ts"
+    },
+    {
+      "path": "docs/order-entry-surface-parity.md"
+    },
+    {
+      "path": "apps/terminal/src/lib/tests/agents-order-draft-units.test.ts"
+    },
+    {
+      "path": "apps/terminal/src/lib/tests/order-submission-feedback.test.ts"
     }
   ],
   "supersedes": []
@@ -147,6 +172,33 @@
 - 用 `a01bb5132` 的原解析器与候选解析器交替跑前述长成交夹具，四轮 CPU 用时分别为 935、876、877、909 毫秒和 736、797、657、754 毫秒，单项中位数从 893 降到 745 毫秒。上游接口、记录总量、游标与逐页文本都相同。两种解析器对 17,078 个价格或数量输入的保留值、跳过数量与编号完全相同。覆盖符号、不同位数和非零位、最大精度、指数和无效类型。对应常规用例在优化前后都通过。
 - 为避免跨轮相加，重新在同一进程中直接比较分页优化前版本和含两处改进的最终代码。四轮原值 758、682、655、670 毫秒，改后 479、449、442、450 毫秒。中位数从 676 降到 449.5 毫秒，少约 33.5%。两版 59 页、最长 38,096 字符、59 次上游读取。显式筛选的单轮对照也逐页一致。结果仅表示本机模拟的 CPU 开销，不能外推线上时延。
 - 改动代码 Biome 和工具包类型检查通过。单工作进程跑两个文件的 56 项与工具全套 284 项均通过，上述 2,000 条用例分别用时 449 和 546 毫秒。远程全套 342 项通过，构建扫描通过，压缩包 232,008 字节，比基线多 634 字节。UTC 与上海时区各 147 项通过，最终五组容量模拟与基线完全一致。
+
+### 12 月 26 日追加的跨浏览器检查
+
+- `bc33fb4c0` 的终端全套通过 14,950 项，跳过 1 项（`pnpm --filter @sairn/terminal test --maxWorkers=2 --testTimeout=20000 --hookTimeout=30000 --reporter=dot`）。原 Chromium 夹具的草稿 15 项和强制确认 6 项都过了。仅凭这两个结果没有发现下面的重复提交。
+- 额外用临时 Playwright 配置导入原配置，保持测试、夹具、检查标准和应用源码不变。只访问本机，阻断外站，沿用单工作进程。WebKit 26.4 的确认 6 项通过，草稿 12 项通过、3 项桌面键盘未通过。对照页只有两个输入中间一个普通按钮，Tab 也会跳过按钮，Option+Tab 可以聚焦。Firefox 148.0.2 的确认 6 项通过，草稿 11 项通过、4 项失败。3 项是桌面字框，最后一项是两个标签同时确认同一份草稿时发生两次模拟提交。
+- 对照测量三种桌面宽度，每种 14 种语言 × 10 个状态。Firefox 的提示行已留 20px，文本容器只有 16px，中文样例字框高 18px，每种宽度各有 30 次字框在垂直方向超出容器 0.5px 以上。让桌面文本使用完整 20px 行高，不增加一行或改变手机换行。临时组合副本以同一 Firefox 桌面测试验证三个宽度都通过。
+- Firefox 将同一把锁交给两个等待的标签，单独重复原并发测试 8 次均出现两个提交。只用两个本机测试页和一个锁的对照中，50 次有 5 次两端读到空记录并都写入成功。插入零毫秒定时器的 50 次没有重现，无法证明其他进程必然已经刷新。采用 [ADR 0065](../../adr/0065-agents-entry-and-confirm-link.md) 的读写事务处理，仍按现有令牌结算，保留旧记录、事件和每次执行前的同步复查。数据库只在草稿编号处理时打开，新增依赖 `fake-indexeddb` 只供 jsdom 测试使用。
+- 在旧实现上先见到 4 项单测失败，包含两个标签的同步副本不一致、关页未结算、数据库不可用及提交前中止。实际接入事务后这 4 项与原 35 项通过。另补测试发现写入后没有读回会误归为浏览器不支持。保留原有的本次不可用分类，再跑 43 项通过。第二个真实浏览器用例在仍用旧认领的隔离副本上先重现，单独删除同步副本后在新页又交出了一次。候选代码在 Firefox 原双标签测试连续 8 轮通过，同时提交和缺副本重试两个用例也分别通过。全程由夹具拦截订单。
+- 在本机用 esbuild 单独编译 `bc33fb4c0` 和修正后的认领模块，配置只提供相同的存储键。Playwright 三个引擎各做 64 轮真实排队，每轮只有一端拿到认领并完成交付标记。随后关闭两标签、新开页、移除同步记录，每个引擎 64 次重试均被拒。另在空记录上按旧、新、新、旧各跑一轮，每轮首笔另计、接着 50 次认领与明确未交付释放。Chromium、Firefox、WebKit 各 100 次新认领的第 95 百分位为 1.7、2、1 毫秒。旧值分别为 0.4、1、1 毫秒，Firefox 与 WebKit 读数只有毫秒精度。只测本机存储，未测真机、慢盘、后台、网络或交易所。
+
+### 反馈、组合与链路验证
+
+- 对已经提交或可能已提交的草稿，原有几种反馈建议再起草一单。改成先核对订单，保留交易所已知状态，并区分本次未发送与以往可能提交。旧行为在宿主和提交反馈断言上均失败。更新后这两个文件共 172 项通过。再统一「本次」的表述，`pnpm i18n:extract`、`pnpm i18n:compile`、14 种语言的 5 条提示共 70 条译文与占位符核对通过。终端类型检查和 `pnpm --filter @sairn/terminal test --maxWorkers=2 --testTimeout=20000 --hookTimeout=30000 agents-order-draft agents-order-view order-confirmation-forced-review agent-draft-panel-submit agents-page draft-check-tpsl-parity order-submission-feedback` 共 10 个文件 478 项通过。
+- 本机临时副本组合以上候选代码和 `80caaa430`（测试网执行器）。`pnpm install --offline --frozen-lockfile --ignore-scripts` 通过，新增依赖只属于测试。重新检查主网开关为关，5 个包的 `typecheck`、单工作进程的 `hl-core` 97 项、工具 284 项、远程 342 项、隔离 HOME 下的执行器 890 项与远程构建扫描通过。原 2,000 条成交用例为 433 毫秒。组合终端首次 477/478，超时用例在固定 30 毫秒后还取不到查单信号。让测试等待实际的唯一一次查询和认领释放，将信号上限断言从不超过 10 秒收紧到正好 5 秒。只改测试同步，不调整生产时限。单独筛选桌面与手机的失败、超时和返回格式异常后重试 6 项通过。在组合副本复跑终端类型、单进程 478 项和 `node --test scripts/ci-workflows.test.mjs` 52 项通过。
+- 额外在组合副本创建临时的串联测试，使用 `official-client.test.ts` 的回环 HTTP、官方 SDK 和模拟行情配置，`legacy` 与 `auto` 各生成 5 条 `not_submitted` 链接，使用本地模拟的主网目录。HYPE 现货按金额市价和按数量限价、BTC 永续附止盈止损限价、只减仓市价卖出、按金额市价买入。10 个编号各不相同。将原始链接片段直接交给 `agent-draft-panel-submit.test.tsx` 的存储和真实草稿宿主，模拟已经接受草稿预览，分别从桌面与手机填表后切换到另一端。核对展示、手动确认前无提交、确认后只交给 SDK 替身一次、编号、方向、资产、数量、价格和适用的附单，20 条路径全部通过。没有把临时夹具的副本加入仓库。未经过真实客户端、浏览器入口路由、实际授权、签名或交易。
+- 在该代码的工作树上分别设置 `VITE_AGENTS_ENABLED=true` 和 `false`，均令 `VITE_AGENTS_AUTO_ENABLED=false`，运行 `pnpm --filter @sairn/terminal run build` 通过原体积、循环依赖和预加载检查。两次客户端 gzip 总量分别为 3,840,419、3,838,012 字节。逐笔确认开启时检查到数据库逻辑在按需加载的草稿宿主中，该块 gzip 为 9,962 字节。总量距预算上限 457 字节，桌面运行启动距上限 176 字节。元数据与运行环境影响构建结果，后续合入仍要复测。
+
+### 跨标签修正后的回归
+
+以下以 `bc33fb4c0` 加本轮未提交增量为准，浏览器订单均由本机夹具接收。此前时间与只读工具的验证只覆盖对应的代码版本，不能把不同轮次相加。
+
+- 用仓库两份 Playwright 配置分别运行 `agent-draft-hint.pw.ts` 与 `forced-order-review.pw.ts`。Chromium 16 项与 6 项通过。保留用例，临时另选 Firefox 和 WebKit 引擎并限制为回环访问。Firefox 16 项与 6 项通过。WebKit 草稿 13 项通过、3 项失败，强制确认 6 项通过。三个引擎的同编号同时确认、删除同步副本后重试都通过。
+- WebKit 未通过的 3 项均在桌面尝试用普通 Tab 返回全文按钮。独立的两个输入框夹原生按钮也跳过了按钮，Option+Tab 能到达。没有改系统键盘设置、应用的 Tab 行为或验收断言。在独立的补充测量中，Firefox 用 Tab，WebKit 用 Option+Tab，分别覆盖 5 种宽度、14 种语言、10 种状态，即每个引擎 700 种组合。各有 332 次横向放不下，均能用键盘查看完整提示、用 Escape 关闭。两种手机宽度没有截断。未发现垂直字框超出 0.5px 以上，三种桌面宽度的外层和文字容器均为 20px。补测不能抵销 WebKit 的 3 个原用例失败，也不能替代真机 Safari 验收。
+- 重新单进程运行同一组语言相关 21 个文件，764 项通过。
+
+- 终端全套 `pnpm --filter @sairn/terminal test --maxWorkers=2 --testTimeout=20000 --hookTimeout=30000 --reporter=dot` 通过 897 个文件、14,960 项，跳过默认未开的 `websocket-soak.test.ts` 1 项。全套有 587 条 React `act` 警告，数量与 `bc33fb4c0` 相同，草稿宿主和链接页的 461 条仍需处理。
+- 针对不同编号另测同时送入认领队列的两张合成草稿。Chromium、Firefox、WebKit 各 64 轮，各 128 次认领均成功、复查仍持有。标为已交付再删去同步副本后，重试全部被阻止。同三种引擎中，持有者直接关页后删除同步副本仍阻止重发，明确未交付的记录能由另一页重新认领。另一页持续占锁时分别在 5,003、5,004、5,001 毫秒返回本次不可用，释放锁后可以重试。仅测认领模块，未发单。
 
 ## 后续与替代关系
 

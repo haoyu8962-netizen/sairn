@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { IDBFactory } from "fake-indexeddb";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { encodeOrderFragment, type OrderDraft } from "@sairn/hl-core/order-link";
@@ -535,6 +536,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 		i18n.loadAndActivate({ locale: "en", messages: {} });
 		state.clock = 1_800_000_000_000;
 		vi.spyOn(Date, "now").mockImplementation(() => state.clock);
+		vi.stubGlobal("indexedDB", new IDBFactory());
 		localStorage.clear();
 		sessionStorage.clear();
 		localStorage.setItem(
@@ -830,23 +832,22 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 				state.clock += FORCED_REVIEW_ACTIVATION_DELAY_MS;
 				await act(async () => {
 					confirmButton().click();
-					await new Promise((resolve) => setTimeout(resolve, 30));
+					// The exchange check starts only after IndexedDB commits the claim.
+					await vi.waitFor(() => expect(state.readOrderStatus).toHaveBeenCalledTimes(1), { interval: 5 });
 				});
 				if (failure === "times out") {
 					const signal = state.readOrderStatus.mock.calls[0]?.[1] as AbortSignal | undefined;
 					const cap = timeouts.find((entry) => entry.controller.signal === signal);
 					expect(cap, "the check carries its own time limit").toBeDefined();
-					expect(cap?.ms).toBeLessThanOrEqual(10_000);
+					expect(cap?.ms).toBe(5_000);
 					await act(async () => {
 						cap?.controller.abort(new DOMException("timed out", "TimeoutError"));
-						await new Promise((resolve) => setTimeout(resolve, 30));
 					});
 				}
 				await act(async () => {
-					await new Promise((resolve) => setTimeout(resolve, 30));
+					await vi.waitFor(() => expect(readDraftClaimState(OWNER, DRAFT_ID)).toBe("none"), { interval: 5 });
 				});
 				expect(state.order).not.toHaveBeenCalled();
-				expect(readDraftClaimState(OWNER, DRAFT_ID)).toBe("none");
 				expect(getAgentDraft()).toMatchObject({ phase: "filled", idStatus: "unused" });
 				vi.mocked(AbortSignal.timeout).mockRestore();
 				state.readOrderStatus.mockImplementation(async () => ({ status: "unknownOid" }));

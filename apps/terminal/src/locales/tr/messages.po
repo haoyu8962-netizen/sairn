@@ -9039,34 +9039,34 @@ msgstr "Bu yapay zekâ taslağının süresi 12 saatten uzun süre önce doldu, 
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Bu yapay zekâ taslağının süresi 12 saatten uzun süre önce doldu, bu yüzden doldurulmadı. Yapay zekânızdan emri yeniden hazırlamasını isteyin."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Bu yapay zekâ taslağı daha önce gönderilmiş olabilir. Bu kez hiçbir şey gönderilmedi. Önce emirlerinizi kontrol edin."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Bu yapay zekâ taslağı zaten gönderildi ({0}). Yapay zekânızdan yeni bir emir hazırlamasını isteyin."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Bu yapay zekâ taslağı zaten gönderildi ({0}). Önce emirlerinizi kontrol edin."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Bu yapay zekâ taslağı bu tarayıcıdan zaten gönderildiği için artık geçerli değil. Emir vermeden önce formu temizleyin."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Bu yapay zekâ taslağı bu tarayıcıdan zaten gönderildi. Yapay zekânızdan yeni bir emir hazırlamasını isteyin."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Bu yapay zekâ taslağı bu tarayıcıdan zaten gönderildi. Önce emirlerinizi kontrol edin."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Bu yapay zekâ taslağı zaten gönderildiği için artık geçerli değil. Emir vermeden önce formu temizleyin."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Bu yapay zekâ taslağı daha önce gönderildiği için hiçbir şey gönderilmedi. Yapay zekânızdan yeni bir emir taslağı isteyin."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Bu yapay zekâ taslağı zaten gönderildi. Yapay zekânızdan yeni bir emir hazırlamasını isteyin."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Bu yapay zekâ taslağı zaten gönderildi. Önce emirlerinizi kontrol edin."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Bu yapay zekâ taslağı gönderilmedi: daha önce gönderilmiş olabilir ya da bu tarayıcı bunu denetleyemiyor. Yapay zekânızdan emri yeniden taslak olarak hazırlamasını isteyin."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Bu yapay zekâ taslağı zaten gönderildi. Bu kez hiçbir şey gönderilmedi. Önce emirlerinizi kontrol edin."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."

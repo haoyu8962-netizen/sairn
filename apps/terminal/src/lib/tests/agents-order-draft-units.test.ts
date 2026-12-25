@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { IDBFactory, IDBObjectStore, IDBOpenDBRequest } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type DraftIdQueryState,
@@ -14,6 +16,7 @@ import {
 	toAgentDraftFormFill,
 } from "@/domain/agents/order-draft";
 import { decideAgentDraftAutoOpen } from "@/lib/agents/agent-draft-submit";
+import { updateClaimJournal } from "@/lib/agents/draft-claim-journal";
 import {
 	CLAIM_RETENTION_MS,
 	CLAIM_WINDOW_MS,
@@ -234,6 +237,7 @@ describe("draft ID claims in this browser", () => {
 	let env: DraftClaimEnvironment;
 
 	beforeEach(() => {
+		vi.stubGlobal("indexedDB", new IDBFactory());
 		localStorage.clear();
 		clock = NOW;
 		tokens = 0;
@@ -245,11 +249,106 @@ describe("draft ID claims in this browser", () => {
 			createToken: () => `token-${++tokens}`,
 		};
 	});
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
 
 	async function claim(module: ClaimsModule = { claimDraftId, readDraftClaimState }) {
 		return module.claimDraftId(ACCOUNT, ID, EXPIRES_AT, env);
 	}
+
+	it("rejects the same ID even when another tab has a stale, empty localStorage snapshot", async () => {
+		// Independent synchronous snapshots, one shared origin database and lock manager.
+		sessionStorage.clear();
+		const otherTab = { ...env, storage: () => sessionStorage };
+		const first = await claim();
+		if (!first.ok) throw new Error("expected a claim");
+		const tryAgain = () => claimDraftId(ACCOUNT, ID, EXPIRES_AT, otherTab);
+		expect(await tryAgain()).toEqual({ ok: false, reason: "taken" });
+		expect(first.claim.isHeld()).toBe(true);
+		await first.claim.settle(true);
+		sessionStorage.clear();
+		expect(await tryAgain()).toEqual({ ok: false, reason: "taken" });
+	});
+
+	it("releases both records after a definite non-submission, but closing a tab does not free the ID", async () => {
+		const first = await claim();
+		if (!first.ok) throw new Error("expected a claim");
+		await first.claim.settle(false);
+		const next = await claim();
+		expect(next.ok).toBe(true);
+		localStorage.clear();
+		vi.resetModules();
+		expect(await claim(await import("@/lib/agents/draft-claims"))).toEqual({ ok: false, reason: "taken" });
+	});
+
+	it("fails closed when IndexedDB is missing or refuses to open", async () => {
+		vi.stubGlobal("indexedDB", undefined);
+		expect(canClaimDraftIds(env)).toBe(false);
+		expect(await claim()).toEqual({ ok: false, reason: "unsupported" });
+		vi.stubGlobal("indexedDB", new IDBFactory());
+		vi.spyOn(indexedDB, "open").mockImplementationOnce(() => {
+			throw new DOMException("denied", "SecurityError");
+		});
+		expect(await claim()).toEqual({ ok: false, reason: "unsupported" });
+		expect(readDraftClaimState(ACCOUNT, ID, env)).toBe("none");
+	});
+
+	it("waits for transaction commit and never hands off on an abort", async () => {
+		const put = IDBObjectStore.prototype.put;
+		vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (this: IDBObjectStore, value, key) {
+			const request = put.call(this, value, key);
+			this.transaction.abort();
+			return request;
+		});
+		expect(await claim()).toEqual({ ok: false, reason: "unsupported" });
+	});
+
+	it("does not rewrite an unreadable journal or treat an empty string as an unused ID", async () => {
+		const signal = AbortSignal.timeout(5_000);
+		await updateClaimJournal(signal, () => ({ next: "{", value: null }));
+		expect(await claim()).toEqual({ ok: false, reason: "unsupported" });
+		expect(localStorage.getItem(CLAIMS_KEY)).toBeNull();
+		expect(await updateClaimJournal(signal, (raw) => ({ next: "{", value: raw }))).toBe("{");
+		localStorage.setItem(CLAIMS_KEY, "");
+		expect(canClaimDraftIds(env)).toBe(false);
+	});
+
+	it("shares the lock deadline with a stalled database open and ignores its late success", async () => {
+		const controller = new AbortController();
+		vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(controller.signal);
+		const open = new IDBOpenDBRequest();
+		vi.spyOn(indexedDB, "open").mockReturnValueOnce(open);
+		const pending = claim();
+		expect(indexedDB.open).toHaveBeenCalledOnce();
+		controller.abort(new DOMException("late", "TimeoutError"));
+		expect(await pending).toEqual({ ok: false, reason: "unavailable" });
+		const late = { transaction: vi.fn(), close: vi.fn() };
+		Object.defineProperty(open, "result", { value: late });
+		open.onsuccess?.(new Event("success"));
+		expect(late.transaction).not.toHaveBeenCalled();
+		expect(late.close).toHaveBeenCalledOnce();
+		expect(localStorage.getItem(CLAIMS_KEY)).toBeNull();
+		expect((await claim()).ok).toBe(true);
+	});
+
+	it("leaves no journal reservation when the local write cannot be read back", async () => {
+		vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {});
+		expect(await claim()).toEqual({ ok: false, reason: "unavailable" });
+		expect((await claim()).ok).toBe(true);
+	});
+
+	it("respects a local-only claim from the previous version and distinct draft IDs", async () => {
+		const key = `${ACCOUNT}:${ID}`;
+		const previous = { token: "legacy", state: "submitted", expiresAt: EXPIRES_AT };
+		localStorage.setItem(CLAIMS_KEY, JSON.stringify({ [key]: previous }));
+		expect(await claim()).toEqual({ ok: false, reason: "taken" });
+		const other = await claimDraftId(ACCOUNT, "different", EXPIRES_AT, env);
+		if (!other.ok) throw new Error("expected a claim");
+		await other.claim.settle(false);
+		expect(JSON.parse(localStorage.getItem(CLAIMS_KEY) ?? "{}")).toEqual({ [key]: previous });
+	});
 
 	it("lets exactly one of two module instances claim an ID when the second starts between the first's read and write", async () => {
 		vi.resetModules();
@@ -301,6 +400,8 @@ describe("draft ID claims in this browser", () => {
 		);
 		await first.claim.settle(false);
 		expect(readDraftClaimState(ACCOUNT, ID, env)).toBe("pending");
+		// Simulate clearing all site data, including the committed copy.
+		vi.stubGlobal("indexedDB", new IDBFactory());
 		localStorage.clear();
 		const second = await claim();
 		if (!second.ok) throw new Error("expected a claim");
@@ -347,6 +448,8 @@ describe("draft ID claims in this browser", () => {
 		expect(readDraftClaimState(ACCOUNT, ID, env)).toBe("submitted");
 		expect(await claim()).toEqual({ ok: false, reason: "taken" });
 
+		// Simulate clearing all site data, including the committed copy.
+		vi.stubGlobal("indexedDB", new IDBFactory());
 		localStorage.clear();
 		const second = await claim();
 		if (!second.ok) throw new Error("expected a claim");
@@ -383,9 +486,14 @@ describe("draft ID claims in this browser", () => {
 		await old.claim.settle(true);
 		clock = EXPIRES_AT + CLAIM_RETENTION_MS + 1;
 		expect(readDraftClaimState(ACCOUNT, ID, env)).toBe("none");
-		await Promise.resolve();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		// Drain the prune's transaction before inspecting either store.
+		await locks?.request("sairn-agent-draft-claims-v1", () => undefined);
 		expect(Object.keys(JSON.parse(localStorage.getItem(CLAIMS_KEY) ?? "{}"))).toEqual([`${ACCOUNT}:${other}`]);
+		const retained = await updateClaimJournal(AbortSignal.timeout(5_000), (raw) => {
+			if (typeof raw !== "string") throw new Error("expected a journal");
+			return { next: raw, value: Object.keys(JSON.parse(raw)) };
+		});
+		expect(retained).toEqual([`${ACCOUNT}:${other}`]);
 		expect(await claim()).toEqual({ ok: false, reason: "too-old" });
 		expect(await claimDraftId(ACCOUNT, other, EXPIRES_AT + CLAIM_RETENTION_MS, env)).toEqual({
 			ok: false,
