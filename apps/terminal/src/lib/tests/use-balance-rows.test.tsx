@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 		quoteToken: { name: "USDC" },
 	} as { kind: "builderPerp"; name: string; quoteToken: { name: string } } | { kind: "spot"; name: string } | undefined,
 	side: "buy" as "buy" | "sell",
+	prices: {} as Record<string, string>,
 	priceStatus: "success" as "loading" | "success" | "stale" | "error",
 	spotBalances: [] as unknown[],
 	spotStateStatus: "success" as "idle" | "loading" | "success" | "stale" | "error",
@@ -65,7 +66,7 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 }));
 
 vi.mock("@/hooks/trade/use-spot-token-usd-prices", () => ({
-	useSpotTokenUsdPriceState: () => ({ prices: { USDC: "1" }, status: mocks.priceStatus }),
+	useSpotTokenUsdPriceState: () => ({ prices: mocks.prices, status: mocks.priceStatus }),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -98,6 +99,7 @@ describe("useBalanceRows", () => {
 		mocks.isLoading = false;
 		mocks.market = { kind: "builderPerp", name: "xyz:GOOGL", quoteToken: { name: "USDC" } };
 		mocks.side = "buy";
+		mocks.prices = { USDC: "1" };
 		mocks.priceStatus = "success";
 		mocks.spotBalances = [USDC_BALANCE];
 		mocks.spotStateStatus = "success";
@@ -148,6 +150,26 @@ describe("useBalanceRows", () => {
 			expect(renderHook().spotBalanceRows).toMatchObject([{ asset: "PURR", total: "10", usdValue: "0" }]);
 		},
 	);
+
+	it("values a shared quote balance other than USDC by the same price state", () => {
+		mocks.market = { kind: "builderPerp", name: "xyz:GOOGL", quoteToken: { name: "USDH" } };
+		mocks.spotBalances = [{ coin: "USDH", token: 2, total: "10", hold: "0", entryNtl: "10" }];
+		const values = () => {
+			const { perpBalances, spotBalanceRows } = renderHook();
+			expect(spotBalanceRows).toEqual([]);
+			return perpBalances.map((row) => [row.asset, row.usdValue]);
+		};
+
+		for (const status of ["loading", "stale", "error"] as const) {
+			mocks.priceStatus = status;
+			expect(values()).toEqual([["USDH", null]]);
+		}
+		mocks.priceStatus = "success";
+		expect(values()).toEqual([["USDH", "0"]]);
+		mocks.prices = { USDH: "0.5" };
+		mocks.priceStatus = "stale";
+		expect(values()).toEqual([["USDH", "5"]]);
+	});
 
 	it("shows unavailable instead of falling back to a different balance field while the market feed is pending", () => {
 		mocks.activeAssetStatus = "loading";

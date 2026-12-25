@@ -45,7 +45,7 @@ export interface BalanceRow {
 	tradeAvailable?: string | null;
 	inOrder: string;
 	total: string;
-	/** `null` while the row has no price and the prices are not a complete, current snapshot. */
+	/** `null` while the row has no price and the price stream or the spot catalog is not ready. */
 	usdValue: string | null;
 	entryNtl: string;
 }
@@ -126,7 +126,7 @@ export function addSpotMarketPriceAliases(
 /**
  * The USD value of a spot balance row at the current price. A token without a price is worth zero, as
  * in the official balances table: its entry notional is what it cost, not what it is worth now. That
- * holds only for a complete, current price snapshot; before one, the value is unknown (`null`).
+ * holds only while the price stream and the spot catalog are current; before that, the value is unknown (`null`).
  */
 function getSpotUsdValue(
 	balance: SpotBalance,

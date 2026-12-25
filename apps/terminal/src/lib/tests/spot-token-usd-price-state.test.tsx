@@ -37,8 +37,8 @@ vi.mock("@/lib/hyperliquid/hooks/use-fast-market-prices", () => ({
 
 let state: ReturnType<typeof useSpotTokenUsdPriceState> | null = null;
 
-function Probe() {
-	state = useSpotTokenUsdPriceState(true);
+function Probe({ enabled = true }: { enabled?: boolean }) {
+	state = useSpotTokenUsdPriceState(enabled);
 	return null;
 }
 
@@ -135,6 +135,21 @@ describe("spot token USD price state", () => {
 		mocks.markets = { spot: [], isLoading: true, error: null };
 		act(() => root.render(<Probe />));
 		expect(state?.status).toBe("loading");
+
+		mocks.markets = { spot: [], isLoading: false, error: new Error("spotMeta failed") };
+		act(() => root.render(<Probe />));
+		expect(state?.status).toBe("error");
+
+		mocks.markets = { spot: [], isLoading: false, error: null };
+		spotMeta = { tokens: [], universe: [{ name: "@107", tokens: [1, 0] }] };
+		act(() => root.render(<Probe />));
+		expect(state?.status).toBe("error");
+	});
+
+	it("subscribes to nothing without an account", () => {
+		mocks.fastAvailable = false;
+		act(() => root.render(<Probe enabled={false} />));
+		expect(mocks.useSubscription).toHaveBeenCalledWith("allMids", { dex: "ALL_DEXS" }, { enabled: false });
 	});
 
 	it("does not take a frame without any price for a complete snapshot", () => {

@@ -4,13 +4,13 @@ import type { ISubscription, SubscriptionOptions as SdkSubscriptionOptions } fro
 import { type CompactSubscriptionClient, FastAssetCtxsLockedError } from "@sairn/hl-react";
 import { HyperliquidContext, type HyperliquidContextValue, HyperliquidStoreContext } from "@sairn/hl-react/provider";
 import { createHyperliquidStore, getStoreInternals, type HyperliquidStore } from "@sairn/hl-react/store";
-import { Activity, act, type ReactNode, StrictMode } from "react";
+import { Activity, act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountBalances } from "@/hooks/trade/use-account-balances";
 import { useAccountOverview } from "@/hooks/trade/use-account-overview";
 import { useBalanceRows } from "@/hooks/trade/use-balance-rows";
-import { useMarketsInfoInternal } from "@/lib/hyperliquid/hooks/useMarketsInfo";
+import { MarketsInfoProvider } from "@/lib/hyperliquid/hooks/MarketsInfoProvider";
 
 vi.mock("@sairn/hl-react", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@sairn/hl-react")>()),
@@ -30,6 +30,12 @@ const markets = vi.hoisted(() => ({
 	spot: [{ kind: "spot", name: "@107", pairName: "HYPE/USDC", tokensInfo: [{ name: "HYPE" }, { name: "USDC" }] }],
 }));
 vi.mock("@/lib/hyperliquid/markets/use-markets", () => ({ useMarkets: () => markets }));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@tanstack/react-router")>()),
+	useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => unknown }) =>
+		select({ location: { pathname: "/trade/BTC" } }),
+}));
 
 vi.mock("@/providers/exchange-scope", () => ({
 	useExchangeScope: () => ({ scope: "all" }),
@@ -165,11 +171,6 @@ describe("token USD prices when the account view is hidden and shown again", () 
 		vi.useRealTimers();
 	});
 
-	function PageMarkets({ children }: { children: ReactNode }) {
-		useMarketsInfoInternal({ alwaysSubscribeAll: true });
-		return children;
-	}
-
 	function AccountView() {
 		const { accountEquityValue, status } = useAccountOverview();
 		const { spotBalanceRows } = useBalanceRows();
@@ -184,11 +185,11 @@ describe("token USD prices when the account view is hidden and shown again", () 
 				<StrictMode>
 					<HyperliquidStoreContext.Provider value={store}>
 						<HyperliquidContext.Provider value={context}>
-							<PageMarkets>
+							<MarketsInfoProvider>
 								<Activity mode={tab === "account" ? "visible" : "hidden"}>
 									<AccountView />
 								</Activity>
-							</PageMarkets>
+							</MarketsInfoProvider>
 						</HyperliquidContext.Provider>
 					</HyperliquidStoreContext.Provider>
 				</StrictMode>,
@@ -234,6 +235,18 @@ describe("token USD prices when the account view is hidden and shown again", () 
 		expect(fastEntries.map(([, runtime]) => runtime.refCount)).toEqual([3]);
 	});
 
+	it("keeps the price of a token that did not change while the view was hidden", async () => {
+		await show("account");
+		await emit(fast, { "@107": { markPx: "29", midPx: "30" }, "@1": { midPx: "7" } });
+		await show("trade");
+		await emit(fast, { "@1": { midPx: "8" } });
+		shown = [];
+		await show("account");
+
+		expect(shown.length).toBeGreaterThan(0);
+		for (const view of shown) expect(view).toEqual({ equity: "160", hypeValue: "60", status: "ready" });
+	});
+
 	it("does not present prices that went stale while the view was hidden as current", async () => {
 		await show("account");
 		await emit(fast, { "@107": { markPx: "29", midPx: "30" } });
@@ -268,7 +281,11 @@ describe("token USD prices when the account view is hidden and shown again", () 
 		await show("trade");
 		fast.subscribe.mockRejectedValue(new FastAssetCtxsLockedError("invalid_frame"));
 		await lockFastStream();
+		shown = [];
 		await show("account");
+		expect(shown.length).toBeGreaterThan(0);
+		expect(shown.map((view) => view.hypeValue)).not.toContain("0");
+		expect(shown.map((view) => view.status)).not.toContain("ready");
 		await emit(allMids, { mids: { "@107": "32" } });
 
 		expect(shown.at(-1)).toEqual({ equity: "164", hypeValue: "64", status: "ready" });
