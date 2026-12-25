@@ -303,6 +303,9 @@ describe("draft ID claims in this browser", () => {
 			return request;
 		});
 		expect(await claim()).toEqual({ ok: false, reason: "unsupported" });
+		// The synchronous copy was already written. An aborted transaction must not make it safe to try again.
+		expect(readDraftClaimState(ACCOUNT, ID, env)).toBe("pending");
+		expect(await claim()).toEqual({ ok: false, reason: "taken" });
 	});
 
 	it("does not rewrite an unreadable journal or treat an empty string as an unused ID", async () => {
