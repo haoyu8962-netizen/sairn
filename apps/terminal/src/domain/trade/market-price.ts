@@ -70,6 +70,22 @@ export function selectMarketHeadlinePrice({
 	return { source: null, value: undefined };
 }
 
+/**
+ * Each market's mid, or its mark while its book has no mid, keyed by coin like `allMids`, which shows the
+ * last trade instead of the mark there. A market without a valid price is left out.
+ */
+export function getFastMarketMids(
+	data: Readonly<Record<string, FastMarketPrice>> | undefined,
+): Record<string, string> | undefined {
+	if (!data) return undefined;
+	const mids: Record<string, string> = {};
+	for (const [coin, price] of Object.entries(data)) {
+		const { value } = selectMarketHeadlinePrice({ assetCtxMidPx: price.midPx, assetCtxMarkPx: price.markPx });
+		if (typeof value === "string") mids[coin] = value;
+	}
+	return mids;
+}
+
 function isPositivePrice(value: MarketValue): boolean {
 	return toBig(value)?.gt(0) === true;
 }

@@ -3,7 +3,6 @@ import {
 	type CompactPerpAssetCtxsEvent,
 	type CompactSpotAssetCtxsEvent,
 	canUseL2Decompression,
-	FastAssetCtxsLockedError,
 	type PerpMarket,
 	type SpotMarket,
 	type SubscriptionStatus,
@@ -22,13 +21,10 @@ import { useExchangeScope } from "@/providers/exchange-scope";
 import { useSelectedMarket } from "@/stores/use-market-store";
 import type { DexAssetCtx, SpotAssetCtx, SpotAssetCtxs } from "@/types/hyperliquid";
 import { getMarketApiCoin, getSpotMarketApiCoin } from "../market-identity";
-import {
-	disableCompactMarketCtxs,
-	isCompactMarketCtxsDisabled,
-	reportFastMarketPricesFallback,
-} from "../markets/market-ctxs-fallback";
+import { disableCompactMarketCtxs, isCompactMarketCtxsDisabled } from "../markets/market-ctxs-fallback";
 import { useMarkets } from "../markets/use-markets";
 import { useMarketsInfoContext } from "./markets-info-context";
+import { useFastMarketPrices } from "./use-fast-market-prices";
 
 interface LiveMarketPriceFields {
 	markPriceStatus: MarkPriceStatus;
@@ -143,8 +139,13 @@ export function useMarketsInfoInternal(options: UseMarketsInfoOptions = {}) {
 	const markets = useMarkets();
 	const [compactCtxsFailed, setCompactCtxsFailed] = useState(isCompactMarketCtxsDisabled);
 	const useCompactCtxs = COMPACT_MARKET_CTXS_SUPPORTED && !compactCtxsFailed;
-	const [fastPricesFailed, setFastPricesFailed] = useState(false);
-	const fastPricesAvailable = COMPACT_MARKET_CTXS_SUPPORTED && !fastPricesFailed;
+	const {
+		data: fastAssetCtxs,
+		status: fastPriceSubscriptionStatus,
+		isStale: isFastPriceStale,
+		lastMessageAt: fastPriceLastMessageAt,
+		isAvailable: fastPricesAvailable,
+	} = useFastMarketPrices(fastPriceSubscriptionEnabled);
 	const contextMaxStaleMs = fastPricesAvailable ? undefined : LIVE_MARK_MAX_STALE_MS;
 	const {
 		data: compactPerpCtxs,
@@ -188,16 +189,6 @@ export function useMarketsInfoInternal(options: UseMarketsInfoOptions = {}) {
 		throttleMs: updateInterval,
 		maxStaleMs: contextMaxStaleMs,
 	});
-	const {
-		data: fastAssetCtxs,
-		error: fastPriceError,
-		status: fastPriceSubscriptionStatus,
-		isStale: isFastPriceStale,
-		lastMessageAt: fastPriceLastMessageAt,
-	} = useSubscription("fastAssetCtxs", undefined, {
-		enabled: fastPriceSubscriptionEnabled && fastPricesAvailable,
-		maxStaleMs: LIVE_MARK_MAX_STALE_MS,
-	});
 
 	useEffect(() => {
 		const error = compactPerpError ?? compactSpotError;
@@ -205,12 +196,6 @@ export function useMarketsInfoInternal(options: UseMarketsInfoOptions = {}) {
 		disableCompactMarketCtxs(error);
 		setCompactCtxsFailed(true);
 	}, [compactPerpError, compactSpotError]);
-
-	useEffect(() => {
-		if (!(fastPriceError instanceof FastAssetCtxsLockedError)) return;
-		reportFastMarketPricesFallback(fastPriceError);
-		setFastPricesFailed(true);
-	}, [fastPriceError]);
 
 	const allDexsCtxs = compactPerpCtxs ?? allDexsCtxsEvent?.ctxs;
 	const perpCtxsReceivedAt = compactPerpCtxs !== undefined ? compactPerpLastMessageAt : allDexsCtxsLastMessageAt;

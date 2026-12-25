@@ -194,7 +194,7 @@ describe("useMarketsInfoInternal subscription gate", () => {
 
 	function expectLatestSubscriptionState(enabled: boolean, compact = true) {
 		const latest = latestSubscriptionOptions();
-		expect([...latest.keys()]).toEqual(["pac", "sac", "allDexsAssetCtxs", "spotAssetCtxs", "fastAssetCtxs"]);
+		expect([...latest.keys()]).toEqual(["fastAssetCtxs", "pac", "sac", "allDexsAssetCtxs", "spotAssetCtxs"]);
 		expect(latest.get("pac")).toEqual({ enabled: enabled && compact, throttleMs: 5_000 });
 		expect(latest.get("sac")).toEqual({ enabled: enabled && compact, throttleMs: 5_000 });
 		expect(latest.get("allDexsAssetCtxs")).toEqual({ enabled: enabled && !compact, throttleMs: 5_000 });

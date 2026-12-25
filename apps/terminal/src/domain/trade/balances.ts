@@ -67,7 +67,7 @@ export function getSpotBalance(balances: SpotBalance[] | null | undefined, coin:
 	return balances.find((balance) => balance.coin === coin) ?? null;
 }
 
-/** Mid prices keyed by coin, as delivered by the allMids subscription. */
+/** Prices keyed by coin: market mids, and the USD token prices `addSpotMarketPriceAliases` derives from them. */
 export type TokenUsdPrices = Record<string, string> | null | undefined;
 
 /** An outcome's balance is the token `+N`; its price is the mid of the outcome market `#N`, as the official terminal reads it. */
@@ -85,7 +85,7 @@ export function addSpotMarketPriceAliases(
 	]);
 	const pairs: Array<{ base: string; quote: string; mid: Big }> = [];
 
-	// Only the spot catalog can identify which allMids entries price spot balances.
+	// Only the spot catalog can identify which market mids price spot balances.
 	for (const market of spotMarkets) {
 		const baseToken = market.tokensInfo[0];
 		const quoteToken = market.tokensInfo[1];

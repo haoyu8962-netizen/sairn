@@ -8,6 +8,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Account equity, PnL, margin and leverage of an account that holds tokens other than USDC no longer fall back to zero
+  for about ten seconds each time the phone Account page is opened again after Markets or Trade, and they appear
+  sooner on first load, on desktop and Portfolio as well: token prices come from the market price stream the page
+  already keeps open. A token whose order book has no mid price is now valued at its mark price instead of its last
+  trade.
 - Fixed mirrored or clipped order book prices, sizes and midpoint values in Safari.
 - Website articles and glossary terms: tables have padding, row lines and a header background, fit four columns on a
   375px phone, and otherwise scroll sideways inside their own container (reachable from the keyboard, with a shade on
