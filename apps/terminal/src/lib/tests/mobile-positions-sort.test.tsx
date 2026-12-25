@@ -181,9 +181,9 @@ describe("phone positions sort", () => {
 		}
 		expect(trigger?.className.split(" ")).not.toContain("after:w-full");
 		const tokens = trigger?.className.split(" ") ?? [];
-		expect(tokens).not.toContain("border-market-close-control");
+		expect(tokens).not.toContain("bg-fill-press");
 		expect(tokens).not.toContain("text-market-close-fg");
-		expect(tokens).toContain("border-market-close-stroke-card");
+		expect(tokens).toEqual(expect.arrayContaining(["border-transparent", "bg-fill-weak"]));
 		expect(trigger?.className).toContain(TOUCH_PRESS_FADE_CLASS);
 		expect(scroll?.className.split(" ")).toEqual(expect.arrayContaining(["-ms-2", "ps-2"]));
 	});
@@ -212,7 +212,8 @@ describe("phone positions sort", () => {
 		for (const [sort, name, order] of cases) {
 			act(() => setSort?.(sort));
 			expect(sortTrigger()?.getAttribute("aria-label")).toBe(name);
-			expect(sortTrigger()?.className.split(" ")).toContain("border-market-close-control");
+			expect(sortTrigger()?.className.split(" ")).toContain("bg-fill-press");
+			expect(sortTrigger()?.className.split(" ")).not.toContain("bg-fill-weak");
 			expect(sortTrigger()?.className.split(" ")).toContain("text-market-close-fg");
 			expect(cardOrder(), name).toEqual(order);
 		}
@@ -360,8 +361,7 @@ describe("phone positions sort", () => {
 		expect(closeAll?.textContent).toBe("Close all");
 		for (const marker of [
 			"h-[27px]",
-			"border",
-			"border-market-close-danger",
+			"font-semibold",
 			"text-market-close-danger",
 			"after:h-11",
 			"after:w-full",
@@ -369,6 +369,7 @@ describe("phone positions sort", () => {
 		]) {
 			expect(closeAll?.className).toContain(marker);
 		}
+		expect(closeAll?.className).not.toMatch(/(?:^|\s|:)border(?:-|\s|$)/);
 		expect([...(actions?.children ?? [])].at(-1)).toBe(closeAll);
 	});
 

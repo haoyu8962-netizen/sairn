@@ -164,6 +164,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Phone account tabs have fewer lines: the filter buttons (also in the phone order book header), Close all, the TWAP
+  Terminate button and the Balances buttons no longer have an outline. Filters sit on a light fill and Close all is
+  plain red text like Cancel all; sizes, touch areas and behaviour are unchanged.
 - AI tools: prices are kept for five seconds and every answer with prices says when they were read, and looking at an
   account no longer reads its open orders unless they are asked for (the answer says that they were not read). The
   remote address can serve more people at once this way. Operator tooling for a larger limit and for alarms sent to

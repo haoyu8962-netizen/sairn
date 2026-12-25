@@ -57,6 +57,7 @@
 
 - **展开/收起**：改成只有图标的按钮。无障碍名称仍是 `Expand all` / `Collapse all`（按是否全部展开切换），用 `aria-label`；`aria-pressed` 不用。保留 `data-testid="toggle-position-details"`、空列表时禁用、44px 命中区域。图标用 `@phosphor-icons/react`，展开与收起各一个。
 - **Close all**：文字仍是静态的 `Close all`（`docs/confirmation-surfaces.md`：列表按钮的名称不随状态变化）。外观改成描边的小按钮，高度与筛选 chip 相同，危险色文字与描边，与展开/收起图标按钮之间留出不小于 12px 的间距。保留 `data-testid="mobile-close-all-positions"`、禁用条件、`aria-describedby` 的原因描述、44px 命中区域。行为一点不改：它仍然针对该账户全部未筛选的持仓（`docs/trading-toolbar-redesign.md`），筛选和排序都不影响它。
+  - **2026-12-25 修订（运营方决定）**：手机账户区的按钮不再画描边。Close all 改为无边框的危险色文字，与 Orders 的 Cancel all 相同；筛选 chip 与排序入口改为浅底（`bg-fill-weak`），打开菜单或非默认排序时为 `bg-fill-press`。高度、间距、命中区域与行为不变。规则见 `.claude/rules/style-ui-guide.md` 的 Account tab second row。
 - 其它页签用的 `mobile-bulk-disclosure-actions.tsx`（文字的 Expand all / Collapse all）不改：那里没有相邻的交易操作。
 
 ### 3.4 排序
