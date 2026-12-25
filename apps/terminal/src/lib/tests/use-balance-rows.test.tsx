@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
 		quoteToken: { name: "USDC" },
 	} as { kind: "builderPerp"; name: string; quoteToken: { name: string } } | { kind: "spot"; name: string } | undefined,
 	side: "buy" as "buy" | "sell",
+	priceStatus: "success" as "loading" | "success" | "stale" | "error",
+	spotBalances: [] as unknown[],
 	spotStateStatus: "success" as "idle" | "loading" | "success" | "stale" | "error",
 	perpStateStatus: "success" as "idle" | "loading" | "success" | "stale" | "error",
 }));
@@ -50,7 +52,7 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 		dex: mocks.dex,
 		marginSummary: { accountValue: "15.332055", totalMarginUsed: "14.083869", totalRawUsd: "15.332055" },
 		perpSummary: { accountValue: "15.332055", totalMarginUsed: "14.083869" },
-		spotBalances: [{ coin: "USDC", token: 0, total: "15.332055", hold: "15.332055", entryNtl: "0" }],
+		spotBalances: mocks.spotBalances,
 		spotAvailableAfterMaintenance: [[0, "1.248186"]],
 		accountAbstraction: mocks.accountAbstraction,
 		withdrawable: "0",
@@ -63,10 +65,12 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 }));
 
 vi.mock("@/hooks/trade/use-spot-token-usd-prices", () => ({
-	useSpotTokenUsdPrices: () => ({ USDC: "1" }),
+	useSpotTokenUsdPriceState: () => ({ prices: { USDC: "1" }, status: mocks.priceStatus }),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const USDC_BALANCE = { coin: "USDC", token: 0, total: "15.332055", hold: "15.332055", entryNtl: "0" };
 
 let hookValue: ReturnType<typeof useBalanceRows> | null = null;
 
@@ -94,6 +98,8 @@ describe("useBalanceRows", () => {
 		mocks.isLoading = false;
 		mocks.market = { kind: "builderPerp", name: "xyz:GOOGL", quoteToken: { name: "USDC" } };
 		mocks.side = "buy";
+		mocks.priceStatus = "success";
+		mocks.spotBalances = [USDC_BALANCE];
 		mocks.spotStateStatus = "success";
 		mocks.perpStateStatus = "success";
 	});
@@ -130,6 +136,18 @@ describe("useBalanceRows", () => {
 		result = renderHook();
 		expect(getBalanceRowDisplayAvailable(firstPerpRow(result))).toBe("700.125");
 	});
+
+	it.each(["loading", "stale", "error"] as const)(
+		"leaves the value of an unpriced token unknown while the prices are %s",
+		(status) => {
+			mocks.spotBalances = [USDC_BALANCE, { coin: "PURR", token: 1, total: "10", hold: "0", entryNtl: "30" }];
+			mocks.priceStatus = status;
+			expect(renderHook().spotBalanceRows).toMatchObject([{ asset: "PURR", total: "10", usdValue: null }]);
+
+			mocks.priceStatus = "success";
+			expect(renderHook().spotBalanceRows).toMatchObject([{ asset: "PURR", total: "10", usdValue: "0" }]);
+		},
+	);
 
 	it("shows unavailable instead of falling back to a different balance field while the market feed is pending", () => {
 		mocks.activeAssetStatus = "loading";

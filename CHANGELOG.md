@@ -12,7 +12,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
   for about ten seconds each time the phone Account page is opened again after Markets or Trade, and they appear
   sooner on first load, on desktop and Portfolio as well: token prices come from the market price stream the page
   already keeps open. A token whose order book has no mid price is now valued at its mark price instead of its last
-  trade.
+  trade. A browser or connection that cannot use that stream (`DecompressionStream("deflate-raw")` missing, or the
+  stream stopped after a frame it could not read) still uses the slower one and still waits.
+- The USD value of a token in the Balances list shows a dash until token prices have arrived, instead of $0.00, and
+  "hide small balances" no longer hides the token meanwhile.
 - Fixed mirrored or clipped order book prices, sizes and midpoint values in Safari.
 - Website articles and glossary terms: tables have padding, row lines and a header background, fit four columns on a
   375px phone, and otherwise scroll sideways inside their own container (reachable from the keyboard, with a shade on

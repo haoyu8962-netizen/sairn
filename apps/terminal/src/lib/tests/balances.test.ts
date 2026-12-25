@@ -690,7 +690,7 @@ describe("trade balances", () => {
 });
 
 describe("hide small balances", () => {
-	function row(asset: string, usdValue: string): BalanceRow {
+	function row(asset: string, usdValue: string | null): BalanceRow {
 		return {
 			asset,
 			type: "spot",
@@ -711,6 +711,29 @@ describe("hide small balances", () => {
 			"UBTC",
 			"HYPE",
 			"USDC",
+		]);
+	});
+
+	it("keeps a row whose value is not known yet", () => {
+		expect(filterBalanceRowsByUsdValue([row("PURR", null)], SMALL_BALANCE_THRESHOLD_USD)).toHaveLength(1);
+	});
+
+	it("leaves the value of an unpriced token unknown until the prices are complete", () => {
+		const purr = { coin: "PURR", token: 1, total: "10", hold: "0", entryNtl: "30" };
+		const hype = { coin: "HYPE", token: 150, total: "2", hold: "0", entryNtl: "30" };
+		const values = (ready: boolean) =>
+			getSpotBalanceRows([purr, hype], undefined, "disabled", { HYPE: "30" }, undefined, ready).map((item) => [
+				item.asset,
+				item.usdValue,
+			]);
+
+		expect(values(false)).toEqual([
+			["HYPE", "60"],
+			["PURR", null],
+		]);
+		expect(values(true)).toEqual([
+			["HYPE", "60"],
+			["PURR", "0"],
 		]);
 	});
 });

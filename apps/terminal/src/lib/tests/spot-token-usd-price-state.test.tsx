@@ -117,4 +117,29 @@ describe("spot token USD price state", () => {
 		act(() => root.render(<Probe />));
 		expect(state).toMatchObject({ status: "success", prices: { HYPE: "31" } });
 	});
+
+	it.each([
+		["error", false, "error"],
+		["active", true, "stale"],
+		["subscribing", false, "loading"],
+	])("does not count retained fallback prices as current (%s, stale %s)", (status, isStale, expected) => {
+		mocks.fastAvailable = false;
+		mocks.allMids = { data: { mids: { "@107": "31" } }, status, isStale };
+		act(() => root.render(<Probe />));
+		expect(state?.status).toBe(expected);
+	});
+
+	it("waits for the spot catalog on the fallback stream too", () => {
+		mocks.fastAvailable = false;
+		mocks.allMids = { data: { mids: { "@107": "31" } }, status: "active", isStale: false };
+		mocks.markets = { spot: [], isLoading: true, error: null };
+		act(() => root.render(<Probe />));
+		expect(state?.status).toBe("loading");
+	});
+
+	it("does not take a frame without any price for a complete snapshot", () => {
+		mocks.subscription = { data: {}, status: "active", isStale: false };
+		act(() => root.render(<Probe />));
+		expect(state?.status).toBe("loading");
+	});
 });

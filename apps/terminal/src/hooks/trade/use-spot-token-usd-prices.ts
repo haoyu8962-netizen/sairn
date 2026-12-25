@@ -25,11 +25,13 @@ export function useSpotTokenUsdPriceState(enabled: boolean): SpotTokenUsdPriceSt
 	const { status, isStale } = fastPrices.isAvailable ? fastPrices : allMids;
 	const fastCtxs = fastPrices.isAvailable ? fastPrices.data : undefined;
 	const fallbackMids = fastPrices.isAvailable ? undefined : allMids.data?.mids;
-	const mids = useMemo(() => getFastMarketMids(fastCtxs) ?? fallbackMids, [fastCtxs, fallbackMids]);
-	const prices = useMemo(() => addSpotMarketPriceAliases(mids, markets.spot) ?? {}, [mids, markets.spot]);
+	const { hasData, prices } = useMemo(() => {
+		const mids = getFastMarketMids(fastCtxs) ?? fallbackMids;
+		return { hasData: mids !== undefined, prices: addSpotMarketPriceAliases(mids, markets.spot) ?? {} };
+	}, [fastCtxs, fallbackMids, markets.spot]);
 	const streamStatus = getStreamAvailabilityStatus({
 		isConnected: enabled,
-		hasData: mids !== undefined,
+		hasData,
 		subscriptionStatus: status,
 		isStale,
 	});
@@ -46,8 +48,4 @@ function getSpotCatalogStatus(markets: MarketsContextValue): AssetAvailabilitySt
 	if (markets.error) return "error";
 	if (markets.isLoading) return "loading";
 	return isSpotMetaValid(markets.catalogQueries.spotMeta.data) ? "success" : "error";
-}
-
-export function useSpotTokenUsdPrices(enabled: boolean): Record<string, string> {
-	return useSpotTokenUsdPriceState(enabled).prices;
 }

@@ -896,8 +896,12 @@ not separate app sessions.
   (first frame up to about 12 seconds later, measured 2026-12-25), which reset
   the whole summary to placeholders for about ten seconds on each return
   ([issue 128](https://github.com/haoyu8962-netizen/sairn/issues/128)). Token
-  prices come from `fastAssetCtxs`, and from `allMids` only when the page cannot
-  use that stream. `spot-token-usd-price-retention.test.tsx` pins this.
+  prices therefore come from `fastAssetCtxs`. Known exception: when the page
+  cannot use that stream (no `deflate-raw`, or the stream locked) they come from
+  `allMids`, held by the consuming view alone, and the wait on return remains.
+  `spot-token-usd-price-retention.test.tsx` pins the normal path with the real
+  store, `Activity`, account summary and balance rows; the account snapshots in
+  it are fixtures.
 - Prefer same-route view state over full route replacement for Markets/Trade
   tabs.
 - Do not use hidden mounted views if they continue expensive subscriptions or

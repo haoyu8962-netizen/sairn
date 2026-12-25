@@ -45,7 +45,8 @@ export interface BalanceRow {
 	tradeAvailable?: string | null;
 	inOrder: string;
 	total: string;
-	usdValue: string;
+	/** `null` while the row has no price and the prices are not a complete, current snapshot. */
+	usdValue: string | null;
 	entryNtl: string;
 }
 
@@ -59,6 +60,7 @@ export interface PerpBalanceRowOptions {
 	marginSummary?: MarginSummary | null;
 	quoteToken?: string;
 	tokenUsdPrices?: TokenUsdPrices;
+	tokenUsdPricesReady?: boolean;
 	tradeAvailable?: string | null;
 }
 
@@ -70,7 +72,7 @@ export function getSpotBalance(balances: SpotBalance[] | null | undefined, coin:
 /** Prices keyed by coin: market mids, and the USD token prices `addSpotMarketPriceAliases` derives from them. */
 export type TokenUsdPrices = Record<string, string> | null | undefined;
 
-/** An outcome's balance is the token `+N`; its price is the mid of the outcome market `#N`, as the official terminal reads it. */
+/** An outcome's balance is the token `+N`; its price is that of the outcome market `#N`, whose mid the official terminal reads. */
 const OUTCOME_TOKEN_PREFIX = "+";
 
 export function addSpotMarketPriceAliases(
@@ -123,9 +125,14 @@ export function addSpotMarketPriceAliases(
 
 /**
  * The USD value of a spot balance row at the current price. A token without a price is worth zero, as
- * in the official balances table: its entry notional is what it cost, not what it is worth now.
+ * in the official balances table: its entry notional is what it cost, not what it is worth now. That
+ * holds only for a complete, current price snapshot; before one, the value is unknown (`null`).
  */
-function getSpotUsdValue(balance: SpotBalance, tokenUsdPrices?: TokenUsdPrices): string {
+function getSpotUsdValue(
+	balance: SpotBalance,
+	tokenUsdPrices?: TokenUsdPrices,
+	tokenUsdPricesReady = true,
+): string | null {
 	if (balance.coin === DEFAULT_QUOTE_TOKEN) return balance.total ?? "0";
 
 	const price = toBig(tokenUsdPrices?.[balance.coin]);
@@ -133,7 +140,7 @@ function getSpotUsdValue(balance: SpotBalance, tokenUsdPrices?: TokenUsdPrices):
 		return toSafeBig(balance.total).times(price).toString();
 	}
 
-	return "0";
+	return tokenUsdPricesReady ? "0" : null;
 }
 
 function getTokenUsdPrice(token: string | null | undefined, tokenUsdPrices?: TokenUsdPrices): Big | null {
@@ -680,7 +687,9 @@ export function getPerpBalanceRows(
 					tradeAvailable,
 					inOrder: quoteBalance?.hold ?? "0",
 					total: quoteBalance?.total ?? "0",
-					usdValue: quoteBalance ? getSpotUsdValue(quoteBalance, options?.tokenUsdPrices) : "0",
+					usdValue: quoteBalance
+						? getSpotUsdValue(quoteBalance, options?.tokenUsdPrices, options?.tokenUsdPricesReady)
+						: "0",
 					entryNtl: quoteBalance?.entryNtl ?? "0",
 				},
 			];
@@ -731,6 +740,7 @@ export function getSpotBalanceRows(
 	accountAbstraction: AccountAbstraction | null,
 	tokenUsdPrices?: TokenUsdPrices,
 	sharedQuoteToken = DEFAULT_QUOTE_TOKEN,
+	tokenUsdPricesReady = true,
 ): BalanceRow[] {
 	if (!isSupportedAccountAbstraction(accountAbstraction)) return [];
 	const rows: BalanceRow[] = [];
@@ -749,7 +759,7 @@ export function getSpotBalanceRows(
 			transferable: getSpotTransferableValue(balance),
 			inOrder: balance.hold ?? "0",
 			total: balance.total ?? "0",
-			usdValue: getSpotUsdValue(balance, tokenUsdPrices),
+			usdValue: getSpotUsdValue(balance, tokenUsdPrices, tokenUsdPricesReady),
 			entryNtl: balance.entryNtl ?? "0",
 		});
 	}
@@ -782,7 +792,12 @@ export function getTotalUsdValue(rows: BalanceRow[]): number {
 
 const ALWAYS_SHOWN_BALANCE_ASSET = "HYPE";
 
-/** Keeps rows worth at least `minUsd`, and the HYPE row whatever its value, as the official terminal does. */
+/**
+ * Keeps rows worth at least `minUsd`, and the HYPE row whatever its value, as the official terminal does.
+ * A row whose value is not known yet stays: it is not known to be small.
+ */
 export function filterBalanceRowsByUsdValue(rows: BalanceRow[], minUsd: number): BalanceRow[] {
-	return rows.filter((row) => row.asset === ALWAYS_SHOWN_BALANCE_ASSET || toSafeBig(row.usdValue).gte(minUsd));
+	return rows.filter(
+		(row) => row.asset === ALWAYS_SHOWN_BALANCE_ASSET || row.usdValue === null || toSafeBig(row.usdValue).gte(minUsd),
+	);
 }

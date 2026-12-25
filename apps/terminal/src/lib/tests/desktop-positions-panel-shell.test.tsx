@@ -68,7 +68,6 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 
 vi.mock("@/hooks/trade/use-spot-token-usd-prices", () => ({
 	useSpotTokenUsdPriceState: () => ({ prices: {}, status: "success" }),
-	useSpotTokenUsdPrices: () => null,
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({

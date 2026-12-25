@@ -189,7 +189,8 @@ describe("live market price", () => {
 				"@111": {},
 			}),
 		).toEqual({ "@107": "30", "@108": "2.50", "#1230": "0.5" });
-		expect(getFastMarketMids({})).toEqual({});
+		expect(getFastMarketMids({})).toBeUndefined();
+		expect(getFastMarketMids({ "@107": { markPx: "0", midPx: null } })).toBeUndefined();
 		expect(getFastMarketMids(undefined)).toBeUndefined();
 	});
 });
