@@ -165,6 +165,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- AI tools: prices are kept for five seconds and every answer with prices says when they were read, and looking at an
+  account no longer reads its open orders unless they are asked for (the answer says that they were not read). The
+  remote address can serve more people at once this way. Operator tooling for a larger limit and for alarms sent to
+  Telegram is in the repository; neither is online yet.
 - Deposit methods now share one list on desktop and mobile. The deposit sheet stays centered on wider screens.
   New accounts with a confirmed zero balance and no positions show the account value and a short position summary
   while awaiting their first deposit.

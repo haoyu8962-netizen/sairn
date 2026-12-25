@@ -1,15 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { EDGE_SECRET_HEADER, type Network, type RemoteMcpConfig } from "./config.ts";
+import { EDGE_SECRET_HEADER, type InfoSourceConfig, type Network, type RemoteMcpConfig } from "./config.ts";
+import { formatRequestLog, type LogSink, logMethod, type RequestOutcome, type RouteName, stdoutSink } from "./log.ts";
 import {
-	formatRequestLog,
-	type LogSink,
-	logMethod,
-	type RequestOutcome,
-	type RouteName,
-	stdoutSink,
-	type ToolCallRecord,
-} from "./log.ts";
-import { createScopedFetch, type FetchLike, recordToolCall, runInRequestScope } from "./request-scope.ts";
+	createScopedFetch,
+	type FetchLike,
+	type RequestWork,
+	recordToolCall,
+	runInRequestScope,
+} from "./request-scope.ts";
 
 /** Largest request body accepted; every MCP message of the seven tools fits in a few hundred bytes. */
 export const MAX_REQUEST_BODY_BYTES = 64 * 1024;
@@ -28,6 +26,7 @@ const INTERNAL_ORIGIN = "https://remote-mcp.internal";
 export interface McpHandlerOptions {
 	network: Network;
 	appOrigin: string;
+	infoSource?: InfoSourceConfig;
 	fetch: FetchLike;
 	onToolCall: (event: unknown) => void;
 }
@@ -306,6 +305,7 @@ export function createRemoteMcpEntry(options: RemoteMcpEntryOptions): RemoteMcpE
 			handler = options.createHandler({
 				network,
 				appOrigin: config.appOrigins[network],
+				...(network === "mainnet" && config.infoSource ? { infoSource: config.infoSource } : null),
 				fetch: upstream,
 				onToolCall: recordToolCall,
 			});
@@ -319,12 +319,7 @@ export function createRemoteMcpEntry(options: RemoteMcpEntryOptions): RemoteMcpE
 	 * signal when it passes, and the clock is read again after every asynchronous step (and before the handler starts),
 	 * so a deadline that passed while the event loop was blocked is still enforced before the next step begins.
 	 */
-	async function answerMcp(
-		request: Request,
-		network: Network,
-		toolCalls: ToolCallRecord[],
-		deadline: number,
-	): Promise<Answer> {
+	async function answerMcp(request: Request, network: Network, made: RequestWork, deadline: number): Promise<Answer> {
 		const controller = new AbortController();
 		const expire = () => {
 			if (!controller.signal.aborted) controller.abort(new RequestTimeoutError());
@@ -337,7 +332,7 @@ export function createRemoteMcpEntry(options: RemoteMcpEntryOptions): RemoteMcpE
 			controller.signal.throwIfAborted();
 		};
 		const timer = setTimeout(expire, Math.max(0, deadline - monotonicNow()));
-		const scope = { signal: controller.signal, toolCalls, checkDeadline: expireIfLate };
+		const scope = { signal: controller.signal, made, checkDeadline: expireIfLate };
 		const work = runInRequestScope(scope, async (): Promise<Answer> => {
 			checkDeadline();
 			const body = await readLimitedBody(request.body, maxBodyBytes, controller.signal);
@@ -388,7 +383,7 @@ export function createRemoteMcpEntry(options: RemoteMcpEntryOptions): RemoteMcpE
 	async function answer(
 		request: Request,
 		rawPath: string,
-		toolCalls: ToolCallRecord[],
+		made: RequestWork,
 		context: RequestContext,
 		startedAt: number,
 	): Promise<Answer> {
@@ -410,18 +405,18 @@ export function createRemoteMcpEntry(options: RemoteMcpEntryOptions): RemoteMcpE
 		if (line.route === "healthz") return { outcome: "ok", response: jsonResponse(200, { status: "ok" }) };
 		const budget = budgetOf(timeLimit, context.remainingTimeMs);
 		if (budget <= 0) return answerOf(REFUSALS.timeout);
-		return answerMcp(request, line.route, toolCalls, startedAt + budget);
+		return answerMcp(request, line.route, made, startedAt + budget);
 	}
 
 	return async function handle(request, context = {}) {
 		const startedAt = monotonicNow();
-		const toolCalls: ToolCallRecord[] = [];
+		const made: RequestWork = { toolCalls: [], upstreamRequests: 0 };
 		let route: RouteName = "unknown";
 		let result: Answer;
 		try {
 			const rawPath = context.rawPath ?? new URL(request.url).pathname;
 			route = routeOf(rawPath);
-			result = await answer(request, rawPath, toolCalls, context, startedAt);
+			result = await answer(request, rawPath, made, context, startedAt);
 		} catch {
 			result = errorAnswer("internal-error", 500, "internal_error", "The server could not answer this request.");
 		}
@@ -433,7 +428,7 @@ export function createRemoteMcpEntry(options: RemoteMcpEntryOptions): RemoteMcpE
 					status: result.response.status,
 					outcome: result.outcome,
 					durationMs: monotonicNow() - startedAt,
-					toolCalls,
+					...made,
 				}),
 			);
 		} catch {

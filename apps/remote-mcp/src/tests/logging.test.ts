@@ -21,7 +21,13 @@ import {
 	toolCall,
 } from "./harness.ts";
 
+const INFO_SOURCE = { url: "https://node.example/secret-path/info", token: "secret-info-token" };
+
 const PRIVATE_VALUES = [
+	INFO_SOURCE.url,
+	"node.example",
+	"secret-path",
+	INFO_SOURCE.token,
 	ACCOUNT_A,
 	ACCOUNT_A.slice(2),
 	ACCOUNT_A.slice(0, 10),
@@ -37,7 +43,7 @@ const PRIVATE_VALUES = [
 	"/var/secret",
 ];
 
-const LOG_KEYS = ["durationMs", "event", "method", "outcome", "route", "status", "toolCalls"];
+const LOG_KEYS = ["durationMs", "event", "method", "outcome", "route", "status", "toolCalls", "upstreamRequests"];
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -93,6 +99,7 @@ test("a successful tool call logs its name, duration and status, and nothing it 
 			outcome: "ok",
 			durationMs: expect.any(Number),
 			toolCalls: [{ tool: "get_account", durationMs: expect.any(Number), errorCode: null }],
+			upstreamRequests: 1,
 		},
 	]);
 });
@@ -252,4 +259,25 @@ test("in the bundle, a dependency that prints while it initialises prints nothin
 	} finally {
 		rmSync(directory, { recursive: true, force: true });
 	}
+});
+
+test("the source for mainnet goes to mainnet's handler alone, and into no log line or answer", async () => {
+	const fake = fakeHandlerFactory({ get_account: readAccount });
+	const log = collectLog();
+	const entry = createRemoteMcpEntry({
+		config: testConfig({ infoSource: INFO_SOURCE }),
+		createHandler: fake.createHandler,
+		fetch: () => Promise.reject(new Error(`cannot reach ${INFO_SOURCE.url} with ${INFO_SOURCE.token}`)),
+		log: log.sink,
+	});
+	const answers = [];
+	for (const network of ["mainnet", "testnet"]) {
+		answers.push(await (await entry(mcpRequest(`/v1/${network}`, { headers: HEADERS, body: BODY }))).text());
+	}
+	expect(fake.log.created.map(({ network, infoSource }) => [network, infoSource])).toEqual([
+		["mainnet", INFO_SOURCE],
+		["testnet", undefined],
+	]);
+	expectClean(log.lines);
+	for (const answer of answers) expect(answer).not.toMatch(/node\.example|secret-info-token/);
 });

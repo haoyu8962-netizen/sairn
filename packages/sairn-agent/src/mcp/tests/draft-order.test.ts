@@ -9,6 +9,7 @@ import {
 	callOk,
 	connect,
 	NOW,
+	PRICES_EXPIRE_MS,
 	perpContext,
 	perpSnapshot,
 	spotSnapshot,
@@ -331,7 +332,7 @@ describe("draft_order", () => {
 			limitPrice: "95500",
 		});
 		mark = "90000";
-		session.clock.now += 2000;
+		session.clock.now += PRICES_EXPIRE_MS;
 		expect(
 			(
 				await callError(session, "draft_order", {

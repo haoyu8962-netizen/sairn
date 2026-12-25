@@ -14,7 +14,7 @@ import { DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT, ORDER_MIN_NOTIONAL_USD } from "@
 import Big from "big.js";
 import { ACCOUNT_ARGUMENT, DECIMAL_PATTERN, MARKET_ARGUMENT, objectArguments } from "../arguments.ts";
 import { invalidArgument, ToolError, type ToolErrorCode } from "../errors.ts";
-import type { MarketPrices } from "../market-data.ts";
+import type { FreshMarket, MarketPrices } from "../market-data.ts";
 import { commonFields } from "../result.ts";
 import { resultSchema, S, type ToolDefinition } from "../tool.ts";
 
@@ -231,8 +231,10 @@ function limitWarnings(args: DraftArguments, prices: MarketPrices): string[] {
 	}
 }
 
-function warnings(args: DraftArguments, prices: MarketPrices, result: Estimate, market: MarketEntry) {
-	const list = ["Estimates use current prices; Sairn checks the order again with fresh prices when the user confirms."];
+function warnings(args: DraftArguments, { prices, pricesAsOf, market }: FreshMarket, result: Estimate) {
+	const list = [
+		`Estimates use the prices of ${pricesAsOf}; Sairn checks the order again with fresh prices when the user confirms.`,
+	];
 	if (args.type === "market" && args.timeInForce !== undefined) {
 		list.push("timeInForce was ignored: a market order fills at once or the rest is canceled.");
 	}
@@ -353,6 +355,7 @@ export const draftOrder: ToolDefinition = {
 		stopLossPrice: S.nullableDecimal,
 		estimate: S.object({
 			isEstimate: S.boolean,
+			pricesAsOf: S.string,
 			referenceMark: S.decimal,
 			referenceMid: S.nullableDecimal,
 			size: S.decimal,
@@ -368,7 +371,8 @@ export const draftOrder: ToolDefinition = {
 	async run(input, context) {
 		const args = input as unknown as DraftArguments;
 		checkArgumentShape(args);
-		const { market, draftable, prices, directory } = await context.markets.resolveForDraft(args.market, context.scope);
+		const { directory, ...fresh } = await context.markets.resolveForDraft(args.market, context.scope);
+		const { market, draftable, prices } = fresh;
 		if (!draftable) throw notAllowed(market);
 		const reduceOnly = args.reduceOnly ?? false;
 		const check: DraftCheckInput = {
@@ -433,6 +437,7 @@ export const draftOrder: ToolDefinition = {
 			stopLossPrice: args.stopLossPrice ?? null,
 			estimate: {
 				isEstimate: true,
+				pricesAsOf: fresh.pricesAsOf,
 				referenceMark: prices.mark,
 				referenceMid: prices.mid,
 				size: result.size,
@@ -444,7 +449,7 @@ export const draftOrder: ToolDefinition = {
 				feeBasis:
 					"Base exchange fee rate before any builder fee or discount; ALO orders use the maker rate, others the taker rate.",
 			},
-			warnings: warnings(args, prices, result, market),
+			warnings: warnings(args, fresh, result),
 		};
 	},
 };

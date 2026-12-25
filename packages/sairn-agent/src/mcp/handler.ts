@@ -1,8 +1,14 @@
-import { createMcpHandler, fromJsonSchema, type jsonSchemaValidator, McpServer } from "@modelcontextprotocol/server";
+import {
+	createMcpHandler,
+	fromJsonSchema,
+	type jsonSchemaValidator,
+	type McpRequestContext,
+	McpServer,
+} from "@modelcontextprotocol/server";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { readArguments } from "./arguments.ts";
 import { ToolError, type ToolErrorCode, toToolError } from "./errors.ts";
-import { type FetchLike, InfoClient, TOOL_TIME_LIMIT_MS } from "./info-client.ts";
+import { type FetchLike, InfoClient, type InfoSource, TOOL_TIME_LIMIT_MS } from "./info-client.ts";
 import { INSTRUCTIONS } from "./instructions.ts";
 import { MarketData } from "./market-data.ts";
 import { RESULT_CHARACTER_BUDGET, toCallToolResult } from "./result.ts";
@@ -41,8 +47,10 @@ export interface McpRequestHandlerOptions {
 	network: DraftNetwork;
 	/** Origin of the Sairn web app confirmation links open: `https://…`, or `http://localhost` / `http://127.0.0.1` with a port. */
 	appOrigin: string;
-	/** Defaults to the global `fetch`; tests pass a local fake. Only `/info` of the network is ever requested. */
+	/** Defaults to the global `fetch`; tests pass a local fake. Only `/info` of the network, or `infoSource`, is ever requested. */
 	fetch?: FetchLike;
+	/** Answers this network's `/info` requests in place of the official interface (ADR 0071); an `https://` address. */
+	infoSource?: InfoSource;
 	/** Milliseconds since the epoch; defaults to `Date.now`. */
 	now?: () => number;
 	/** Source of the twelve random bytes of each draft ID; defaults to `crypto.getRandomValues`. */
@@ -78,6 +86,14 @@ function readAppOrigin(appOrigin: string): string {
 	return url.origin;
 }
 
+/** The message never repeats the address or the token. */
+function readInfoSource(source: InfoSource): InfoSource {
+	if (!URL.canParse(source.url) || new URL(source.url).protocol !== "https:") {
+		throw new TypeError("infoSource must have an https address");
+	}
+	return source;
+}
+
 /** An error result; one whose details would not fit is sent with its code, message and next step only. */
 function errorResult(error: ToolError) {
 	const result = { isError: true, content: [{ type: "text" as const, text: JSON.stringify(error.toPayload()) }] };
@@ -105,10 +121,11 @@ export function createMcpRequestHandler(options: McpRequestHandlerOptions): (req
 		fetch: options.fetch ?? ((input, init) => fetch(input, init)),
 		now,
 		loadTimeoutMs: timeoutMs,
+		source: options.infoSource && readInfoSource(options.infoSource),
 	});
 	const markets = new MarketData(info);
 
-	async function callTool(tool: ToolDefinition, parameters: unknown) {
+	async function callTool(tool: ToolDefinition, parameters: unknown, requestSignal: AbortSignal | undefined) {
 		const startedAt = performance.now();
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -120,7 +137,7 @@ export function createMcpRequestHandler(options: McpRequestHandlerOptions): (req
 				appOrigin,
 				info,
 				markets,
-				scope: { signal: controller.signal },
+				scope: { signal: requestSignal ? AbortSignal.any([controller.signal, requestSignal]) : controller.signal },
 				now,
 				randomBytes: options.randomBytes,
 			};
@@ -144,7 +161,7 @@ export function createMcpRequestHandler(options: McpRequestHandlerOptions): (req
 		}
 	}
 
-	function createServer() {
+	function createServer({ requestInfo }: McpRequestContext) {
 		const server = new McpServer(SERVER_INFO, {
 			instructions: INSTRUCTIONS,
 			capabilities: { tools: { listChanged: false } },
@@ -159,7 +176,7 @@ export function createMcpRequestHandler(options: McpRequestHandlerOptions): (req
 					inputSchema: fromJsonSchema(tool.inputSchema as never, ACCEPT_ANY),
 					outputSchema: fromJsonSchema(tool.outputSchema as never),
 				},
-				(parameters: unknown) => callTool(tool, parameters) as never,
+				(parameters: unknown) => callTool(tool, parameters, requestInfo?.signal) as never,
 			);
 		}
 		return server;

@@ -167,6 +167,7 @@ function refuse(log: LogSink, route: RouteName, method: string, value: Refusal):
 				outcome: value.outcome,
 				durationMs: 0,
 				toolCalls: [],
+				upstreamRequests: 0,
 			}),
 		);
 	} catch {
