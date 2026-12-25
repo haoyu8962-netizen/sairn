@@ -10,6 +10,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 - The local testnet executor honors a repeated stop during renewal, including while it checks the old approval.
   It distinguishes a removed permit from a confirmed stop and reports pending buys and exhausted budgets.
+  The stop command keeps the network and pending buy visible when limit settings are invalid.
+  Recovery instructions for a damaged mainnet journal now point to the mainnet API page.
   Sell estimates explain the minimum at the protected price and warn about clock differences without hiding a tradable balance.
 - Fixed mirrored or clipped order book prices, sizes and midpoint values in Safari.
 

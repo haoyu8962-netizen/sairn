@@ -1,9 +1,10 @@
 import { isAbsolute } from "node:path";
 import { parseArgs } from "node:util";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
-import { defaultDirectory } from "../journal/directory.ts";
+import { defaultDirectory, directoryPaths } from "../journal/directory.ts";
 import { findUnusedKeys } from "../keys/agent-key.ts";
-import { observeStatus, stopFromOutside } from "../observer.ts";
+import { LimitSettingsError } from "../limits.ts";
+import { journalOnDisk, observeStatus, stopFromOutside } from "../observer.ts";
 import { socketPath } from "../socket/path.ts";
 import type { ExecutorStatus } from "../status.ts";
 import { authorize } from "./authorize.ts";
@@ -43,6 +44,9 @@ function showStatus(status: ExecutorStatus | null, directory: string): number {
 	return 0;
 }
 
+const UNCONFIRMED_STOP =
+	"已移除当前目录的买入许可。无法确认停买的网络，也无法核对是否有未决买入。请核实交易所订单和撤权状态。";
+
 /** Null when there is nothing to stop. */
 function stopOne(directory: string): number | null {
 	const stop = stopFromOutside(directory);
@@ -51,16 +55,27 @@ function stopOne(directory: string): number | null {
 		return 1;
 	}
 	const isStoppedNow = stop.kind === "stopped";
-	let status: ExecutorStatus | null = null;
+	let status: ExecutorStatus | null;
 	try {
 		status = observeStatus(directory, Date.now());
-	} finally {
-		// A removed permit alone cannot identify the network, even when the journal marker is also gone.
-		if (isStoppedNow && !status) {
-			write("已移除当前目录的买入许可。无法确认停买的网络，也无法核对是否有未决买入。请核实交易所订单和撤权状态。");
-		}
+	} catch (error) {
+		// Invalid limits prevent a full status, but the journal still identifies the network and any pending buy.
+		const badConfig =
+			error instanceof LimitSettingsError ||
+			(error as NodeJS.ErrnoException)?.path === directoryPaths(directory).config;
+		const journal = badConfig ? journalOnDisk(directory) : null;
+		if (journal) {
+			write(`网络：${journal.network === "mainnet" ? "主网" : "测试网"}`);
+			write(isStoppedNow ? "已移除当前目录的买入许可。" : "当前目录没有买入许可。");
+			if (journal.openBuy) write(`编号 ${journal.openBuy} 的买入结果还不清楚，请按原编号核对，不要重新下单。`);
+		} else if (isStoppedNow) write(UNCONFIRMED_STOP);
+		throw error;
 	}
-	if (!status) return isStoppedNow ? 1 : null;
+	if (!status) {
+		if (!isStoppedNow) return null;
+		write(UNCONFIRMED_STOP);
+		return 1;
+	}
 	if (isStoppedNow) write("已停止买入。正在发送的那一笔（如果有）无法撤回。");
 	return isStoppedNow || status.authorization ? showStatus(status, directory) : null;
 }

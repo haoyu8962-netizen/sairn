@@ -200,6 +200,53 @@ describe("the command line", () => {
 		expect(again.output).toContain("状态：已停止买入");
 	});
 
+	it("reports the mainnet journal when the limit file permissions are wrong", async () => {
+		const home = temporaryDirectory();
+		const paths = directoryPaths(authorizedDirectory(home, "mainnet"));
+		writeFileSync(paths.config, "{}", { mode: 0o600 });
+		chmodSync(paths.config, 0o644);
+		const answer = await cliWith({ HOME: home }, "stop", "--network", "mainnet");
+		expect(answer).toMatchObject({ code: 1, errors: "" });
+		expect(existsSync(paths.permit)).toBe(false);
+		expect(answer.output).toContain("网络：主网");
+		expect(answer.output).toContain("已移除当前目录的买入许可");
+		expect(answer.output).toContain("文件不安全");
+		expect(answer.output).not.toContain("无法确认停买的网络");
+	});
+
+	it("keeps the journal's network and an unresolved buy visible when limits are invalid", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "request-lost";
+		expect(await bench.buy()).toMatchObject({ order: { state: "unknown" } });
+		await bench.executor.close();
+		writeFileSync(bench.paths.config, "{", { mode: 0o600 });
+		for (const removed of [true, false]) {
+			const answer = await cli("stop", "--directory", bench.directory);
+			expect(answer).toMatchObject({ code: 1, errors: "" });
+			expect(existsSync(bench.paths.permit)).toBe(false);
+			expect(answer.output).toContain("网络：测试网");
+			expect(answer.output).toContain(removed ? "已移除当前目录的买入许可" : "当前目录没有买入许可");
+			expect(answer.output).toContain("编号 r-1 的买入结果还不清楚");
+			expect(answer.output).toContain("config.json 里的限额设置有误");
+			expect(answer.output).not.toContain("无法确认停买的网络");
+		}
+	});
+
+	it.each(["missing", "damaged"])("gives only mainnet revocation advice for a %s mainnet journal", async (kind) => {
+		const HOME = temporaryDirectory();
+		const paths = directoryPaths(authorizedDirectory(HOME, "mainnet"));
+		if (kind === "missing") rmSync(paths.journal);
+		else writeFileSync(paths.journal, "x\n");
+		const answer = await cliWith({ HOME }, "stop", "--network", "mainnet");
+		expect(answer).toMatchObject({ code: 1, errors: "" });
+		expect(existsSync(paths.permit)).toBe(false);
+		expect(answer.output).toContain("无法确认停买的网络");
+		expect(answer.output).toContain("本版本不能在主网交易");
+		expect(answer.output).not.toContain("重新授权");
+		expect(answer.output).toContain("主网的 API 页面");
+		expect(answer.output).not.toContain("hyperliquid-testnet");
+	});
+
 	it("says what to do about a damaged journal, after having stopped", async () => {
 		const bench = new Bench();
 		await bench.open();
@@ -212,7 +259,9 @@ describe("the command line", () => {
 		expect(answer.output).toContain("已移除当前目录的买入许可");
 		expect(answer.output).toContain("无法核对是否有未决买入");
 		expect(answer.output).not.toContain("已停止买入。");
-		expect(answer.output).toContain("先到 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙");
+		expect(answer.output).toContain(
+			"先到 https://app.hyperliquid-testnet.xyz/API（主网钥匙请到 Hyperliquid 主网的 API 页面） 删除这把钥匙",
+		);
 		expect(existsSync(bench.paths.permit)).toBe(false);
 	});
 
@@ -431,7 +480,7 @@ describe("the texts", () => {
 	it("say what a person can do about each failure, and call every other one a bug", () => {
 		const failure = (error: unknown) => describeFailure(error, "/d");
 		const wayOut =
-			"为了安全，执行器不会自己修复它。处理方法：先到 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙。新的账本不记得以前的订单；24 小时额度会在下单时按交易所的成交记录补算，状态里看不到。";
+			"为了安全，执行器不会自己修复它。处理方法：先到 https://app.hyperliquid-testnet.xyz/API（主网钥匙请到 Hyperliquid 主网的 API 页面） 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙。新的账本不记得以前的订单；24 小时额度会在下单时按交易所的成交记录补算，状态里看不到。";
 		expect(failure(new AlreadyRunningError())).toBe(
 			"另一个窗口里的执行器（或授权）正在使用这个目录。请先到那个窗口按 Ctrl-C 停下，再运行这个命令。",
 		);

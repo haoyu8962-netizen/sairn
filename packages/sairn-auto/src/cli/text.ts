@@ -3,7 +3,7 @@ import { DRAFT_SPOT_PAIRS } from "@sairn/hl-core/order-link";
 import Big, { type RoundingMode } from "big.js";
 import type { AccountView } from "../account-view.ts";
 import type { StopAnswer } from "../executor.ts";
-import { UnsafePathError } from "../journal/directory.ts";
+import { defaultDirectory, directoryPaths, UnsafePathError } from "../journal/directory.ts";
 import { AlreadyRunningError } from "../journal/instance-lock.ts";
 import { JournalDamagedError, JournalMissingError, JournalUnavailableError } from "../journal/journal-file.ts";
 import { JournalNewerError, type OrderAttempt } from "../journal/ledger.ts";
@@ -102,7 +102,6 @@ const DATA_SOURCES: Readonly<Record<string, string>> = {
 const DELETE_THE_KEY = `请到测试网的 API 页面 ${API_PAGE} 删除这把钥匙`;
 const STOP_AT_RISK = `买入已经停止，但不能确认已经写进磁盘，重启后可能失效，${DELETE_THE_KEY}`;
 const OTHERS_MAY_BUY = `不能确认买入已经停止，别的执行器可能还在买入，${DELETE_THE_KEY}`;
-const STOP_FAILED = `没能停止买入，执行器可能还会继续买入，${DELETE_THE_KEY}`;
 
 export function describeStop({ isDurable, mayOthersBuy, buyInFlight, seesOrders }: StopAnswer): string {
 	const stopped = "已停止买入，要由人重新授权才能恢复。卖出不受影响。";
@@ -414,7 +413,20 @@ export function describeStatus(status: ExecutorStatus, directory: string): strin
 	return lines;
 }
 
-const WAY_OUT = `为了安全，执行器不会自己修复它。处理方法：先到 ${API_PAGE} 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙。新的账本不记得以前的订单；24 小时额度会在下单时按交易所的成交记录补算，状态里看不到。`;
+/** A custom directory may have been moved from either network. */
+function pageOfKey(directory: string): string {
+	const { root } = directoryPaths(directory);
+	if (root === defaultDirectory("mainnet")) return revocationPage("mainnet");
+	if (root === defaultDirectory("testnet")) return API_PAGE;
+	return `${API_PAGE}（主网钥匙请到 ${revocationPage("mainnet")}）`;
+}
+
+function journalRecovery(directory: string): string {
+	if (directoryPaths(directory).root === defaultDirectory("mainnet")) {
+		return `请到 ${revocationPage("mainnet")} 删除这把钥匙，核对主网订单和成交，保留整个目录。本版本不能在主网交易。`;
+	}
+	return `为了安全，执行器不会自己修复它。处理方法：先到 ${pageOfKey(directory)} 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙。新的账本不记得以前的订单；24 小时额度会在下单时按交易所的成交记录补算，状态里看不到。`;
+}
 
 /** What a person can do about an error that ended the command; null for one that is a bug. */
 export function describeFailure(error: unknown, directory: string): string | null {
@@ -423,10 +435,10 @@ export function describeFailure(error: unknown, directory: string): string | nul
 	}
 	if (error instanceof LongPathError) return `目录的路径太长，请换一个短一点的目录：${directory}`;
 	if (error instanceof JournalDamagedError) {
-		return `账本已损坏：${directory}/journal.jsonl 第 ${error.line} 行。${WAY_OUT}`;
+		return `账本已损坏：${directory}/journal.jsonl 第 ${error.line} 行。${journalRecovery(directory)}`;
 	}
 	if (error instanceof JournalMissingError)
-		return `账本不见了：${directory} 以前用过，但里面没有 journal.jsonl。${WAY_OUT}`;
+		return `账本不见了：${directory} 以前用过，但里面没有 journal.jsonl。${journalRecovery(directory)}`;
 	if (error instanceof JournalUnavailableError) return `账本不能用：${error.message}`;
 	if (error instanceof JournalNewerError) return "账本来自更新的版本，请先升级本程序。";
 	if (error instanceof UnsafePathError) return `文件不安全：${error.message}。${PRIVATE_RULE}。`;
@@ -443,6 +455,8 @@ export function describeStopFailure(
 	{ kind, error }: Extract<OutsideStop, { error: unknown }>,
 	directory: string,
 ): string {
-	const text = kind === "failed" ? STOP_FAILED : `已停止买入，但断电后可能失效，${DELETE_THE_KEY}`;
-	return `${text}。${describeError(error, directory)}`;
+	const text = kind === "failed" ? "没能停止买入，执行器可能还会继续买入" : "已停止买入，但断电后可能失效";
+	const page = pageOfKey(directory);
+	const revoke = page === API_PAGE ? DELETE_THE_KEY : `请到 ${page} 删除这把钥匙`;
+	return `${text}，${revoke}。${describeError(error, directory)}`;
 }
