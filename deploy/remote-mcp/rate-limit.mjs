@@ -98,15 +98,15 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 	}
 
 	/**
-	 * AWS can take some minutes until a new IP set may be named in a rule. An answer can get lost after AWS has written;
-	 * the CLI then asks again by itself and is told that its lock is an old one. So only a refusal counts as unchanged,
-	 * and after anything else the rules are read.
+	 * AWS can take some minutes until a new IP set may be named in a rule. An answer can get lost after AWS has written, so
+	 * the CLI asks once: only then does a refusal mean that nothing changed. After anything else, and when the lock is an
+	 * old one, the rules are read.
 	 */
 	async function writeAcl(distributionId, { name, id, lock }, settings) {
 		const body = { Name: name, Scope: "CLOUDFRONT", Id: id, LockToken: lock, ...settings };
 		for (let attempt = 1; ; attempt += 1) {
 			try {
-				aws(["wafv2", "update-web-acl"], { body });
+				aws(["wafv2", "update-web-acl"], { body, once: true });
 				return;
 			} catch (error) {
 				if (!(error instanceof AwsError)) throw error;
@@ -142,6 +142,12 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 		if (!holds(settingsOf(acl), settings)) throw new Error(`the web ACL does not hold ${what}: look at show, and at the console`);
 	}
 
+	/** The rules name the set, not what is in it, and the set has a lock of its own: another run can write it in between. */
+	function requireAddresses(ranges) {
+		if (isDeepStrictEqual(readIpSet()?.ranges, [...ranges].sort())) return;
+		throw new Error("the web ACL holds the rules, but the IP set does not hold the addresses that were written, somebody else may have changed it: run show");
+	}
+
 	return {
 		show({ distributionId }) {
 			const { acl } = readAcl(distributionId);
@@ -166,6 +172,7 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 			const settings = { ...before, Rules: createRateRules(arn) };
 			await writeAcl(distributionId, found, settings);
 			requireSame(distributionId, settings, "the two rules");
+			requireAddresses(ranges);
 			say("The web ACL holds both rules. It can take a few minutes until every edge has them.");
 		},
 
@@ -181,6 +188,7 @@ export function createRateLimiter({ aws, say, list = readList, now = () => new D
 			}
 			await writeAcl(distributionId, found, settings);
 			requireSame(distributionId, settings, "what was saved");
+			if (addresses !== null) requireAddresses(addresses);
 			say(`The web ACL holds what was saved${addresses === null ? "; the addresses of the AI clients stay as an unused IP set" : ", the addresses of the AI clients included"}.`);
 		},
 	};

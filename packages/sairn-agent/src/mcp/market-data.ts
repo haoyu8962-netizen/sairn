@@ -160,7 +160,8 @@ export class MarketData {
 	}
 
 	#snapshot<Snapshot>(type: string, read: (value: unknown) => Snapshot, scope: CallScope): Promise<Timed<Snapshot>> {
-		const ttl = ({ readAt }: Timed<Snapshot>) => Math.max(readAt + PRICE_TTL_MS - this.#info.now(), SLOW_PRICE_TTL_MS);
+		const ttl = ({ readAt }: Timed<Snapshot>) =>
+			Math.min(Math.max(readAt + PRICE_TTL_MS - this.#info.now(), SLOW_PRICE_TTL_MS), PRICE_TTL_MS);
 		return this.#info.cached(type, ttl, scope, async (loadScope) => {
 			const readAt = this.#info.now();
 			return { ...read(await this.#info.post({ type }, loadScope)), readAt };
@@ -216,7 +217,10 @@ export class MarketData {
 		return { book, market: resolution.market };
 	}
 
-	/** Both market answers of one round, as old as the price cache allows, and the directory they make together. */
+	/**
+	 * Both market answers of one round and the directory they make together. Each is as old as the price cache allows, or
+	 * older by the time the other one took to come; `pricesAsOf` says so, and the confirmation page checks again.
+	 */
 	async #snapshots(scope: CallScope, requireComplete: boolean): Promise<Snapshots> {
 		const [perp, spot] = await Promise.all([this.perpSnapshot(scope), this.spotSnapshot(scope)]);
 		if (requireComplete && perp.unreadable + spot.unreadable > 0) throw incompleteList();

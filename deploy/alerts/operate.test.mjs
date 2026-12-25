@@ -18,7 +18,7 @@ const ACL = "arn:aws:wafv2:us-east-1:<ACCOUNT_ID>:global/webacl/remote/1234";
 
 /** CloudFormation as far as a deployment sees it, and the few reads around it. */
 function createWorld({ stacks = {}, changes, reason, ends, groups = [{ id: "-100", title: "Ops" }] } = {}) {
-	const world = { stacks, sets: {}, calls: [], said: [], answers: [], sent: [], checked: [], stored: null, published: [], counting: [], concurrency: { ReservedConcurrentExecutions: 20 }, logGroups: [MCP_LOG_GROUP, WEB_LOG_GROUP] };
+	const world = { stacks, sets: {}, calls: [], said: [], answers: [], sent: [], stored: null, silent: [], published: [], counting: [], concurrency: { ReservedConcurrentExecutions: 20 }, logGroups: [MCP_LOG_GROUP, WEB_LOG_GROUP] };
 	const { learn, redact } = createRedactor();
 	const value = (args, flag) => args[args.indexOf(flag) + 1];
 	const answers = {
@@ -60,6 +60,7 @@ function createWorld({ stacks = {}, changes, reason, ends, groups = [{ id: "-100
 		"wafv2 get-web-acl": () => ({ WebACL: { VisibilityConfig: { MetricName: "remote-acl" } } }),
 		"ssm put-parameter": (_, args, input) => {
 			assert.equal(value(args, "--value"), "file:///dev/stdin");
+			if (world.refusal) throw world.refusal;
 			world.stored = { name: value(args, "--name"), type: value(args, "--type"), input };
 			return {};
 		},
@@ -67,7 +68,7 @@ function createWorld({ stacks = {}, changes, reason, ends, groups = [{ id: "-100
 		"cloudwatch describe-alarms": (region) => ({ MetricAlarms: region === "us-east-1" ? [{ AlarmName: "sairn-alert-probe-web", StateValue: "ALARM" }] : [{ AlarmName: "sairn-alert-web-api", StateValue: "OK" }, ...world.counting] }),
 		"cloudwatch get-metric-data": (_, __, { MetricDataQueries, StartTime, EndTime }) => {
 			assert.equal(Date.parse(EndTime) - Date.parse(StartTime), 3 * 3_600_000);
-			return { MetricDataResults: [{ Id: "total", Values: MetricDataQueries[0].Expression === "none" ? [] : [0] }] };
+			return { MetricDataResults: MetricDataQueries.map(({ Id, MetricStat, ReturnData }) => ({ Id, Values: ReturnData && !world.silent.includes(MetricStat.Metric.MetricName) ? [0] : [] })) };
 		},
 		"sns list-subscriptions-by-topic": (region, args) => {
 			if (region === "us-east-1") throw Object.assign(new Error("none"), { code: "NotFound" });
@@ -93,9 +94,9 @@ function createWorld({ stacks = {}, changes, reason, ends, groups = [{ id: "-100
 				assert.equal(token, TOKEN);
 				return groups;
 			},
-			check: async (...chat) => world.checked.push(chat),
 			send: async (...message) => {
-				assert.ok(world.stored, "the group hears of it only once it is true");
+				assert.equal(world.stored, null, "what works now is overwritten only after the group was reached");
+				if (world.muted) throw new Error("Telegram answered 400");
 				world.sent.push(message);
 			},
 		},
@@ -200,11 +201,11 @@ test("what a deployment needs is checked before anything is prepared", async () 
 	for (const each of [world, bad, bare]) assert.ok(!each.names().includes("cloudformation create-change-set"));
 });
 
-test("the token is tried with the chosen group, stored encrypted, then the group hears of it; it is shown nowhere", async () => {
+test("the token is tried with a message to the chosen group, then stored encrypted; it is shown nowhere", async () => {
 	const world = createWorld({ groups: [{ id: "-1", title: "A" }, { id: "-2", title: "B" }] });
 	await world.run("set-telegram", {}, [TOKEN, "2"]);
 	assert.deepEqual(world.sent.map(([token, chat]) => [token, chat]), [[TOKEN, "-2"]]);
-	assert.deepEqual(world.checked, [[TOKEN, "-2"]]);
+	assert.match(world.sent[0][2], /^⚪ 测试｜/);
 	assert.deepEqual(world.stored, { name: "/sairn/alerts/telegram", type: "SecureString", input: { token: TOKEN, chatId: "-2" } });
 	for (const text of [...world.said, ...world.calls.flatMap(({ args }) => args)]) assert.doesNotMatch(text, /TTTT/);
 });
@@ -220,6 +221,17 @@ test("a token or group that cannot be used stores nothing", async () => {
 		assert.equal(world.stored, null);
 		assert.deepEqual(world.sent, []);
 	}
+});
+
+test("a group the bot may not write to leaves what was stored, and a store that fails says what may still hold", async () => {
+	const muted = createWorld();
+	muted.muted = true;
+	await assert.rejects(muted.run("set-telegram", {}, [TOKEN]), /could not write to that group \(Telegram answered 400\); nothing was changed/);
+	assert.deepEqual(muted.names(), []);
+	const refused = createWorld();
+	refused.refusal = new Error("aws ssm put-parameter failed: AccessDeniedException");
+	await assert.rejects(refused.run("set-telegram", {}, [TOKEN]), /AccessDeniedException; the group may not be stored, and then alarms go where they went before: run this again/);
+	assert.doesNotMatch(refused.said.join("\n"), /Stored/);
 });
 
 test("the groups are read from the updates: once each, without private chats and groups the bot has left", () => {
@@ -285,14 +297,17 @@ test("the relay's source fits into a template", () => {
 	assert.equal(readRelaySource(), readFileSync(resolve(HERE, "relay.cjs"), "utf8"));
 });
 
-test("status names the alarms whose own metrics hold nothing, because AWS shows those as fine", async () => {
+test("status names every metric of ours that holds nothing with its alarm, also where another metric of the alarm has data", async () => {
 	const world = createWorld();
-	const count = (AlarmName, Expression, Namespace) => ({ AlarmName, StateValue: "OK", Metrics: [{ Id: "total", Expression }, { Id: "m0", MetricStat: { Metric: { Namespace, MetricName: "x" }, Period: 300, Stat: "Sum" } }] });
-	world.counting = [count("a", "none", "Sairn/Alerts"), count("b", "some", "Sairn/Alerts"), count("c", "none", "AWS/Lambda")];
+	const alarmsOf = ({ Resources }) => Object.values(Resources).filter(({ Type }) => Type === "AWS::CloudWatch::Alarm").map(({ Properties }) => ({ ...Properties, StateValue: "OK" }));
+	world.counting = alarmsOf(createMainTemplate());
+	await world.run("status");
+	assert.doesNotMatch(world.said.join("\n"), /no data in the last three hours/);
+	world.silent = ["WebFailures", "GeoProbeFailures", "Errors", "Throttles"];
 	await world.run("status");
 	const blind = world.said.filter((text) => /no data in the last three hours/.test(text));
 	assert.equal(blind.length, 1);
-	assert.match(blind[0], /^ap-northeast-1: no data in the last three hours for a\. /);
+	assert.match(blind[0], /^ap-northeast-1: no data in the last three hours for sairn-alert-geo-probe \(GeoProbeFailures\), sairn-alert-geo-silent \(GeoProbeFailures\), sairn-alert-web-api \(WebFailures\)\. /);
 });
 
 const skip = hasAwsCli ? false : "AWS CLI 2 is not installed";
@@ -308,7 +323,7 @@ function throughCli({ env, typed = [] }) {
 		ask: async () => typed.shift() ?? "",
 		pause: async () => {},
 		stamp: () => "2026-12-24T01:02:03.456Z",
-		telegram: { groups: async () => [{ id: "-100", title: "Ops" }], check: async () => {}, send: async () => {} },
+		telegram: { groups: async () => [{ id: "-100", title: "Ops" }], send: async () => {} },
 	});
 	return { operator, said };
 }

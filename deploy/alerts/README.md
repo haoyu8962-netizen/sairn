@@ -20,11 +20,11 @@
 | 2 | `… deploy-main --execute` | 先列出全部改动再执行；输入后备邮箱（不回显）；结尾 `done`。“用到一半容量”按线上现在的并发上限算 |
 | 3 | 打开邮箱，点两封 AWS 订阅确认信里的链接。**48 小时内**，过期 AWS 会删掉这条订阅 | — |
 | 4 | 在 Telegram 里建机器人和群：找 `@BotFather` 发 `/newbot`，记下密钥；建群，把机器人拉进去，在群里发一句 `/start` | — |
-| 5 | `… set-telegram --execute` | 粘贴密钥（不回显），选群；群里收到“报警已接到这个群” |
+| 5 | `… set-telegram --execute` | 粘贴密钥（不回显），选群；群里收到一条“⚪ 测试”，命令最后写 `Stored`。发不出测试消息就什么都不改，原来的群照旧 |
 | 6 | `… deploy-edge --distribution-id <AI 地址的分发编号> --execute` | 同第 2 步；再确认一封邮件 |
 | 7 | `… test --execute` | Telegram 收到两条，邮箱收到两封 |
 | 8 | `… status` | 两个模板完成、邮箱都已确认、没有告警在响。部署满一小时后再看一次，不应再有 `no data in the last three hours` 这一行 |
-| 9 | 真实演练：在维护窗口运行 `remote-mcp/operate.mjs stop`，等告警，再 `reopen` | 约 2–5 分钟内收到“AI 地址连不上”，恢复后收到“已恢复” |
+| 9 | 真实演练，在维护窗口做：`node deploy/remote-mcp/operate.mjs stop --region ap-northeast-1 --execute`，等告警，再 `node deploy/remote-mcp/operate.mjs reopen --region ap-northeast-1 --distribution-id <AI 地址的分发编号> --execute` | 约 2–5 分钟内收到“AI 地址连不上”；`reopen` 最后写 `The address is open.`，再收到“已恢复” |
 
 第 7 步只证明从主题到手机这一段是通的，第 1 步证明过滤规则写对了，第 9 步证明整条链路。
 
@@ -52,7 +52,7 @@
 | --- | --- |
 | 命令说模板卡住了 | 按它给出的那一步做；第一次创建失败的模板里什么都没有，删掉重来 |
 | 更新失败 | CloudFormation 自动退回原来的样子，命令会说明 |
-| `status` 说某些告警 `no data in the last three hours` | 部署一小时以后还这样，就是它们的日志没有进来或过滤规则不匹配，出了事可能不响：先看日志组有没有新日志，再运行 `check-filters` |
+| `status` 说某些告警 `no data in the last three hours` | 部署一小时以后还这样，就是括号里那几个指标的日志没有进来或过滤规则不匹配，它们数的那类故障不会响：先看日志组有没有新日志，再运行 `check-filters` |
 | 命令说日志组 `/aws/lambda/sairn-alert-relay` 是以前留下的 | 在控制台删掉它再运行；里面只有探测结果 |
 | `status` 说某个主题 `NO e-mail` | 确认信过期了。模板里的邮箱没变时 AWS 不会重发：先用另一个邮箱运行一次部署，再用原来的运行一次 |
 | 收到“有报警没能发到 Telegram”的邮件 | 机器人被移出群、密钥被撤销或 Telegram 故障；恢复之前报警只到邮箱 |

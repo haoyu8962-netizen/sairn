@@ -270,31 +270,35 @@ export class AwsError extends Error {
  * returned, never printed. Nor is what the CLI writes when it fails: it can quote its input, and an answer it cannot
  * parse in full, including a secret this process has not read yet. Only a known error code, or the meaning of the exit
  * code, is repeated.
+ *
+ * The CLI asks again by itself when an answer gets lost, and then reports only the last one. `once` turns that off for a
+ * write whose refusal is taken to mean that nothing was written: a refusal of the second request says nothing about the
+ * first.
  */
 export function createAwsCli({ profile, region, env = process.env }) {
 	const childEnv = { ...env, AWS_PAGER: "", AWS_CLI_AUTO_PROMPT: "off" };
 	const common = ["--profile", profile, "--region", region, "--output", "json"];
-	const options = (input) => ({ encoding: "utf8", env: childEnv, maxBuffer: 16 * 1024 * 1024, ...(input === undefined ? { stdio: ["ignore", "pipe", "pipe"] } : { input }) });
+	const options = (input, once = false) => ({ encoding: "utf8", env: once ? { ...childEnv, AWS_MAX_ATTEMPTS: "1" } : childEnv, maxBuffer: 16 * 1024 * 1024, ...(input === undefined ? { stdio: ["ignore", "pipe", "pipe"] } : { input }) });
 	const history = spawnSync("aws", ["configure", "get", "cli_history", "--profile", profile], options());
 	if (history.error) throw new Error("the AWS CLI could not be started");
 	if (history.stdout.trim() === "enabled") {
 		throw new Error("the AWS CLI keeps a history of its requests (cli_history = enabled), which would store the secret: turn it off first");
 	}
-	const run = (full, input) =>
-		input === undefined ? spawnSync("aws", full, options()) : spawnSync("/bin/sh", ["-c", 'cat | aws "$@"', "aws", ...full], options(JSON.stringify(input)));
-	function runWithBody(full, body) {
+	const run = (full, input, once) =>
+		input === undefined ? spawnSync("aws", full, options(undefined, once)) : spawnSync("/bin/sh", ["-c", 'cat | aws "$@"', "aws", ...full], options(JSON.stringify(input), once));
+	function runWithBody(full, body, once) {
 		const directory = mkdtempSync(join(tmpdir(), "aws-request-"));
 		try {
 			const file = join(directory, "body.json");
 			writeFileSync(file, JSON.stringify(body), { mode: 0o600 });
-			return run([...full, "--cli-input-json", `file://${file}`]);
+			return run([...full, "--cli-input-json", `file://${file}`], undefined, once);
 		} finally {
 			rmSync(directory, { recursive: true, force: true });
 		}
 	}
-	return (args, { input, body } = {}) => {
+	return (args, { input, body, once } = {}) => {
 		const full = [...args, ...common];
-		const result = body === undefined ? run(full, input) : runWithBody(full, body);
+		const result = body === undefined ? run(full, input, once) : runWithBody(full, body, once);
 		const name = args.slice(0, args[1] === "wait" ? 3 : 2).join(" ");
 		if (result.error || result.status !== 0) {
 			const found = /An error occurred \((\w+)\) when calling/.exec(result.stderr ?? "")?.[1];
@@ -459,8 +463,8 @@ export function createOperator({
 		if (!distribution.deployed) throw new Error("the distribution is still being deployed: wait until status says deployed, then run this again");
 	}
 
-	function reserve(count) {
-		aws(["lambda", "put-function-concurrency", ...fn, "--reserved-concurrent-executions", String(count)]);
+	function reserve(count, options) {
+		aws(["lambda", "put-function-concurrency", ...fn, "--reserved-concurrent-executions", String(count)], options);
 	}
 
 	/**
@@ -528,10 +532,10 @@ export function createOperator({
 			}
 		};
 		/** `kept`: written and nobody else changed anything. Whoever stops the address later writes their 0 later. */
-		const attempt = async (count) => {
+		const attempt = async (count, options) => {
 			let isWritten = false;
 			try {
-				reserve(count);
+				reserve(count, options);
 				isWritten = true;
 				return (await isChanged()) ? { problem: reason, isWritten } : { kept: true };
 			} catch (error) {
@@ -541,7 +545,7 @@ export function createOperator({
 		};
 		if (await isChanged()) throw new Error(`${reason}, so nothing was opened: look at status before reopening`);
 		const { concurrency: before } = state;
-		const opened = await attempt(FUNCTION_SETTINGS.reservedConcurrency);
+		const opened = await attempt(FUNCTION_SETTINGS.reservedConcurrency, { once: true });
 		if (opened.kept) return;
 		if (!opened.isWritten) throw new Error(`${opened.problem}; this command changed nothing${describeShare()}`);
 		let { problem } = opened;
@@ -797,6 +801,8 @@ export function createOperator({
 			let healthy;
 			try {
 				healthy = await isHealthy({ enabled: true, stopped: false });
+				/** Lambda ends a request it has begun, so a 200 can still come after somebody stopped the address. */
+				if (healthy && readConcurrency() === 0) healthy = null;
 			} catch (error) {
 				if (state.stopped) stopAgain(error.message);
 				throw error;

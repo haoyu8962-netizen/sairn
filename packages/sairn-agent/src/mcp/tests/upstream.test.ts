@@ -267,6 +267,26 @@ describe("cache", () => {
 		await session.close();
 	});
 
+	test("a clock that is set back neither keeps prices longer nor dates them after the answer", async () => {
+		const session = await connect();
+		await callOk(session, "get_markets", {});
+		session.clock.now -= 30_000;
+		const earlier = await callOk(session, "get_markets", {});
+		expect(session.info.count("metaAndAssetCtxs")).toBe(2);
+		expect(earlier.structured?.pricesAsOf).toBe(earlier.structured?.asOf);
+		session.clock.now += PRICES_EXPIRE_MS;
+		session.info.routes.metaAndAssetCtxs = () => {
+			session.clock.now -= 30_000;
+			return perpSnapshot();
+		};
+		await callOk(session, "get_markets", {});
+		session.info.routes.metaAndAssetCtxs = () => perpSnapshot();
+		session.clock.now += PRICES_EXPIRE_MS;
+		await callOk(session, "get_markets", {});
+		expect(session.info.count("metaAndAssetCtxs")).toBe(4);
+		await session.close();
+	});
+
 	test("the market list is kept for 60 seconds, and a price that no longer matches it is STALE_DATA", async () => {
 		let renamed = false;
 		const session = await connect({

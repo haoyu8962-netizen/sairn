@@ -99,7 +99,7 @@ const alarm = (id, level, title, effect, first, { metrics, threshold, minutes = 
 
 export const createMainAlarms = (mcpConcurrency = FUNCTION_SETTINGS.reservedConcurrency) => [
 	alarm("geo-probe", URGENT, "地区检查不可用", "整个网站不能下单。", `打开 https://${readHosts().app}/api/geo 看是否报错；多半是 IPdata 的额度用完或它出了故障。`, { metrics: [own("GeoProbeFailures")], threshold: 1 }),
-	alarm("geo-silent", IMPORTANT, "地区检查没有人在探测", "它坏了也不会马上知道。", "看转发函数 sairn-alert-relay 和它的定时任务还在不在。", {
+	alarm("geo-silent", IMPORTANT, "地区检查的自动探测停了", "地区检查坏了也不会马上知道。", "看转发函数 sairn-alert-relay 和它的定时任务还在不在。", {
 		metrics: [own("GeoProbeAnswers"), own("GeoProbeFailures")],
 		threshold: 1,
 		minutes: 30,

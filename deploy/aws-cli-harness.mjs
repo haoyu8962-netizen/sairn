@@ -26,14 +26,18 @@ const server = require("node:http").createServer(async (request, response) => {
 	appendFileSync(requestsFile, JSON.stringify({ operation, input: target ? JSON.parse(body || "{}") : form }) + "\\n");
 	const list = answers[operation] ?? [{ status: 400, body: "no answer prepared for " + operation }];
 	const answer = list.length > 1 ? list.shift() : list[0];
+	if (answer.isLost) return request.socket.destroy();
 	const text = typeof answer === "string" || answer.status ? (answer.body ?? answer) : JSON.stringify(answer);
 	response.writeHead(answer.status ?? 200, { "content-type": target ? "application/x-amz-json-1.1" : "text/xml" });
 	response.end(text);
 });
 server.listen(0, "127.0.0.1", () => console.log(server.address().port));`;
 
-/** `answers` maps an operation to what is answered: an object as JSON, a string as it is, an array one after another. */
-export async function withAwsCli(answers, run) {
+/**
+ * `answers` maps an operation to what is answered: an object as JSON, a string as it is, an array one after another, and
+ * `{ isLost: true }` not at all. `attempts` is how often the CLI asks; 3 is what it does unless it is told otherwise.
+ */
+export async function withAwsCli(answers, run, { attempts = 1 } = {}) {
 	const directory = mkdtempSync(join(tmpdir(), "aws-cli-harness-"));
 	const file = (name, content) => {
 		writeFileSync(join(directory, name), content);
@@ -51,7 +55,7 @@ export async function withAwsCli(answers, run) {
 			AWS_CONFIG_FILE: file("config", "[profile test]\nregion = us-east-1\n"),
 			AWS_SHARED_CREDENTIALS_FILE: file("credentials", "[test]\naws_access_key_id = example\naws_secret_access_key = example\n"),
 			AWS_EC2_METADATA_DISABLED: "true",
-			AWS_MAX_ATTEMPTS: "1",
+			AWS_MAX_ATTEMPTS: String(attempts),
 			AWS_ENDPOINT_URL: `http://127.0.0.1:${String(port).trim()}`,
 		};
 		const read = () => readFileSync(requests, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));

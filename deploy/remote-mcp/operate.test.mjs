@@ -7,9 +7,10 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { withAwsCli } from "../aws-cli-harness.mjs";
 import { FUNCTION_SETTINGS, sentSecret } from "./config.mjs";
 import { callFakeAws, emptyState } from "./fake-aws.mjs";
-import { AwsError, askHidden, COMMANDS, createOperator, createRedactor, readArgs } from "./operate.mjs";
+import { AwsError, askHidden, COMMANDS, createAwsCli, createOperator, createRedactor, hasRefused, readArgs } from "./operate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const POLICY = "00000000-0000-4000-8000-000000000000";
@@ -28,9 +29,9 @@ function createWorld(saved, { step = (ask) => ask(), secrets } = {}) {
 	const state = saved ?? emptyState();
 	const world = { state, calls: [], said: [], asked: [], answers: [], sources: [], behind: 0, source: "code-1", healthOverride: null, interrupt: null, beforeCall: null, secrets: secrets ?? world_secrets(state) };
 	const { learn, redact } = createRedactor();
-	const aws = (args, { input } = {}) => {
+	const aws = (args, { input, once: isAskedOnce = false } = {}) => {
 		const name = args.slice(0, args[1] === "wait" ? 3 : 2).join(" ");
-		world.calls.push({ name, args, input });
+		world.calls.push({ name, args, input, isAskedOnce });
 		world.beforeCall?.(name);
 		const at = world.interrupt?.at === world.calls.length - 1 ? world.interrupt.when : null;
 		if (at === "before") throw new Error("interrupted");
@@ -580,8 +581,11 @@ test("a stop that a running reopen missed is undone only between its write and i
 		assert.equal(state.concurrency, 0);
 		if (open.length > 0) exposed.push([at, open]);
 	}
-	/** The steps of one comparison (the alias, its version, the distribution, the function URL, the concurrency), after the write. */
-	const write = total - 6;
+	/**
+	 * After the write come the steps of one comparison (the alias, its version, the distribution, the function URL, the
+	 * concurrency), /healthz and the concurrency once more.
+	 */
+	const write = total - 7;
 	assert.equal(write, REOPEN_WRITE);
 	const window = Array.from({ length: 6 }, (_, index) => write + index);
 	assert.deepEqual(exposed, window.slice(0, 5).map((_, index) => [write - 5 + index, window]));
@@ -681,6 +685,13 @@ test("a stop while a command asks /healthz is named, and reopen does not claim a
 	stopMeanwhile(reopened);
 	await assert.rejects(reopened.run("reopen"), /^Error: the address is stopped$/);
 	assert.doesNotMatch(reopened.said.join("\n"), /is open/);
+	/** Lambda ends what it has begun: the 200 is of a request from before the stop. */
+	for (const before of [0, RESERVED]) {
+		const answered = await openWith(before);
+		answered.healthOverride = () => ((answered.state.concurrency = 0), 200);
+		await assert.rejects(answered.run("reopen"), /^Error: the address is stopped$/);
+		assert.doesNotMatch(answered.said.join("\n"), /is open/);
+	}
 	const updated = await firstRelease();
 	updated.source = "code-2";
 	stopMeanwhile(updated);
@@ -1315,6 +1326,29 @@ test("the real AWS CLI: an answer that breaks off is not repeated", { skip: hasA
 		server.kill();
 		rmSync(directory, { recursive: true });
 	}
+});
+
+/** After a first request whose answer got lost the CLI asks again, and what it reports is the answer to the second. */
+test("the real AWS CLI: a refusal counts as nothing written only when it was asked once", { skip: hasAwsCli ? false : "AWS CLI 2 is not installed" }, async () => {
+	const operation = "PUT /2017-10-31/functions/sairn-remote-mcp/concurrency";
+	const refused = { status: 400, body: JSON.stringify({ __type: "InvalidParameterValueException", message: "x" }) };
+	for (const [options, asked, isRefused] of [[undefined, 2, true], [{ once: true }, 1, false]]) {
+		await withAwsCli(
+			{ [operation]: [{ isLost: true }, refused] },
+			async ({ env, read }) => {
+				const aws = createAwsCli({ profile: "test", region: "us-east-1", env });
+				assert.throws(
+					() => aws(["lambda", "put-function-concurrency", "--function-name", "sairn-remote-mcp", "--reserved-concurrent-executions", "100"], options),
+					(error) => hasRefused(error) === isRefused,
+				);
+				assert.equal(read().length, asked);
+			},
+			{ attempts: 3 },
+		);
+	}
+	const world = await openWith(20);
+	await world.run("reopen");
+	assert.deepEqual(world.calls.filter(({ name }) => name === "lambda put-function-concurrency").map(({ isAskedOnce }) => isAskedOnce), [true]);
 });
 
 test("started through a symbolic link the tool still runs", () => {

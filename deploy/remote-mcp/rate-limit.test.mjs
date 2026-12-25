@@ -57,9 +57,10 @@ function createWorld({ acl = {}, ipSet = null, unavailable = 0 } = {}) {
 			return {};
 		},
 	};
-	const aws = (args, { body } = {}) => {
+	const aws = (args, { body, once = false } = {}) => {
 		const name = args.slice(0, 2).join(" ");
 		world.calls.push(name);
+		assert.equal(once, name === "wafv2 update-web-acl", "only this one takes a refusal for nothing written");
 		return structuredClone(answers[name](body));
 	};
 	world.tool = createRateLimiter({ aws, say: (text) => world.said.push(text), list: () => world.list ?? LIST, pause: async () => (world.waits += 1) });
@@ -118,6 +119,19 @@ test("a later apply that wrote a wrong list is taken back with its addresses", (
 		assert.deepEqual(world.ipSet, LIST.ranges);
 		assert.equal(world.acl.Rules.length, 2);
 		assert.match(world.said.at(-1), /addresses of the AI clients included/);
+	}));
+
+test("addresses another run wrote in between are no success, for apply and restore", () =>
+	withDirectory(async (directory) => {
+		const world = createWorld();
+		await world.tool.apply({ ...ID, backup: join(directory, "1.json") });
+		await world.tool.apply({ ...ID, backup: join(directory, "2.json") });
+		world.beforeUpdate = () => (world.ipSet = ["203.0.113.0/24"]);
+		await assert.rejects(world.tool.apply({ ...ID, backup: join(directory, "3.json") }), /does not hold the addresses that were written, somebody else may have changed it: run show/);
+		await assert.rejects(world.tool.restore({ ...ID, backup: join(directory, "2.json") }), /does not hold the addresses that were written/);
+		world.beforeUpdate = null;
+		await world.tool.restore({ ...ID, backup: join(directory, "2.json") });
+		assert.deepEqual(world.ipSet, LIST.ranges);
 	}));
 
 test("a web ACL without a description is written without one", () =>
@@ -261,7 +275,8 @@ test("the real AWS CLI takes what apply and restore send", { skip: hasAwsCli ? f
 		const answers = {
 			"GET /2020-05-31/distribution/E1": distribution,
 			GetWebACL: [one, two, two, one],
-			ListIPSets: { IPSets: [] },
+			ListIPSets: [{ IPSets: [] }, { IPSets: [Summary] }],
+			GetIPSet: { LockToken: "11111111-2222-4333-8444-555555555555", IPSet: { ...Summary, IPAddressVersion: "IPV4", Addresses: LIST.ranges } },
 			CreateIPSet: { Summary },
 			UpdateWebACL: { NextLockToken: "11111111-2222-4333-8444-555555555555" },
 		};

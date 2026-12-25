@@ -42,7 +42,7 @@ export const COMMANDS = Object.freeze({
 	"set-telegram": {
 		required: [],
 		changes: true,
-		does: ["Asks for the bot's token without showing it, lists the groups the bot was added to, stores the token and the group you choose, encrypted, and then sends a message there."],
+		does: ["Asks for the bot's token without showing it, lists the groups the bot was added to and sends a test message to the one you choose. Only when Telegram took that, the token and the group are stored, encrypted, over what was stored before."],
 	},
 	test: { required: [], changes: true, does: ["Sends a test alarm through the topic of each region. Two messages must reach Telegram, and two e-mails the fallback."] },
 });
@@ -99,14 +99,25 @@ export function createOperator({
 	const topicOf = (region, name) => `arn:aws:sns:${region}:${accountOf()}:${name}`;
 
 	/** Ours have data as long as their logs have lines; those of Lambda may have none until something fails. */
-	const countsOwnMetrics = ({ Metrics = [] }) => Metrics.some(({ MetricStat }) => MetricStat?.Metric.Namespace === NAMESPACE);
+	const ownMetricsOf = ({ Metrics = [] }) => Metrics.flatMap(({ MetricStat }) => (MetricStat?.Metric.Namespace === NAMESPACE ? [MetricStat] : []));
 
-	/** Whether what an alarm adds up gives anything at all. AWS shows an alarm on nothing as fine. */
-	function hasData(region, { Metrics }) {
+	/**
+	 * The alarms that look at a metric of ours without any data, with its name. AWS shows an alarm on nothing as fine, and
+	 * where one adds up several metrics the others hide the one that is missing, so each is asked for by itself.
+	 */
+	function readBlind(region, alarms) {
+		const metrics = new Map(alarms.flatMap(ownMetricsOf).map((metric) => [metric.Metric.MetricName, metric]));
+		if (metrics.size === 0) return [];
+		const names = [...metrics.keys()];
 		const end = Date.parse(stamp());
 		const range = { StartTime: new Date(end - 3 * 3_600_000).toISOString(), EndTime: new Date(end).toISOString() };
-		const { MetricDataResults } = at(region)(["cloudwatch", "get-metric-data"], { body: { MetricDataQueries: Metrics, ...range } });
-		return MetricDataResults.some(({ Values }) => Values.length > 0);
+		const MetricDataQueries = names.map((name, index) => ({ Id: `m${index}`, MetricStat: metrics.get(name), ReturnData: true }));
+		const { MetricDataResults } = at(region)(["cloudwatch", "get-metric-data"], { body: { MetricDataQueries, ...range } });
+		const silent = names.filter((_, index) => !MetricDataResults.some(({ Id, Values }) => Id === `m${index}` && Values.length > 0));
+		return alarms.flatMap((alarm) => {
+			const missing = ownMetricsOf(alarm).map(({ Metric }) => Metric.MetricName).filter((name) => silent.includes(name));
+			return missing.length > 0 ? [`${alarm.AlarmName} (${missing.join(", ")})`] : [];
+		});
 	}
 
 	function hasLogGroup(group) {
@@ -198,8 +209,8 @@ export function createOperator({
 				const alarms = readAlarms(region);
 				const inState = (state) => alarms.filter(({ StateValue }) => StateValue === state).map(({ AlarmName }) => AlarmName);
 				say(`${region}: ${alarms.length} alarms, ${inState("OK").length} fine; firing: ${inState("ALARM").join(", ") || "none"}; not judged yet: ${inState("INSUFFICIENT_DATA").join(", ") || "none"}`);
-				const blind = alarms.filter((alarm) => countsOwnMetrics(alarm) && !hasData(region, alarm)).map(({ AlarmName }) => AlarmName);
-				if (blind.length > 0) say(`${region}: no data in the last three hours for ${blind.join(", ")}. That is normal in the first hour; later their logs or filters are broken, and these alarms may never go off.`);
+				const blind = readBlind(region, alarms);
+				if (blind.length > 0) say(`${region}: no data in the last three hours for ${blind.join(", ")}. That is normal in the first hour; later the logs or the filters of these metrics are broken, and what they count sets off no alarm.`);
 			}
 			for (const [region, name] of [[MAIN_REGION, TOPIC], [MAIN_REGION, FAILURE_TOPIC], [EDGE_REGION, TOPIC]]) {
 				const answer = orNull(() => at(region)(["sns", "list-subscriptions-by-topic", "--topic-arn", topicOf(region, name)]), ["NotFound", "NotFoundException"]);
@@ -254,12 +265,18 @@ export function createOperator({
 			say(["Groups the bot is in:", ...groups.map(({ title }, index) => `  ${index + 1}. ${title}`)].join("\n"));
 			const chosen = groups.length === 1 ? groups[0] : groups[Number(await ask("Number of the group: ")) - 1];
 			if (!chosen) throw new Error("there is no group with that number; nothing was changed");
-			await telegram.check(token, chosen.id);
-			/** The value goes through the pipe alone; AWS stores the JSON text. */
-			at(MAIN_REGION)(["ssm", "put-parameter", "--name", TELEGRAM_PARAMETER, "--type", "SecureString", "--overwrite", "--value", "file:///dev/stdin"], { input: { token, chatId: chosen.id } });
-			say("Stored. The relay uses it within five minutes.");
-			await telegram.send(token, chosen.id, "✅ Sairn 报警已接到这个群。");
-			say(`The group “${chosen.title}” got a message.`);
+			/** A bot can see a group it may not write to, and what works now must not be overwritten by that. */
+			await telegram.send(token, chosen.id, "⚪ 测试｜Sairn 的报警准备接到这个群。").catch((error) => {
+				throw new Error(`the bot could not write to that group (${error.message}); nothing was changed`);
+			});
+			say(`The group “${chosen.title}” got a test message.`);
+			try {
+				/** The value goes through the pipe alone; AWS stores the JSON text. */
+				at(MAIN_REGION)(["ssm", "put-parameter", "--name", TELEGRAM_PARAMETER, "--type", "SecureString", "--overwrite", "--value", "file:///dev/stdin"], { input: { token, chatId: chosen.id } });
+			} catch (error) {
+				throw new Error(`${error.message}; the group may not be stored, and then alarms go where they went before: run this again`);
+			}
+			say("Stored. The relay uses it within five minutes; then run test.");
 		},
 
 		test() {
@@ -291,7 +308,6 @@ const askTelegram = {
 	async groups(token) {
 		return readGroups(await askTelegram.call(token, "getUpdates", { allowed_updates: ["message", "my_chat_member"] }));
 	},
-	check: (token, chatId) => askTelegram.call(token, "getChat", { chat_id: chatId }),
 	send: (token, chatId, text) => askTelegram.call(token, "sendMessage", { chat_id: chatId, text }),
 };
 

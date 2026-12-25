@@ -44,6 +44,7 @@ function isOver(scope: CallScope): boolean {
 }
 
 interface CacheEntry {
+	loadedAt: number;
 	expiresAt: number;
 	value?: unknown;
 	pending?: Promise<unknown>;
@@ -212,7 +213,8 @@ export class InfoClient {
 	 *
 	 * The value under `key` while it is younger than its time to live; otherwise loads it once for every concurrent
 	 * caller. `load` receives the load's own scope and must use it for its requests. `ttlMs` may depend on the value
-	 * (an incomplete market list is kept for a shorter time).
+	 * (an incomplete market list is kept for a shorter time). A value from later than now, after the clock was set back, is
+	 * loaded again.
 	 */
 	cached<T>(
 		key: string,
@@ -229,7 +231,8 @@ export class InfoClient {
 				return this.cached(key, ttlMs, scope, load);
 			});
 		}
-		if (entry && entry.expiresAt > this.now()) return Promise.resolve(entry.value as T);
+		const now = this.now();
+		if (entry && entry.loadedAt <= now && now < entry.expiresAt) return Promise.resolve(entry.value as T);
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), this.#loadTimeoutMs);
 		const pending: Promise<T> = raceDeadline(
@@ -239,7 +242,8 @@ export class InfoClient {
 			(value) => {
 				if (this.#cache.get(cacheKey)?.pending === pending) {
 					const ttl = typeof ttlMs === "function" ? ttlMs(value) : ttlMs;
-					this.#cache.set(cacheKey, { value, expiresAt: this.now() + ttl });
+					const loadedAt = this.now();
+					this.#cache.set(cacheKey, { value, loadedAt, expiresAt: loadedAt + ttl });
 				}
 				return value;
 			},
@@ -255,7 +259,7 @@ export class InfoClient {
 				controller.abort();
 			},
 		);
-		this.#cache.set(cacheKey, { expiresAt: 0, pending, beganBy: scope });
+		this.#cache.set(cacheKey, { loadedAt: 0, expiresAt: 0, pending, beganBy: scope });
 		return raceDeadline(pending, scope.signal);
 	}
 
