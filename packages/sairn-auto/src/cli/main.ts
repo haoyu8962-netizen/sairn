@@ -51,9 +51,18 @@ function stopOne(directory: string): number | null {
 		return 1;
 	}
 	const isStoppedNow = stop.kind === "stopped";
+	let status: ExecutorStatus | null = null;
+	try {
+		status = observeStatus(directory, Date.now());
+	} finally {
+		// A removed permit alone cannot identify the network, even when the journal marker is also gone.
+		if (isStoppedNow && !status) {
+			write("已移除当前目录的买入许可。无法确认停买的网络，也无法核对是否有未决买入。请核实交易所订单和撤权状态。");
+		}
+	}
+	if (!status) return isStoppedNow ? 1 : null;
 	if (isStoppedNow) write("已停止买入。正在发送的那一笔（如果有）无法撤回。");
-	const status = observeStatus(directory, Date.now());
-	return isStoppedNow || status?.authorization ? showStatus(status, directory) : null;
+	return isStoppedNow || status.authorization ? showStatus(status, directory) : null;
 }
 
 /** Runs a command on one directory and explains what went wrong there. */

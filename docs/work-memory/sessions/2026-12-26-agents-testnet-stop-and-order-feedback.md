@@ -17,6 +17,12 @@
   ],
   "sources": [
     {
+      "path": "packages/sairn-auto/src/cli/main.ts"
+    },
+    {
+      "path": "packages/sairn-auto/src/tests/cli.test.ts"
+    },
+    {
       "path": "docs/adr/README.md"
     },
     {
@@ -73,6 +79,15 @@
 `pnpm --filter @sairn/hl-core --filter @sairn/auto run typecheck`、`pnpm --filter @sairn/hl-core test --maxWorkers=3`（96 项）、在 `packages/sairn-auto` 运行隔离 HOME 的 `vitest run --maxWorkers=3`（876 项）通过。另做主网错放目录和撤权提示回归，先有 2 项失败，修正后相关 70 项通过。主网未启用。`pnpm exec biome check packages/sairn-auto`、`pnpm memory:index`、`pnpm memory:check`、`pnpm memory:test`（13 项）与 `git diff --check` 通过。此处 verified 只指本地验证，已发起 Opus 5.6 对抗评审，结论另记。
 
 核对 ADR 0070 与索引时，发现索引仍称测试网从未发单。已按 12 月 24 日发单记录校正，标明正文首条状态的时点。那笔买单未成交，本轮也没有增加实盘证据。
+
+### Opus 5.6 对抗评审后复验
+
+初评针对 `2762983b0`。评审认可授权失效和额度优先级，要求先处理两套时钟不一致时误报不可卖的问题。另一次只读复核指出无账本的命令行反馈与 MCP 不一致，并建议清理只被测试使用的准备接口。
+
+- 用模拟交易所复现时差 −6、+6、+60 秒时 `sellable` 为零但卖单能成交。概览现在保留按默认保护价估算的数量，另报 `quoteTimeMismatch`。下单仍按新读到的交易所时间复核。盘口确实偏离交易所时间 ±5,001 毫秒的两例均拒绝，模拟交易所收到零单。概览仍用四项读取，状态不发网络请求。
+- 0.0002 BTC、买一与标记价 51,000 的用例，默认保护价下金额 9.894 USDC，卖出被拒。只有模拟用户明确指定 51,000 时才通过。`sizeAtBid` 只在买一价下足额时提供，不能自动提高限价或补买。补齐买一价下恰到 10 USDC 的两处旧断言。剩余 12.20 USDC 的测试体现出本地额度允许尝试仍可能没有合适的数量步长，实际准入没有放宽。
+- 模拟许可存在但账本和标志文件都丢失。CLI 先移除许可，再报告无法确认并以非零码退出。MCP 没有执行器回答且无有效账本时，即使重复停买也返回错误 `NOT_CONFIRMED`。原来的 `prepareAuthorization` 已移除，单测与命令行均从 `Executor.open` 开始授权。
+- 新增或调整的 10 项边界场景在修改前失败。命令行夹具初次错用了试用版的参数名，改用测试网夹具的隔离 HOME 后单独复现两项失败。首轮修正后余下两项未核对刚好达到门槛时的 `sizeAtBid`。补全断言后四个相关文件通过 197 项。继续完善本地额度提示后复跑以上类型检查、共享包 96 项和隔离 HOME 的模拟执行器测试。测试网版全包通过 884 项。未使用真实钱包、真实授权或资金。
 
 ## 后续与替代关系
 

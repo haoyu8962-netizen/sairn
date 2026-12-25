@@ -336,7 +336,7 @@ describe("the status and the stop", () => {
 				shouldRevoke: false,
 			},
 		});
-		expect(status.text).toContain("状态：可以买入");
+		expect(status.text).toContain("状态：本地允许尝试买入");
 		expect(JSON.stringify(status)).not.toContain(agent(1));
 		expect(lines.at(-1)).toMatch(/ 查看状态$/);
 
@@ -399,7 +399,7 @@ describe("the status and the stop", () => {
 			expect(text).toMatch(/没有成交（当时.+）。要再下请用新编号。$/);
 		}
 		const status = await serve(bench).ask({ type: "get-status" });
-		expect(status.text).toContain("状态：可以买入");
+		expect(status.text).toContain("状态：本地允许尝试买入");
 		expect(status.text).not.toContain("买卖都会被拒绝");
 		const anew = await serve(bench).place({ requestId: "b", ...sale });
 		expect(anew).toMatchObject({ data: { order: { state: "executed" } } });
@@ -481,13 +481,33 @@ describe("guidance before an order", () => {
 			const status = await ask({ type: "get-status" });
 			expect(status.data.buying).toBe(buying);
 			expect(status.text).toContain(reason);
-			expect(status.text).not.toContain("状态：可以买入");
+			expect(status.text).not.toContain("状态：本地允许尝试买入");
+			expect(status.text).not.toContain("可以买入");
 			expect(bench.exchange.reads).toHaveLength(reads);
 			expect((await bench.sell()).kind).toBe("order");
 			await ask({ type: "stop-buying" });
 			expect(bench.executor.status().buying).toBe("stopped");
 		},
 	);
+
+	it("does not promise that a 12.20 USDC budget fits a whole size step", async () => {
+		const bench = await startBench();
+		writeFileSync(bench.paths.config, '{"maxDailyBuyUsd":"12.2","markets":["spot:BTC/USDC"]}', { mode: 0o600 });
+		const { ask } = serve(bench);
+		bench.exchange.reads.length = 0;
+		const answer = await ask({ type: "get-status" });
+		expect(answer.data.buying).toBe("allowed");
+		expect(answer.text).toContain("取整后仍须满足最低金额和上限");
+		expect(bench.exchange.reads).toHaveLength(0);
+		for (const [size, code] of [
+			["0.00012", "BELOW_MINIMUM"],
+			["0.00013", "DAILY_LIMIT"],
+		]) {
+			const result = await bench.submit({ side: "buy", size, limitPrice: "95000" });
+			expect(result).toMatchObject({ refusal: { code } });
+		}
+		expect(bench.exchange.orders).toHaveLength(0);
+	});
 
 	it("recognizes the exact buy minimum, a reduced budget and its rolling recovery", async () => {
 		const bench = await startBench();
@@ -548,7 +568,7 @@ describe("guidance before an order", () => {
 				id: "spot:BTC/USDC",
 				sellable: "0",
 				available: "0.0002",
-				sellIssue: { code: "BELOW_MINIMUM", notional: "9.7", minimum: "10" },
+				sellIssue: { code: "BELOW_MINIMUM", notional: "9.7", minimum: "10", sizeAtBid: "0.0002" },
 			}),
 		);
 		// The protected price rounds up to 50000, so the value at that price is exactly 10.
@@ -560,6 +580,44 @@ describe("guidance before an order", () => {
 				available: "0.0002",
 			}),
 		);
+	});
+
+	it.each([-6_000, 6_000, 60_000])(
+		"estimates a sale with %i ms of clock skew and rechecks at submission",
+		async (offset) => {
+			const bench = await startBench();
+			bench.exchange.timeOffset = offset;
+			const { ask } = serve(bench);
+			bench.exchange.reads.length = 0;
+			const answer = await ask({ type: "get-account" });
+			expect(bench.exchange.reads.slice().sort()).toEqual(["balances", "market", "spotMeta", "standing"]);
+			const sold = await bench.sell();
+			expect(sold).toMatchObject({ order: { state: "executed" } });
+			expect(answer.data.markets).toContainEqual(
+				expect.objectContaining({ id: "spot:BTC/USDC", sellable: "1", quoteTimeMismatch: true }),
+			);
+			expect(answer.text).toContain("盘口时间与本机时间不一致");
+			expect(answer.text).toContain("交易所时间");
+		},
+	);
+
+	it("distinguishes a user limit at the bid from the default sale below the minimum", async () => {
+		const bench = await startBench();
+		const { ask } = serve(bench);
+		bench.exchange.setPrice("@1054", "51000");
+		bench.exchange.balances.set(TOKEN.BTC, { total: "0.000209", hold: "0" });
+		const answer = await ask({ type: "get-account" });
+		expect(answer.data.markets).toContainEqual(
+			expect.objectContaining({
+				id: "spot:BTC/USDC",
+				sellable: "0",
+				sellIssue: { code: "BELOW_MINIMUM", notional: "9.894", minimum: "10", sizeAtBid: "0.0002" },
+			}),
+		);
+		expect(answer.text).toContain("由用户决定是否指定更高的卖出限价");
+		expect(await bench.sell("0.0002")).toMatchObject({ refusal: { code: "BELOW_MINIMUM" } });
+		expect(await bench.sell("0.0002", { limitPrice: "51000" })).toMatchObject({ order: { state: "executed" } });
+		expect(bench.exchange.orders).toHaveLength(1);
 	});
 
 	it("distinguishes dust, unavailable quotes and a tradable balance without hiding the holding", async () => {
@@ -574,15 +632,17 @@ describe("guidance before an order", () => {
 		for (const age of [5_001, -5_001]) {
 			bench.exchange.bookAge = age;
 			expect(await btc()).toContainEqual(
-				expect.objectContaining({ total: "1", sellable: "0", sellIssue: { code: "PRICE_UNAVAILABLE" } }),
+				expect.objectContaining({ total: "1", sellable: "1", quoteTimeMismatch: true }),
 			);
+			expect(await bench.sell()).toMatchObject({ refusal: { code: "DATA_UNAVAILABLE" } });
+			expect(bench.exchange.orders).toHaveLength(0);
 		}
 		bench.exchange.bookAge = 0;
 		bench.exchange.markets.set("@1054", { time: 0, mark: "10", bestBid: null, bestAsk: "10" });
 		expect(await btc()).toContainEqual(expect.objectContaining({ sellIssue: { code: "PRICE_UNAVAILABLE" } }));
 		bench.exchange.setPrice("@1054", "10");
 		expect(await btc()).toContainEqual(
-			expect.objectContaining({ sellIssue: { code: "BELOW_MINIMUM", notional: "9.7", minimum: "10" } }),
+			expect.objectContaining({ sellIssue: { code: "BELOW_MINIMUM", notional: "9.7", minimum: "10", sizeAtBid: "1" } }),
 		);
 		bench.exchange.setPrice("@1054", "11");
 		expect(await btc()).toContainEqual(expect.objectContaining({ id: "spot:BTC/USDC", sellable: "1" }));

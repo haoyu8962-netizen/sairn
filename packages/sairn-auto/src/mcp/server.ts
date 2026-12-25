@@ -71,7 +71,7 @@ export function createServer(tools: ExecutorTools): McpServer {
 		{
 			title: "执行器状态",
 			description:
-				"本机授权、剩余买入额度、最近和结果不明的订单。买入前须等 usage.intervalRemainingMs 毫秒，实际下单时还会核对余额、行情和交易所记录。",
+				"本机授权、剩余买入额度、最近和结果不明的订单。买入前须等 usage.intervalRemainingMs 毫秒，allowed 只代表本地初检通过。下单时还会核对余额、行情、取整后的金额和交易所记录。",
 			inputSchema: NOTHING,
 			annotations: READ_ONLY,
 		},
@@ -95,7 +95,7 @@ export function createServer(tools: ExecutorTools): McpServer {
 			title: "下一笔现货单",
 			description:
 				"立即成交，成交不了的部分取消，不会挂单。买入给 notional（最多花多少 USDC）或 size，卖出给 size。" +
-				"买入的手续费从买到的币里扣，所以要全部卖出时，数量用 get_account 里的 sellable。它按默认保护价估算，不保证成交。为零时不要下单或自行补买。如有 sellIssue，请说明原因。" +
+				"买入的手续费从买到的币里扣，所以要全部卖出时，数量用 get_account 里的 sellable。它按默认保护价估算，不保证成交。为零时说明 sellIssue，不能自行补买或改价。只有用户明确指定更高卖出限价时，才可参考 sizeAtBid 的数量。若有 quoteTimeMismatch，请提示核对行情和电脑时钟。" +
 				"同一个编号永远只下一次：再问一次会得到原来那一笔的结果。没有得到明确结果时用原编号再问，不要换编号。",
 			inputSchema: ORDER,
 			annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: true },

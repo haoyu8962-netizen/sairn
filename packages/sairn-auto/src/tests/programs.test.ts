@@ -178,6 +178,6 @@ describe("the programs together", () => {
 		expect(second.agent).not.toBe(first.agent);
 		expect(readdirSync(directory).filter((name) => name.endsWith(".key"))).toEqual([`agent-${second.agent}.key`]);
 		const executor = await startExecutor(world);
-		expect(executor.output).toContain("状态：可以买入");
+		expect(executor.output).toContain("状态：本地允许尝试买入");
 	});
 });

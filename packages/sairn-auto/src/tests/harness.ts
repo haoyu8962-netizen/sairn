@@ -72,14 +72,17 @@ export class Bench {
 		writeFileSync(this.paths.permit, permit, { mode: 0o600 });
 	}
 
-	async open(options: Partial<ExecutorOptions> = {}): Promise<Executor> {
+	async open(options: Partial<ExecutorOptions> = {}, purpose: "run" | "authorize" = "run"): Promise<Executor> {
 		await this.#executor?.close();
-		this.#executor = await Executor.open({
-			directory: this.directory,
-			port: this.exchange,
-			clock: this.clock,
-			...options,
-		});
+		this.#executor = await Executor.open(
+			{
+				directory: this.directory,
+				port: this.exchange,
+				clock: this.clock,
+				...options,
+			},
+			purpose,
+		);
 		const opened = this.#executor;
 		cleanups.push(() => opened.close());
 		return opened;

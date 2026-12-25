@@ -140,6 +140,17 @@ describe("the tools of the AI's process", () => {
 });
 
 describe("stop_buying", () => {
+	it("does not confirm a testnet stop in a directory with no journal", async () => {
+		const tools = new ExecutorTools(temporaryDirectory());
+		const answer = await tools.stopBuying();
+		expect(answer).toMatchObject({
+			isError: true,
+			data: { code: "NOT_CONFIRMED", network: null, stop: "none", seesOrders: false },
+		});
+		expect(answer.text).toContain("无法核对是否有未决买入");
+		expect(answer.text).not.toContain("已停止买入");
+	});
+
 	it.each(["missing", "damaged"])(
 		"separates permit removal from an unknown last buy when the journal is %s",
 		async (fault) => {
@@ -150,7 +161,10 @@ describe("stop_buying", () => {
 			for (const stop of ["stopped", "none"]) {
 				const answer = await tools.stopBuying();
 				expect(existsSync(paths.permit)).toBe(false);
-				expect(answer).toMatchObject({ isError: false, data: { stop, seesOrders: false, buyInFlight: null } });
+				expect(answer).toMatchObject({
+					isError: true,
+					data: { code: "NOT_CONFIRMED", stop, seesOrders: false, buyInFlight: null },
+				});
 				expect(answer.text).toContain("无法核对是否有未决买入");
 				expect(answer.text).not.toContain("本来就不会买入");
 			}
@@ -201,7 +215,7 @@ describe("stop_buying", () => {
 		writeFileSync(permit, "x", { mode: 0o600 });
 		const stopped = await tools.stopBuying();
 		expect(stopped).toMatchObject({ isError: true, data: { code: "NOT_CONFIRMED", stop: "stopped" } });
-		expect(stopped.text).toContain("已停止买入");
+		expect(stopped.text).toContain("已移除当前目录的买入许可");
 		expect(stopped.text).toContain("不知道有没有一笔买入正在发送");
 		expect(existsSync(permit)).toBe(false);
 		expect((await tools.stopBuying()).text).toMatch(/^这里已经没有买入许可。没有得到执行器的回答/);
@@ -216,7 +230,7 @@ describe("stop_buying", () => {
 		expect(requests).toEqual([{ type: "stop-buying" }]);
 		await listener.close();
 		const failed = await tools.stopBuying();
-		expect(failed).toMatchObject({ isError: true, data: { code: "EXECUTOR_NOT_RUNNING", stop: "failed" } });
+		expect(failed).toMatchObject({ isError: true, data: { code: "NOT_CONFIRMED", stop: "failed" } });
 		expect(failed.text).toContain("没能停止买入，执行器可能还会继续买入");
 	});
 

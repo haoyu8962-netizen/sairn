@@ -243,15 +243,6 @@ export class Executor {
 		});
 	}
 
-	/**
-	 * Begins an authorization before there is a key for it, so that a stop counts from here on: whoever stops buying
-	 * until the key is taken into use ends this authorization, and its key is never used.
-	 */
-	async prepareAuthorization(): Promise<Refusal | null> {
-		const answer = await this.#answer(() => this.#exclusive(null, async () => this.#prepare(null)));
-		return "refusal" in answer ? answer.refusal : null;
-	}
-
 	/** Why an account cannot be traded with here, as far as that shows before it has approved a key; null when nothing does. */
 	async checkAccount(input: string): Promise<Refusal | null> {
 		const answer = await this.#answer(() => this.#exclusive(null, () => this.#checkAccount(input)));

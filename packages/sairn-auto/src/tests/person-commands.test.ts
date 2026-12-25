@@ -216,7 +216,7 @@ describe("authorize", () => {
 		expect(shown).toBeLessThan(output.indexOf("账户 B："));
 		expect(output).toContain("说明有别人在用这个账户：请马上到 https://app.hyperliquid-testnet.xyz/API 删除钥匙。");
 		expect(output).toContain("重新授权以后，不会再为它停止买入。");
-		expect((await startExecutor(world)).output).toContain("状态：可以买入");
+		expect((await startExecutor(world)).output).toContain("状态：本地允许尝试买入");
 	});
 
 	it("says what to look at when the exchange does not answer", async () => {
@@ -544,7 +544,7 @@ describe("run", () => {
 		await terminal.answer(QUESTION, answer);
 		const output = await terminal.waitFor("执行器在运行");
 		expect(output).toContain(`已登记：${text}`);
-		expect(output).toContain("状态：可以买入");
+		expect(output).toContain("状态：本地允许尝试买入");
 		expect(output).toContain("已用 99.99 USDC");
 	});
 

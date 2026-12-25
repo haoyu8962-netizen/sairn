@@ -76,8 +76,10 @@ describe("the command line", () => {
 	it("stops both networks when it is not told which, and shows the testnet one", async () => {
 		const HOME = temporaryDirectory();
 		const directories = [authorizedDirectory(HOME, "testnet"), authorizedDirectory(HOME, "mainnet")];
-		expect((await cliWith({ HOME }, "status")).output).toContain("网络：测试网\n状态：可以买入");
-		expect((await cliWith({ HOME }, "status", "--network", "mainnet")).output).toContain("网络：主网\n状态：可以买入");
+		expect((await cliWith({ HOME }, "status")).output).toContain("网络：测试网\n状态：本地允许尝试买入");
+		expect((await cliWith({ HOME }, "status", "--network", "mainnet")).output).toContain(
+			"网络：主网\n状态：本地允许尝试买入",
+		);
 		const answer = await cliWith({ HOME }, "stop");
 		expect(answer).toMatchObject({ code: 0, errors: "" });
 		expect(answer.output).toContain("网络：测试网\n状态：已停止买入");
@@ -133,6 +135,23 @@ describe("the command line", () => {
 		},
 	);
 
+	it.each(["testnet", "mainnet"] as const)(
+		"cannot confirm a %s stop from a permit without a journal",
+		async (network) => {
+			const home = temporaryDirectory();
+			const paths = directoryPaths(authorizedDirectory(home, network));
+			rmSync(paths.journal);
+			rmSync(paths.created);
+			const answer = await cliWith({ HOME: home }, "stop", "--network", network);
+			expect(existsSync(paths.permit)).toBe(false);
+			expect(answer).toMatchObject({ code: 1, errors: "" });
+			expect(answer.output).toContain("已移除当前目录的买入许可");
+			expect(answer.output).toContain("无法核对是否有未决买入");
+			expect(answer.output).not.toContain("已停止买入。");
+			expect(answer.output).not.toContain("还没有授权");
+		},
+	);
+
 	it("says that a journal is missing", async () => {
 		const directory = authorizedDirectory(temporaryDirectory(), "testnet");
 		rmSync(directoryPaths(directory).journal);
@@ -162,7 +181,7 @@ describe("the command line", () => {
 		await bench.buy("100", { requestId: "first" });
 		const before = await cli("status", "--directory", bench.directory);
 		expect(before).toMatchObject({ code: 0, errors: "" });
-		expect(before.output).toContain("状态：可以买入");
+		expect(before.output).toContain("状态：本地允许尝试买入");
 		expect(before.output).toContain(
 			"已用 98.80 USDC，还可用 2,901.20 USDC（1 笔；按本机时间估算，买入前会用交易所时间再核对）",
 		);
@@ -190,7 +209,9 @@ describe("the command line", () => {
 		const answer = await cli("stop", "--directory", bench.directory);
 		expect(answer).toMatchObject({ code: 1, errors: "" });
 		expect(answer.output).toContain(`${bench.paths.journal} 第 1 行`);
-		expect(answer.output).toContain("已停止买入");
+		expect(answer.output).toContain("已移除当前目录的买入许可");
+		expect(answer.output).toContain("无法核对是否有未决买入");
+		expect(answer.output).not.toContain("已停止买入。");
 		expect(answer.output).toContain("先到 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙");
 		expect(existsSync(bench.paths.permit)).toBe(false);
 	});
@@ -363,7 +384,7 @@ describe("the texts", () => {
 		const status = bench.executor.status();
 		const linesOf = (change: Partial<ExecutorStatus>) => describeStatus({ ...status, ...change }, "/d");
 		const states: Record<BuyingState, string> = {
-			allowed: "可以买入",
+			allowed: "本地允许尝试买入（取整后仍须满足最低金额和上限）",
 			"no-markets": "没有开放可买入的市场",
 			"order-limit": "单笔上限低于最低买入金额 12 USDC",
 			"daily-limit": "24 小时可用额度低于最低买入金额 12 USDC",

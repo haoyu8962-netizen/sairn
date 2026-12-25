@@ -63,18 +63,19 @@ export class ExecutorTools {
 		const journal = journalOnDisk(this.#directory);
 		const buyInFlight = journal?.openBuy ?? null;
 		const isRunning = asked.kind === "no-answer";
-		const [isStopped, text] = this.#describeOutsideStop(stop, !isRunning && journal !== null && !buyInFlight);
+		const [isStopped, text] = this.#describeOutsideStop(stop, !isRunning && !!journal && !buyInFlight);
 		const pending = buyInFlight ? `编号 ${buyInFlight} 的买入结果还不清楚，请按原编号核对，不要重新下单。` : "";
 		const wrongNetwork = journal?.network === "mainnet";
+		const unconfirmed = isRunning || !journal;
 		return {
-			isError: !isStopped || isRunning || wrongNetwork,
+			isError: !isStopped || unconfirmed || wrongNetwork,
 			text:
 				(wrongNetwork ? "当前目录属于主网，未确认测试网已停止。" : "") +
-				text +
-				pending +
-				(isRunning && !buyInFlight ? NOT_CONFIRMED : !journal ? NO_JOURNAL : ""),
+				(stop.kind === "stopped" && (!journal || wrongNetwork) ? "已移除当前目录的买入许可。" : text) +
+				(buyInFlight ? pending : isRunning ? NOT_CONFIRMED : "") +
+				(journal ? "" : NO_JOURNAL),
 			data: {
-				code: wrongNetwork ? "WRONG_NETWORK" : isRunning ? "NOT_CONFIRMED" : "EXECUTOR_NOT_RUNNING",
+				code: wrongNetwork ? "WRONG_NETWORK" : unconfirmed ? "NOT_CONFIRMED" : "EXECUTOR_NOT_RUNNING",
 				stop: stop.kind,
 				network: journal?.network ?? null,
 				seesOrders: journal !== null,

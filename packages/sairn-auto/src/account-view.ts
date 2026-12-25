@@ -19,25 +19,32 @@ interface Holding {
 interface Sale {
 	/** Available in size steps and above the minimum at the default protected price. Never a promise of a fill. */
 	sellable: string;
+	/** The book may be stale or the local clock may be off. Only admission has the exchange time. */
+	quoteTimeMismatch?: boolean;
 	sellIssue?:
 		| { code: "PRICE_UNAVAILABLE" | "BELOW_SIZE_STEP" }
-		| { code: "BELOW_MINIMUM"; notional: string; minimum: string };
+		| { code: "BELOW_MINIMUM"; notional: string; minimum: string; sizeAtBid?: string };
 }
 
 /** Use only this overview's readings. The exchange clock and all other guards are checked at admission. */
-function estimateSale(available: string, market: SpotMarket, snapshot: MarketSnapshot, now: number): Sale {
+function estimateSale(available: string, market: SpotMarket, snapshot: MarketSnapshot): Sale {
 	const free = Big(available);
 	if (free.eq(0)) return { sellable: "0" };
 	const size = free.round(market.szDecimals, Big.roundDown);
 	if (size.eq(0)) return { sellable: "0", sellIssue: { code: "BELOW_SIZE_STEP" } };
 	const references = readReferencePrices("sell", snapshot);
-	if (!references || !(Math.abs(now - snapshot.time) <= SNAPSHOT_MAX_AGE_MS)) {
+	if (!references) {
 		return { sellable: "0", sellIssue: { code: "PRICE_UNAVAILABLE" } };
 	}
 	const price = resolveLimitPrice("sell", null, references, market);
 	const notional = size.times(price);
 	if (notional.lt(MIN_SELL_USD)) {
-		return { sellable: "0", sellIssue: { code: "BELOW_MINIMUM", notional: notional.toFixed(), minimum: MIN_SELL_USD } };
+		// A user limit can still work when the rounded holding clears the minimum at the current bid.
+		const atBid = size.times(references.book).gte(MIN_SELL_USD) ? { sizeAtBid: size.toFixed() } : {};
+		return {
+			sellable: "0",
+			sellIssue: { code: "BELOW_MINIMUM", notional: notional.toFixed(), minimum: MIN_SELL_USD, ...atBid },
+		};
 	}
 	return { sellable: size.toFixed() };
 }
@@ -84,7 +91,8 @@ export async function readAccountView(port: ExchangePort, clock: LocalClock, acc
 				const snapshot = snapshots[index];
 				const { mark, bestBid, bestAsk } = snapshot;
 				const holding = holdingOf(balances, market.baseToken);
-				const sale = estimateSale(holding.available, market, snapshot, clock.wallNow());
+				const sale = estimateSale(holding.available, market, snapshot);
+				if (!(Math.abs(clock.wallNow() - snapshot.time) <= SNAPSHOT_MAX_AGE_MS)) sale.quoteTimeMismatch = true;
 				return { id: market.id, mark, bestBid, bestAsk, ...holding, ...sale };
 			}),
 			problem: problemOf(standing),

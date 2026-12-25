@@ -125,7 +125,10 @@ function describeCoin({ id, total, available, sellable, sellIssue }: AccountView
 	if (!sellIssue) return describeHolding(total, name, "最多可卖", sellable);
 	const balance = describeHolding(total, name, "可用", available);
 	if (sellIssue.code === "BELOW_MINIMUM") {
-		return `${balance}（可用数量取整后按默认保护价约 ${formatNumber(sellIssue.notional)} USDC，低于最低卖出金额 ${sellIssue.minimum} USDC）`;
+		const option = sellIssue.sizeAtBid
+			? `。按当前买一价估算，${formatNumber(sellIssue.sizeAtBid)} ${name} 达到最低金额。由用户决定是否指定更高的卖出限价，成交不保证`
+			: "";
+		return `${balance}（可用数量取整后按默认保护价约 ${formatNumber(sellIssue.notional)} USDC，低于最低卖出金额 ${sellIssue.minimum} USDC${option}）`;
 	}
 	return sellIssue.code === "BELOW_SIZE_STEP"
 		? `${balance}（可用余额不足一个数量单位）`
@@ -136,6 +139,9 @@ export function describeAccount({ usdc, markets, problem }: AccountView): string
 	const coins = markets.filter(({ total }) => Big(total).gt(0)).map(describeCoin);
 	return [
 		`余额：${[describeHolding(usdc.total, "USDC", "可用", usdc.available), ...coins].join("、")}（只列能交易的币）`,
+		...(markets.some((market) => market.quoteTimeMismatch)
+			? ["盘口时间与本机时间不一致，可能是行情过期或电脑时钟有偏差。可卖数量仅供估算，下单时按交易所时间复核。"]
+			: []),
 		...markets.map(({ id, mark, bestBid, bestAsk }) => {
 			return `${baseOf(id)}：标记价 ${formatNumber(mark)}，买一 ${describePrice(bestBid)}，卖一 ${describePrice(bestAsk)}`;
 		}),
@@ -306,7 +312,7 @@ const STOPPED_BY: Readonly<Record<StoppedBy, string>> = {
 };
 
 const BUYING: Readonly<Record<BuyingState, string>> = {
-	allowed: "可以买入",
+	allowed: "本地允许尝试买入（取整后仍须满足最低金额和上限）",
 	"no-markets": "没有开放可买入的市场",
 	"order-limit": `单笔上限低于最低买入金额 ${MIN_BUY_USD} USDC`,
 	"daily-limit": `24 小时可用额度低于最低买入金额 ${MIN_BUY_USD} USDC`,
