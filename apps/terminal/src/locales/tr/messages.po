@@ -5438,10 +5438,6 @@ msgstr "Çekim kuyruğu yok"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "Hayır. Yapay zekâ uygulamanıza bir adres ekleyin, sonra onunla her zamanki gibi konuşun."
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "Hayır. Bu bağlantı yalnızca emir taslağı hazırlar. {BRAND_NAME} onayı kimin verdiğini bilemez. Yapay zekâ tarayıcınızı kontrol edebiliyorsa telefondan onaylayın."
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "Henüz kullanılamıyor."
@@ -5456,6 +5452,10 @@ msgstr "Bağlı değil"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Bildirilmedi"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Bu bağlantıyla veremez. {BRAND_NAME} emri ancak onaydan sonra gönderir ve kimin onayladığını bilemez. Tarayıcıyı yapay zekâ yönetiyorsa telefondan onaylayın."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -10295,8 +10295,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "USDC, Arbitrum üzerindeki cüzdanınıza gönderiliyor. Ulaştığında Yatır ekranını açın."
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "USDC cinsinden piyasa emirlerinde miktar, işaret fiyatıyla hesaplanıp aşağı yuvarlanır. Değer, varsa alış ve satış fiyatlarının ortalamasıyla tahmin edilir. Gerçekleşen tutar girdiğiniz USDC tutarını aşabilir."
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "USDC ile girilen piyasa emirlerinde miktar (aşağı yuvarlanır) ve emir değeri işaret fiyatıyla hesaplanır. Yapay zekâ varsa orta fiyatı kullanır. Gerçekleşen tutar girileni aşabilir."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

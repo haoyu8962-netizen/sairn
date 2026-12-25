@@ -5438,10 +5438,6 @@ msgstr "출금 대기열 없음"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "아니요. AI 앱에 주소 하나를 추가한 뒤 평소처럼 대화하면 됩니다."
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "아니요. 이 연결로는 주문 초안만 작성할 수 있습니다. {BRAND_NAME}에서는 누가 확인을 눌렀는지 알 수 없습니다. AI가 브라우저를 제어할 수 있다면 휴대전화에서 확인하세요."
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "아직 이용할 수 없습니다."
@@ -5456,6 +5452,10 @@ msgstr "미연결"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "보고되지 않음"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "이 연결로는 불가능합니다. {BRAND_NAME}은 확인 후에만 주문을 전송하며 누가 확인했는지 알 수 없습니다. AI가 브라우저를 제어할 수 있다면 휴대폰으로 확인하세요."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -10295,8 +10295,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "USDC가 Arbitrum의 지갑으로 전송 중입니다. 도착하면 입금을 여세요."
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "USDC로 입력한 시장가 주문은 마크 가격으로 수량을 계산해 주문 단위 미만을 버립니다. 중간 가격이 있으면 이 가격으로 금액을 추정합니다. 실제 체결 금액은 입력한 USDC 금액을 초과할 수 있습니다."
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "USDC로 입력한 시장가 주문은 마크 가격으로 수량(내림)과 주문 금액을 계산합니다. AI는 중간 가격이 있으면 이를 사용해 추정합니다. 체결 금액이 입력 금액을 초과할 수 있습니다."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

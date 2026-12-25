@@ -1,6 +1,6 @@
 # ADR 0072：生产报警发到 Telegram
 
-- 状态：已实施（分支 `feat/agents-capacity`，2026-12-24；设计经一轮独立评审后重写，代码经几轮独立审查后修改）；没有部署，没有动线上设置。操作手册：[`deploy/alerts`](../../deploy/alerts/README.md)。
+- 状态：已实施（分支 `feat/agents-capacity`，2026-12-24；设计经一轮独立评审后重写，代码经几轮独立审查后修改），2026-12-25 经 PR #126 合入 `main`（`5d5ca840c`）；没有部署，没有动线上设置。操作手册：[`deploy/alerts`](../../deploy/alerts/README.md)。
 - 关联：[ADR 0068](0068-stateless-remote-mcp.md)、[ADR 0071](0071-remote-mcp-capacity.md)、[ADR 0056](0056-no-external-requests-from-automation.md)、[CloudFront 发布](../../deploy/cloudfront/README.md)。
 - 来源：运营方 2026-12-24 要求“第一时间反馈给管理员”，并选定 Telegram。先在本地做，AWS 改动逐项另批。
 

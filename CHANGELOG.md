@@ -8,10 +8,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- AI Trading now rejects invalid calendar dates, timestamps without a time zone and order book or account
-  timestamps too far ahead of the server. Account estimates identify partial totals when prices are missing.
-  Order drafts explain how the amount converts to size and how that size is valued. The draft confirmation
-  reminds you to use one device to avoid duplicate orders.
+- AI Trading now rejects invalid dates, missing time zones, future history start times and order book
+  or account timestamps too far ahead of the server. Account estimates identify partial totals when prices are missing.
+  Market drafts explain why the AI's mid-price estimate can differ from Order Value at the mark price.
+  The confirmation reminds you to use one device to avoid duplicate orders. Reload your AI app's MCP tools
+  or start a new session if it still checks results against the previous format.
 
 - Account equity, PnL, margin and leverage of an account that holds tokens other than USDC no longer fall back to zero
   for about ten seconds each time the phone Account page is opened again after Markets or Trade, and they appear

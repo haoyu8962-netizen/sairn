@@ -422,6 +422,34 @@ describe("get_history", () => {
 		await session.close();
 	});
 
+	test.each(["funding", "orders"])("filters raw %s by coin before choosing the next cursor", async (type) => {
+		const coins = ["BTC", "ETH", "BTC", "ETH"];
+		const session = await connect({
+			routes: {
+				historicalOrders: () =>
+					coins.map((coin, index) => ({
+						order: frontendOrder({ coin, oid: index + 1, timestamp: NOW - index * 1000 }),
+						status: "canceled",
+						statusTimestamp: NOW,
+					})),
+				userFunding: () =>
+					coins.map((coin, index) => ({
+						time: NOW - index * 1000,
+						delta: { type: "funding", coin, usdc: "-0.5", szi: "0.01", fundingRate: "0.0000125" },
+					})),
+			},
+		});
+		const args = { type, market: "perp:ETH", account: ACCOUNT, limit: 1 };
+		const first = await callOk(session, "get_history", args);
+		expect(first.structured?.[type]).toMatchObject([{ coin: "ETH", time: new Date(NOW - 1000).toISOString() }]);
+		const cursor = first.structured?.nextCursor;
+		expect(cursor).toBeTypeOf("string");
+		const second = await callOk(session, "get_history", { ...args, cursor });
+		expect(second.structured?.[type]).toMatchObject([{ coin: "ETH", time: new Date(NOW - 3000).toISOString() }]);
+		expect(second.structured?.nextCursor).toBeNull();
+		await session.close();
+	});
+
 	test("a cursor from another type or a made-up one is INVALID_ARGUMENT", async () => {
 		const session = await connect();
 		expect(
@@ -649,6 +677,31 @@ describe("time arguments and snapshot clocks", () => {
 			await session.close();
 		},
 	);
+
+	test.each(["fills", "orders", "funding"])(
+		"rejects %s starting in the future before any upstream read",
+		async (type) => {
+			const session = await connect();
+			try {
+				const args = { type, account: ACCOUNT, since: new Date(NOW + 1).toISOString() };
+				expect((await callError(session, "get_history", args)).code).toBe("INVALID_ARGUMENT");
+				expect(session.info.requests).toHaveLength(0);
+			} finally {
+				await session.close();
+			}
+		},
+	);
+
+	test("a funding window may start at the current millisecond", async () => {
+		const session = await connect();
+		const since = new Date(NOW).toISOString();
+		await callOk(session, "get_history", { account: ACCOUNT, type: "funding", since });
+		expect(session.info.requests.find(({ body }) => body.type === "userFunding")?.body).toMatchObject({
+			startTime: NOW,
+			endTime: NOW,
+		});
+		await session.close();
+	});
 
 	test.each([5_001, 86_400_000])("rejects book and account timestamps %i ms ahead", async (offset) => {
 		const session = await connect({

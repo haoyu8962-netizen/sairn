@@ -27,7 +27,7 @@ const FAQ: readonly { question: MessageDescriptor; answer: MessageDescriptor }[]
 	},
 	{
 		question: msg`Can my AI place orders by itself?`,
-		answer: msg`No. This connection only drafts orders. ${BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone.`,
+		answer: msg`Not through this connection. ${BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone.`,
 	},
 	{
 		question: msg`What happens when my computer is off?`,
@@ -121,8 +121,8 @@ export function AgentsView({ network }: Props) {
 						</ul>
 						<p className="mt-2 text-2sm text-fg-muted">
 							<Trans>
-								USDC market orders use the mark price for size (rounded down) and the mid price for value when
-								available. The fill value may exceed your USDC amount.
+								USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid
+								price when available. The fill value may exceed your USDC amount.
 							</Trans>
 						</p>
 					</section>

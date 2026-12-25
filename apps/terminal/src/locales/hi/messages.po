@@ -6109,10 +6109,6 @@ msgstr "कोई निकासी कतार नहीं"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "नहीं। अपने AI ऐप में एक पता जोड़ें, फिर हमेशा की तरह उससे बात करें।"
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "नहीं। इस कनेक्शन से केवल ऑर्डर का ड्राफ़्ट बनता है। {BRAND_NAME} नहीं जान सकता कि पुष्टि किसने की। अगर AI आपका ब्राउज़र चला सकता है, तो फ़ोन पर पुष्टि करें।"
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "अभी उपलब्ध नहीं है।"
@@ -6127,6 +6123,10 @@ msgstr "कनेक्टेड नहीं"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "रिपोर्ट नहीं किया गया"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "इस कनेक्शन से नहीं। {BRAND_NAME} पुष्टि के बाद ही ऑर्डर भेजता है और यह नहीं जानता कि किसने क्लिक किया। अगर AI ब्राउज़र चला सकता है, तो फ़ोन से पुष्टि करें।"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -11697,8 +11697,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "USDC Arbitrum पर आपके वॉलेट में आ रहे हैं। पहुंचने के बाद जमा करें खोलें।"
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "USDC में मार्केट ऑर्डर की मात्रा Mark प्राइस से निकालकर नीचे की ओर राउंड की जाती है। उपलब्ध होने पर अनुमान के लिए खरीद और बिक्री के बीच की कीमत ली जाती है। सौदे की रकम दर्ज की गई USDC राशि से अधिक हो सकती है।"
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "USDC में मार्केट ऑर्डर की मात्रा (नीचे की ओर राउंड करके) और ऑर्डर वैल्यू Mark प्राइस से तय होती हैं। AI उपलब्ध होने पर मिड प्राइस से अनुमान लगाता है। सौदे की राशि दर्ज रकम से ज़्यादा हो सकती है।"
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

@@ -384,6 +384,7 @@ describe("draft price bases", () => {
 		const warnings = (structured?.warnings as string[]).join(" ");
 		expect(warnings).toContain("may not fill");
 		expect(warnings).toContain("one device");
+		expect(warnings).toContain("Order Value uses the mark price");
 		expect(warnings).not.toContain("differ slightly");
 		expect(session.info.requests.map(({ body }) => body.type).sort()).toEqual([
 			"metaAndAssetCtxs",
@@ -417,6 +418,7 @@ describe("draft price bases", () => {
 			averagePrice: "95000",
 		});
 		expect(String(structured?.summary)).not.toContain("rounded down");
+		expect((structured?.warnings as string[]).join(" ")).not.toContain("mid price");
 		await session.close();
 		const priced = await connect();
 		const limit = await callOk(priced, "draft_order", {

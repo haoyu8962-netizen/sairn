@@ -273,7 +273,7 @@ vi.mock("@/hooks/trade/use-prospective-cross-margin-account", () => ({
 }));
 vi.mock("@/hooks/trade/use-order-entry-data", async (importOriginal) => {
 	const { getConversionPrice } = await importOriginal<typeof import("@/hooks/trade/use-order-entry-data")>();
-	const { getSizeStringFromInput } = await import("@/domain/trade/order/size");
+	const { getOrderValue, getSizeStringFromInput } = await import("@/domain/trade/order/size");
 	function useOrderEntryData(input: {
 		sizeInput: string;
 		sizeMode: "base" | "quote";
@@ -285,7 +285,7 @@ vi.mock("@/hooks/trade/use-order-entry-data", async (importOriginal) => {
 		const size = input.sizeMode === "quote"
 			? getSizeStringFromInput({ ...input, price: conversionPrice, szDecimals: spot ? 2 : 5 })
 			: input.sizeInput;
-		const orderValue = input.orderValueForSize?.(size) ?? 0;
+		const orderValue = input.orderValueForSize?.(size) ?? getOrderValue(Number(size), conversionPrice);
 		return {
 			accountAbstraction: "unifiedAccount",
 			allowsIsolatedMarginRemoval: false,
@@ -737,6 +737,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			await pressOrderButton();
 			const shown = rows();
 			expect(displayedNumber(shown.get("Size")).eq("3.33")).toBe(true);
+			expect(displayedNumber(shown.get("Order Value")).eq("99.90")).toBe(true);
 			const bound = displayedNumber(shown.get("Worst Price"));
 			expect(bound.gt("33")).toBe(true);
 			await confirmAfterLock();

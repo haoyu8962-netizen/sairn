@@ -68,7 +68,7 @@ export const getQuote: ToolDefinition = {
 			throw new ToolError(
 				"STALE_DATA",
 				"The order book Hyperliquid sent is older than 10 seconds or more than 5 seconds ahead of the server clock.",
-				"Call get_quote again in a moment. Do not use these prices to decide.",
+				"Call get_quote again shortly. If this persists, check the server clock. Do not use these prices to decide.",
 			);
 		}
 		const bestBid = book.bids[0]?.price ?? null;

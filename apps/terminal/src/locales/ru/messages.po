@@ -5438,10 +5438,6 @@ msgstr "Нет очереди на вывод"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "Нет. Добавьте один адрес в приложение ИИ и общайтесь с ним как обычно."
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "Нет. Подключение позволяет лишь составлять черновики. {BRAND_NAME} не видит, кто нажал «Подтвердить». Если ИИ может управлять браузером, подтверждайте на телефоне."
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "Пока недоступно."
@@ -5456,6 +5452,10 @@ msgstr "Не подключен"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Не сообщается"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Через это подключение нет. {BRAND_NAME} отправляет ордер только после подтверждения и не знает, кто нажал кнопку. Если ИИ управляет браузером, подтверждайте на телефоне."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -10295,8 +10295,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "USDC уже в пути на ваш кошелек в сети Arbitrum. После зачисления откройте раздел «Пополнить»."
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "В рыночных ордерах на сумму в USDC количество рассчитывается по цене маркировки и округляется вниз. Для оценки используется средняя цена между покупкой и продажей, если она доступна. Сумма сделки может превысить введённую сумму в USDC."
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "У рыночных ордеров в USDC количество (с округлением вниз) и стоимость ордера зависят от цены маркировки. ИИ использует среднюю цену между спросом и предложением, если она есть. Сумма сделки может превысить указанную."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

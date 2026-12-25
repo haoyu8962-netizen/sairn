@@ -5438,10 +5438,6 @@ msgstr "Không có hàng đợi rút"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "Không. Chỉ cần thêm một địa chỉ vào ứng dụng AI rồi trò chuyện như bình thường."
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "Không. Kết nối này chỉ tạo bản nháp lệnh. {BRAND_NAME} không biết ai bấm xác nhận. Nếu AI có thể điều khiển trình duyệt, hãy xác nhận trên điện thoại."
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "Chưa mở."
@@ -5456,6 +5452,10 @@ msgstr "Chưa kết nối"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Không được báo cáo"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Không qua kết nối này. {BRAND_NAME} chỉ gửi lệnh sau khi xác nhận và không biết ai đã nhấn. Nếu AI điều khiển trình duyệt, hãy xác nhận trên điện thoại."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -10295,8 +10295,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "USDC đang được chuyển đến ví của bạn trên Arbitrum. Hãy mở mục Nạp sau khi nhận được."
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "Lệnh thị trường theo USDC dùng giá đánh dấu để tính số lượng và làm tròn xuống. Giá trị ước tính dùng giá giữa giá mua và giá bán nếu có. Giá trị khớp lệnh có thể vượt số USDC đã nhập."
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "Với lệnh thị trường bằng USDC, giá đánh dấu dùng để tính số lượng (làm tròn xuống) và giá trị lệnh. AI ước tính theo giá giữa nếu có. Giá trị khớp có thể vượt số tiền đã nhập."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

@@ -6109,10 +6109,6 @@ msgstr "没有提款队列"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "不用。在 AI 应用里加一个地址，然后像平常一样对话。"
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "不能。这个连接只能起草订单。{BRAND_NAME} 无法判断是谁点了确认。若 AI 能控制浏览器，请在手机上确认。"
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "暂未开放。"
@@ -6127,6 +6123,10 @@ msgstr "未连接"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "未报告"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "通过这个连接不能。{BRAND_NAME} 只在确认后发单，无法区分是谁点了确认。如果 AI 能控制浏览器，请用手机确认。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -11697,8 +11697,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "USDC 正在转入您在 Arbitrum 上的钱包。到账后请打开“存款”。"
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "按 USDC 金额起草市价单时，用标记价格换算数量并向下取整。有盘口中间价时，用它估算订单价值。实际成交额可能超过输入的 USDC 金额。"
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "按 USDC 金额下市价单时，按标记价换算数量并向下取整，订单价值也按标记价计算。若有中间价，AI 会用它估算。成交额可能超过输入金额。"
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

@@ -5438,10 +5438,6 @@ msgstr "Sem fila de saque"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "Não. Adicione um endereço ao seu app de IA e converse com ela como sempre."
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "Não. A conexão só cria rascunhos. A {BRAND_NAME} não sabe quem clicou em Confirmar. Se a IA puder controlar seu navegador, confirme pelo celular."
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "Ainda não disponível."
@@ -5456,6 +5452,10 @@ msgstr "Não conectado"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Não informado"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Por esta conexão, não. {BRAND_NAME} só envia ordens após confirmação e não sabe quem clicou. Se a IA controla o navegador, confirme no celular."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -10295,8 +10295,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "O USDC está a caminho da sua carteira na Arbitrum. Abra Depositar assim que chegar."
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "Nas ordens a mercado em USDC, a quantidade é calculada pelo preço de marcação e arredondada para baixo. A estimativa usa o preço médio entre compra e venda, se disponível. O valor executado pode exceder o montante em USDC informado."
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "Em ordens a mercado em USDC, o preço de marcação define a quantidade (arredondada para baixo) e o valor da ordem. A IA usa o preço médio se disponível. O valor executado pode superar o informado."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

@@ -246,6 +246,9 @@ function warnings(args: DraftArguments, { prices, pricesAsOf, market }: FreshMar
 		list.push("timeInForce was ignored: a market order fills at once or the rest is canceled.");
 	}
 	if (args.type === "market") {
+		if (result.averagePriceBasis === "mid") {
+			list.push("This estimate uses the mid price. In Sairn, Order Value uses the mark price and may differ.");
+		}
 		list.push(
 			`Estimated worst price ${result.worstPrice} at default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage. The user's own slippage setting may allow a worse one. Check the bound in Sairn.`,
 			"Depth is unknown. The order may not fill.",

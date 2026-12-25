@@ -5438,10 +5438,6 @@ msgstr "Tidak ada antrean penarikan"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "Tidak. Tambahkan satu alamat ke aplikasi AI, lalu ajak bicara seperti biasa."
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "Tidak. Koneksi ini hanya membuat draf order. {BRAND_NAME} tidak tahu siapa yang mengeklik Konfirmasi. Jika AI bisa mengendalikan browser, konfirmasikan lewat ponsel."
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "Belum tersedia."
@@ -5456,6 +5452,10 @@ msgstr "Tidak terhubung"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Tidak dilaporkan"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Tidak lewat koneksi ini. {BRAND_NAME} hanya mengirim order setelah konfirmasi dan tidak tahu siapa yang mengekliknya. Jika AI mengendalikan browser, konfirmasikan di ponsel."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -10295,8 +10295,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "USDC sedang dikirim ke dompet Anda di Arbitrum. Buka Deposit setelah tiba."
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "Order pasar dalam USDC dihitung dengan harga mark dan jumlahnya dibulatkan ke bawah. Nilai diestimasi dengan harga tengah jika ada. Nilai eksekusi bisa melebihi jumlah USDC yang dimasukkan."
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "Pada order pasar dalam USDC, harga mark menentukan jumlah (dibulatkan ke bawah) dan nilai order. AI memakai harga tengah jika tersedia. Nilai eksekusi bisa melebihi nominal yang dimasukkan."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

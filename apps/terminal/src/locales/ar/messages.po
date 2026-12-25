@@ -6109,10 +6109,6 @@ msgstr "لا يوجد طابور سحب"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "لا. أضف عنوانًا واحدًا إلى تطبيق الذكاء الاصطناعي، ثم تحدّث معه كالمعتاد."
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "لا. هذا الاتصال يُعدّ مسودات أوامر فقط. لا يمكن لـ {BRAND_NAME} معرفة من ضغط على التأكيد. إذا أمكن للذكاء الاصطناعي التحكم بالمتصفح، فأكّد على هاتفك."
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "غير متاح بعد."
@@ -6127,6 +6123,10 @@ msgstr "غير متصل"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "غير مُبلّغ عنه"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "لا يمكنه عبر هذا الاتصال. لا يرسل {BRAND_NAME} الطلب إلا بعد التأكيد ولا يعرف من ضغط الزر. إذا كان الذكاء الاصطناعي يتحكم بالمتصفح فأكّد عبر هاتفك."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -11697,8 +11697,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "USDC في طريقها إلى محفظتك على Arbitrum. افتح «إيداع» عند وصولها."
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "لأوامر السوق بمبلغ USDC، تُحسب الكمية بسعر العلامة وتُقرّب إلى الأسفل. تُقدّر القيمة بمتوسط أفضل سعري شراء وبيع إن توفّرا. قد تتجاوز قيمة التنفيذ مبلغ USDC المُدخل."
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "في طلب السوق بمبلغ USDC تُحسب الكمية مع التقريب لأسفل وقيمة الطلب بسعر العلامة. يستخدم الذكاء الاصطناعي السعر الوسطي إن توفر. قد تتجاوز قيمة التنفيذ المبلغ المدخل."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

@@ -331,7 +331,7 @@ export const getAccount: ToolDefinition = {
 			throw new ToolError(
 				"STALE_DATA",
 				"The account state Sairn received is older than a minute or more than 5 seconds ahead of the server clock.",
-				"Call get_account again in a moment. Do not use older account data to decide.",
+				"Call get_account again shortly. If this persists, check the server clock. Do not use older account data to decide.",
 			);
 		}
 		const basis = equityBasis(mode.value);

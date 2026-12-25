@@ -5523,10 +5523,6 @@ msgstr "出金待機なし"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "不要です。AI アプリにアドレスを 1 つ追加して、いつも通り話しかけるだけです。"
 
-#: src/components/agents/agents-view.tsx
-msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
-msgstr "いいえ。この接続では注文の下書きのみ可能です。{BRAND_NAME} は誰が確定したか判別できません。AI がブラウザを操作できる場合はスマートフォンで確定してください。"
-
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "まだ利用できません。"
@@ -5541,6 +5537,10 @@ msgstr "未接続"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "未報告"
+
+#: src/components/agents/agents-view.tsx
+msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "この接続ではできません。{BRAND_NAME} は確認後にのみ注文を送信しますが、誰が確認したかは判別できません。AI がブラウザを操作できる場合はスマホで確認してください。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -10498,8 +10498,8 @@ msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arriv
 msgstr "Arbitrum 上のウォレットへ USDC を送付中です。届いたら「入金」を開いてください。"
 
 #: src/components/agents/agents-view.tsx
-msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
-msgstr "USDC 建ての成行注文はマーク価格で数量を計算し、端数を切り捨てます。仲値がある場合は仲値で注文金額を見積もります。約定金額が入力した USDC 額を超える場合があります。"
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "USDC 指定の成行注文では、数量（切り捨て）と注文金額の算出にマーク価格を使います。AI は仲値があればそれで見積もります。約定額が指定額を超える場合があります。"
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"
