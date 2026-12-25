@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { formatClockDuration, useNumberFormat } from "@/lib/format";
 import { useMarkets, useSubscription } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
 import { MobileTwapFillHistoryList } from "./mobile-twap-fill-history-list";
 import { MobileTwapHistoryList } from "./mobile-twap-history-list";
@@ -115,7 +116,7 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 							<article
 								key={twapId}
 								data-account-card
-								className="flex flex-col gap-2.5 rounded-[14px] border border-market-close-stroke-card bg-surface px-3.5 py-3"
+								className={cn("flex flex-col gap-2.5 px-3.5 py-3", MOBILE_ACCOUNT_CARD_CLASS)}
 							>
 								<div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
 									<div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -201,7 +202,7 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 									aria-busy={isCancelling}
 									disabled={cancellingTwapId !== null}
 									onClick={() => void cancelTwap(state.coin, twapId)}
-									className="min-h-11 w-full rounded-8 border border-transparent bg-error-soft px-3 text-xs font-semibold text-market-close-danger outline-none transition-colors duration-[120ms] active:bg-market-close-hover focus-visible:border-market-close-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:bg-fill-weak disabled:text-fg-disabled"
+									className="min-h-11 w-full rounded-8 border border-transparent bg-surface px-3 text-xs font-semibold text-market-close-danger outline-none transition-colors duration-[120ms] active:bg-market-close-hover focus-visible:border-market-close-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:bg-fill-weak disabled:text-fg-disabled"
 								>
 									{t`Terminate`}
 								</button>

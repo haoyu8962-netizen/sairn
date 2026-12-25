@@ -11,6 +11,7 @@ import { useMarkets } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { getTwapAverageFillPrice, getTwapHistoryDurationMs, getTwapHistoryTimeMs } from "@/lib/trade/order-history";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
 import { useMobileTerminalTab } from "./use-mobile-terminal-tab";
 
@@ -77,7 +78,7 @@ export function MobileTwapHistoryList({ className, scrollMode = "contained" }: P
 					<article
 						key={eventKey}
 						data-account-card
-						className="flex flex-col gap-3 rounded-[14px] border border-market-close-stroke-card bg-surface px-3.5 py-3"
+						className={cn("flex flex-col gap-3 px-3.5 py-3", MOBILE_ACCOUNT_CARD_CLASS)}
 					>
 						<div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
 							<button

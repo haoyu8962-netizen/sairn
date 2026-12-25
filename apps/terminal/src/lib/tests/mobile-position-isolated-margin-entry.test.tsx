@@ -267,7 +267,14 @@ describe("MobilePositionCard isolated margin entry", () => {
 			const metricRoot = metric instanceof HTMLButtonElement ? metric.firstElementChild : metric;
 			return metricRoot?.firstElementChild?.textContent;
 		});
-		expect(metrics.className).toContain("grid-cols-3");
+		expect(metrics.className.split(" ")).toEqual(
+			expect.arrayContaining([
+				"grid-cols-2",
+				"@position-card-one-row/position-card:grid-cols-6",
+				"@position-card-one-row/position-card:*:col-span-3",
+				"@position-card-one-row/position-card:*:nth-[-n+3]:col-span-2",
+			]),
+		);
 		expect(labels).toEqual([
 			"Entry Price",
 			"Mark Price",
@@ -492,8 +499,7 @@ describe("MobilePositionCard isolated margin entry", () => {
 				(element) => element.children.length === 0 && element.textContent === label,
 			);
 			if (!(labelElement instanceof HTMLElement)) throw new Error(`${label} summary label was not rendered`);
-			expect(labelElement.className).toContain("whitespace-normal");
-			expect(labelElement.className).not.toContain("truncate");
+			expect(labelElement.className, `${label} stays for screen readers only`).toBe("sr-only");
 		}
 
 		const titledValues = [...container.querySelectorAll<HTMLElement>("[title]")];
@@ -512,14 +518,17 @@ describe("MobilePositionCard isolated margin entry", () => {
 		expect(sizeUnit?.textContent).toBe("BRENTOIL");
 		expect(sizeNumber?.className).toContain("whitespace-nowrap");
 		expect(sizeUnit?.className).toContain("whitespace-nowrap");
-		expect(sizeUnit?.className).toContain("text-3xs");
+		expect(sizeUnit?.className).toContain("text-2xs");
+		expect(sizeUnit?.previousElementSibling?.tagName).toBe("BR");
 		expect(sizeUnit?.className).toContain("text-market-close-subtle");
 
 		const pnlValue = titledValues.find(
 			(element) => element.textContent?.includes("-$159.41") && element.textContent.includes("-22.0%"),
 		);
 		if (!(pnlValue instanceof HTMLElement)) throw new Error("Long position PNL was not rendered");
-		expect(pnlValue.textContent).toBe("-$159.41 (-22.0%)");
+		expect(pnlValue.textContent).toBe("-$159.41 -22.0%");
+		expect(pnlValue.getAttribute("title")).toBe("-$159.41 (-22.0%)");
+		expect(pnlValue.className).toContain("@position-card-one-row/position-card:flex-col");
 		expect(pnlValue.className).toContain("flex-wrap");
 		expect(pnlValue.className).not.toContain("truncate");
 		expect([...pnlValue.children]).toHaveLength(2);
@@ -537,6 +546,8 @@ describe("MobilePositionCard isolated margin entry", () => {
 		expect(shareButton).not.toBeNull();
 		expect(shareButton?.className).toContain("size-3.5");
 		expect(shareButton?.className).toContain("after:size-11");
+		expect(shareButton?.className.split(" ")).toContain("after:-end-2");
+		expect(marketName.className.split(" ")).toContain("basis-full");
 		expect(shareButton?.className.split(" ")).not.toContain("size-11");
 		expect(shareButton?.className).toContain(TOUCH_PRESS_FADE_CLASS);
 		expect(marketButton.className).toContain(TOUCH_PRESS_FADE_CLASS);

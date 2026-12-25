@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "@/components/trade/mobile/mobile-account-card";
 import { MOBILE_ACCOUNT_SUBROW_CLASS } from "@/components/trade/mobile/mobile-account-subrow";
 import { MOBILE_FILTER_CHIP_CLASS } from "@/components/trade/mobile/mobile-filter-chip";
 import { positionsFade, positionsTab, positionsTabs } from "@/components/trade/mobile/mobile-positions-tabs-view";
@@ -33,6 +34,17 @@ const PHONE_ACCOUNT_CONTROL_FILES = [
 	"mobile/mobile-twap-tab.tsx",
 ] as const;
 
+const PHONE_ACCOUNT_CARD_FILES = [
+	"mobile/mobile-funding-tab.tsx",
+	"mobile/mobile-history-tab.tsx",
+	"mobile/mobile-orders-history-tab.tsx",
+	"mobile/mobile-orders-tab.tsx",
+	"mobile/mobile-position-card.tsx",
+	"mobile/mobile-twap-fill-history-list.tsx",
+	"mobile/mobile-twap-history-list.tsx",
+	"mobile/mobile-twap-tab.tsx",
+] as const;
+
 /** Every resting border colour in a class list; a focus border is the keyboard ring and stays. */
 function visibleBorders(classes: string) {
 	return classes
@@ -48,7 +60,7 @@ function controlClassLists(text: string) {
 }
 
 describe("account tab second row", () => {
-	it("draws no outline on phone account controls, so only cards and dividers are lines", () => {
+	it("draws no outline on phone account controls, so only dividers are lines", () => {
 		expect(visibleBorders("border border-stroke-weak data-popup-open:border-stroke-focus")).toHaveLength(2);
 		const chip = MOBILE_FILTER_CHIP_CLASS.split(" ");
 		expect(chip).toEqual(
@@ -75,6 +87,25 @@ describe("account tab second row", () => {
 				expect.arrayContaining(["border-transparent", "data-disabled:border-transparent", "shadow-none"]),
 			);
 		}
+	});
+
+	it("gives every phone account card one borderless fill, collapsed and expanded", () => {
+		expect(MOBILE_ACCOUNT_CARD_CLASS.split(" ")).toEqual([
+			"rounded-[14px]",
+			"border",
+			"border-transparent",
+			"bg-fill-weak",
+		]);
+		for (const file of PHONE_ACCOUNT_CARD_FILES) {
+			const text = source(file);
+			const cards = text.match(/\bdata-account-card\b/g) ?? [];
+			expect(cards.length, file).toBeGreaterThan(0);
+			expect(
+				text.match(/data-account-card\s+className=\{cn\("[^"]*", MOBILE_ACCOUNT_CARD_CLASS\)\}/g),
+				file,
+			).toHaveLength(cards.length);
+		}
+		expect(source("mobile/mobile-disclosure-header.tsx")).not.toMatch(/\bbg-(?!fill-)/);
 	});
 
 	it("gives every phone filter row the same height, divider and side padding", () => {

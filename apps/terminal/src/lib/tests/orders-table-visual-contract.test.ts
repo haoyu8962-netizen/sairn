@@ -52,7 +52,7 @@ describe("orders toolbar visual contract", () => {
 		expect(MOBILE_SOURCE).toContain('data-testid="mobile-orders-filter-toolbar"');
 		expect(MOBILE_SOURCE).not.toContain('className="flex h-10 shrink-0 items-center');
 		expect(MOBILE_SOURCE).toContain("space-y-2.5 px-3.5");
-		expect(MOBILE_SOURCE).toContain("rounded-[14px]");
+		expect(MOBILE_SOURCE).toContain('cn("overflow-hidden", MOBILE_ACCOUNT_CARD_CLASS)');
 		expect(MOBILE_SOURCE).toContain("py-[11px]");
 		expect(MOBILE_SOURCE).toContain("h-[18px] items-center");
 		expect(MOBILE_SOURCE).toContain("after:h-11");

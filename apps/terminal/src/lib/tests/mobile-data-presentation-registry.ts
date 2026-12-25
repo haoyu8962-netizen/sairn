@@ -369,7 +369,6 @@ export const REVIEWED_PRESENTATION: Record<string, ReviewedPresentation> = {
 			"text-market-close-danger": 2,
 			"text-warning": 1,
 			"bg-market-close-danger": 2,
-			"bg-error-soft": 1,
 		},
 		rawErrors: 1,
 		copy: {
