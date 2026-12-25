@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { HL_ALL_DEXS } from "@/config/app";
 import { addSpotMarketPriceAliases } from "@/domain/trade/balances";
+import { getFastMarketMids } from "@/domain/trade/market-price";
 import { type AssetAvailabilityStatus, getStreamAvailabilityStatus } from "@/domain/trade/order/availability";
 import { useMarkets, useSubscription } from "@/lib/hyperliquid";
+import { useFastMarketPrices } from "@/lib/hyperliquid/hooks/use-fast-market-prices";
 import { isSpotMetaValid } from "@/lib/hyperliquid/markets/market-catalog-state";
 import type { MarketsContextValue } from "@/lib/hyperliquid/markets/use-markets";
 
@@ -11,16 +13,25 @@ interface SpotTokenUsdPriceState {
 	status: AssetAvailabilityStatus;
 }
 
+/**
+ * Token prices come from the market price stream the page already keeps open, so a view that is shown again
+ * finds them at once. `allMids` sends no snapshot on subscribing and a frame only about every twelve seconds;
+ * it is the fallback for a page that cannot use that stream.
+ */
 export function useSpotTokenUsdPriceState(enabled: boolean): SpotTokenUsdPriceState {
 	const markets = useMarkets();
-	const { data: allMidsEvent, status, isStale } = useSubscription("allMids", { dex: HL_ALL_DEXS }, { enabled });
-	const prices = useMemo(
-		() => addSpotMarketPriceAliases(allMidsEvent?.mids, markets.spot) ?? {},
-		[allMidsEvent?.mids, markets.spot],
-	);
+	const fastPrices = useFastMarketPrices(enabled);
+	const allMids = useSubscription("allMids", { dex: HL_ALL_DEXS }, { enabled: enabled && !fastPrices.isAvailable });
+	const { status, isStale } = fastPrices.isAvailable ? fastPrices : allMids;
+	const fastCtxs = fastPrices.isAvailable ? fastPrices.data : undefined;
+	const fallbackMids = fastPrices.isAvailable ? undefined : allMids.data?.mids;
+	const { hasData, prices } = useMemo(() => {
+		const mids = getFastMarketMids(fastCtxs) ?? fallbackMids;
+		return { hasData: mids !== undefined, prices: addSpotMarketPriceAliases(mids, markets.spot) ?? {} };
+	}, [fastCtxs, fallbackMids, markets.spot]);
 	const streamStatus = getStreamAvailabilityStatus({
 		isConnected: enabled,
-		hasData: allMidsEvent !== undefined,
+		hasData,
 		subscriptionStatus: status,
 		isStale,
 	});
@@ -37,8 +48,4 @@ function getSpotCatalogStatus(markets: MarketsContextValue): AssetAvailabilitySt
 	if (markets.error) return "error";
 	if (markets.isLoading) return "loading";
 	return isSpotMetaValid(markets.catalogQueries.spotMeta.data) ? "success" : "error";
-}
-
-export function useSpotTokenUsdPrices(enabled: boolean): Record<string, string> {
-	return useSpotTokenUsdPriceState(enabled).prices;
 }

@@ -113,7 +113,6 @@ vi.mock("@/lib/hyperliquid", () => ({
 
 vi.mock("@/hooks/trade/use-spot-token-usd-prices", () => ({
 	useSpotTokenUsdPriceState: () => ({ prices: undefined, status: "success" }),
-	useSpotTokenUsdPrices: () => undefined,
 }));
 
 vi.mock("@/lib/performance/render-profile", () => ({

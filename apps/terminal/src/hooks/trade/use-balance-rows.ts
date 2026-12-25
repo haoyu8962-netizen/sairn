@@ -14,7 +14,7 @@ import { useOrderSide } from "@/stores/use-order-entry-store";
 import { type AccountAbstraction, isSupportedAccountAbstraction, useSelectedDexBalances } from "./use-account-balances";
 import { useAccountModeSetupKind } from "./use-account-mode-setup";
 import { useActiveAssetData } from "./use-active-asset-data";
-import { useSpotTokenUsdPrices } from "./use-spot-token-usd-prices";
+import { useSpotTokenUsdPriceState } from "./use-spot-token-usd-prices";
 
 interface BalanceRowsState {
 	accountAbstraction: AccountAbstraction;
@@ -55,7 +55,8 @@ export function useBalanceRows(): BalanceRowsState {
 		isLoading,
 		hasError,
 	} = useSelectedDexBalances();
-	const mids = useSpotTokenUsdPrices(isConnected);
+	const { prices: tokenUsdPrices, status: tokenUsdPriceStatus } = useSpotTokenUsdPriceState(isConnected);
+	const tokenUsdPricesReady = tokenUsdPriceStatus === "success";
 	const isPerpMarket = market?.kind === "perp" || market?.kind === "builderPerp";
 	const isSpotMarket = market?.kind === "spot";
 	const perpQuoteToken = isPerpMarket ? getMarketQuoteToken(market) : DEFAULT_QUOTE_TOKEN;
@@ -81,13 +82,15 @@ export function useBalanceRows(): BalanceRowsState {
 			getPerpBalanceRows(perpSummary, spotBalances, spotAvailableAfterMaintenance, accountAbstraction, withdrawable, {
 				marginSummary,
 				quoteToken: perpQuoteToken,
-				tokenUsdPrices: mids,
+				tokenUsdPrices,
+				tokenUsdPricesReady,
 				tradeAvailable,
 			}),
 		[
 			accountAbstraction,
 			marginSummary,
-			mids,
+			tokenUsdPrices,
+			tokenUsdPricesReady,
 			perpSummary,
 			perpQuoteToken,
 			spotAvailableAfterMaintenance,
@@ -97,8 +100,23 @@ export function useBalanceRows(): BalanceRowsState {
 		],
 	);
 	const spotBalanceRows = useMemo(
-		() => getSpotBalanceRows(spotBalances, spotAvailableAfterMaintenance, accountAbstraction, mids, perpQuoteToken),
-		[accountAbstraction, mids, perpQuoteToken, spotAvailableAfterMaintenance, spotBalances],
+		() =>
+			getSpotBalanceRows(
+				spotBalances,
+				spotAvailableAfterMaintenance,
+				accountAbstraction,
+				tokenUsdPrices,
+				perpQuoteToken,
+				tokenUsdPricesReady,
+			),
+		[
+			accountAbstraction,
+			perpQuoteToken,
+			spotAvailableAfterMaintenance,
+			spotBalances,
+			tokenUsdPrices,
+			tokenUsdPricesReady,
+		],
 	);
 	const balances = useMemo(() => [...perpBalances, ...spotBalanceRows], [perpBalances, spotBalanceRows]);
 
