@@ -6,6 +6,7 @@ import { ToolError } from "../errors.ts";
 import { type MarketBook, pricesAsOf, spotTokenUsdcPrices } from "../market-data.ts";
 import { POSITION_SIZED_NOTE } from "../order-state.ts";
 import { commonFields, fitPrefix, type StructuredResult, untrustedFields } from "../result.ts";
+import { isCurrentSnapshot } from "../time.ts";
 import { type JsonSchema, requireAccount, resultSchema, S, type ToolDefinition } from "../tool.ts";
 import {
 	ACCOUNT_MODES,
@@ -265,7 +266,7 @@ export const getAccount: ToolDefinition = {
 	name: "get_account",
 	title: "Read an account",
 	description:
-		"Read one account's mode, equity, available USDC, spot balances, main-DEX perp positions (size, entry, PnL, leverage, liquidation price and distance) and, only when include names openOrders, open orders on the main perp DEX and spot. openOrders null means they were not read, not that there are none. Other perp DEXs (HIP-3) are not read; scope says what is covered. Account data is public on Hyperliquid; this tool needs the address. Follow summary.note when adding values: never add perp.accountValue to a unified account's equity.",
+		"Read public balances, available USDC, equity and positions for spot and the main perp DEX only (no HIP-3). Request openOrders in include. Null means unread. For partial equityCoverage report a subtotal. Follow summary.note. Never add perp.accountValue to unified equity.",
 	inputSchema: objectArguments({
 		account: ACCOUNT_ARGUMENT,
 		include: {
@@ -289,6 +290,7 @@ export const getAccount: ToolDefinition = {
 		}),
 		summary: S.object({
 			equityUsdc: S.nullableDecimal,
+			equityCoverage: S.enumOf(["complete_in_scope", "partial", "unavailable"]),
 			equityBasis: S.enumOf(["unified-spot-balances", "perp-plus-spot", "unavailable"]),
 			availableUsdc: S.object({ shared: S.nullableDecimal, perp: S.nullableDecimal, spot: S.nullableDecimal }),
 			unpricedTokens: S.array(S.string),
@@ -325,10 +327,10 @@ export const getAccount: ToolDefinition = {
 			context.markets.perpSnapshot(scope),
 			context.markets.spotSnapshot(scope),
 		]);
-		if (context.now() - perpState.time > ACCOUNT_MAX_AGE_MS) {
+		if (!isCurrentSnapshot(perpState.time, context.now(), ACCOUNT_MAX_AGE_MS)) {
 			throw new ToolError(
 				"STALE_DATA",
-				"The account state Sairn received is older than a minute.",
+				"The account state Sairn received is older than a minute or more than 5 seconds ahead of the server clock.",
 				"Call get_account again in a moment. Do not use older account data to decide.",
 			);
 		}
@@ -356,6 +358,7 @@ export const getAccount: ToolDefinition = {
 			summary: {
 				equityUsdc,
 				equityBasis: basis,
+				equityCoverage: equityUsdc === null ? "unavailable" : unpriced.count > 0 ? "partial" : "complete_in_scope",
 				availableUsdc: {
 					shared: sharedUsdc ? usdcAvailable(spotState) : null,
 					perp: basis === "perp-plus-spot" ? perpState.withdrawable : null,
@@ -364,8 +367,8 @@ export const getAccount: ToolDefinition = {
 				unpricedTokens: unpriced.names,
 				unpricedCount: unpriced.count,
 				note:
-					unpriced.count > 0
-						? `${NOTES[basis]} ${SCOPE_NOTE} Tokens without a USDC price (unpricedTokens, unpricedCount) are left out of equity.`
+					equityUsdc !== null && unpriced.count > 0
+						? `${NOTES[basis]} ${SCOPE_NOTE} Tokens without a USDC price (unpricedTokens, unpricedCount) are left out of equity. Report only a priced subtotal. Even a zero subtotal does not mean the account is empty.`
 						: `${NOTES[basis]} ${SCOPE_NOTE}`,
 			},
 			perp: {

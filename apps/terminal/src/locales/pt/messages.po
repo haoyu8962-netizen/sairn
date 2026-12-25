@@ -802,10 +802,6 @@ msgstr "Uma conta só é excluída quando tanto o valor da conta está abaixo de
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Uma conta só é excluída quando tanto o valor da conta está abaixo de $100,000 quanto o volume de todo o período está abaixo de $10,000,000. O ROI é o valor reportado pela fonte de dados atual do app oficial. As contas de cofre são excluídas usando o conjunto de dados de cofres da rede correspondente. Não há uma política revisada para endereços de protocolo e tesouraria, portanto este ranking não afirma ter paridade exata com o ranking oficial da Hyperliquid."
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "O saldo, as posições e o histórico de um endereço já são públicos na blockchain. Mas, quando você o informa à sua IA, essa empresa de IA fica sabendo que o endereço é seu. A {BRAND_NAME} nunca compartilha seu endereço por você."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Um rascunho de IA não pode ser enviado como ordem TWAP ou Escala. Volte ao tipo de ordem dele ou limpe o formulário para colocar esta ordem você mesmo."
@@ -1174,10 +1170,6 @@ msgstr "Os dados de saldo estão indisponíveis. Tente novamente quando a conex�
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "Saldos"
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "O saldo, as posições e as negociações de qualquer endereço da Hyperliquid são públicos. O endereço de conexão não exige conta. O que a sua IA pode ver também depende das permissões e configurações que você der a ela."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1989,6 +1981,10 @@ msgstr "Confirmar limpeza do registro ilegível"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "Confirmar na carteira"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "Confirme em apenas um dispositivo para evitar ordens duplicadas."
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -3849,6 +3845,10 @@ msgstr "HYPE é o token nativo da Hyperliquid."
 msgid "Hyperliquid account"
 msgstr "Conta Hyperliquid"
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "Saldos, posições e negociações na Hyperliquid são públicos. Não é preciso ter conta para se conectar. Confira também as permissões do aplicativo de IA."
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "A Hyperliquid calcula e adiciona a margem necessária para atingir a alavancagem alvo."
@@ -5438,6 +5438,10 @@ msgstr "Sem fila de saque"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "Não. Adicione um endereço ao seu app de IA e converse com ela como sempre."
 
+#: src/components/agents/agents-view.tsx
+msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
+msgstr "Não. A conexão só cria rascunhos. A {BRAND_NAME} não sabe quem clicou em Confirmar. Se a IA puder controlar seu navegador, confirme pelo celular."
+
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "Ainda não disponível."
@@ -5452,10 +5456,6 @@ msgstr "Não conectado"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "Não informado"
-
-#: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "Não por esta conexão: ela só pode criar rascunhos de ordens, não enviá-las. Uma ordem só é enviada depois de confirmada no site da {BRAND_NAME}. Mas a {BRAND_NAME} não consegue saber se quem clicou em Confirmar foi você ou um programa que controla o seu navegador; por isso, se a sua IA pode controlar o seu navegador, confirme as ordens no celular."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6781,6 +6781,10 @@ msgstr "Não foi possível salvar a recuperação de recarregamento. Mantenha es
 msgid "Reload terminal"
 msgstr "Recarregar terminal"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "Recarregue os servidores MCP no app de IA ou inicie uma nova sessão para atualizar as ferramentas."
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "Restante"
@@ -7477,6 +7481,10 @@ msgstr "Compartilhar PNL está indisponível até que o preço de marcação em 
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "Compartilhar PNL está indisponível até que este mercado seja carregado."
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "Ao compartilhar o endereço, você revela ao provedor de IA que ele é seu. A {BRAND_NAME} nunca o compartilha por você."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7931,10 +7939,6 @@ msgstr "Saque de staking"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "Abra uma nova conversa e pergunte o preço do BTC para verificar a conexão."
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "Abra uma nova sessão ou recarregue os servidores MCP no seu app de IA. Alguns apps só carregam a lista de ferramentas quando a sessão começa."
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -10289,6 +10293,10 @@ msgstr "Depósito de USDC confirmado na Arbitrum"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "O USDC está a caminho da sua carteira na Arbitrum. Abra Depositar assim que chegar."
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
+msgstr "Nas ordens a mercado em USDC, a quantidade é calculada pelo preço de marcação e arredondada para baixo. A estimativa usa o preço médio entre compra e venda, se disponível. O valor executado pode exceder o montante em USDC informado."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

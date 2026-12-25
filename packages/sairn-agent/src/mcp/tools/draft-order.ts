@@ -1,5 +1,5 @@
 import { createDraftId } from "@sairn/hl-core/cloid";
-import { checkOrderDraft, type DraftCheckInput, type DraftIssue, resolveDraftSize } from "@sairn/hl-core/draft-check";
+import { checkOrderDraft, type DraftCheckInput, type DraftIssue, resolveDraftSizing } from "@sairn/hl-core/draft-check";
 import type { MarketDirectory, MarketEntry } from "@sairn/hl-core/market-ids";
 import {
 	buildOrderLink,
@@ -165,6 +165,9 @@ function notAllowed(market: MarketEntry): ToolError {
 
 interface Estimate {
 	size: string;
+	conversionPrice: string | null;
+	conversionPriceBasis: "limit" | "mark" | null;
+	averagePriceBasis: "mid" | "mark" | "limit";
 	notional: string;
 	averagePrice: string;
 	worstPrice: string;
@@ -173,12 +176,12 @@ interface Estimate {
 }
 
 /** The link carries no slippage: the page uses the user's own setting, so a market draft's bound is only an example. */
-const MARKET_WORST_PRICE_BASIS = `Estimated with Sairn's default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage and the current price. The user's own slippage setting may differ; the worst price shown in Sairn's confirmation is the one that applies.`;
+const MARKET_WORST_PRICE_BASIS = `Uses the default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage. The user's own slippage setting may differ. Sairn shows the actual bound at confirmation.`;
 
 /** Estimates for the summary, from the same reference prices the checks used. They are labelled as estimates. */
 function estimate(args: DraftArguments, check: DraftCheckInput, prices: MarketPrices): Estimate {
-	const size = resolveDraftSize(check);
-	if (size === null) throw new ToolError("INTERNAL_ERROR", "Sairn could not size this draft.", "Try again once.");
+	const sizing = resolveDraftSizing(check);
+	if (sizing === null) throw new ToolError("INTERNAL_ERROR", "Sairn could not size this draft.", "Try again once.");
 	const market = check.market;
 	const reference = prices.mid ?? prices.mark;
 	const worstPrice =
@@ -192,11 +195,14 @@ function estimate(args: DraftArguments, check: DraftCheckInput, prices: MarketPr
 					slippageBps: Big(DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT).times(100).toFixed(),
 				});
 	const averagePrice = args.type === "limit" ? (args.limitPrice as string) : reference;
-	const notional = Big(size).times(averagePrice);
+	const notional = Big(sizing.size).times(averagePrice);
 	const rates = FEE_RATES[market.kind === "spot" ? "spot" : "perp"];
 	const rate = args.type === "limit" && args.timeInForce === "alo" ? rates.maker : rates.taker;
 	return {
-		size,
+		size: sizing.size,
+		conversionPrice: sizing.conversion?.price.toFixed() ?? null,
+		conversionPriceBasis: sizing.conversion?.basis ?? null,
+		averagePriceBasis: args.type === "limit" ? "limit" : prices.mid === null ? "mark" : "mid",
 		notional: notional.round(2, Big.roundHalfUp).toFixed(),
 		averagePrice,
 		worstPrice,
@@ -233,26 +239,30 @@ function limitWarnings(args: DraftArguments, prices: MarketPrices): string[] {
 
 function warnings(args: DraftArguments, { prices, pricesAsOf, market }: FreshMarket, result: Estimate) {
 	const list = [
-		`Estimates use the prices of ${pricesAsOf}; Sairn checks the order again with fresh prices when the user confirms.`,
+		`Estimates use the prices of ${pricesAsOf}; Sairn rechecks prices at confirmation.`,
+		"Confirm only once on one device to avoid duplicate orders.",
 	];
 	if (args.type === "market" && args.timeInForce !== undefined) {
 		list.push("timeInForce was ignored: a market order fills at once or the rest is canceled.");
 	}
 	if (args.type === "market") {
 		list.push(
-			`The worst price ${result.worstPrice} is an estimate at Sairn's default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage. The user's own slippage setting may allow a worse one; the worst price shown in Sairn's confirmation is the one that applies.`,
-			"The average price estimate ignores order book depth.",
+			`Estimated worst price ${result.worstPrice} at default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage. The user's own slippage setting may allow a worse one. Check the bound in Sairn.`,
+			"Depth is unknown. The order may not fill.",
 		);
 	}
 	if (args.type === "limit") list.push(...limitWarnings(args, prices));
 	if (args.notional !== undefined) {
-		list.push(`The size ${result.size} is converted from notional and may differ slightly when confirmed.`);
+		list.push(
+			args.type === "market"
+				? "The fill value may exceed the USDC amount. Review the rounded size and worst price in Sairn."
+				: "Check the rounded size and final value in Sairn.",
+		);
 	}
 	if (market.kind === "spot" && args.side === "buy") {
 		list.push(`On a spot buy the fee is taken from the ${market.base} received.`);
 	}
-	if (args.account === undefined)
-		list.push("No account was given; the user picks the account when Sairn opens the link.");
+	if (args.account === undefined) list.push("No account was given. Choose one in Sairn.");
 	return list;
 }
 
@@ -297,18 +307,21 @@ function verifyLink(
 
 function summarize(args: DraftArguments, market: MarketEntry, result: Estimate): string {
 	const kind = market.kind === "perp" ? "perpetual" : "spot";
-	const amount = args.size !== undefined ? `${result.size} ${market.base}` : `${args.notional} USDC of ${market.base}`;
+	const amount =
+		args.size !== undefined
+			? `${result.size} ${market.base}`
+			: `${args.notional} USDC converted at the ${result.conversionPriceBasis} price ${result.conversionPrice}, rounded down to ${result.size} ${market.base}`;
 	const price =
 		args.type === "limit"
 			? `limit ${args.limitPrice}`
-			: `market, estimated worst price ${result.worstPrice} at Sairn's default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage (the confirmation in Sairn shows the price that applies)`;
+			: `market, estimated worst price ${result.worstPrice} at Sairn's default ${DEFAULT_MARKET_ORDER_SLIPPAGE_PERCENT}% slippage (check the actual bound in Sairn)`;
 	const extras = [
 		args.reduceOnly ? "reduce only" : null,
 		args.takeProfitPrice ? `take profit ${args.takeProfitPrice}` : null,
 		args.stopLossPrice ? `stop loss ${args.stopLossPrice}` : null,
 	].filter((value) => value !== null);
 	const tail = extras.length > 0 ? ` (${extras.join(", ")})` : "";
-	return `Draft only, not submitted: ${args.side} ${amount} on ${market.id} (${kind}), ${price}${tail}, about ${result.notional} USDC. Nothing happens until the user opens confirmUrl and confirms in Sairn.`;
+	return `Draft only, not submitted: ${args.side} ${amount} on ${market.id} (${kind}), ${price}${tail}, about ${result.notional} USDC at the ${result.averagePriceBasis} price ${result.averagePrice}. The user must confirm in Sairn.`;
 }
 
 const decimalArgument = (description: string) =>
@@ -317,15 +330,14 @@ const decimalArgument = (description: string) =>
 export const draftOrder: ToolDefinition = {
 	name: "draft_order",
 	title: "Draft an order",
-	description:
-		"Prepare one Hyperliquid order for the user to review and confirm in Sairn. Returns confirmUrl. Never submits anything.",
+	description: "Draft one order for review in Sairn. Return confirmUrl to the user. Never submits.",
 	inputSchema: objectArguments(
 		{
 			market: MARKET_ARGUMENT,
 			side: { type: "string", enum: ["buy", "sell"] },
 			type: { type: "string", enum: ["market", "limit"] },
 			size: decimalArgument("Base amount. Provide size or notional, not both."),
-			notional: decimalArgument("Order value in USDC."),
+			notional: decimalArgument("USDC amount converted to size at the mark (market) or limit price, rounded down."),
 			limitPrice: decimalArgument("Required for limit orders; not allowed for market orders."),
 			timeInForce: { type: "string", enum: ["gtc", "ioc", "alo"], default: "gtc" },
 			reduceOnly: { type: "boolean", default: false },
@@ -358,6 +370,9 @@ export const draftOrder: ToolDefinition = {
 			pricesAsOf: S.string,
 			referenceMark: S.decimal,
 			referenceMid: S.nullableDecimal,
+			conversionPrice: S.nullableDecimal,
+			conversionPriceBasis: S.nullableEnumOf(["mark", "limit"]),
+			averagePriceBasis: S.enumOf(["mid", "mark", "limit"]),
 			size: S.decimal,
 			notionalUsdc: S.decimal,
 			averagePrice: S.decimal,
@@ -440,14 +455,16 @@ export const draftOrder: ToolDefinition = {
 				pricesAsOf: fresh.pricesAsOf,
 				referenceMark: prices.mark,
 				referenceMid: prices.mid,
+				conversionPrice: result.conversionPrice,
+				conversionPriceBasis: result.conversionPriceBasis,
+				averagePriceBasis: result.averagePriceBasis,
 				size: result.size,
 				notionalUsdc: result.notional,
 				averagePrice: result.averagePrice,
 				worstPrice: result.worstPrice,
 				worstPriceBasis: result.worstPriceBasis,
 				feeUsdc: result.fee,
-				feeBasis:
-					"Base exchange fee rate before any builder fee or discount; ALO orders use the maker rate, others the taker rate.",
+				feeBasis: "Base rate only, excluding builder fees and discounts. Maker for ALO, otherwise taker.",
 			},
 			warnings: warnings(args, fresh, result),
 		};

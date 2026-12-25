@@ -179,6 +179,14 @@ describe("AI trading page", () => {
 		);
 	});
 
+	it("explains why a market draft can show a different value before confirmation", () => {
+		act(() => root.render(<AgentsView network="mainnet" />));
+		expect(container.textContent).toContain("mark price for size (rounded down)");
+		expect(container.textContent).toContain("mid price for value when available");
+		expect(container.textContent).toContain("The fill value may exceed your USDC amount.");
+		expect(container.textContent).toContain("Sharing your address tells the AI provider it's yours.");
+	});
+
 	it("renders the stage 1 blocks for a visitor without a wallet", async () => {
 		act(() => root.render(<AgentsView network="mainnet" />));
 		expect(container.querySelector("h1")?.textContent).toBe("AI Trading");

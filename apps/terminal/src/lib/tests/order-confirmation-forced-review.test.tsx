@@ -535,6 +535,17 @@ describe("forced order review through the real dialog and submit path", () => {
 		expect(getSkipOrderConfirmation()).toBe(false);
 	});
 
+	it("asks for a single device only when confirming an AI draft", async () => {
+		const warning = "Confirm on one device only to avoid duplicate orders.";
+		await openForced();
+		expect(document.body.textContent).toContain(warning);
+		await pressAfterLock();
+		const { input } = buildRequest();
+		await act(async () => confirmation.requestSubmit(input, { ...BASE_DRAFT }));
+		expect(document.body.textContent).toContain("Review the order before it is sent to the exchange.");
+		expect(document.body.textContent).not.toContain(warning);
+	});
+
 	it("puts market, action, size, order value, price and account first and lists every added row", async () => {
 		await openForced({ tp: 120, sl: 90 });
 		const labels = rows().map(([label]) => label);

@@ -360,3 +360,79 @@ describe("draft_order", () => {
 		await session.close();
 	});
 });
+
+describe("draft price bases", () => {
+	test("explains an extreme mark/mid spread without changing the link or reading depth", async () => {
+		const session = await connect({
+			routes: { spotMetaAndAssetCtxs: () => spotSnapshot({ "@142": { markPx: "130000", midPx: "73500" } }) },
+		});
+		const args = { market: "spot:BTC/USDC", side: "buy", type: "market", notional: "100" };
+		const { structured } = await callOk(session, "draft_order", args);
+		expect(readLink(String(structured?.confirmUrl))).toMatchObject(args);
+		expect(structured?.estimate).toMatchObject({
+			conversionPrice: "130000",
+			conversionPriceBasis: "mark",
+			averagePrice: "73500",
+			averagePriceBasis: "mid",
+			size: "0.00076",
+			notionalUsdc: "55.86",
+			worstPrice: "75337",
+		});
+		const summary = String(structured?.summary);
+		for (const phrase of ["100 USDC", "mark price 130000", "0.00076", "mid price 73500", "55.86 USDC"])
+			expect(summary).toContain(phrase);
+		const warnings = (structured?.warnings as string[]).join(" ");
+		expect(warnings).toContain("may not fill");
+		expect(warnings).toContain("one device");
+		expect(warnings).not.toContain("differ slightly");
+		expect(session.info.requests.map(({ body }) => body.type).sort()).toEqual([
+			"metaAndAssetCtxs",
+			"spotMetaAndAssetCtxs",
+		]);
+		await session.close();
+	});
+
+	test("warns that a USDC market amount can be exceeded when the mid is above the mark", async () => {
+		const session = await connect({
+			routes: { spotMetaAndAssetCtxs: () => spotSnapshot({ "@107": { markPx: "30", midPx: "33" } }) },
+		});
+		const args = { market: "spot:HYPE/USDC", side: "buy", type: "market", notional: "100" };
+		const { structured } = await callOk(session, "draft_order", args);
+		expect(structured?.estimate).toMatchObject({ size: "3.33", notionalUsdc: "109.89" });
+		expect((structured?.warnings as string[]).join(" ")).toContain("may exceed the USDC amount");
+		expect(readLink(String(structured?.confirmUrl))).toMatchObject(args);
+		await session.close();
+	});
+
+	test("distinguishes limit conversion, explicit size and missing mid", async () => {
+		const session = await connect({
+			routes: { metaAndAssetCtxs: () => perpSnapshot({ BTC: perpContext({ midPx: null }) }) },
+		});
+		const args = { market: "perp:BTC", side: "sell", type: "market", size: "0.001" };
+		const { structured } = await callOk(session, "draft_order", args);
+		expect(structured?.estimate).toMatchObject({
+			conversionPrice: null,
+			conversionPriceBasis: null,
+			averagePriceBasis: "mark",
+			averagePrice: "95000",
+		});
+		expect(String(structured?.summary)).not.toContain("rounded down");
+		await session.close();
+		const priced = await connect();
+		const limit = await callOk(priced, "draft_order", {
+			market: "perp:BTC",
+			side: "buy",
+			type: "limit",
+			notional: "100",
+			limitPrice: "94000",
+		});
+		expect(limit.structured?.estimate).toMatchObject({
+			conversionPrice: "94000",
+			conversionPriceBasis: "limit",
+			averagePriceBasis: "limit",
+			averagePrice: "94000",
+		});
+		expect((limit.structured?.warnings as string[]).join(" ")).toContain("one device");
+		await priced.close();
+	});
+});

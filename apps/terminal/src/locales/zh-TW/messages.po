@@ -802,10 +802,6 @@ msgstr "僅當帳戶價值低於 ${accountValueLimit} 且全部期間交易量�
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "僅當帳戶價值低於 $100,000 且全部期間交易量低於 $10,000,000 時，該帳戶才會被排除。ROI 為目前官方應用程式資料來源所回報的數值。金庫帳戶會透過對應網路的金庫資料集排除。由於尚無經審核的協議與國庫地址政策，此排行榜不保證與 Hyperliquid 官方排行榜完全一致。"
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "這個地址的餘額、持倉和歷史在鏈上本來就是公開的。但你告訴 AI 之後，這家 AI 公司就知道它屬於你。{BRAND_NAME} 不會替你把地址交出去。"
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "AI 草稿不能作為 TWAP 或分段委託送出。請改回原本的委託類型，或清空表單後自行下單。"
@@ -1174,10 +1170,6 @@ msgstr "餘額資料無法使用。請待連線恢復後再試。"
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "餘額"
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "Hyperliquid 上每個地址的餘額、持倉和成交都是公開的。連線地址不需要註冊帳號。你的 AI 能看到什麼，還取決於你給它的權限和設定。"
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1989,6 +1981,10 @@ msgstr "確認清除無法讀取的紀錄"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "在錢包中確認"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "只在一部裝置上確認一次，避免重複下單。"
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -3849,6 +3845,10 @@ msgstr "HYPE 是 Hyperliquid 的原生代幣。"
 msgid "Hyperliquid account"
 msgstr "Hyperliquid 帳戶"
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "Hyperliquid 的餘額、持倉和成交紀錄都是公開的。連線無需帳戶，也請檢查 AI 應用程式的權限。"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "Hyperliquid 會計算並補足達到目標槓桿所需的保證金。"
@@ -5438,6 +5438,10 @@ msgstr "無提領佇列"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "不需要。在 AI 應用程式裡加一個地址，然後像平常一樣對話。"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
+msgstr "不能。此連線只能擬定訂單。{BRAND_NAME} 無法判斷是誰按下確認。若 AI 能控制瀏覽器，請在手機上確認。"
+
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "尚未開放。"
@@ -5452,10 +5456,6 @@ msgstr "未連線"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "未回報"
-
-#: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "透過這個連線不能。AI 只能草擬訂單，不能送出。訂單要在 {BRAND_NAME} 網頁上確認才會送出。但 {BRAND_NAME} 分不出按下確認的是你，還是能控制你瀏覽器的程式；如果你的 AI 能控制瀏覽器，請在手機上確認。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6781,6 +6781,10 @@ msgstr "無法儲存重新載入後的恢復資訊。請保持此分頁開啟，
 msgid "Reload terminal"
 msgstr "重新載入交易終端"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "在 AI 應用程式中重新載入 MCP 伺服器，或開啟新對話以更新工具清單。"
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "剩餘"
@@ -7477,6 +7481,10 @@ msgstr "在即時標記價格送達前，無法使用分享損益。"
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "在此市場載入完成前，無法使用分享損益。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "告訴 AI 地址，服務商就會知道這個地址屬於你。{BRAND_NAME} 不會替你分享。"
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7931,10 +7939,6 @@ msgstr "質押提領"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "開一個新對話，問一句 BTC 的價格，確認已經連上。"
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "開一個新的工作階段，或在 AI 應用程式裡重新載入 MCP 伺服器。有些應用程式只在工作階段開始時讀取工具清單。"
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -10289,6 +10293,10 @@ msgstr "USDC 存入已在 Arbitrum 上確認"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "USDC 正在轉入您在 Arbitrum 上的錢包。到帳後請開啟「存入」。"
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
+msgstr "以 USDC 金額擬定市價單時，按標記價格換算數量並捨去多餘位數。有買賣中間價時，用它估算訂單價值。實際成交額可能高於輸入的 USDC 金額。"
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

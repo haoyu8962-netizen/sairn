@@ -1,6 +1,6 @@
 import { MARKET_ARGUMENT, objectArguments } from "../arguments.ts";
-import { invalidArgument } from "../errors.ts";
 import { commonFields, fitPrefix } from "../result.ts";
+import { readTimeArgument } from "../time.ts";
 import { resultSchema, S, type ToolDefinition } from "../tool.ts";
 import { type Candle, readCandles } from "../upstream.ts";
 
@@ -27,16 +27,6 @@ export const CANDLE_INTERVALS: Readonly<Record<string, number>> = {
 
 export const CANDLE_COLUMNS = ["openTimeMs", "open", "high", "low", "close", "volume"] as const;
 
-/** Reads an ISO 8601 time argument; INVALID_ARGUMENT when it is not one. */
-export function readTimeArgument(name: string, value: unknown): number | undefined {
-	if (value === undefined) return undefined;
-	const time = Date.parse(value as string);
-	if (!Number.isFinite(time) || time < 0) {
-		throw invalidArgument(`"${name}" must be an ISO 8601 time such as "2026-12-17T08:00:00Z".`);
-	}
-	return time;
-}
-
 function toRow(candle: Candle): [number, string, string, string, string, string] {
 	return [candle.openTime, candle.open, candle.high, candle.low, candle.close, candle.volume];
 }
@@ -45,7 +35,7 @@ export const getCandles: ToolDefinition = {
 	name: "get_candles",
 	title: "Get candles",
 	description:
-		"Read historical candles of one market, oldest first, as rows of openTimeMs, open, high, low, close and volume. The last candle may still be open (lastCandleOpen). When olderEndTime is set, pass it as endTime to read earlier candles.",
+		"Read OHLCV rows oldest first. Check columns and lastCandleOpen. Use olderEndTime as endTime for earlier candles.",
 	inputSchema: objectArguments(
 		{
 			market: MARKET_ARGUMENT,
@@ -54,7 +44,7 @@ export const getCandles: ToolDefinition = {
 			endTime: {
 				type: "string",
 				maxLength: 40,
-				description: "ISO 8601 time of the newest candle to include. Default: now.",
+				description: "ISO 8601 date and time with Z or an offset for the newest candle to include. Default: now.",
 			},
 		},
 		["market", "interval"],
@@ -86,7 +76,7 @@ export const getCandles: ToolDefinition = {
 			const rows = [...kept].reverse().map(toRow);
 			const oldest = rows[0]?.[0];
 			const truncated = kept.length < candles.length;
-			const mayHaveOlder = oldest !== undefined && (truncated || candles.length === limit);
+			const mayHaveOlder = oldest !== undefined && oldest > 0 && (truncated || candles.length === limit);
 			return {
 				...commonFields(context.network, null, now),
 				market: market.id,

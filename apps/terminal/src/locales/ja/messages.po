@@ -810,10 +810,6 @@ msgstr "アカウント評価額が ${accountValueLimit} 未満、かつ全期�
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "アカウント評価額が $100,000 未満、かつ全期間の取引高が $10,000,000 未満の場合にのみ除外されます。ROI は現在の公式アプリのデータソースが報告する値です。ボールトアカウントは、同じネットワークのボールトデータセットを使って除外しています。確認済みのプロトコルアドレスおよびトレジャリーアドレスの扱いに関する方針がないため、このランキングは Hyperliquid 公式リーダーボードとの完全な一致を保証するものではありません。"
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "アドレスの残高、ポジション、履歴はもともとオンチェーンで公開されています。ただし AI に伝えると、その AI の会社はそのアドレスがあなたのものだと知ることになります。{BRAND_NAME} があなたの代わりにアドレスを渡すことはありません。"
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "AI の下書きは TWAP 注文やスケール注文としては送信できません。元の注文タイプに戻すか、フォームをクリアしてご自身で注文してください。"
@@ -1194,10 +1190,6 @@ msgstr "残高"
 #: src/components/staking/staking-view.tsx
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "最新データを確認できるまで残高は不明のままで、すべてのステーキング操作が無効になります。"
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "Hyperliquid のすべてのアドレスの残高、ポジション、約定は公開されています。接続アドレスにアカウントは不要です。AI が何を見られるかは、あなたが AI に与える権限や設定にもよります。"
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -2013,6 +2005,10 @@ msgstr "読み取れない記録の削除を確定"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "ウォレットで確認"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "重複注文を防ぐため、確定は同じ端末で一度だけ行ってください。"
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -3918,6 +3914,10 @@ msgstr "HYPE は Hyperliquid のネイティブトークンです。"
 msgid "Hyperliquid account"
 msgstr "Hyperliquid アカウント"
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "Hyperliquid の残高、ポジション、取引履歴は公開されています。接続にアカウントは不要です。AI アプリの権限も確認してください。"
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "Hyperliquid が目標レバレッジに必要な証拠金を計算し、追加します。"
@@ -5523,6 +5523,10 @@ msgstr "出金待機なし"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "不要です。AI アプリにアドレスを 1 つ追加して、いつも通り話しかけるだけです。"
 
+#: src/components/agents/agents-view.tsx
+msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
+msgstr "いいえ。この接続では注文の下書きのみ可能です。{BRAND_NAME} は誰が確定したか判別できません。AI がブラウザを操作できる場合はスマートフォンで確定してください。"
+
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "まだ利用できません。"
@@ -5537,10 +5541,6 @@ msgstr "未接続"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "未報告"
-
-#: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "この接続ではできません。AI ができるのは注文の下書きだけで、送信はできません。注文は {BRAND_NAME} のサイトで確定されて初めて送信されます。ただし、確定ボタンを押したのがあなたか、ブラウザーを操作するプログラムかを {BRAND_NAME} は区別できません。AI がブラウザーを操作できる場合は、注文をスマートフォンで確認してください。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6916,6 +6916,10 @@ msgstr "再読み込み用の復旧情報を保存できませんでした。ブ
 msgid "Reload terminal"
 msgstr "ターミナルを再読み込み"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "AI アプリで MCP サーバーを再読み込みするか、新しいセッションを開始してツールを更新します。"
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "残り"
@@ -7628,6 +7632,10 @@ msgstr "リアルタイムのマーク価格を受信するまで、損益の共
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "この市場が読み込まれるまで、損益の共有は利用できません。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "アドレスを伝えると、AI の提供元にあなたのものだと分かります。{BRAND_NAME} が代わりに共有することはありません。"
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8086,10 +8094,6 @@ msgstr "ステーキング出金"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "新しいチャットを始め、BTC の価格を聞いて接続を確認します。"
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "新しいセッションを始めるか、AI アプリで MCP サーバーを再読み込みしてください。セッション開始時にしかツール一覧を読み込まないアプリもあります。"
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -10492,6 +10496,10 @@ msgstr "Arbitrum で USDC の入金が確認されました"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "Arbitrum 上のウォレットへ USDC を送付中です。届いたら「入金」を開いてください。"
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
+msgstr "USDC 建ての成行注文はマーク価格で数量を計算し、端数を切り捨てます。仲値がある場合は仲値で注文金額を見積もります。約定金額が入力した USDC 額を超える場合があります。"
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

@@ -2,6 +2,7 @@ import Big from "big.js";
 import { MARKET_ARGUMENT, objectArguments } from "../arguments.ts";
 import { ToolError } from "../errors.ts";
 import { commonFields } from "../result.ts";
+import { isCurrentSnapshot } from "../time.ts";
 import { resultSchema, S, type ToolDefinition } from "../tool.ts";
 import { type BookLevel, readL2Book, upstreamInvalid } from "../upstream.ts";
 
@@ -27,7 +28,7 @@ export const getQuote: ToolDefinition = {
 	name: "get_quote",
 	title: "Get a quote",
 	description:
-		"Read one market's best bid and ask, mid and mark price, 24-hour change and volume, funding rate (perps) and order book levels. The order book is from bookTime; mark, oracle, change, volume and funding are from pricesAsOf, up to a few seconds earlier. An empty side is returned empty, never estimated.",
+		"Read bids, asks and mid at bookTime. Mark, oracle, 24h change, volume and perp funding use pricesAsOf and may be older. Missing sides stay empty.",
 	inputSchema: objectArguments(
 		{ market: MARKET_ARGUMENT, depth: { type: "integer", minimum: 1, maximum: MAX_DEPTH, default: DEFAULT_DEPTH } },
 		["market"],
@@ -63,10 +64,10 @@ export const getQuote: ToolDefinition = {
 		const book = readL2Book(rawBook);
 		if (book.coin !== market.coin) throw upstreamInvalid("order book");
 		const now = context.now();
-		if (now - book.time > BOOK_MAX_AGE_MS) {
+		if (!isCurrentSnapshot(book.time, now, BOOK_MAX_AGE_MS)) {
 			throw new ToolError(
 				"STALE_DATA",
-				"The order book Hyperliquid sent is older than 10 seconds.",
+				"The order book Hyperliquid sent is older than 10 seconds or more than 5 seconds ahead of the server clock.",
 				"Call get_quote again in a moment. Do not use these prices to decide.",
 			);
 		}

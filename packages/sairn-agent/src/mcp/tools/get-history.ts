@@ -4,6 +4,7 @@ import { invalidArgument, ToolError } from "../errors.ts";
 import { knownTokenName, type MarketBook } from "../market-data.ts";
 import { ORDER_STATES, orderProgress, POSITION_SIZED_NOTE } from "../order-state.ts";
 import { commonFields, fitPrefix, type StructuredResult, untrustedFields } from "../result.ts";
+import { readTimeArgument } from "../time.ts";
 import { type JsonSchema, requireAccount, resultSchema, S, type ToolContext, type ToolDefinition } from "../tool.ts";
 import {
 	type Fill,
@@ -13,7 +14,6 @@ import {
 	readFunding,
 	readHistoricalOrders,
 } from "../upstream.ts";
-import { readTimeArgument } from "./get-candles.ts";
 
 const DEFAULT_LIMIT = 50;
 /** Plan §21.5: at most 200 records per call, so one call cannot spend much of the shared rate limit. */
@@ -320,7 +320,7 @@ export const getHistory: ToolDefinition = {
 	name: "get_history",
 	title: "Read history",
 	description:
-		"Read one account's fills, funding payments or past orders, newest first, up to 200 per call. source marks orders an AI drafted (draft) by their order ID prefix. Pass nextCursor back as cursor for the next page. truncated means the exchange may hold matching records it does not serve here: never call such a list complete.",
+		"Read fills, funding or past orders, newest first. source flags draft IDs by prefix. Use nextCursor as cursor to continue. A truncated list can omit matching records.",
 	inputSchema: objectArguments(
 		{
 			account: ACCOUNT_ARGUMENT,
@@ -328,7 +328,8 @@ export const getHistory: ToolDefinition = {
 			since: {
 				type: "string",
 				maxLength: 40,
-				description: "ISO 8601 time; only newer records. Funding defaults to 7 days ago.",
+				description:
+					"ISO 8601 date and time with Z or an offset. Include records from this instant. Funding defaults to 7 days ago.",
 			},
 			market: MARKET_ARGUMENT,
 			limit: { type: "integer", minimum: 1, maximum: MAX_HISTORY_LIMIT, default: DEFAULT_LIMIT },

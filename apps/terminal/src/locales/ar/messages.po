@@ -884,10 +884,6 @@ msgstr "يُستبعد الحساب فقط عندما تقل قيمة حسابه
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "يُستبعد الحساب فقط عندما تقل قيمة حسابه عن 100,000 دولار ويقل حجم تداوله لكل الوقت عن 10,000,000 دولار معًا. العائد على الاستثمار (ROI) هو القيمة التي يوردها مصدر بيانات التطبيق الرسمي الحالي. وتُستبعد حسابات الخزائن باستخدام مجموعة بيانات الخزائن المطابقة للشبكة. لا تتوفر سياسة مُراجعة لعناوين البروتوكولات والخزائن المالية، لذلك لا يدّعي هذا التصنيف التطابق التام مع لوحة صدارة Hyperliquid الرسمية."
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "رصيد العنوان ومراكزه وسجله علنية على السلسلة أصلًا. لكن بمجرد أن تخبر الذكاء الاصطناعي بعنوانك، تعرف شركة الذكاء الاصطناعي تلك أن العنوان لك. لا تشارك {BRAND_NAME} عنوانك نيابةً عنك أبدًا."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "لا يمكن إرسال مسودة الذكاء الاصطناعي كأمر TWAP أو تدرّج. ارجع إلى نوع أمرها، أو امسح النموذج لتضع هذا الأمر بنفسك."
@@ -1321,10 +1317,6 @@ msgstr "الأرصدة"
 #: src/components/staking/staking-view.tsx
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "تظل الأرصدة غير معروفة وتُعطّل جميع إجراءات التخزين حتى يتم التحقق من بيانات حديثة."
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "رصيد كل عنوان على Hyperliquid ومراكزه وصفقاته علنية. لا يحتاج عنوان الاتصال إلى حساب. وما يستطيع ذكاؤك الاصطناعي رؤيته يعتمد أيضًا على الأذونات والإعدادات التي تمنحه إياها."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -2206,6 +2198,10 @@ msgstr "تأكيد مسح السجل غير القابل للقراءة"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "أكّد في المحفظة"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "أكّد على جهاز واحد فقط لتجنّب إرسال الأمر مرتين."
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -4346,6 +4342,10 @@ msgstr "حساب Hyperliquid"
 #~ msgid "Hyperliquid approval could not be checked. Check your connection and retry."
 #~ msgstr "تعذر التحقق من الموافقة لدى Hyperliquid. تحقق من اتصالك وأعد المحاولة."
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "الأرصدة والمراكز والصفقات على Hyperliquid علنية. لا تحتاج إلى حساب للاتصال. راجع أيضًا أذونات تطبيق الذكاء الاصطناعي."
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "يحسب Hyperliquid الهامش المطلوب للوصول إلى الرافعة المالية المستهدفة ويضيفه."
@@ -6109,6 +6109,10 @@ msgstr "لا يوجد طابور سحب"
 msgid "No. Add one address to your AI app, then talk to it as usual."
 msgstr "لا. أضف عنوانًا واحدًا إلى تطبيق الذكاء الاصطناعي، ثم تحدّث معه كالمعتاد."
 
+#: src/components/agents/agents-view.tsx
+msgid "No. This connection only drafts orders. {BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone."
+msgstr "لا. هذا الاتصال يُعدّ مسودات أوامر فقط. لا يمكن لـ {BRAND_NAME} معرفة من ضغط على التأكيد. إذا أمكن للذكاء الاصطناعي التحكم بالمتصفح، فأكّد على هاتفك."
+
 #: src/components/agents/agents-unavailable-view.tsx
 msgid "Not available yet."
 msgstr "غير متاح بعد."
@@ -6123,10 +6127,6 @@ msgstr "غير متصل"
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
 msgstr "غير مُبلّغ عنه"
-
-#: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "ليس عبر هذا الاتصال: يستطيع فقط صياغة مسودات الأوامر، لا إرسالها. لا يُرسل الأمر إلا بعد تأكيده على موقع {BRAND_NAME}. لكن {BRAND_NAME} لا يستطيع التمييز بين ضغطك على التأكيد وضغط برنامج يتحكم في متصفحك، لذا إذا كان ذكاؤك الاصطناعي يستطيع التحكم في متصفحك، فأكّد الأوامر على هاتفك."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -7637,6 +7637,10 @@ msgstr "تعذّر حفظ بيانات الاستعادة بعد إعادة ال
 msgid "Reload terminal"
 msgstr "إعادة تحميل منصة التداول"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "أعِد تحميل خوادم MCP في تطبيق الذكاء الاصطناعي أو ابدأ جلسة جديدة لتحديث الأدوات."
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "المتبقي"
@@ -8480,6 +8484,10 @@ msgstr "مشاركة الأرباح والخسائر غير متاحة حتى ي
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "مشاركة الأرباح والخسائر غير متاحة حتى يكتمل تحميل هذا السوق."
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "عند مشاركة عنوانك يعرف مزوّد الذكاء الاصطناعي أنه يخصك. لن تشاركه {BRAND_NAME} نيابة عنك."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8942,10 +8950,6 @@ msgstr "سحب من التخزين"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "ابدأ محادثة جديدة واسأل عن سعر BTC للتحقق من الاتصال."
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "ابدأ جلسة جديدة أو أعد تحميل خوادم MCP في تطبيق الذكاء الاصطناعي. بعض التطبيقات لا تحمّل قائمة الأدوات إلا عند بدء الجلسة."
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -11691,6 +11695,10 @@ msgstr "تم تأكيد إيداع USDC على Arbitrum"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "USDC في طريقها إلى محفظتك على Arbitrum. افتح «إيداع» عند وصولها."
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and the mid price for value when available. The fill value may exceed your USDC amount."
+msgstr "لأوامر السوق بمبلغ USDC، تُحسب الكمية بسعر العلامة وتُقرّب إلى الأسفل. تُقدّر القيمة بمتوسط أفضل سعري شراء وبيع إن توفّرا. قد تتجاوز قيمة التنفيذ مبلغ USDC المُدخل."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

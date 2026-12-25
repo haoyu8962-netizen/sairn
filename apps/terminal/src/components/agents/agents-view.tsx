@@ -27,7 +27,7 @@ const FAQ: readonly { question: MessageDescriptor; answer: MessageDescriptor }[]
 	},
 	{
 		question: msg`Can my AI place orders by itself?`,
-		answer: msg`Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the ${BRAND_NAME} website. But ${BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone.`,
+		answer: msg`No. This connection only drafts orders. ${BRAND_NAME} can't tell who clicked Confirm. If your AI controls your browser, confirm on your phone.`,
 	},
 	{
 		question: msg`What happens when my computer is off?`,
@@ -39,11 +39,11 @@ const FAQ: readonly { question: MessageDescriptor; answer: MessageDescriptor }[]
 	},
 	{
 		question: msg`What data is public?`,
-		answer: msg`Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it.`,
+		answer: msg`Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too.`,
 	},
 	{
 		question: msg`My AI doesn't show the ${BRAND_NAME} tools`,
-		answer: msg`Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts.`,
+		answer: msg`Reload your AI app's MCP servers or start a new session to refresh its tools.`,
 	},
 ];
 
@@ -105,8 +105,7 @@ export function AgentsView({ network }: Props) {
 						</p>
 						<p className="mt-2 text-2sm text-fg-muted">
 							<Trans>
-								An address's balances, positions and history are public on chain anyway. But once you tell your AI, that
-								AI company knows the address is yours. {BRAND_NAME} never shares your address for you.
+								Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you.
 							</Trans>
 						</p>
 					</section>
@@ -120,6 +119,12 @@ export function AgentsView({ network }: Props) {
 								<PromptRow key={prompt.id} text={prompt.text} />
 							))}
 						</ul>
+						<p className="mt-2 text-2sm text-fg-muted">
+							<Trans>
+								USDC market orders use the mark price for size (rounded down) and the mid price for value when
+								available. The fill value may exceed your USDC amount.
+							</Trans>
+						</p>
 					</section>
 				</div>
 			</div>

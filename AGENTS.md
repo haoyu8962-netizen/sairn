@@ -632,7 +632,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/order-confirmation-forced-review.test.tsx \
   src/lib/tests/leverage-change-tracker.test.ts \
   tests/agent-draft-panel-submit.test.tsx
-pnpm --dir apps/terminal exec playwright test -c tests/browser/mobile-trade-all-orders.playwright.config.ts agent-draft-hint forced-order-review
+pnpm --dir apps/terminal exec playwright test -c tests/browser/mobile-trade-all-orders.playwright.config.ts agent-draft-hint
+pnpm --dir apps/terminal exec playwright test -c tests/browser/locale-dialogs.playwright.config.ts forced-order-review
 
 # Slider gestures (see docs/slider-interactions.md; browser suite: pnpm --dir apps/terminal run test:browser:slider)
 pnpm --dir apps/terminal exec vitest run \

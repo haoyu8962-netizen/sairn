@@ -459,3 +459,42 @@ for (const theme of ["light", "dark"] as const) {
 		});
 	}
 }
+
+test("two tabs confirming the same AI draft contend for a real Web Lock and hand off once", async ({ page, context }) => {
+	test.setTimeout(60_000);
+	const tabs = [page, await context.newPage()];
+	await Promise.all(tabs.map(async (tab) => {
+		await openCrossFixture(tab, "dark", CROSS_DESKTOP);
+		await tab.evaluate(() => (window as CrossFixtureWindow).__orderEntryFixture?.fillAgentDraftForReview(true));
+		await expect(tab.locator('[role="dialog"]')).toContainText("AI draft");
+		await expect(reviewConfirm(tab)).toBeEnabled();
+	}));
+	// The button is enabled during the one-second accidental-click guard, but its handler ignores those clicks.
+	await page.waitForTimeout(1_200);
+	const id = (await readDraft(page)).draft?.id;
+	expect(id).toBeTruthy();
+	expect((await readDraft(tabs[1])).draft?.id).toBe(id);
+
+	// Hold the real lock until both confirmed submissions are waiting. Neither page gets a head start.
+	const lock = "sairn-agent-draft-claims-v1";
+	await page.evaluate((name) => new Promise<void>((ready) => {
+		void navigator.locks.request(name, () => new Promise<void>((release) => {
+			window.addEventListener("release-test-lock", () => release(), { once: true });
+			ready();
+		}));
+	}), lock);
+	try {
+		await Promise.all(tabs.map((tab) => reviewConfirm(tab).click()));
+		await expect.poll(() => page.evaluate(async (name) => {
+			const { pending } = await navigator.locks.query();
+			return pending?.filter((item) => item.name === name).length;
+		}, lock), { timeout: 3_000 }).toBe(2);
+	} finally {
+		await page.evaluate(() => window.dispatchEvent(new Event("release-test-lock")));
+	}
+	// Wait for settlement and for both claim requests to finish before counting submissions.
+	await expect.poll(() => page.evaluate(() => localStorage.getItem("agents-draft-claims-v1"))).toContain('"submitted"');
+	await page.evaluate((name) => navigator.locks.request(name, () => undefined), lock);
+	const submissions = (await Promise.all(tabs.map(readDraft))).flatMap((tab) => tab.submissions);
+	expect(submissions).toEqual([{ clientOrderId: id, claimed: true, side: "buy", orderType: "limit", size: "1" }]);
+});

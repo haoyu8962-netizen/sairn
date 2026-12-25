@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
 	clock: 1_800_000_000_000,
 	kind: "perp" as "perp" | "spot",
 	markPx: "100000",
+	midPx: null as string | null,
 	position: null as null | Record<string, unknown>,
 	order: vi.fn(),
 	twapOrder: vi.fn(),
@@ -129,7 +130,7 @@ function market() {
 		maxLeverage: 40,
 		marginMetadataReady: true,
 		markPx: state.markPx,
-		midPx: state.markPx,
+		midPx: state.midPx ?? state.markPx,
 		prevDayPx: state.markPx,
 		markPriceStatus: "success",
 		markPriceReceivedAt: state.clock,
@@ -270,13 +271,20 @@ vi.mock("@/hooks/trade/use-market-navigation", () => ({ useMarketNavigation: () 
 vi.mock("@/hooks/trade/use-prospective-cross-margin-account", () => ({
 	useProspectiveCrossMarginAccount: () => ({ account: null, existingPosition: null }),
 }));
-vi.mock("@/hooks/trade/use-order-entry-data", () => ({
-	useOrderEntryData: (input: {
+vi.mock("@/hooks/trade/use-order-entry-data", async (importOriginal) => {
+	const { getConversionPrice } = await importOriginal<typeof import("@/hooks/trade/use-order-entry-data")>();
+	const { getSizeStringFromInput } = await import("@/domain/trade/order/size");
+	function useOrderEntryData(input: {
 		sizeInput: string;
+		sizeMode: "base" | "quote";
+		limitPx?: number;
 		orderValueForSize?: (size: string) => number | undefined;
-	}) => {
+	}) {
 		const spot = state.kind === "spot";
-		const size = input.sizeInput;
+		const conversionPrice = getConversionPrice(Number(state.markPx), input.limitPx);
+		const size = input.sizeMode === "quote"
+			? getSizeStringFromInput({ ...input, price: conversionPrice, szDecimals: spot ? 2 : 5 })
+			: input.sizeInput;
 		const orderValue = input.orderValueForSize?.(size) ?? 0;
 		return {
 			accountAbstraction: "unifiedAccount",
@@ -292,10 +300,10 @@ vi.mock("@/hooks/trade/use-order-entry-data", () => ({
 			displayAvailableBalance: 1_000_000,
 			availableBalanceToken: "USDC",
 			baseToken: spot ? "HYPE" : "BTC",
-			sizeModeLabel: spot ? "HYPE" : "BTC",
+			sizeModeLabel: input.sizeMode === "quote" ? "USDC" : spot ? "HYPE" : "BTC",
 			capabilities: { hasReduceOnly: !spot, hasTpSl: !spot },
 			committedLeverage: null,
-			conversionPrice: Number(state.markPx),
+			conversionPrice,
 			currentLeverage: state.margin.leverage,
 			executionAvailability: spot
 				? { kind: "spot", baseAvailable: "1000000", quoteAvailable: "100000000" }
@@ -342,8 +350,9 @@ vi.mock("@/hooks/trade/use-order-entry-data", () => ({
 			szDecimals: spot ? 2 : 5,
 			toggleSizeDenomination: vi.fn(),
 		};
-	},
-}));
+	}
+	return { useOrderEntryData };
+});
 
 import { AgentDraftHost } from "@/components/agents/order-draft/agent-draft-host";
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
@@ -401,11 +410,12 @@ function draft(patch: Partial<OrderDraft> = {}): OrderDraft {
 	};
 }
 
-function acceptLink(linkDraft: OrderDraft) {
-	storeOpenedOrderLink(encodeOrderFragment(linkDraft), state.clock);
-	const instance = readStoredOrderDraft()?.instance as string;
-	updateStoredOrderDraft(instance, { acceptedAt: state.clock, expiresAt: linkDraft.expiresAt * 1000 });
-	return instance;
+async function acceptLink(linkDraft: OrderDraft) {
+	await act(async () => {
+		storeOpenedOrderLink(encodeOrderFragment(linkDraft), state.clock);
+		const instance = readStoredOrderDraft()?.instance as string;
+		updateStoredOrderDraft(instance, { acceptedAt: state.clock, expiresAt: linkDraft.expiresAt * 1000 });
+	});
 }
 
 function unusedAnswer() {
@@ -546,6 +556,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 		setAgentDraft(null);
 		state.kind = "perp";
 		state.markPx = "100000";
+		state.midPx = null;
 		state.position = null;
 		state.margin = { leverage: 10, marginMode: "cross" };
 		state.exchangeLeverage = null;
@@ -590,7 +601,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			actions.resetForm();
 		});
 		expect(getSkipOrderConfirmation()).toBe(true);
-		acceptLink(linkDraft);
+		await acceptLink(linkDraft);
 		await render(start);
 		await render(start);
 		expect(getAgentDraft()).toMatchObject({ id: linkDraft.id, phase: "filled", idStatus: "unused" });
@@ -645,6 +656,11 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			},
 		},
 		{
+			name: "a spot limit order",
+			kind: "spot",
+			draft: draft({ market: "spot:HYPE/USDC", assetId: SPOT_ASSET_ID, type: "limit", tif: "Gtc", limitPrice: "29.9", size: "3" }),
+		},
+		{
 			name: "a spot market order",
 			kind: "spot",
 			draft: draft({ market: "spot:HYPE/USDC", assetId: SPOT_ASSET_ID, size: "3" }),
@@ -687,11 +703,17 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 				if (linkDraft.type === "limit") {
 					expect(Big(entry.p as string).eq(linkDraft.limitPrice as string)).toBe(true);
 					expect(displayedNumber(shown.get("Price")).eq(entry.p as string)).toBe(true);
-					expect(children.map((child) => Big((child.t as { trigger: { triggerPx: string } }).trigger.triggerPx).toString())).toEqual([
-						linkDraft.takeProfit,
-						linkDraft.stopLoss,
-					]);
-					expect(sent[0].grouping).toBe("normalTpsl");
+					expect(entry.t).toMatchObject({ limit: { tif: linkDraft.tif } });
+					if (kind === "spot") {
+						expect(children).toEqual([]);
+						expect(sent[0].grouping).toBe("na");
+					} else {
+						expect(children.map((child) => Big((child.t as { trigger: { triggerPx: string } }).trigger.triggerPx).toString())).toEqual([
+							linkDraft.takeProfit,
+							linkDraft.stopLoss,
+						]);
+						expect(sent[0].grouping).toBe("normalTpsl");
+					}
 				} else {
 					expect(children).toEqual([]);
 					expect(displayedNumber(shown.get("Worst Price")).eq(entry.p as string)).toBe(true);
@@ -706,6 +728,24 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 	}
 
 	for (const current of ["desktop", "mobile"] as const) {
+		panelCase(`reviews the rounded size and the live price separately for a USDC market buy on ${current}`, async () => {
+			state.kind = "spot";
+			state.markPx = "30";
+			state.midPx = "33";
+			await fillFromLink(draft({ market: "spot:HYPE/USDC", assetId: SPOT_ASSET_ID, size: undefined, notional: "100" }), current);
+			expect(getOrderEntryFormSnapshot()).toMatchObject({ sizeMode: "quote", size: "100" });
+			await pressOrderButton();
+			const shown = rows();
+			expect(displayedNumber(shown.get("Size")).eq("3.33")).toBe(true);
+			const bound = displayedNumber(shown.get("Worst Price"));
+			expect(bound.gt("33")).toBe(true);
+			await confirmAfterLock();
+			expect(sentOrders()).toHaveLength(1);
+			const [entry] = sentOrders()[0].orders;
+			expect(entry).toMatchObject({ c: DRAFT_ID, a: SPOT_ASSET_ID, s: "3.33", b: true });
+			expect(bound.eq(entry.p as string)).toBe(true);
+		});
+
 		panelCase(`sends nothing from the ${current} panel when the market moved past the reviewed worst price`, async () => {
 			await fillFromLink(draft(), current);
 			await pressOrderButton();
@@ -943,7 +983,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 					actions.resetForm();
 				});
 				breakBrowser();
-				acceptLink(draft());
+				await acceptLink(draft());
 				await render(current);
 				await render(current);
 				expect(getAgentDraft()).toBeNull();
@@ -1060,7 +1100,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			panelCase(`keeps the ${current} panel's edited form off the exchange when a newer link ${name}`, async () => {
 				await fillFromLink(draft({ type: "limit", tif: "Gtc", limitPrice: "99000" }), current);
 				await act(async () => actions.setSize("0.05"));
-				acceptLink(newer());
+				await acceptLink(newer());
 				await render();
 				await render();
 				await pressOrderButton();

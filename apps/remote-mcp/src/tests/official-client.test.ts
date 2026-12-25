@@ -68,6 +68,7 @@ interface ClientModule {
 		listTools(): Promise<{ tools: { name: string }[] }>;
 		callTool(request: { name: string; arguments: Record<string, unknown> }): Promise<{
 			isError?: boolean;
+			structuredContent?: Record<string, unknown>;
 			content: { type: string; text: string }[];
 		}>;
 		getServerVersion(): { name: string } | undefined;
@@ -306,9 +307,9 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 		};
 		createHandler = (options) => handlerModule.createMcpRequestHandler(options);
 		client = await importPackageEntry<ClientModule>(AGENT_DIR, "@modelcontextprotocol/client");
-		const info = harness.fakeInfo({
+		const accountRoutes = {
 			clearinghouseState: () => harness.clearinghouseState({ time: Date.now() }),
-			spotClearinghouseState: (body) =>
+			spotClearinghouseState: (body: Record<string, unknown>) =>
 				harness.spotClearinghouseState({
 					balances: [
 						{
@@ -320,11 +321,35 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 						},
 					],
 				}),
+		};
+		const info = harness.fakeInfo(accountRoutes);
+		// Testnet's BTC has a different protocol name, token and pair index. A cross-network cache would select the wrong asset.
+		const testnetInfo = harness.fakeInfo({
+			...accountRoutes,
+			spotMetaAndAssetCtxs: () => [
+				{
+					tokens: [
+						{ name: "USDC", index: 0, szDecimals: 8, weiDecimals: 8, fullName: null },
+						{ name: "UNIT", index: 1129, szDecimals: 5, weiDecimals: 10, fullName: null },
+					],
+					universe: [{ name: "@1054", index: 1054, tokens: [1129, 0] }],
+				},
+				[
+					{
+						coin: "@1054",
+						markPx: "95100",
+						midPx: "95101",
+						prevDayPx: "94000",
+						dayNtlVlm: "80000",
+						circulatingSupply: "1",
+					},
+				],
+			],
 		});
 		entry = createRemoteMcpEntry({
 			config: testConfig(),
 			createHandler,
-			fetch: info.fetch,
+			fetch: (url, init) => (url === "https://api.hyperliquid-testnet.xyz/info" ? testnetInfo : info).fetch(url, init),
 			log: log.sink,
 		});
 		server = await listen(entry);
@@ -337,9 +362,14 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 		}
 	});
 
-	async function connect(mode: "legacy" | "auto", secret = SECRET, at = base) {
+	async function connect(
+		mode: "legacy" | "auto",
+		secret = SECRET,
+		at = base,
+		network: "testnet" | "mainnet" = "mainnet",
+	) {
 		const session = new client.Client({ name: "remote-mcp-test", version: "1.0.0" }, { versionNegotiation: { mode } });
-		const transport = new client.StreamableHTTPClientTransport(new URL(`${at}/v1/mainnet`), {
+		const transport = new client.StreamableHTTPClientTransport(new URL(`${at}/v1/${network}`), {
 			requestInit: { headers: { "x-sairn-edge-secret": secret } },
 		});
 		await session.connect(transport);
@@ -406,6 +436,74 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 	test("the log's tool names and error codes are exactly those of @sairn/agent", () => {
 		expect([...TOOL_NAMES]).toEqual(agentToolNames);
 		expect([...TOOL_ERROR_CODES]).toEqual([...agentErrorCodes]);
+	});
+
+	test.each([
+		["legacy", "mainnet"],
+		["legacy", "testnet"],
+		["auto", "mainnet"],
+		["auto", "testnet"],
+	] as const)("%s clients receive coverage, errors and four draft shapes on %s over HTTP", async (mode, network) => {
+		const session = await connect(mode, SECRET, base, network);
+		try {
+			await session.listTools();
+			const account = await session.callTool({ name: "get_account", arguments: { account: ACCOUNT_A } });
+			expect(account.structuredContent).toMatchObject({ summary: { equityCoverage: "complete_in_scope" } });
+			const invalid = await session.callTool({
+				name: "get_history",
+				arguments: { account: ACCOUNT_A, type: "fills", since: "2026-02-30T10:00:00Z" },
+			});
+			expect(invalid.isError).toBe(true);
+			expect(JSON.parse(invalid.content[0]?.text ?? "")).toMatchObject({ code: "INVALID_ARGUMENT" });
+
+			const drafts = [
+				{ market: "spot:BTC/USDC", side: "buy", type: "market", notional: "100" },
+				{ market: "spot:BTC/USDC", side: "buy", type: "limit", limitPrice: "94000", size: "0.001" },
+				{
+					market: "perp:BTC",
+					side: "buy",
+					type: "limit",
+					limitPrice: "94000",
+					notional: "100",
+					takeProfitPrice: "99000",
+					stopLossPrice: "90000",
+				},
+				{ market: "perp:BTC", side: "sell", type: "market", size: "0.001", reduceOnly: true },
+			];
+			for (const args of drafts) {
+				const reply = await session.callTool({ name: "draft_order", arguments: args });
+				expect(reply.isError).not.toBe(true);
+				const data = JSON.parse(reply.content[0]?.text ?? "");
+				expect(reply.structuredContent).toEqual(data);
+				expect(data).toMatchObject({
+					...args,
+					status: "not_submitted",
+					estimate: {
+						conversionPriceBasis: args.notional ? (args.type === "limit" ? "limit" : "mark") : null,
+						averagePriceBasis: args.type === "limit" ? "limit" : "mid",
+					},
+				});
+				const link = new URL(data.confirmUrl);
+				expect(link.origin).toBe(testConfig().appOrigins[network]);
+				expect(link.pathname).toBe("/agents/order");
+				expect(link.search).toBe("");
+				const fragment = new URLSearchParams(link.hash.slice(1));
+				expect(fragment.get("net")).toBe(network);
+				expect(fragment.get("id")).toBe(data.draftId);
+				expect(fragment.get("a")).toBe(args.market === "perp:BTC" ? "0" : network === "mainnet" ? "10142" : "11054");
+				expect(fragment.get("side")).toBe(args.side);
+				expect(fragment.get("type")).toBe(args.type);
+				expect(fragment.get("mkt")).toBe(args.market);
+				expect(fragment.get("ntl")).toBe(args.notional ?? null);
+				expect(fragment.get("sz")).toBe(args.size ?? null);
+				expect(fragment.get("px")).toBe(args.limitPrice ?? null);
+				expect(fragment.get("tp")).toBe(args.takeProfitPrice ?? null);
+				expect(fragment.get("sl")).toBe(args.stopLossPrice ?? null);
+				expect(fragment.get("ro")).toBe(args.reduceOnly ? "1" : null);
+			}
+		} finally {
+			await session.close();
+		}
 	});
 
 	test("concurrent sessions for two accounts each see only their own balances", async () => {
