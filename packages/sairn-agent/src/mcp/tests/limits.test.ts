@@ -10,6 +10,7 @@ import {
 	NOW,
 	perpContext,
 	spotSnapshotWithTokens,
+	WHOLE_ACCOUNT,
 } from "./harness.ts";
 
 const LONG_DECIMAL = `1234567890123456789012345678901234567890.${"9".repeat(39)}`;
@@ -153,7 +154,7 @@ describe("every result stays under 40,000 characters", () => {
 					Array.from({ length: 150 }, (_, index) => frontendOrder({ oid: index, limitPx: LONG_DECIMAL })),
 			},
 		});
-		const outcome = await callOk(session, "get_account", { account: ACCOUNT });
+		const outcome = await callOk(session, "get_account", WHOLE_ACCOUNT);
 		expect(outcome.size).toBeLessThanOrEqual(RESULT_CHARACTER_LIMIT);
 		const omitted = outcome.structured?.omitted as Record<string, number>;
 		expect(omitted.openOrders).toBeGreaterThanOrEqual(50);

@@ -42,6 +42,7 @@ test("concurrent requests on one instance each get only their own account, and l
 	const lines = log.parsed();
 	expect(lines).toHaveLength(7);
 	for (const line of lines) expect(line.toolCalls).toHaveLength(1);
+	expect(lines.map((line) => line.upstreamRequests).sort()).toEqual([0, 1, 1, 1, 1, 1, 1]);
 	expect(lines.filter((line) => line.toolCalls[0].tool === "get_quote")).toHaveLength(1);
 	expect(lines.find((line) => line.toolCalls[0].tool === "get_quote")?.route).toBe("testnet");
 });
@@ -127,4 +128,78 @@ test("work a handler leaves running after its answer cannot reach upstream", asy
 	expect((await entry(mcpRequest("/v1/mainnet"))).status).toBe(200);
 	await expect(late).rejects.toBeDefined();
 	expect(upstream.requests).toEqual([]);
+});
+
+test("a market load that ended with the request before it does not fail the next one", async () => {
+	const { createMcpRequestHandler } = await import("@sairn/agent/mcp");
+	const { answerOf } = await import("./capacity-model.ts");
+	for (const first of ["get_account", "get_quote"]) {
+		let refuses = true;
+		const log = collectLog();
+		const entry = createRemoteMcpEntry({
+			config: testConfig(),
+			createHandler: (options) => createMcpRequestHandler(options as Parameters<typeof createMcpRequestHandler>[0]),
+			fetch: async (_input, init) => {
+				const { type } = JSON.parse(String(init.body)) as { type: string };
+				const isMarket = type.endsWith("AndAssetCtxs");
+				if (refuses && type !== "metaAndAssetCtxs") return new Response("", { status: 400 });
+				if (isMarket) {
+					await new Promise((resolve, reject) => {
+						const timer = setTimeout(resolve, 60);
+						init.signal?.addEventListener("abort", () => {
+							clearTimeout(timer);
+							reject(init.signal?.reason);
+						});
+					});
+				}
+				return Response.json(answerOf(type, Date.now()));
+			},
+			log: log.sink,
+		});
+		const ask = async (name: string, args: Record<string, unknown>) =>
+			(await entry(mcpRequest("/v1/mainnet", { body: toolCall(name, args) }))).text();
+		expect(await ask(first, first === "get_account" ? { account: ACCOUNT_A } : { market: "perp:BTC" })).toContain(
+			"isError",
+		);
+		refuses = false;
+		const draft = await ask("draft_order", { market: "perp:BTC", side: "buy", type: "market", notional: "100" });
+		expect(draft, first).toContain("confirmUrl");
+		expect(log.parsed().at(-1)).toMatchObject({ upstreamRequests: 2, toolCalls: [{ errorCode: null }] });
+	}
+});
+
+test("a request that joined a market load gets its own when the request that began it runs out of time", async () => {
+	const { createMcpRequestHandler } = await import("@sairn/agent/mcp");
+	const { answerOf } = await import("./capacity-model.ts");
+	let asked = 0;
+	const entry = createRemoteMcpEntry({
+		config: testConfig(),
+		createHandler: (options) => createMcpRequestHandler(options as Parameters<typeof createMcpRequestHandler>[0]),
+		timeoutMs: 300,
+		fetch: async (_input, init) => {
+			const { type } = JSON.parse(String(init.body)) as { type: string };
+			if (type !== "metaAndAssetCtxs") return Response.json(answerOf(type, Date.now()));
+			asked += 1;
+			if (asked > 1) return Response.json(answerOf(type, Date.now()));
+			const endless = new ReadableStream({
+				start: (stream) => init.signal?.addEventListener("abort", () => stream.error(init.signal?.reason)),
+			});
+			return new Response(endless);
+		},
+		log: collectLog().sink,
+	});
+	const draft = async () =>
+		(
+			await entry(
+				mcpRequest("/v1/mainnet", {
+					body: toolCall("draft_order", { market: "perp:BTC", side: "buy", type: "market", notional: "100" }),
+				}),
+			)
+		).text();
+	const first = draft();
+	await new Promise((resolve) => setTimeout(resolve, 150));
+	const second = draft();
+	expect(await first).not.toContain("confirmUrl");
+	expect(await second).toContain("confirmUrl");
+	expect(asked).toBe(2);
 });

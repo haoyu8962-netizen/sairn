@@ -501,6 +501,8 @@ export interface ClearinghouseState {
 	totalMarginUsed: string;
 	crossMaintenanceMarginUsed: string;
 	withdrawable: string;
+	/** Milliseconds since the epoch, by the exchange. */
+	time: number;
 	positions: PerpPosition[];
 }
 
@@ -533,6 +535,7 @@ export function readClearinghouseState(value: unknown): ClearinghouseState {
 		totalMarginUsed: read.nonNegative(summary.totalMarginUsed),
 		crossMaintenanceMarginUsed: read.nonNegative(state.crossMaintenanceMarginUsed),
 		withdrawable: read.nonNegative(state.withdrawable),
+		time: read.integer(state.time),
 		positions,
 	};
 }

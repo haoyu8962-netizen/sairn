@@ -2,8 +2,8 @@ import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { ToolError } from "./errors.ts";
 
 /**
- * The one upstream these tools read: Hyperliquid's public, read-only `/info` interface, fixed per network. Nothing
- * in this package builds a signed request or knows any other Hyperliquid path.
+ * What these tools read unless they are given another source: Hyperliquid's public, read-only `/info` interface, fixed
+ * per network. Nothing in this package builds a signed request or knows any other Hyperliquid path.
  */
 export const INFO_URLS: Readonly<Record<DraftNetwork, string>> = {
 	mainnet: "https://api.hyperliquid.xyz/info",
@@ -15,19 +15,41 @@ export const TOOL_TIME_LIMIT_MS = 20_000;
 const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 250;
 const DEFAULT_RETRY_AFTER_SECONDS = 10;
+/** A source of our own counts requests by the second, the official interface by the minute. */
+const SOURCE_RETRY_AFTER_SECONDS = 2;
 const MAX_RETRY_AFTER_SECONDS = 300;
+
+/**
+ * Another server that answers the same `/info` requests, for a network whose official interface allows too few of them
+ * (ADR 0071). Both fields are secrets: they are never part of an error, an answer or a log line.
+ */
+export interface InfoSource {
+	url: string;
+	/** Sent as the header `x-token`. */
+	token?: string;
+}
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 /** The deadline of one tool call: aborted when its time is up. */
 export interface CallScope {
 	signal: AbortSignal;
+	/** For a shared load: the call that began it. */
+	beganBy?: CallScope;
+}
+
+/** Whether the call, or the one a shared load was begun by, is over. */
+function isOver(scope: CallScope): boolean {
+	return scope.signal.aborted || (scope.beganBy !== undefined && isOver(scope.beganBy));
 }
 
 interface CacheEntry {
+	loadedAt: number;
 	expiresAt: number;
 	value?: unknown;
 	pending?: Promise<unknown>;
+	/** The call that began the pending load. */
+	beganBy?: CallScope;
 }
 
 function timeoutError(): ToolError {
@@ -38,9 +60,9 @@ function timeoutError(): ToolError {
 	);
 }
 
-function readRetryAfter(response: Response): number {
+function readRetryAfter(response: Response, otherwise: number): number {
 	const seconds = Number(response.headers.get("retry-after"));
-	if (!Number.isFinite(seconds) || seconds <= 0) return DEFAULT_RETRY_AFTER_SECONDS;
+	if (!Number.isFinite(seconds) || seconds <= 0) return otherwise;
 	return Math.min(Math.ceil(seconds), MAX_RETRY_AFTER_SECONDS);
 }
 
@@ -81,10 +103,12 @@ function raceDeadline<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 export interface InfoClientOptions {
 	network: DraftNetwork;
 	fetch: FetchLike;
-	/** Milliseconds since the epoch; only the cache reads it. */
+	/** Milliseconds since the epoch. */
 	now: () => number;
 	/** Deadline of one shared cache load, retries included; defaults to the tool time limit. */
 	loadTimeoutMs?: number;
+	/** Answers every request in place of the official interface. There is no way back to it when the source fails. */
+	source?: InfoSource;
 }
 
 /**
@@ -96,17 +120,26 @@ export interface InfoClientOptions {
  */
 export class InfoClient {
 	readonly network: DraftNetwork;
+	/** Milliseconds since the epoch. */
+	readonly now: () => number;
 	readonly #url: string;
+	readonly #request: Pick<RequestInit, "headers" | "redirect">;
+	readonly #retryAfterSeconds: number;
 	readonly #fetch: FetchLike;
-	readonly #now: () => number;
 	readonly #loadTimeoutMs: number;
 	readonly #cache = new Map<string, CacheEntry>();
 
 	constructor(options: InfoClientOptions) {
 		this.network = options.network;
-		this.#url = INFO_URLS[options.network];
+		this.now = options.now;
+		this.#url = options.source?.url ?? INFO_URLS[options.network];
+		const headers = { "content-type": "application/json" };
+		const token = options.source?.token;
+		this.#request = options.source
+			? { headers: token === undefined ? headers : { ...headers, "x-token": token }, redirect: "error" }
+			: { headers };
+		this.#retryAfterSeconds = options.source ? SOURCE_RETRY_AFTER_SECONDS : DEFAULT_RETRY_AFTER_SECONDS;
 		this.#fetch = options.fetch;
-		this.#now = options.now;
 		this.#loadTimeoutMs = options.loadTimeoutMs ?? TOOL_TIME_LIMIT_MS;
 	}
 
@@ -116,8 +149,8 @@ export class InfoClient {
 			try {
 				response = await raceDeadline(
 					this.#fetch(this.#url, {
+						...this.#request,
 						method: "POST",
-						headers: { "content-type": "application/json" },
 						body: JSON.stringify(body),
 						signal: scope.signal,
 					}),
@@ -136,7 +169,7 @@ export class InfoClient {
 				);
 			}
 			if (response.status === 429) {
-				const retryAfterSeconds = readRetryAfter(response);
+				const retryAfterSeconds = readRetryAfter(response, this.#retryAfterSeconds);
 				throw new ToolError(
 					"RATE_LIMITED",
 					`Hyperliquid is limiting requests. Wait ${retryAfterSeconds} seconds before trying again.`,
@@ -175,9 +208,13 @@ export class InfoClient {
 	}
 
 	/**
+	 * The entry point can end every request a call has open as soon as that call is over, a shared load with it. So a load
+	 * whose call is over is not joined, and one that fails for a caller after its call ended is begun again.
+	 *
 	 * The value under `key` while it is younger than its time to live; otherwise loads it once for every concurrent
 	 * caller. `load` receives the load's own scope and must use it for its requests. `ttlMs` may depend on the value
-	 * (an incomplete market list is kept for a shorter time).
+	 * (an incomplete market list is kept for a shorter time). A value from later than now, after the clock was set back, is
+	 * loaded again.
 	 */
 	cached<T>(
 		key: string,
@@ -187,18 +224,26 @@ export class InfoClient {
 	): Promise<T> {
 		const cacheKey = `${this.network}:${key}`;
 		const entry = this.#cache.get(cacheKey);
-		if (entry?.pending) return raceDeadline(entry.pending as Promise<T>, scope.signal);
-		if (entry && entry.expiresAt > this.#now()) return Promise.resolve(entry.value as T);
+		if (entry?.pending && entry.beganBy && !isOver(entry.beganBy)) {
+			const { beganBy, pending } = entry;
+			return raceDeadline(pending as Promise<T>, scope.signal).catch((error: unknown) => {
+				if (isOver(scope) || !isOver(beganBy)) throw error;
+				return this.cached(key, ttlMs, scope, load);
+			});
+		}
+		const now = this.now();
+		if (entry && entry.loadedAt <= now && now < entry.expiresAt) return Promise.resolve(entry.value as T);
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), this.#loadTimeoutMs);
 		const pending: Promise<T> = raceDeadline(
-			Promise.resolve().then(() => load({ signal: controller.signal })),
+			Promise.resolve().then(() => load({ signal: controller.signal, beganBy: scope })),
 			controller.signal,
 		).then(
 			(value) => {
 				if (this.#cache.get(cacheKey)?.pending === pending) {
 					const ttl = typeof ttlMs === "function" ? ttlMs(value) : ttlMs;
-					this.#cache.set(cacheKey, { value, expiresAt: this.#now() + ttl });
+					const loadedAt = this.now();
+					this.#cache.set(cacheKey, { value, loadedAt, expiresAt: loadedAt + ttl });
 				}
 				return value;
 			},
@@ -214,7 +259,7 @@ export class InfoClient {
 				controller.abort();
 			},
 		);
-		this.#cache.set(cacheKey, { expiresAt: 0, pending });
+		this.#cache.set(cacheKey, { loadedAt: 0, expiresAt: 0, pending, beganBy: scope });
 		return raceDeadline(pending, scope.signal);
 	}
 

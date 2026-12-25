@@ -2,7 +2,8 @@ import { readOrderSource } from "@sairn/hl-core/cloid";
 import { USDC_TOKEN_INDEX } from "@sairn/hl-core/market-ids";
 import Big from "big.js";
 import { ACCOUNT_ARGUMENT, objectArguments } from "../arguments.ts";
-import { type MarketBook, spotTokenUsdcPrices } from "../market-data.ts";
+import { ToolError } from "../errors.ts";
+import { type MarketBook, pricesAsOf, spotTokenUsdcPrices } from "../market-data.ts";
 import { POSITION_SIZED_NOTE } from "../order-state.ts";
 import { commonFields, fitPrefix, type StructuredResult, untrustedFields } from "../result.ts";
 import { type JsonSchema, requireAccount, resultSchema, S, type ToolDefinition } from "../tool.ts";
@@ -22,6 +23,10 @@ import {
 
 const SECTIONS = ["balances", "positions", "openOrders"] as const;
 type Section = (typeof SECTIONS)[number];
+/** Open orders take a request of their own, so they are read only when asked for. */
+const DEFAULT_SECTIONS: readonly Section[] = ["balances", "positions"];
+/** An account state older than this, by the server clock, is not shown: a source of our own can fall behind. */
+export const ACCOUNT_MAX_AGE_MS = 60_000;
 const MAX_LIST = 100;
 /** Unpriced tokens are listed by name up to this many; unpricedCount always has the whole number. */
 const MAX_UNPRICED_NAMES = 20;
@@ -37,6 +42,14 @@ const SCOPE = {
 	openOrders: "main_perp_dex_and_spot",
 	otherPerpDexs: "not_read",
 } as const;
+const OPEN_ORDERS_NOT_READ = "not_read";
+
+/** A section that is null in the answer; the AI must not take it for an empty one. */
+function noteOnMissingSections(include: ReadonlySet<Section>): string {
+	const missing = SECTIONS.filter((section) => !include.has(section));
+	if (missing.length === 0) return "";
+	return ` Not listed because they were not asked for: ${missing.join(", ")}; null there does not mean that there are none. Before saying anything about them, call get_account again with include ${JSON.stringify(SECTIONS)}.`;
+}
 
 export type EquityBasis = "unified-spot-balances" | "perp-plus-spot" | "unavailable";
 
@@ -252,7 +265,7 @@ export const getAccount: ToolDefinition = {
 	name: "get_account",
 	title: "Read an account",
 	description:
-		"Read one account's mode, equity, available USDC, spot balances, main-DEX perp positions (size, entry, PnL, leverage, liquidation price and distance) and open orders on the main perp DEX and spot. Other perp DEXs (HIP-3) are not read; scope says what is covered. Account data is public on Hyperliquid; this tool needs the address. Follow summary.note when adding values: never add perp.accountValue to a unified account's equity.",
+		"Read one account's mode, equity, available USDC, spot balances, main-DEX perp positions (size, entry, PnL, leverage, liquidation price and distance) and, only when include names openOrders, open orders on the main perp DEX and spot. openOrders null means they were not read, not that there are none. Other perp DEXs (HIP-3) are not read; scope says what is covered. Account data is public on Hyperliquid; this tool needs the address. Follow summary.note when adding values: never add perp.accountValue to a unified account's equity.",
 	inputSchema: objectArguments({
 		account: ACCOUNT_ARGUMENT,
 		include: {
@@ -260,16 +273,18 @@ export const getAccount: ToolDefinition = {
 			items: { type: "string", enum: SECTIONS },
 			uniqueItems: true,
 			maxItems: SECTIONS.length,
-			description: "Sections to list. Default: all three. The summary is always included.",
+			description:
+				"Sections to list; the others are null, which does not mean that there are none. Default: balances and positions. For open orders ask for all three. The summary is always included.",
 		},
 	}),
 	outputSchema: resultSchema({
+		pricesAsOf: S.string,
 		accountMode: S.nullableEnumOf(ACCOUNT_MODES),
 		untrustedText: S.nullableString,
 		scope: S.object({
 			spotBalances: S.enumOf([SCOPE.spotBalances]),
 			perpDexs: S.enumOf([SCOPE.perpDexs]),
-			openOrders: S.enumOf([SCOPE.openOrders]),
+			openOrders: S.enumOf([SCOPE.openOrders, OPEN_ORDERS_NOT_READ]),
 			otherPerpDexs: S.enumOf([SCOPE.otherPerpDexs]),
 		}),
 		summary: S.object({
@@ -297,7 +312,7 @@ export const getAccount: ToolDefinition = {
 	}),
 	async run(args, context) {
 		const account = requireAccount(args);
-		const include = new Set<Section>((args.include as Section[] | undefined) ?? SECTIONS);
+		const include = new Set<Section>((args.include as Section[] | undefined) ?? DEFAULT_SECTIONS);
 		const scope = context.scope;
 		const [mode, perpState, spotState, orders, book, perp, spot] = await Promise.all([
 			context.info.post({ type: "userAbstraction", user: account }, scope).then(readUserAbstraction),
@@ -310,6 +325,13 @@ export const getAccount: ToolDefinition = {
 			context.markets.perpSnapshot(scope),
 			context.markets.spotSnapshot(scope),
 		]);
+		if (context.now() - perpState.time > ACCOUNT_MAX_AGE_MS) {
+			throw new ToolError(
+				"STALE_DATA",
+				"The account state Sairn received is older than a minute.",
+				"Call get_account again in a moment. Do not use older account data to decide.",
+			);
+		}
 		const basis = equityBasis(mode.value);
 		const orderList = orders?.records ?? null;
 		const unreadableOpenOrders = orders?.skipped.length ?? 0;
@@ -327,9 +349,10 @@ export const getAccount: ToolDefinition = {
 		};
 		const render = (kept: { balances: number; positions: number; openOrders: number }): StructuredResult => ({
 			...commonFields(context.network, account, context.now()),
+			pricesAsOf: pricesAsOf(perp, spot),
 			accountMode: mode.value,
 			untrustedText: untrustedFields({ accountMode: mode.text }),
-			scope: SCOPE,
+			scope: include.has("openOrders") ? SCOPE : { ...SCOPE, openOrders: OPEN_ORDERS_NOT_READ },
 			summary: {
 				equityUsdc,
 				equityBasis: basis,
@@ -362,7 +385,7 @@ export const getAccount: ToolDefinition = {
 				openOrders: include.has("openOrders") ? totals.openOrders - kept.openOrders : 0,
 			},
 			unreadableOpenOrders,
-			note: `Positions and open orders are from the main perp DEX and spot only (see scope). A non-zero omitted count means the list was cut to fit; ask the user to see the rest in Sairn.${
+			note: `Positions and open orders are from the main perp DEX and spot only (see scope). A non-zero omitted count means the list was cut to fit; ask the user to see the rest in Sairn.${noteOnMissingSections(include)}${
 				unreadableOpenOrders > 0
 					? " unreadableOpenOrders counts open orders Sairn could not read; they are not in openOrders."
 					: ""

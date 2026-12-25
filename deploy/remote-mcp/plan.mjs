@@ -42,7 +42,7 @@ export function createPlan(apex = readApexDomain()) {
 			commands: [
 				"aws lambda get-account-settings --region <REGION> --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]' --output text",
 			],
-			check: `UnreservedConcurrentExecutions must be at least ${s.reservedConcurrency + s.unreservedFloor} (${s.reservedConcurrency} reserved + AWS floor ${s.unreservedFloor}). If not, request a quota increase first and stop here.`,
+			check: `UnreservedConcurrentExecutions must be at least ${s.reservedConcurrency + s.unreservedFloor} (${s.reservedConcurrency} reserved + ${s.unreservedFloor} for the website and the other functions). If not, request a quota increase first and stop here.`,
 		},
 		{
 			id: "bundle",

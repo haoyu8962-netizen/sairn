@@ -27,6 +27,15 @@ describe("configuration", () => {
 		[{ ...ENV, SAIRN_MCP_ALLOWED_ORIGINS: "http://insecure.example" }, "allowed-origin-invalid"],
 		[{ ...ENV, SAIRN_MCP_ALLOWED_ORIGINS: "https://a.example/path" }, "allowed-origin-invalid"],
 		[{ ...ENV, SAIRN_MCP_ALLOWED_ORIGINS: "*" }, "allowed-origin-invalid"],
+		[{ ...ENV, SAIRN_MCP_INFO_URL: "http://node.example/info" }, "info-source-invalid"],
+		[{ ...ENV, SAIRN_MCP_INFO_URL: "node.example/info" }, "info-source-invalid"],
+		[{ ...ENV, SAIRN_MCP_INFO_URL: "https://user:pass@node.example/info" }, "info-source-invalid"],
+		[{ ...ENV, SAIRN_MCP_INFO_URL: "https://node.example/info#part" }, "info-source-invalid"],
+		[{ ...ENV, SAIRN_MCP_INFO_TOKEN: "token-without-address" }, "info-source-invalid"],
+		[
+			{ ...ENV, SAIRN_MCP_INFO_URL: "https://node.example/info", SAIRN_MCP_INFO_TOKEN: "two words" },
+			"info-source-invalid",
+		],
 	])("refuses %j with %s", (env, problem) => {
 		expect(readRemoteMcpConfig(env)).toEqual({ ok: false, problem });
 	});
@@ -40,6 +49,18 @@ describe("configuration", () => {
 		if (!result.ok) return;
 		expect(result.config.edgeSecret).toBe(SECRET);
 		expect([...result.config.allowedOrigins]).toEqual(["https://a.example", "https://b.example"]);
+	});
+
+	test("reads the source for mainnet, and none when it is not set", () => {
+		const read = (env: Record<string, string>) => {
+			const result = readRemoteMcpConfig({ ...ENV, ...env });
+			return result.ok ? result.config.infoSource : result.problem;
+		};
+		const url = "https://node.example/secret/info?key=1";
+		expect(read({})).toBeNull();
+		expect(read({ SAIRN_MCP_INFO_URL: "", SAIRN_MCP_INFO_TOKEN: "" })).toBeNull();
+		expect(read({ SAIRN_MCP_INFO_URL: url })).toEqual({ url });
+		expect(read({ SAIRN_MCP_INFO_URL: url, SAIRN_MCP_INFO_TOKEN: "token" })).toEqual({ url, token: "token" });
 	});
 
 	test("takes the app origins from brand.json, one per network", () => {

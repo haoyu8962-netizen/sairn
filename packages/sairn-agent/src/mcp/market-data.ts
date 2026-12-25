@@ -23,9 +23,13 @@ import {
 	upstreamInvalid,
 } from "./upstream.ts";
 
-/** Plan §21.5: the market list is cached for 60 seconds per instance, prices for one second. */
+/**
+ * Per instance: the market list for 60 seconds, prices until five seconds after they were asked for (ADR 0071). Prices
+ * whose answer took longer than that still serve the call that waited for them. Every answer says when they were read.
+ */
 export const MARKET_LIST_TTL_MS = 60_000;
-export const PRICE_TTL_MS = 1_000;
+export const PRICE_TTL_MS = 5_000;
+const SLOW_PRICE_TTL_MS = 1_000;
 const BOOK_KEY = "marketBook";
 
 export interface MarketBook {
@@ -59,12 +63,21 @@ export interface MarketPrices {
 	perp: Pick<PerpContext, "funding" | "openInterest" | "oraclePx"> | null;
 }
 
+/** An answer about every market, with the moment just before it was asked for. */
+export type Timed<Snapshot> = Snapshot & { readAt: number };
+
+/** The moment the older of the answers behind some prices was asked for. */
+export function pricesAsOf(...snapshots: readonly Timed<unknown>[]): string {
+	return new Date(Math.min(...snapshots.map(({ readAt }) => readAt))).toISOString();
+}
+
 export interface FreshMarket {
 	/** The market as the answers the prices came from describe it. */
 	market: MarketEntry;
 	/** Whether a link may draft it, decided from that same answer. */
 	draftable: boolean;
 	prices: MarketPrices;
+	pricesAsOf: string;
 }
 
 /** What a tool may show for a market in a list or as a candidate. */
@@ -138,16 +151,21 @@ export class MarketData {
 		this.#info = info;
 	}
 
-	perpSnapshot(scope: CallScope): Promise<PerpSnapshot> {
-		return this.#info.cached("metaAndAssetCtxs", PRICE_TTL_MS, scope, async (loadScope) =>
-			readPerpSnapshot(await this.#info.post({ type: "metaAndAssetCtxs" }, loadScope)),
-		);
+	perpSnapshot(scope: CallScope): Promise<Timed<PerpSnapshot>> {
+		return this.#snapshot("metaAndAssetCtxs", readPerpSnapshot, scope);
 	}
 
-	spotSnapshot(scope: CallScope): Promise<SpotSnapshot> {
-		return this.#info.cached("spotMetaAndAssetCtxs", PRICE_TTL_MS, scope, async (loadScope) =>
-			readSpotSnapshot(await this.#info.post({ type: "spotMetaAndAssetCtxs" }, loadScope)),
-		);
+	spotSnapshot(scope: CallScope): Promise<Timed<SpotSnapshot>> {
+		return this.#snapshot("spotMetaAndAssetCtxs", readSpotSnapshot, scope);
+	}
+
+	#snapshot<Snapshot>(type: string, read: (value: unknown) => Snapshot, scope: CallScope): Promise<Timed<Snapshot>> {
+		const ttl = ({ readAt }: Timed<Snapshot>) =>
+			Math.min(Math.max(readAt + PRICE_TTL_MS - this.#info.now(), SLOW_PRICE_TTL_MS), PRICE_TTL_MS);
+		return this.#info.cached(type, ttl, scope, async (loadScope) => {
+			const readAt = this.#info.now();
+			return { ...read(await this.#info.post({ type }, loadScope)), readAt };
+		});
 	}
 
 	/** The market list for reading, cached for a minute; a list with unreadable entries only for as long as prices. */
@@ -199,7 +217,10 @@ export class MarketData {
 		return { book, market: resolution.market };
 	}
 
-	/** Both market answers of one round, each at most one second old, and the directory they make together. */
+	/**
+	 * Both market answers of one round and the directory they make together. Each is as old as the price cache allows, or
+	 * older by the time the other one took to come; `pricesAsOf` says so, and the confirmation page checks again.
+	 */
 	async #snapshots(scope: CallScope, requireComplete: boolean): Promise<Snapshots> {
 		const [perp, spot] = await Promise.all([this.perpSnapshot(scope), this.spotSnapshot(scope)]);
 		if (requireComplete && perp.unreadable + spot.unreadable > 0) throw incompleteList();
@@ -207,7 +228,7 @@ export class MarketData {
 	}
 
 	/**
-	 * Fresh prices (at most one second old) for a market resolved in the cached list, from answers whose metadata must
+	 * Fresh prices (as old as the price cache allows) for a market resolved in the cached list, from answers whose metadata must
 	 * describe the market exactly as the cached list does (name, asset ID, collateral or pair tokens, precision,
 	 * leverage, listing). The fresh entry is built from both answers, as the cached one was, so names that depend on
 	 * the spot token list (a perp's collateral) compare alike. When they differ, the cached list is dropped and
@@ -223,7 +244,7 @@ export class MarketData {
 
 	/**
 	 * The market a draft names: resolved in the cached list, then resolved again from the raw input in one round of
-	 * fresh, complete answers (both at most one second old) with its prices from the same answers. The second
+	 * fresh, complete answers (no older than the price cache allows) with its prices from the same answers. The second
 	 * resolution must be unique (AMBIGUOUS_MARKET when a market listed since then shares the name) and the same market
 	 * with the same details (STALE_DATA otherwise, and the cached list is dropped so every tool reads it again).
 	 */
@@ -259,8 +280,8 @@ export class MarketData {
 }
 
 interface Snapshots {
-	perp: PerpSnapshot;
-	spot: SpotSnapshot;
+	perp: Timed<PerpSnapshot>;
+	spot: Timed<SpotSnapshot>;
 	directory: MarketDirectory;
 }
 
@@ -284,13 +305,16 @@ function resolutionError(resolution: Exclude<MarketResolution, { status: "found"
 
 /** The market's prices from the answers its entry was built from. */
 function priced(snapshots: Snapshots, market: MarketEntry): FreshMarket {
-	const draftable = canDraft(snapshots.directory, market);
+	const found = {
+		market,
+		draftable: canDraft(snapshots.directory, market),
+		pricesAsOf: pricesAsOf(snapshots.perp, snapshots.spot),
+	};
 	if (market.kind === "perp") {
 		const context = snapshots.perp.contexts[market.assetId];
 		if (!context) throw upstreamInvalid("market price");
 		return {
-			market,
-			draftable,
+			...found,
 			prices: {
 				mark: context.markPx,
 				mid: context.midPx,
@@ -303,8 +327,7 @@ function priced(snapshots: Snapshots, market: MarketEntry): FreshMarket {
 	const context: SpotContext | undefined = snapshots.spot.contexts.get(market.coin);
 	if (!context) throw upstreamInvalid("market price");
 	return {
-		market,
-		draftable,
+		...found,
 		prices: {
 			mark: context.markPx,
 			mid: context.midPx,
