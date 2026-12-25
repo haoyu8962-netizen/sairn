@@ -2,7 +2,7 @@ import { statusAnswer } from "../answers.ts";
 import { commandLine } from "../cli/command.ts";
 import { describeError, describeStopFailure } from "../cli/text.ts";
 import { directoryPaths } from "../journal/directory.ts";
-import { type OutsideStop, observeStatus, stopFromOutside } from "../observer.ts";
+import { journalOnDisk, type OutsideStop, observeStatus, stopFromOutside } from "../observer.ts";
 import { askExecutor, ExecutorNotRunningError } from "../socket/client.ts";
 import {
 	ANSWER_TIMEOUT_MS,
@@ -15,6 +15,7 @@ import {
 type Asked = { kind: "answered"; answer: ExecutorAnswer } | { kind: "not-running" } | { kind: "no-answer" };
 
 const STOPPED = "已停止买入，要由用户重新授权才能恢复。卖出不受影响。";
+const NO_JOURNAL = "未读到可用账本，无法核对是否有未决买入。请先查看交易所的订单和成交记录，不要重复下单。";
 const NOT_CONFIRMED = "没有得到执行器的回答，不知道有没有一笔买入正在发送。";
 
 /**
@@ -58,12 +59,27 @@ export class ExecutorTools {
 		const stop = stopFromOutside(this.#directory);
 		const asked = await this.#ask({ type: "stop-buying" });
 		if (asked.kind === "answered") return asked.answer;
-		const [isStopped, text] = this.#describeOutsideStop(stop, asked.kind === "not-running");
+		// A process closing its socket can still be waiting on the exchange. Check the journal only after trying to remove the permit.
+		const journal = journalOnDisk(this.#directory);
+		const buyInFlight = journal?.openBuy ?? null;
 		const isRunning = asked.kind === "no-answer";
+		const [isStopped, text] = this.#describeOutsideStop(stop, !isRunning && journal !== null && !buyInFlight);
+		const pending = buyInFlight ? `编号 ${buyInFlight} 的买入结果还不清楚，请按原编号核对，不要重新下单。` : "";
+		const wrongNetwork = journal?.network === "mainnet";
 		return {
-			isError: !isStopped || isRunning,
-			text: isRunning ? `${text}${NOT_CONFIRMED}` : text,
-			data: { code: isRunning ? "NOT_CONFIRMED" : "EXECUTOR_NOT_RUNNING", stop: stop.kind },
+			isError: !isStopped || isRunning || wrongNetwork,
+			text:
+				(wrongNetwork ? "当前目录属于主网，未确认测试网已停止。" : "") +
+				text +
+				pending +
+				(isRunning && !buyInFlight ? NOT_CONFIRMED : !journal ? NO_JOURNAL : ""),
+			data: {
+				code: wrongNetwork ? "WRONG_NETWORK" : isRunning ? "NOT_CONFIRMED" : "EXECUTOR_NOT_RUNNING",
+				stop: stop.kind,
+				network: journal?.network ?? null,
+				seesOrders: journal !== null,
+				buyInFlight,
+			},
 		};
 	}
 
@@ -113,6 +129,13 @@ export class ExecutorTools {
 					isError: false,
 					text: `还没有授权。请用户自己打开一个终端窗口运行下面的命令，不要替用户授权。\n  ${line}`,
 					data,
+				};
+			}
+			if (status.network !== "testnet") {
+				return {
+					isError: true,
+					text: "这个目录的账本属于主网。测试网工具不能在这里启动或授权，请核对目录。",
+					data: { code: "WRONG_NETWORK", network: status.network },
 				};
 			}
 			const answer = statusAnswer(status, this.#directory);

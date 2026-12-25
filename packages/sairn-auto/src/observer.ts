@@ -1,4 +1,5 @@
 import { statSync } from "node:fs";
+import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import {
 	checkPrivateDirectory,
 	checkPrivateFile,
@@ -41,6 +42,24 @@ export function observeStatus(directory: string, wallNow: number): ExecutorStatu
 		now: null,
 		wallNow,
 	});
+}
+
+export interface JournalOnDisk {
+	network: DraftNetwork;
+	/** A buy that was about to be sent, or was sent, and whose outcome the journal does not hold. */
+	openBuy: string | null;
+}
+
+/** What a stop has to tell of the journal that lies there now; null when there is none or it cannot be read. */
+export function journalOnDisk(directory: string): JournalOnDisk | null {
+	try {
+		const journal = readJournal(directoryPaths(directory).journal);
+		if (!journal) return null;
+		const { network, unresolved } = Ledger.replay(journal.entries);
+		return { network, openBuy: unresolved.find(({ side }) => side === "buy")?.requestId ?? null };
+	} catch {
+		return null;
+	}
 }
 
 export type OutsideStop =

@@ -4,10 +4,11 @@ import { checkStanding } from "./admission.ts";
 import type { LocalClock } from "./clock.ts";
 import { withDeadline } from "./deadline.ts";
 import type { ExchangePort, MarketSnapshot, StandingSnapshot, TokenBalance } from "./exchange-port.ts";
-import { hardLimits, READ_TIMEOUT_MS } from "./limits.ts";
+import { hardLimits, MIN_SELL_USD, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS } from "./limits.ts";
 import { named } from "./readings.ts";
 import { type Refusal, RefusedError, refuse } from "./refusal.ts";
-import { findSpotMarket } from "./rules/market.ts";
+import { findSpotMarket, type SpotMarket } from "./rules/market.ts";
+import { readReferencePrices, resolveLimitPrice } from "./rules/price.ts";
 import { freeBalance } from "./rules/spot-order.ts";
 
 interface Holding {
@@ -15,13 +16,34 @@ interface Holding {
 	available: string;
 }
 
-/**
- * The account and the markets it can trade, for whoever wants to decide on an order. `sellable` is what is available in
- * steps that the market trades: the fee of a buy is taken from the coins, which leaves an amount that is none.
- */
+interface Sale {
+	/** Available in size steps and above the minimum at the default protected price. Never a promise of a fill. */
+	sellable: string;
+	sellIssue?:
+		| { code: "PRICE_UNAVAILABLE" | "BELOW_SIZE_STEP" }
+		| { code: "BELOW_MINIMUM"; notional: string; minimum: string };
+}
+
+/** Use only this overview's readings. The exchange clock and all other guards are checked at admission. */
+function estimateSale(available: string, market: SpotMarket, snapshot: MarketSnapshot, now: number): Sale {
+	const free = Big(available);
+	if (free.eq(0)) return { sellable: "0" };
+	const size = free.round(market.szDecimals, Big.roundDown);
+	if (size.eq(0)) return { sellable: "0", sellIssue: { code: "BELOW_SIZE_STEP" } };
+	const references = readReferencePrices("sell", snapshot);
+	if (!references || !(Math.abs(now - snapshot.time) <= SNAPSHOT_MAX_AGE_MS)) {
+		return { sellable: "0", sellIssue: { code: "PRICE_UNAVAILABLE" } };
+	}
+	const price = resolveLimitPrice("sell", null, references, market);
+	const notional = size.times(price);
+	if (notional.lt(MIN_SELL_USD)) {
+		return { sellable: "0", sellIssue: { code: "BELOW_MINIMUM", notional: notional.toFixed(), minimum: MIN_SELL_USD } };
+	}
+	return { sellable: size.toFixed() };
+}
 export interface AccountView {
 	usdc: Holding;
-	markets: readonly (Holding & Omit<MarketSnapshot, "time"> & { id: string; sellable: string })[];
+	markets: readonly (Holding & Sale & Omit<MarketSnapshot, "time"> & { id: string })[];
 	/** Why the exchange's side does not allow buying right now; null when it does. */
 	problem: Refusal | null;
 }
@@ -58,11 +80,12 @@ export async function readAccountView(port: ExchangePort, clock: LocalClock, acc
 		]);
 		return {
 			usdc: holdingOf(balances, USDC_TOKEN_INDEX),
-			markets: markets.map(({ id, baseToken, szDecimals }, index) => {
-				const { mark, bestBid, bestAsk } = snapshots[index];
-				const holding = holdingOf(balances, baseToken);
-				const sellable = Big(holding.available).round(szDecimals, Big.roundDown).toFixed();
-				return { id, mark, bestBid, bestAsk, ...holding, sellable };
+			markets: markets.map((market, index) => {
+				const snapshot = snapshots[index];
+				const { mark, bestBid, bestAsk } = snapshot;
+				const holding = holdingOf(balances, market.baseToken);
+				const sale = estimateSale(holding.available, market, snapshot, clock.wallNow());
+				return { id: market.id, mark, bestBid, bestAsk, ...holding, ...sale };
 			}),
 			problem: problemOf(standing),
 		};

@@ -8,7 +8,7 @@ import { AlreadyRunningError } from "../journal/instance-lock.ts";
 import { JournalDamagedError, JournalMissingError, JournalUnavailableError } from "../journal/journal-file.ts";
 import { JournalNewerError, type OrderAttempt } from "../journal/ledger.ts";
 import type { OtherTrades, StoppedBy } from "../journal/records.ts";
-import { LimitSettingsError } from "../limits.ts";
+import { LimitSettingsError, MIN_BUY_USD } from "../limits.ts";
 import type { OutsideStop } from "../observer.ts";
 import type { Refusal, RefusalCode } from "../refusal.ts";
 import { isDepositMissing, isKeyUnknown, PORT_REASON } from "../settlement.ts";
@@ -120,10 +120,20 @@ function describeHolding(total: string, name: string, label: string, usable: str
 	return `${formatNumber(total)} ${name}${Big(total).eq(usable) ? "" : `（${label} ${formatNumber(usable)}）`}`;
 }
 
+function describeCoin({ id, total, available, sellable, sellIssue }: AccountView["markets"][number]): string {
+	const name = baseOf(id);
+	if (!sellIssue) return describeHolding(total, name, "最多可卖", sellable);
+	const balance = describeHolding(total, name, "可用", available);
+	if (sellIssue.code === "BELOW_MINIMUM") {
+		return `${balance}（可用数量取整后按默认保护价约 ${formatNumber(sellIssue.notional)} USDC，低于最低卖出金额 ${sellIssue.minimum} USDC）`;
+	}
+	return sellIssue.code === "BELOW_SIZE_STEP"
+		? `${balance}（可用余额不足一个数量单位）`
+		: `${balance}（缺少有效报价，暂时无法估算可卖数量）`;
+}
+
 export function describeAccount({ usdc, markets, problem }: AccountView): string[] {
-	const coins = markets
-		.filter(({ total }) => Big(total).gt(0))
-		.map(({ id, total, sellable }) => describeHolding(total, baseOf(id), "最多可卖", sellable));
+	const coins = markets.filter(({ total }) => Big(total).gt(0)).map(describeCoin);
 	return [
 		`余额：${[describeHolding(usdc.total, "USDC", "可用", usdc.available), ...coins].join("、")}（只列能交易的币）`,
 		...markets.map(({ id, mark, bestBid, bestAsk }) => {
@@ -297,6 +307,11 @@ const STOPPED_BY: Readonly<Record<StoppedBy, string>> = {
 
 const BUYING: Readonly<Record<BuyingState, string>> = {
 	allowed: "可以买入",
+	"no-markets": "没有开放可买入的市场",
+	"order-limit": `单笔上限低于最低买入金额 ${MIN_BUY_USD} USDC`,
+	"daily-limit": `24 小时可用额度低于最低买入金额 ${MIN_BUY_USD} USDC`,
+	"order-count-limit": "已达到 24 小时买入笔数上限",
+	"send-count-limit": "已达到 24 小时买入发送次数上限",
 	"not-authorized": "还没有授权",
 	"waiting-for-outcome": "暂停买入：有订单结果不明",
 	"waiting-for-review": "暂停买入：账户里有不是执行器下的成交",
@@ -336,11 +351,13 @@ export function describeOtherTrades(trades: OtherTrades, network: DraftNetwork):
 	return `不是执行器下的成交：${count} 笔，最近一笔是 ${last}`;
 }
 
-const REVOKE_REMINDER = `提醒：这里的停止和到期只是本机刹车。要让钥匙彻底失效，请到 ${API_PAGE} 删除它。`;
+function revocationPage(network: DraftNetwork): string {
+	return network === "mainnet" ? "Hyperliquid 主网的 API 页面" : API_PAGE;
+}
 
 /** A key without an authorization can still be approved on the exchange. */
-export function describeUnusedKey(agent: string, state: string): string {
-	return `有一把没有在用的钥匙，${state}：${agent}。如果批准过它，请到 ${API_PAGE} 删除。`;
+export function describeUnusedKey(agent: string, state: string, network: DraftNetwork = "testnet"): string {
+	return `有一把没有在用的钥匙，${state}：${agent}。如果批准过它，请到 ${revocationPage(network)} 删除。`;
 }
 
 /** What only the status has to add: it cannot see whether a person is approving that key right now. */
@@ -359,7 +376,13 @@ function describeNextStep(buying: BuyingState, directory: string): string[] {
 
 export function describeStatus(status: ExecutorStatus, directory: string): string[] {
 	const { authorization, stop, usage, limits, unresolved, recent } = status;
-	const lines = [`网络：${status.network === "mainnet" ? "主网" : "测试网"}`, `状态：${BUYING[status.buying]}`];
+	const wait =
+		status.buying === "allowed" && usage.intervalRemainingMs > 0
+			? `，须再等 ${Math.ceil(usage.intervalRemainingMs / 1_000)} 秒才能提交`
+			: "";
+	const mainnet = status.network === "mainnet";
+	const note = mainnet ? "（仅显示账本状态，本版本不能在主网交易）" : wait;
+	const lines = [`网络：${mainnet ? "主网" : "测试网"}`, `状态：${BUYING[status.buying]}${note}`];
 	if (stop) lines.push(`停止：${formatTime(stop.at)} ${STOPPED_BY[stop.by]}`);
 	if (status.isStopDurable === false) lines.push(`注意：${status.mayOthersBuy ? OTHERS_MAY_BUY : STOP_AT_RISK}。`);
 	if (authorization) lines.push(`授权到期：${formatTime(authorization.validUntil)}`);
@@ -369,14 +392,18 @@ export function describeStatus(status: ExecutorStatus, directory: string): strin
 		`单笔上限：${formatUsd(limits.maxOrderUsd)} USDC；卖出没有单笔上限`,
 	);
 	for (const order of unresolved) lines.push(`结果不明：${order.requestId} ${describeOrder(order)}`);
-	if (unresolved.length > 0) lines.push(`${SETTLE_BY_HAND}。`);
+	if (unresolved.length > 0) lines.push(mainnet ? "请在主网核对订单和成交记录，不要重复下单。" : `${SETTLE_BY_HAND}。`);
 	if (status.otherTrades) {
-		lines.push(describeOtherTrades(status.otherTrades, status.network), `${REVIEW_BY_HAND}。`);
+		lines.push(
+			describeOtherTrades(status.otherTrades, status.network),
+			mainnet ? `如非本人操作，请到 ${revocationPage(status.network)} 删除钥匙。` : `${REVIEW_BY_HAND}。`,
+		);
 	}
 	if (recent.length > 0) lines.push("最近的订单：");
 	for (const order of recent) lines.push(`  ${formatTime(order.sentAt)} ${order.requestId} ${describeOrder(order)}`);
 	if (status.network === "testnet") lines.push(...describeNextStep(status.buying, directory));
-	if (status.shouldRevoke) lines.push(REVOKE_REMINDER);
+	if (status.shouldRevoke)
+		lines.push(`提醒：这里的停止和到期只是本机刹车。要让钥匙彻底失效，请到 ${revocationPage(status.network)} 删除它。`);
 	if (status.isStopDurable === null) lines.push(FILES_ONLY);
 	return lines;
 }

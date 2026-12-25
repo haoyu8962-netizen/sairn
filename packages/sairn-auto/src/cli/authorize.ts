@@ -68,7 +68,16 @@ const HINTS: Readonly<Record<string, string>> = {
 const FINAL_REASONS = ["other-account", "approval-ended", "no-end"];
 
 function isFinal({ code, detail }: Refusal): boolean {
-	return code === "JOURNAL_UNAVAILABLE" || (code === "NOT_AUTHORIZED" && FINAL_REASONS.includes(detail.reason));
+	return (
+		code === "STOPPED" ||
+		code === "JOURNAL_UNAVAILABLE" ||
+		(code === "NOT_AUTHORIZED" && FINAL_REASONS.includes(detail.reason))
+	);
+}
+
+function describeObstacle(refusal: Refusal): string {
+	if (refusal.code !== "STOPPED" || refusal.detail.isStopDurable === "false") return describeRefusal(refusal);
+	return "授权期间有人停止了买入，这次授权作废";
 }
 
 interface Session {
@@ -99,7 +108,7 @@ async function chooseAccount({ directory, executor, prompt, write }: Session): P
 	const account = known ?? (await prompt.ask("账户 B 的地址："));
 	const refusal = await executor.checkAccount(account);
 	if (!refusal) return account;
-	const text = refusal.code === "INVALID_REQUEST" ? "这不是一个地址" : describeRefusal(refusal);
+	const text = refusal.code === "INVALID_REQUEST" ? "这不是一个地址" : describeObstacle(refusal);
 	write(`${text}。没有生成钥匙，处理好以后请重新运行。`);
 	if (refusal.code === "DATA_UNAVAILABLE") write(CONNECTION_HELP);
 	return null;
@@ -114,7 +123,7 @@ async function waitForApproval(session: Session, account: string, agent: string)
 		const answer = await prompt.during(executor.authorize({ account, agent, signal: prompt.ended }));
 		if (answer.kind === "authorized") return answer;
 		const { refusal } = answer;
-		write(`还没有生效：${describeRefusal(refusal)}。`);
+		write(`还没有生效：${describeObstacle(refusal)}。`);
 		if (isFinal(refusal)) return null;
 		const hint = refusal.code === "NOT_AUTHORIZED" ? HINTS[refusal.detail.reason] : undefined;
 		if (hint) write(hint);
@@ -205,13 +214,17 @@ export async function authorize(directory: string, write: (line: string) => void
 			return 1;
 		}
 		const port = openTestnetPort(directory);
-		executor = await Executor.open({ directory, port });
+		executor = await Executor.open({ directory, port }, "authorize");
 		const session = { directory, port, executor, prompt, write };
 		removeUnusedKeys(session);
 		showOtherTrades(session);
 		const account = await chooseAccount(session);
 		return account !== null && (await authorizeNewKey(session, account)) ? 0 : 1;
 	} catch (error) {
+		if (!executor && error instanceof RefusedError) {
+			write(`没有开始授权：${describeObstacle(error.refusal)}。`);
+			return 1;
+		}
 		if (!(error instanceof PromptClosedError)) throw error;
 		write("\n已退出。");
 		return 1;

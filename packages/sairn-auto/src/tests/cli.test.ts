@@ -85,6 +85,17 @@ describe("the command line", () => {
 		expect(directories.map((directory) => existsSync(directoryPaths(directory).permit))).toEqual([false, false]);
 	});
 
+	it("does not advise a testnet restart or testnet revocation for a mainnet stop", async () => {
+		const HOME = temporaryDirectory();
+		authorizedDirectory(HOME, "mainnet");
+		const answer = await cliWith({ HOME }, "stop", "--network", "mainnet");
+		expect(answer.code).toBe(0);
+		expect(answer.output).toContain("本版本不能在主网交易");
+		expect(answer.output).toContain("主网的 API 页面");
+		expect(answer.output).not.toContain("hyperliquid-testnet");
+		expect(answer.output).not.toContain("authorize --directory");
+	});
+
 	it("stops only the network it is told", async () => {
 		const HOME = temporaryDirectory();
 		const directories = [authorizedDirectory(HOME, "testnet"), authorizedDirectory(HOME, "mainnet")];
@@ -353,6 +364,11 @@ describe("the texts", () => {
 		const linesOf = (change: Partial<ExecutorStatus>) => describeStatus({ ...status, ...change }, "/d");
 		const states: Record<BuyingState, string> = {
 			allowed: "可以买入",
+			"no-markets": "没有开放可买入的市场",
+			"order-limit": "单笔上限低于最低买入金额 12 USDC",
+			"daily-limit": "24 小时可用额度低于最低买入金额 12 USDC",
+			"order-count-limit": "已达到 24 小时买入笔数上限",
+			"send-count-limit": "已达到 24 小时买入发送次数上限",
 			"not-authorized": "还没有授权",
 			"waiting-for-outcome": "暂停买入：有订单结果不明",
 			"waiting-for-review": "暂停买入：账户里有不是执行器下的成交",

@@ -226,6 +226,59 @@ describe("stopping", () => {
 		expect(answer).toMatchObject({ kind: "authorized", buying: "allowed" });
 	});
 
+	it.each<[string, (bench: Bench) => unknown]>([
+		["another process", (bench) => expect(stopFromOutside(bench.directory).kind).toBe("stopped")],
+		["this process", (bench) => bench.executor.stop("person", "enough")],
+	])("by %s ends an authorization that has begun, whenever it comes", async (_, stop) => {
+		const bench = new Bench();
+		await bench.open();
+		const refused = { kind: "refused", refusal: { code: "STOPPED" } };
+		const { readApproval } = bench.exchange;
+
+		expect(await bench.executor.prepareAuthorization()).toBeNull();
+		expect(await bench.executor.checkAccount(ACCOUNT)).toBeNull();
+		stop(bench);
+		expect(await bench.executor.checkAccount(ACCOUNT)).toMatchObject({ code: "STOPPED" });
+		expect(await bench.authorize(1)).toMatchObject(refused);
+		expect(await bench.authorize(1)).toMatchObject(refused);
+
+		expect(await bench.executor.prepareAuthorization()).toBeNull();
+		bench.exchange.permissions.agentValidUntil = null;
+		const early = await bench.executor.authorize({ account: ACCOUNT, agent: agent(2) });
+		expect(early).toMatchObject({ refusal: { code: "NOT_AUTHORIZED" } });
+		stop(bench);
+		// Told at once, not only when the key has been approved.
+		expect(await bench.executor.authorize({ account: ACCOUNT, agent: agent(2) })).toMatchObject(refused);
+		expect(await bench.authorize(2)).toMatchObject(refused);
+
+		bench.exchange.readApproval = (...input) => {
+			stop(bench);
+			return readApproval.apply(bench.exchange, input);
+		};
+		expect(await bench.authorize(3)).toMatchObject(refused);
+		bench.exchange.readApproval = readApproval;
+		expect(await bench.authorize(3)).toMatchObject(refused);
+
+		expect(bench.executor.authorization).toBeNull();
+		expect(await bench.authorize(4)).toMatchObject({ kind: "authorized", buying: "allowed" });
+		expect(resultOf(await bench.buy())).toBe("executed");
+	});
+
+	it("before an authorization begins does not end it, and one that is prepared does not stop buying", async () => {
+		const bench = await startBench();
+		expect(await bench.executor.prepareAuthorization()).toBeNull();
+		expect(resultOf(await bench.buy())).toBe("executed");
+		stopFromOutside(bench.directory);
+		expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
+		expect(bench.entryTypes.at(-1)).toBe("stopped");
+		expect(await bench.executor.prepareAuthorization()).toBeNull();
+		expect(resultOf(await bench.buy())).toBe("STOPPED");
+		expect(await bench.authorize(3)).toMatchObject({ kind: "authorized", buying: "allowed" });
+		// With the key in use the authorization is over, and a stop says nothing about the account.
+		bench.executor.stop("person", "enough");
+		expect(await bench.executor.checkAccount(ACCOUNT)).toBeNull();
+	});
+
 	it("is recorded also when the status then fails because of the settings", async () => {
 		const bench = await startBench();
 		writeFileSync(bench.paths.config, "{", { mode: 0o600 });
@@ -773,7 +826,8 @@ describe("authorizing", () => {
 			bench.putPermitBack();
 			expect(resultOf(await bench.buy())).toBe(after);
 			bench.exchange.readApproval = readApproval;
-			expect(await bench.authorize(2)).toMatchObject({ kind: "authorized" });
+			expect(await bench.authorize(2)).toMatchObject({ refusal: { code: "STOPPED" } });
+			expect(await bench.authorize(3)).toMatchObject({ kind: "authorized" });
 			expect(resultOf(await bench.buy())).toBe("executed");
 		});
 	});

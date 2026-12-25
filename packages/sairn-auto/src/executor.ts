@@ -63,7 +63,7 @@ export type AuthorizeAnswer =
 			/** In force from now on, for sells too. */
 			authorization: Authorization;
 			/**
-			 * Whether it can buy now, as `status` tells it: the permit may have failed, or somebody stopped meanwhile. With
+			 * Permission after authorization. Status also checks budget limits. The permit can fail or be withdrawn. With
 			 * `journal-unavailable` this executor sells nothing either; the next one does.
 			 */
 			buying: BuyingState;
@@ -118,6 +118,15 @@ interface KnownStop {
 	isRecorded: boolean;
 }
 
+/** What an authorization holds from its beginning on, which may be long before its key is approved. */
+interface Preparation {
+	/** The key it is for; null until one is named. */
+	agent: string | null;
+	/** `#stopCount` when it began. */
+	stopCount: number;
+	permit: PermitDraft;
+}
+
 type JudgedOrder = Omit<SendingRecord, "digest" | "cloid" | "attempt">;
 
 function notSent(data: JournalRecords["not-sent"]): OutcomeRecord {
@@ -162,6 +171,7 @@ export class Executor {
 	#stopCount = 0;
 	/** The last one that this process made or noticed. */
 	#lastStop: KnownStop | null = null;
+	#preparation: Preparation | null = null;
 	/** The account of which the exchange has said to this process that it is used for nothing but spot trading. */
 	#dedicated: string | null = null;
 	/** The agent of which the exchange has said last that it does not list it, or that it does not know it. */
@@ -175,7 +185,7 @@ export class Executor {
 	}
 
 	/** Takes over the directory. A file, a setting or a network it may not use ends it here. */
-	static async open(options: ExecutorOptions): Promise<Executor> {
+	static async open(options: ExecutorOptions, purpose: "run" | "authorize" = "run"): Promise<Executor> {
 		const { directory, port, clock = systemClock, fileOperations } = options;
 		if (port.live && !NETWORK_GATES[port.network]) throw new NetworkClosedError(port.network);
 		const store = Store.open(directory, {
@@ -183,16 +193,23 @@ export class Executor {
 			now: () => clock.wallNow(),
 			...(fileOperations ? { operations: fileOperations } : null),
 		});
+		let executor: Executor | undefined;
 		try {
-			const executor = new Executor(options, store);
+			executor = new Executor(options, store);
 			executor.#readLimits();
 			executor.#markInterrupted();
 			executor.#readPermit();
+			// A stopped account has no active permit. Reserve the empty file before even the opening
+			// network reads, so a second stop during recovery invalidates this renewal as well.
+			if (purpose === "authorize") executor.#prepare(null);
 			await Promise.all([executor.#settleUnresolved(), executor.#recheckEnd()]);
+			if (executor.#preparation) executor.#requireNoStop(executor.#preparation);
 			return executor;
 		} catch (error) {
+			if (executor) executor.#preparation?.permit.close();
+			const failure = executor && error instanceof RefusedError ? new RefusedError(executor.#refusalOf(error)) : error;
 			store.close();
-			throw error;
+			throw failure;
 		}
 	}
 
@@ -224,6 +241,15 @@ export class Executor {
 			const request = readOrderRequest(input);
 			return this.#exclusive(request.requestId, () => this.#submit(request));
 		});
+	}
+
+	/**
+	 * Begins an authorization before there is a key for it, so that a stop counts from here on: whoever stops buying
+	 * until the key is taken into use ends this authorization, and its key is never used.
+	 */
+	async prepareAuthorization(): Promise<Refusal | null> {
+		const answer = await this.#answer(() => this.#exclusive(null, async () => this.#prepare(null)));
+		return "refusal" in answer ? answer.refusal : null;
 	}
 
 	/** Why an account cannot be traded with here, as far as that shows before it has approved a key; null when nothing does. */
@@ -278,6 +304,7 @@ export class Executor {
 
 	async #finish(): Promise<void> {
 		await this.#active?.done;
+		this.#preparation?.permit.close();
 		this.#secureStop();
 		this.#store.close();
 	}
@@ -524,6 +551,7 @@ export class Executor {
 			checkMode(await withDeadline(this.#local, READ_TIMEOUT_MS, read));
 		});
 		await this.#requireDedicated(account);
+		if (this.#preparation) this.#requireNoStop(this.#preparation);
 		return null;
 	}
 
@@ -701,42 +729,61 @@ export class Executor {
 	}
 
 	/**
-	 * The permit's file is opened before the exchange is asked and only written to afterwards: whoever stops buying while
-	 * the answer is awaited, in this process or another, takes it away and wins.
+	 * Opens the permit's file, which is written to only when the exchange has confirmed the key: whoever stops buying
+	 * until then, in this process or another, takes it away and wins.
 	 */
-	async #authorize(input: AuthorizeInput): Promise<AuthorizeAnswer> {
+	#prepare(agent: string | null): Preparation {
+		this.#preparation?.permit.close();
+		this.#preparation = null;
 		this.#store.check();
-		const account = readAddress("account", input.account);
-		const agent = readAddress("agent", input.agent);
 		const { ledger, paths } = this.#store;
-		if (ledger.authorization && ledger.authorization.account !== account) refuse("ACCOUNT_MISMATCH");
-		if (ledger.wasAgentUsed(agent)) refuse("AGENT_REUSED");
-		const stopsBefore = this.#stopCount;
-		const requireNoStop = () => {
-			if (this.#stopCount !== stopsBefore) refuse("STOPPED");
-		};
+		const stopCount = this.#stopCount;
 		const isInForce = ledger.authorization !== null && ledger.stop === null;
 		const permit = needPermit(() => {
 			try {
 				return new PermitDraft(paths.permit, isInForce);
 			} catch (error) {
 				this.#readPermit();
-				requireNoStop();
+				if (this.#stopCount !== stopCount) refuse("STOPPED");
 				throw error;
 			}
 		});
-		try {
-			const authorization = await this.#confirm(account, agent).finally(() => this.#readPermit());
-			// Another executor may have taken the directory over meanwhile, with a permit of its own.
-			if (this.#store.isOwned && !needPermit(() => permit.isInPlace())) this.#stop("outside", "permit-missing");
-			requireNoStop();
-			this.#store.check();
-			if (input.signal?.aborted) refuse("NOT_AUTHORIZED", { reason: "given-up" });
-			this.#replaceAuthorization(authorization, permit);
-			return { kind: "authorized", authorization, buying: buyingState(this.#buyingFacts()) };
-		} finally {
-			permit.close();
-		}
+		this.#preparation = { agent, stopCount, permit };
+		return this.#preparation;
+	}
+
+	/** The preparation for this key: the one it was named in before, or one that waits for a key, or a new one. */
+	#preparationFor(agent: string): Preparation {
+		const known = this.#preparation;
+		if (!known || (known.agent !== null && known.agent !== agent)) return this.#prepare(agent);
+		known.agent = agent;
+		return known;
+	}
+
+	#requireNoStop({ stopCount, permit }: Preparation): void {
+		// Another executor may have taken the directory over meanwhile, with a permit of its own.
+		const isToLookAt = this.#stopCount === stopCount && this.#store.isOwned;
+		if (isToLookAt && !needPermit(() => permit.isInPlace())) this.#stop("outside", "permit-missing");
+		if (this.#stopCount !== stopCount) refuse("STOPPED");
+	}
+
+	async #authorize(input: AuthorizeInput): Promise<AuthorizeAnswer> {
+		this.#store.check();
+		const account = readAddress("account", input.account);
+		const agent = readAddress("agent", input.agent);
+		const { ledger } = this.#store;
+		if (ledger.authorization && ledger.authorization.account !== account) refuse("ACCOUNT_MISMATCH");
+		if (ledger.wasAgentUsed(agent)) refuse("AGENT_REUSED");
+		const preparation = this.#preparationFor(agent);
+		this.#requireNoStop(preparation);
+		const authorization = await this.#confirm(account, agent).finally(() => this.#readPermit());
+		this.#requireNoStop(preparation);
+		this.#store.check();
+		if (input.signal?.aborted) refuse("NOT_AUTHORIZED", { reason: "given-up" });
+		this.#replaceAuthorization(authorization, preparation.permit);
+		preparation.permit.close();
+		this.#preparation = null;
+		return { kind: "authorized", authorization, buying: buyingState(this.#buyingFacts()) };
 	}
 
 	/**

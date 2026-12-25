@@ -70,7 +70,8 @@ export function createServer(tools: ExecutorTools): McpServer {
 		"get_status",
 		{
 			title: "执行器状态",
-			description: "能不能买入、授权什么时候到期、限额用了多少、最近的订单和结果不明的订单。",
+			description:
+				"本机授权、剩余买入额度、最近和结果不明的订单。买入前须等 usage.intervalRemainingMs 毫秒，实际下单时还会核对余额、行情和交易所记录。",
 			inputSchema: NOTHING,
 			annotations: READ_ONLY,
 		},
@@ -81,7 +82,7 @@ export function createServer(tools: ExecutorTools): McpServer {
 		{
 			title: "账户和行情",
 			description:
-				"账户的余额和最多可卖的数量，以及能交易的市场的标记价、买一和卖一。下单前先看它。" +
+				"账户的余额、按默认保护价估算的可卖数量和受限原因，以及标记价、买一和卖一。下单前先看它。" +
 				"一分钟里大约只够看两三次并买两三笔，没有成交的也算；到了上限要等，回答里会说等多久。",
 			inputSchema: NOTHING,
 			annotations: READ_ONLY,
@@ -94,7 +95,7 @@ export function createServer(tools: ExecutorTools): McpServer {
 			title: "下一笔现货单",
 			description:
 				"立即成交，成交不了的部分取消，不会挂单。买入给 notional（最多花多少 USDC）或 size，卖出给 size。" +
-				"买入的手续费从买到的币里扣，所以要全部卖出时，数量用 get_account 里的 sellable。" +
+				"买入的手续费从买到的币里扣，所以要全部卖出时，数量用 get_account 里的 sellable。它按默认保护价估算，不保证成交。为零时不要下单或自行补买。如有 sellIssue，请说明原因。" +
 				"同一个编号永远只下一次：再问一次会得到原来那一笔的结果。没有得到明确结果时用原编号再问，不要换编号。",
 			inputSchema: ORDER,
 			annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: true },
@@ -115,12 +116,16 @@ export function createServer(tools: ExecutorTools): McpServer {
 	server.registerTool(
 		"stop_buying",
 		{
-			title: "停止买入",
-			description: "马上停止一切买入，卖出不受影响。执行器没有启动时也有效。只有用户自己重新授权才能恢复。",
+			title: "停止测试网买入",
+			description:
+				"只停当前目录的买入，卖出不受影响。停止会作废正在进行的授权，只有用户自己重新授权才能恢复。交易所撤权另行处理。",
 			inputSchema: NOTHING,
 			annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
 		},
-		async () => toResult(await tools.stopBuying()),
+		async () => {
+			const answer = await tools.stopBuying();
+			return toResult({ ...answer, text: `测试网工具只处理当前目录，请单独确认主网的停买状态。\n${answer.text}` });
+		},
 	);
 	return server;
 }

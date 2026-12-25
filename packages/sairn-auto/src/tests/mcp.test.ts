@@ -3,6 +3,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { directoryPaths } from "../journal/directory.ts";
+import { Store } from "../journal/store.ts";
 import { createServer } from "../mcp/server.ts";
 import { ExecutorTools } from "../mcp/tools.ts";
 import type { ExecutorAnswer } from "../socket/protocol.ts";
@@ -99,6 +100,23 @@ describe("the tools of the AI's process", () => {
 		}
 	});
 
+	it("reject a mainnet journal without offering testnet commands and still stop the chosen directory", async () => {
+		const directory = temporaryDirectory();
+		const store = Store.open(directory, { network: "mainnet", now: Date.now });
+		store.close();
+		const tools = new ExecutorTools(directory);
+		const status = await tools.getStatus();
+		expect(status).toMatchObject({ isError: true, data: { code: "WRONG_NETWORK", network: "mainnet" } });
+		expect(status.text).toContain("主网");
+		expect(status.text).not.toContain("--directory");
+		const { permit } = directoryPaths(directory);
+		writeFileSync(permit, "x", { mode: 0o600 });
+		const stop = await tools.stopBuying();
+		expect(existsSync(permit)).toBe(false);
+		expect(stop).toMatchObject({ isError: true, data: { code: "WRONG_NETWORK", network: "mainnet", stop: "stopped" } });
+		expect(stop.text).toContain("未确认测试网已停止");
+	});
+
 	it("read the status from the disk when no executor is running", async () => {
 		const { directory } = await endedExecutor();
 		const answer = await new ExecutorTools(directory).getStatus();
@@ -122,6 +140,23 @@ describe("the tools of the AI's process", () => {
 });
 
 describe("stop_buying", () => {
+	it.each(["missing", "damaged"])(
+		"separates permit removal from an unknown last buy when the journal is %s",
+		async (fault) => {
+			const { directory, paths } = await endedExecutor();
+			if (fault === "missing") rmSync(paths.journal);
+			else writeFileSync(paths.journal, "broken\n");
+			const tools = new ExecutorTools(directory);
+			for (const stop of ["stopped", "none"]) {
+				const answer = await tools.stopBuying();
+				expect(existsSync(paths.permit)).toBe(false);
+				expect(answer).toMatchObject({ isError: false, data: { stop, seesOrders: false, buyInFlight: null } });
+				expect(answer.text).toContain("无法核对是否有未决买入");
+				expect(answer.text).not.toContain("本来就不会买入");
+			}
+		},
+	);
+
 	it("removes the permit before it asks the executor, and tells what the executor says", async () => {
 		const seen: boolean[] = [];
 		const { tools, directory, listener } = await withListener(() => {
@@ -132,6 +167,20 @@ describe("stop_buying", () => {
 		expect(await tools.stopBuying()).toEqual(ANSWER);
 		expect(seen).toEqual([false]);
 		await listener.close();
+	});
+
+	it("still reports an unresolved buy after a stop without the socket, including repeated stops", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "request-lost";
+		expect(await bench.buy()).toMatchObject({ order: { state: "unknown" } });
+		await bench.executor.close();
+		const tools = new ExecutorTools(bench.directory);
+		for (const stop of ["stopped", "none"]) {
+			const result = await tools.stopBuying();
+			expect(result.data).toMatchObject({ stop, network: "testnet", buyInFlight: "r-1" });
+			expect(result.text).toContain("编号 r-1 的买入结果还不清楚");
+			expect(result.text).not.toContain("本来就不会买入");
+		}
 	});
 
 	it("works without an executor, and says when there was nothing to stop", async () => {

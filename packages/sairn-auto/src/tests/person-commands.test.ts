@@ -299,6 +299,79 @@ describe("authorize", () => {
 		expect(status.output).toContain("状态：还没有授权");
 	});
 
+	it("is ended by a stop from another window, also between two looks, and deletes its key", async () => {
+		const world = await createWorld();
+		const { hyperliquid, directory } = world;
+		const { terminal, agent } = await untilApproval(world);
+		const stop = world.start("stop");
+		expect(await stop.exitCode).toBe(0);
+		expect(stop.output).toContain("已停止买入");
+		hyperliquid.agents.set(agent, Date.now() + 30 * DAY);
+		await terminal.answer("", "");
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).toContain("还没有生效：授权期间有人停止了买入，这次授权作废。");
+		expect(terminal.output).toContain(`删除：${agent}`);
+		expect(terminal.output).not.toContain("授权成功");
+		expect(listAgents(directory)).toEqual([]);
+	});
+
+	it("makes no key any more after a stop while it asked for the account", async () => {
+		const world = await createWorld();
+		const terminal = world.start("authorize");
+		await terminal.answer(CONFIRM, "同意");
+		await terminal.waitFor(ACCOUNT_QUESTION);
+		expect(await world.start("stop").exitCode).toBe(0);
+		await terminal.answer("", ACCOUNT);
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).toContain("授权期间有人停止了买入，这次授权作废。没有生成钥匙");
+		expect(listAgents(world.directory)).toEqual([]);
+	});
+
+	it("honors a repeated stop while reopening a previously stopped account for renewal", async () => {
+		const world = await createWorld();
+		const { agent: first } = await authorize(world);
+		expect(await world.start("stop").exitCode).toBe(0);
+		let repeatedStop: number | null | undefined;
+		world.hyperliquid.beforeAnswer = async () => {
+			world.hyperliquid.beforeAnswer = null;
+			repeatedStop = await world.start("stop").exitCode;
+		};
+		const terminal = world.start("authorize");
+		await terminal.answer(CONFIRM, "同意");
+		// If the stopped window still offers a key, the fake exchange lists it as approved.
+		const steps = await terminal.waitFor(APPROVED).catch(() => null);
+		if (steps) {
+			world.hyperliquid.agents.clear();
+			world.hyperliquid.agents.set(agentIn(steps), Date.now() + 30 * DAY);
+			await terminal.answer("", "");
+		}
+		expect(repeatedStop).toBe(0);
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).toContain("这次授权作废");
+		expect(steps).toBeNull();
+		expect(listAgents(world.directory)).toEqual([first]);
+	});
+
+	it("invalidates a pending renewal when another window stops the existing authorization", async () => {
+		const world = await createWorld();
+		const { agent: first } = await authorize(world);
+		const terminal = world.start("authorize");
+		await terminal.answer(CONFIRM, "同意");
+		const agent = agentIn(await terminal.waitFor(APPROVED));
+		const stop = world.start("stop");
+		expect(await stop.exitCode).toBe(0);
+		expect(stop.output).toContain("已停止买入");
+		world.hyperliquid.agents.clear();
+		world.hyperliquid.agents.set(agent, Date.now() + 30 * DAY);
+		await terminal.answer("", "");
+		expect(await terminal.exitCode).toBe(1);
+		expect(terminal.output).toContain("这次授权作废");
+		expect(listAgents(world.directory)).toEqual([first]);
+		const status = world.start("status");
+		expect(await status.exitCode).toBe(0);
+		expect(status.output).toContain("状态：已停止买入");
+	});
+
 	it("ends at once when it is told again a while later, with the key already deleted", async () => {
 		const world = await createWorld();
 		const { hyperliquid, directory } = world;
