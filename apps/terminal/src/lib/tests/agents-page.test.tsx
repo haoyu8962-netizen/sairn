@@ -211,7 +211,7 @@ describe("AI trading page", () => {
 		expect(triggers[0]?.getAttribute("aria-expanded")).toBe("true");
 		act(() => triggers[1]?.click());
 		expect(container.textContent).toContain("Not through this connection.");
-		expect(container.textContent).toContain("sends orders only after confirmation");
+		expect(container.textContent).toContain("sends AI-drafted orders only after confirmation");
 		expect(container.textContent).toContain("can't tell who clicked Confirm");
 	});
 

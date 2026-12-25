@@ -27,7 +27,7 @@ const FAQ: readonly { question: MessageDescriptor; answer: MessageDescriptor }[]
 	},
 	{
 		question: msg`Can my AI place orders by itself?`,
-		answer: msg`Not through this connection. ${BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone.`,
+		answer: msg`Not through this connection. ${BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone.`,
 	},
 	{
 		question: msg`What happens when my computer is off?`,

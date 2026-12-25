@@ -5539,8 +5539,8 @@ msgid "Not reported"
 msgstr "未報告"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
-msgstr "この接続ではできません。{BRAND_NAME} は確認後にのみ注文を送信しますが、誰が確認したかは判別できません。AI がブラウザを操作できる場合はスマホで確認してください。"
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "この接続ではできません。{BRAND_NAME} はAI が作成した注文を確認後にのみ送信しますが、誰が確認したかは判別できません。AI がブラウザを操作できる場合はスマホで確認してください。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"

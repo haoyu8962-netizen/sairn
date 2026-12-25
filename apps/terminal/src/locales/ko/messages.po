@@ -5454,8 +5454,8 @@ msgid "Not reported"
 msgstr "보고되지 않음"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
-msgstr "이 연결로는 불가능합니다. {BRAND_NAME}은 확인 후에만 주문을 전송하며 누가 확인했는지 알 수 없습니다. AI가 브라우저를 제어할 수 있다면 휴대폰으로 확인하세요."
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "이 연결로는 불가능합니다. {BRAND_NAME}은 AI가 작성한 주문을 확인 후에만 전송하며 누가 확인했는지 알 수 없습니다. AI가 브라우저를 제어할 수 있다면 휴대폰으로 확인하세요."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"

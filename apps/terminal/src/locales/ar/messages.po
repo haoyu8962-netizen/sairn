@@ -6125,8 +6125,8 @@ msgid "Not reported"
 msgstr "غير مُبلّغ عنه"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
-msgstr "لا يمكنه عبر هذا الاتصال. لا يرسل {BRAND_NAME} الطلب إلا بعد التأكيد ولا يعرف من ضغط الزر. إذا كان الذكاء الاصطناعي يتحكم بالمتصفح فأكّد عبر هاتفك."
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "لا يمكنه عبر هذا الاتصال. لا يرسل {BRAND_NAME} طلبات الذكاء الاصطناعي إلا بعد التأكيد ولا يعرف من ضغط الزر. إذا كان الذكاء الاصطناعي يتحكم بالمتصفح فأكّد عبر هاتفك."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"

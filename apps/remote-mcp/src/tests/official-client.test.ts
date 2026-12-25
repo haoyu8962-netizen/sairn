@@ -394,6 +394,47 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 		await session.close();
 	}
 
+	// Simulate a strict client that listed the tools before the account coverage and price bases were added.
+	// Both JSON replies and single-line event-stream data carry the same schema objects.
+	test.each(["legacy", "auto"] as const)("refreshes cached output schemas in an existing %s session", async (mode) => {
+		const added = new Set(["equityCoverage", "conversionPrice", "conversionPriceBasis", "averagePriceBasis"]);
+		let beforeUpgrade = true;
+		const { base: at } = await recordedServer(undefined, (record, text) => {
+			if (!beforeUpgrade || !record.methods.includes("tools/list")) return text;
+			return text.replace(/\{.*\}/g, (body) =>
+				JSON.stringify(
+					JSON.parse(body, (key, value) => {
+						if (key === "required" && Array.isArray(value)) return value.filter((name) => !added.has(name));
+						return added.has(key) ? undefined : value;
+					}),
+				),
+			);
+		});
+		const session = await connect(mode, SECRET, at);
+		try {
+			await session.listTools();
+			beforeUpgrade = false;
+			const account = { name: "get_account", arguments: { account: ACCOUNT_A } };
+			const draft = {
+				name: "draft_order",
+				arguments: { market: "spot:BTC/USDC", side: "buy", type: "market", notional: "100" },
+			};
+			for (const call of [account, draft])
+				await expect(session.callTool(call)).rejects.toThrow(/additional properties/);
+
+			await session.listTools();
+			expect((await session.callTool(account)).structuredContent).toMatchObject({
+				summary: { equityCoverage: "complete_in_scope" },
+			});
+			expect((await session.callTool(draft)).structuredContent).toMatchObject({
+				status: "not_submitted",
+				estimate: { conversionPriceBasis: "mark", averagePriceBasis: "mid" },
+			});
+		} finally {
+			await session.close();
+		}
+	});
+
 	test("connects in legacy mode through initialize, lists the seven tools and calls one", async () => {
 		const { recorded, base: at } = await recordedServer();
 		await listAndCall("legacy", at);

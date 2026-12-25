@@ -5454,8 +5454,8 @@ msgid "Not reported"
 msgstr "Не сообщается"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
-msgstr "Через это подключение нет. {BRAND_NAME} отправляет ордер только после подтверждения и не знает, кто нажал кнопку. Если ИИ управляет браузером, подтверждайте на телефоне."
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Через это подключение нет. {BRAND_NAME} отправляет подготовленный ИИ ордер только после подтверждения и не знает, кто нажал кнопку. Если ИИ управляет браузером, подтверждайте на телефоне."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"

@@ -6125,8 +6125,8 @@ msgid "Not reported"
 msgstr "रिपोर्ट नहीं किया गया"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
-msgstr "इस कनेक्शन से नहीं। {BRAND_NAME} पुष्टि के बाद ही ऑर्डर भेजता है और यह नहीं जानता कि किसने क्लिक किया। अगर AI ब्राउज़र चला सकता है, तो फ़ोन से पुष्टि करें।"
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "इस कनेक्शन से नहीं। {BRAND_NAME} AI के बनाए ऑर्डर पुष्टि के बाद ही भेजता है और यह नहीं जानता कि किसने क्लिक किया। अगर AI ब्राउज़र चला सकता है, तो फ़ोन से पुष्टि करें।"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"

@@ -5454,8 +5454,8 @@ msgid "Not reported"
 msgstr "未回報"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection. {BRAND_NAME} sends orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
-msgstr "透過此連線無法自行下單。{BRAND_NAME} 只在確認後送單，無法辨別誰按了確認。若 AI 能控制瀏覽器，請用手機確認。"
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "透過此連線無法自行下單。AI 草擬的訂單要確認後才會送出，{BRAND_NAME} 無法判斷誰按了確認。若 AI 能控制瀏覽器，請用手機確認。"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
