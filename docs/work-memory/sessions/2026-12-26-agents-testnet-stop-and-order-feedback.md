@@ -12,8 +12,13 @@
   "summary": "试用分支的停止修正单独移入，保持仅测试网。让状态识别已知额度不足，按交易规则预估可卖数量。",
   "thread": null,
   "baseCommit": "d98332bc0140f079f93045c524b3a1450bfb458a",
-  "commits": [],
+  "commits": [
+    "2762983b0f8fbc0599bc5d4c7946851c8ca7e636"
+  ],
   "sources": [
+    {
+      "path": "docs/adr/README.md"
+    },
     {
       "path": "docs/adr/0066-local-executor-core.md"
     },
@@ -66,6 +71,8 @@
 基于 `d98332bc0` 的本地工作树，Node 24.15.0、隔离 HOME、模拟交易所及本地进程。新增用例在修正前观察到停买成功后旧窗口退出码仍为 0、余额精度取整后仍低于最低额、额度不足时还提示可买、停买时缺失账本却报无未决请求。修正后测试覆盖等待确认与恢复中的停买、重复停买、未知结果、额度滚动恢复、最低 10 USDC 边界、冻结资金与缺价。
 
 `pnpm --filter @sairn/hl-core --filter @sairn/auto run typecheck`、`pnpm --filter @sairn/hl-core test --maxWorkers=3`（96 项）、在 `packages/sairn-auto` 运行隔离 HOME 的 `vitest run --maxWorkers=3`（876 项）通过。另做主网错放目录和撤权提示回归，先有 2 项失败，修正后相关 70 项通过。主网未启用。`pnpm exec biome check packages/sairn-auto`、`pnpm memory:index`、`pnpm memory:check`、`pnpm memory:test`（13 项）与 `git diff --check` 通过。此处 verified 只指本地验证，已发起 Opus 5.6 对抗评审，结论另记。
+
+核对 ADR 0070 与索引时，发现索引仍称测试网从未发单。已按 12 月 24 日发单记录校正，标明正文首条状态的时点。那笔买单未成交，本轮也没有增加实盘证据。
 
 ## 后续与替代关系
 

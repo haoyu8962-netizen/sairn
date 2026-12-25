@@ -1,6 +1,6 @@
 # ADR 0070：本地执行器接测试网和 AI 客户端
 
-- 状态：代码已在分支 `feat/agents-auto-testnet` 实施（2026-12-24），未合入 `main`，还没有在测试网下过一笔单。运营方 2026-12-24 批准第二步，许可执行器连测试网，只限测试网和测试币；主网仍在代码里关着。
+- 2026-12-24 首次发单前，代码已在分支 `feat/agents-auto-testnet` 实施，未合入 `main`，还没有在测试网下过一笔单。运营方 2026-12-24 批准第二步，许可执行器连测试网，只限测试网和测试币；主网仍在代码里关着。
 - 2026-12-26 核对。根据试用分支 `8be070216` 中的 ADR 0070 补记，12 月 24 日已发出第一笔测试网买单，没有对手价符合上限，未成交。不能据此认定已完成买卖和撤权。本分支仍仅限测试网。
 - 关联：[ADR 0066](0066-local-executor-core.md)（离线核心，本文不重复它的规则）；[ADR 0065](0065-agents-entry-and-confirm-link.md)；[ADR 0056](0056-no-external-requests-from-automation.md)（测试不访问外网）；[`packages/sairn-auto`](../../packages/sairn-auto/README.md)。整体规划在 Sairn for Agents 的开发文档第 32 章。
 
