@@ -72,8 +72,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   pages keep the perpetuals sentence. Any other value, a term with the field, or languages of one article that pick
   different sentences, a translation not yet updated to the latest revision included, fail the build and the content
   checks (the checker compares a translation's sentence when it is given the original).
-- AI Trading (Sairn for Agents), stage 1. Off by default behind the `VITE_AGENTS_ENABLED` build flag, not released,
-  and its remote address is not deployed. An AI client the user connects can read public Hyperliquid data and the
+- AI Trading (Sairn for Agents), stage 1. Behind the `VITE_AGENTS_ENABLED` build flag, which stays off by default in
+  the source; release p46 (2026-12-18) was built with it on, so the entry is live, and its remote address was
+  deployed the same day. An AI client the user connects can read public Hyperliquid data and the
   account address it is given, and can draft an order; it holds no key and cannot place, change or cancel one. A draft
   is a link that opens Sairn and fills the ordinary order form, where every check runs again. Each order is reviewed
   and confirmed by the user in Sairn, also when order confirmation is switched off in the settings.
