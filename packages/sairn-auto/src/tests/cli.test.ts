@@ -9,11 +9,12 @@ import {
 	describeOrder,
 	describeRefusal,
 	describeStatus,
+	describeStopFailure,
 	formatDuration,
 	formatNumber,
 	formatUsd,
 } from "../cli/text.ts";
-import { directoryPaths, UnsafePathError } from "../journal/directory.ts";
+import { defaultDirectory, directoryPaths, UnsafePathError } from "../journal/directory.ts";
 import { AlreadyRunningError } from "../journal/instance-lock.ts";
 import { JournalDamagedError, JournalMissingError } from "../journal/journal-file.ts";
 import { JournalNewerError } from "../journal/ledger.ts";
@@ -211,6 +212,9 @@ describe("the command line", () => {
 		expect(answer.output).toContain("网络：主网");
 		expect(answer.output).toContain("已移除当前目录的买入许可");
 		expect(answer.output).toContain("文件不安全");
+		expect(answer.output).toContain("本机停买不会撤销交易所授权");
+		expect(answer.output).toContain("Hyperliquid 主网的 API 页面");
+		expect(answer.output).not.toContain("hyperliquid-testnet");
 		expect(answer.output).not.toContain("无法确认停买的网络");
 	});
 
@@ -227,9 +231,19 @@ describe("the command line", () => {
 			expect(answer.output).toContain("网络：测试网");
 			expect(answer.output).toContain(removed ? "已移除当前目录的买入许可" : "当前目录没有买入许可");
 			expect(answer.output).toContain("编号 r-1 的买入结果还不清楚");
+			expect(answer.output).toContain("本机停买不会撤销交易所授权");
+			expect(answer.output).toContain("https://app.hyperliquid-testnet.xyz/API");
 			expect(answer.output).toContain("config.json 里的限额设置有误");
 			expect(answer.output).not.toContain("无法确认停买的网络");
 		}
+	});
+
+	it.each(["failed", "at-risk"] as const)("points a %s mainnet permit removal at the mainnet API page", (kind) => {
+		const error = Object.assign(new Error("EACCES"), { code: "EACCES" });
+		const text = describeStopFailure({ kind, error }, defaultDirectory("mainnet"));
+		expect(text).toContain(kind === "failed" ? "没能停止买入" : "断电后可能失效");
+		expect(text).toContain("主网的 API 页面");
+		expect(text).not.toContain("hyperliquid-testnet");
 	});
 
 	it.each(["missing", "damaged"])("gives only mainnet revocation advice for a %s mainnet journal", async (kind) => {

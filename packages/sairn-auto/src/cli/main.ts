@@ -12,7 +12,14 @@ import { describeConnections } from "./connect.ts";
 import { runDemo } from "./demo.ts";
 import { isPersonPresent } from "./prompt.ts";
 import { run } from "./run.ts";
-import { describeError, describeStatus, describeStopFailure, describeUnusedKey, MAYBE_BEING_APPROVED } from "./text.ts";
+import {
+	describeError,
+	describeStatus,
+	describeStopFailure,
+	describeUnusedKey,
+	MAYBE_BEING_APPROVED,
+	revocationPage,
+} from "./text.ts";
 
 const USAGE = `用法：
   authorize  授权一把新的交易钥匙（只有测试网；由你自己在终端窗口里运行）
@@ -68,6 +75,7 @@ function stopOne(directory: string): number | null {
 			write(`网络：${journal.network === "mainnet" ? "主网" : "测试网"}`);
 			write(isStoppedNow ? "已移除当前目录的买入许可。" : "当前目录没有买入许可。");
 			if (journal.openBuy) write(`编号 ${journal.openBuy} 的买入结果还不清楚，请按原编号核对，不要重新下单。`);
+			write(`本机停买不会撤销交易所授权。如需撤权，请到 ${revocationPage(journal.network)} 删除这把钥匙。`);
 		} else if (isStoppedNow) write(UNCONFIRMED_STOP);
 		throw error;
 	}

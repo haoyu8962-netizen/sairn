@@ -356,7 +356,7 @@ export function describeOtherTrades(trades: OtherTrades, network: DraftNetwork):
 	return `不是执行器下的成交：${count} 笔，最近一笔是 ${last}`;
 }
 
-function revocationPage(network: DraftNetwork): string {
+export function revocationPage(network: DraftNetwork): string {
 	return network === "mainnet" ? "Hyperliquid 主网的 API 页面" : API_PAGE;
 }
 
