@@ -14,7 +14,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   When two updated tabs in the same browser storage partition confirm the same AI draft, a database transaction
   prevents duplicate submissions even if one tab reads stale local storage. Refresh older tabs before confirming.
   If a draft may already have been submitted, check your orders first. Desktop draft messages give taller
-  characters more room in Firefox.
+  characters more room in Firefox. On a broken or wrong-network order link, the way back to trading now
+  uses standard link controls.
   The confirmation reminds you to use one device to avoid duplicate orders. Reload your AI app's MCP tools
   or start a new session if it still checks results against the previous format.
 

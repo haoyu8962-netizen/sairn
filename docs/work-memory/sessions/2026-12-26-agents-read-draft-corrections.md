@@ -17,7 +17,8 @@
     "17a49269da4bc9f589d9a843b4019e5e580a2a84",
     "dbb4e01e60009ceca9049a83658000cb752f2cea",
     "a01bb5132feaac18477305867674c213000d2bec",
-    "bc33fb4c0db74daea66eff4618c01b65be839614"
+    "bc33fb4c0db74daea66eff4618c01b65be839614",
+    "ba3efa7d794624dc9c4b72434b411c7efb26665e"
   ],
   "sources": [
     {
@@ -94,6 +95,15 @@
     },
     {
       "path": "apps/terminal/src/lib/tests/order-submission-feedback.test.ts"
+    },
+    {
+      "path": "apps/terminal/src/components/agents/agents-order-view.tsx"
+    },
+    {
+      "path": "apps/terminal/src/lib/tests/agents-order-view.test.tsx"
+    },
+    {
+      "path": "apps/terminal/src/lib/tests/agents-order-draft-host.test.tsx"
     }
   ],
   "supersedes": []
@@ -199,6 +209,12 @@
 
 - 终端全套 `pnpm --filter @sairn/terminal test --maxWorkers=2 --testTimeout=20000 --hookTimeout=30000 --reporter=dot` 通过 897 个文件、14,960 项，跳过默认未开的 `websocket-soak.test.ts` 1 项。全套有 587 条 React `act` 警告，数量与 `bc33fb4c0` 相同，草稿宿主和链接页的 461 条仍需处理。
 - 针对不同编号另测同时送入认领队列的两张合成草稿。Chromium、Firefox、WebKit 各 64 轮，各 128 次认领均成功、复查仍持有。标为已交付再删去同步副本后，重试全部被阻止。同三种引擎中，持有者直接关页后删除同步副本仍阻止重发，明确未交付的记录能由另一页重新认领。另一页持续占锁时分别在 5,003、5,004、5,001 毫秒返回本次不可用，释放锁后可以重试。仅测认领模块，未发单。
+
+### 返回交易页的导航与测试时序
+
+- 排查 `ba3efa7d7` 上的警告。草稿宿主在测试中已经挂载，开链接和写入接受时间会通知订阅者。用 React 的 `act` 包住这些操作、旧页面按钮与新链接在同一事件内的竞争，以及使草稿过期的操作。保留所有原断言，没有屏蔽日志。隔离副本中相关的 461 条 `act` 警告消失。
+- 同一轮还看到 Base UI 把两个返回交易页的导航当作原生按钮。补实路由链接的 `href` 和 `type` 检查，旧实现渲染成了 `<a type="button">`，184 项中 9 项失败。改成路由的 `Link`，复用相同的轮廓样式，切换网络仍为独立按钮。两文件 184 项通过。工作树 Biome、翻译提取与编译、终端类型和原 10 文件 478 项通过，这 478 项没有上述警告。另用真实 TanStack 内存路由、模拟行情和 jsdom 检查两网各 3 种情况。缺失链接、链接损坏、留在当前网络均通过，焦点顺序可达，回到 `/`，未触发切网，草稿和监听已清除。
+- 与测试网执行器的组合副本再次运行，终端类型通过，单进程专项 477/478。一次查单失败后，测试立即重试却没找到桌面确认按钮。同一轮没有执行后续工作流测试。给本机锁替身在认领释放后额外延迟 65 毫秒，桌面与手机各 3 个重试用例均复现。重试时同步副本已为 `none`，订单队列仍是 `pending`，面板下单键未禁用，确认钩子忽略了点击。下面继续处理。
 
 ## 后续与替代关系
 

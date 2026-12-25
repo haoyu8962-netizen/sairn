@@ -169,9 +169,12 @@ function draft(patch: Partial<OrderDraft> = {}): OrderDraft {
 }
 
 function acceptLink(linkDraft: OrderDraft = draft(), options: { autoOpenBlocked?: boolean } = {}): string {
-	storeOpenedOrderLink(encodeOrderFragment(linkDraft), NOW, options);
-	const instance = readStoredOrderDraft()?.instance as string;
-	updateStoredOrderDraft(instance, { acceptedAt: NOW, expiresAt: linkDraft.expiresAt * 1000 });
+	let instance = "";
+	act(() => {
+		storeOpenedOrderLink(encodeOrderFragment(linkDraft), NOW, options);
+		instance = readStoredOrderDraft()?.instance as string;
+		updateStoredOrderDraft(instance, { acceptedAt: NOW, expiresAt: linkDraft.expiresAt * 1000 });
+	});
 	return instance;
 }
 
@@ -412,9 +415,11 @@ describe("AI draft on the trade page", () => {
 			const later = NOW + 340_000;
 			vi.spyOn(Date, "now").mockReturnValue(later);
 			const linkDraft = draft();
-			storeOpenedOrderLink(encodeOrderFragment(linkDraft), NOW);
-			const instance = readStoredOrderDraft()?.instance as string;
-			updateStoredOrderDraft(instance, { acceptedAt: later, expiresAt: linkDraft.expiresAt * 1000 });
+			act(() => {
+				storeOpenedOrderLink(encodeOrderFragment(linkDraft), NOW);
+				const instance = readStoredOrderDraft()?.instance as string;
+				updateStoredOrderDraft(instance, { acceptedAt: later, expiresAt: linkDraft.expiresAt * 1000 });
+			});
 			env.selectedMarket = { ...liveBtc(), markPriceReceivedAt: later, midPriceReceivedAt: later };
 			render();
 			expect(getAgentDraft()?.phase).toBe("filled");
@@ -472,7 +477,9 @@ describe("AI draft on the trade page", () => {
 			expect(prepareAgentDraftSubmit(identity)).toMatchObject({ clientOrderId: DRAFT_ID });
 			vi.mocked(Date.now).mockReturnValue(linkDraft.expiresAt * 1000 + 12 * 60 * 60 * 1000 + 1);
 			env.toastInfo.mockReset();
-			expect(prepareAgentDraftSubmit(identity)).toBe("blocked");
+			act(() => {
+				expect(prepareAgentDraftSubmit(identity)).toBe("blocked");
+			});
 			expect(env.toastInfo.mock.calls[0][0]).toContain("more than 12 hours past its expiry");
 			render();
 			expect(getAgentDraft()).toMatchObject({ phase: "ended", endReason: "expired" });
@@ -481,7 +488,9 @@ describe("AI draft on the trade page", () => {
 		});
 
 		it("never fills an unaccepted record", () => {
-			storeOpenedOrderLink(encodeOrderFragment(draft()), NOW);
+			act(() => {
+				storeOpenedOrderLink(encodeOrderFragment(draft()), NOW);
+			});
 			render();
 			expect(getAgentDraft()).toBeNull();
 			expect(readStoredOrderDraft()).toBeNull();
@@ -1219,7 +1228,9 @@ describe("AI draft on the trade page", () => {
 		});
 	});
 	it("says why when a link the confirmation page had not accepted yet is dropped", () => {
-		storeOpenedOrderLink(encodeOrderFragment(draft()), NOW);
+		act(() => {
+			storeOpenedOrderLink(encodeOrderFragment(draft()), NOW);
+		});
 		render();
 		expect(readStoredOrderDraft()).toBeNull();
 		expect(getAgentDraft()).toBeNull();
