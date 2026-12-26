@@ -11,7 +11,7 @@ import { useApiWalletController } from "./use-api-wallet-controller";
 export function ApiWalletPage() {
 	const isMobile = useIsMobile();
 	const isTestnet = useIsTestnet();
-	const fixture = getApiWalletFixtureFromLocation();
+	const fixture = import.meta.env.DEV ? getApiWalletFixtureFromLocation() : null;
 	const isFixture = fixture !== null;
 
 	return (
@@ -23,7 +23,7 @@ export function ApiWalletPage() {
 				testnet={isTestnet}
 				headerOffset={!isFixture}
 				header={isFixture ? null : <DashboardHeader isMobile={isMobile} />}
-				main={fixture ? <ApiWalletFixture fixture={fixture} /> : <ApiWalletLive />}
+				main={import.meta.env.DEV && fixture ? <ApiWalletFixture fixture={fixture} /> : <ApiWalletLive />}
 				footer={
 					!isFixture && !isMobile ? (
 						<Suspense fallback={null}>

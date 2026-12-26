@@ -9,8 +9,9 @@ import { HARD_MAX_DAILY_BUY_USD, HARD_MAX_ORDER_USD, MIN_BUY_USD } from "../limi
 import { type Refusal, RefusedError } from "../refusal.ts";
 import { commandLine } from "./command.ts";
 import { whenAskedToEnd } from "./ending.ts";
+import { describeExecutorApproval } from "./executor-approval.ts";
 import { openPrompt, type Prompt, PromptClosedError } from "./prompt.ts";
-import { AGENT_NAME, openTestnetPort } from "./testnet.ts";
+import { openTestnetPort } from "./testnet.ts";
 import {
 	API_PAGE,
 	describeAccount,
@@ -38,30 +39,18 @@ const DISCLOSURE = `授权 AI 在测试网上做现货交易。请先看完：
   · 执行器不检查你所在的地区。`;
 
 const ACCOUNT_HELP = `账户 B 是只给 AI 用的独立账户，不要用你日常的账户。还没有准备好的话，先按 Ctrl-C，在另一台设备上做完下面几步：
-  1. 用一个在主网入过金的地址，到 ${TESTNET_PAGE}/drip 领测试 USDC（官方只发给这样的地址）。
-  2. 把测试 USDC 转给 B。第一次转给新账户另收 1 USDC 激活费，所以不要全额转，至少留 1 USDC。
-  3. 用浏览器钱包登录 B，接受条款，把账户类型（Account Type）改成 Standard，把 USDC 放在现货（Spot）里。
-地址请填 B 登录 ${TESTNET_PAGE} 以后显示的那一个。`;
+  1. 若 B 未有测试 USDC，可从已有测试币的账户在 ${TESTNET_PAGE}/portfolio 选择「发送」给 B。
+     只收发测试币，不用真钱。新账户另有激活费，请预留余额。
+  2. 用 B 的钱包登录 ${TESTNET_PAGE}/portfolio，阅读并接受条款。
+  3. 在账户模式里选择手动（Manual），把测试 USDC 放在现货（Spot）里。
+地址请填 B 登录 Sairn 测试网以后显示的那一个。`;
 
 const CONNECTION_HELP = `可能是测试网自己出了故障，过几分钟再试。一直这样的话，请检查这台电脑能不能连上 ${TESTNET_ORIGIN}。这个程序不使用浏览器里设置的代理。`;
 
-function describeSteps(agent: string): string {
-	return `
-请在另一台设备上批准这把新钥匙：
-  1. 用 B 的钱包登录 ${API_PAGE}
-     先看清地址栏是 app.hyperliquid-testnet.xyz。主网的页面长得一样，不要在那里批准。
-  2. 名字填 ${AGENT_NAME}（一定要填）
-  3. 地址填下面这一个，不要点生成（Generate）：
-       ${agent}
-     它是公开的地址，不是密钥，可以用聊天软件发给自己。填好后和这里逐位核对。
-  4. 点授权，有效天数填 30（不填是 90 天），用 B 的钱包签名。
-`;
-}
-
 const HINTS: Readonly<Record<string, string>> = {
-	"agent-not-listed": `刚批准的话，等几秒再按回车。也请看一眼地址栏是不是 app.hyperliquid-testnet.xyz：
+	"agent-not-listed": `刚批准的话，等几秒再按回车。只在 Sairn 测试网 ${API_PAGE} 核对，不要重复签名。
 如果是在主网页面批准的，请马上在那里删除它，再按 Ctrl-C 退出，重新授权一把新钥匙。`,
-	"agent-without-name": `填了名字的话，等几秒再按回车。没有填的话，按 Ctrl-C 退出，重新授权一次，名字填 ${AGENT_NAME}。`,
+	"agent-without-name": `请在 ${API_PAGE} 核对本机执行器的授权。名单里没有对应的 sairn-ai 时，不要继续交易。交易所的列表里没有不带名字的授权，删除本机文件也不能代替撤权。`,
 };
 
 /** With one of these the key itself is of no use any more. */
@@ -183,7 +172,7 @@ async function authorizeNewKey(session: Session, account: string): Promise<boole
 	const agent = createAgentKey(directory);
 	let approved: Approved | null = null;
 	try {
-		write(describeSteps(agent));
+		write(describeExecutorApproval("testnet", API_PAGE, account, agent));
 		approved = await waitForApproval(session, account, agent);
 	} finally {
 		if (!approved) discardKey(session, agent);
@@ -196,8 +185,10 @@ async function authorizeNewKey(session: Session, account: string): Promise<boole
 		if (problem) write(`旧钥匙 ${other} 没能从这台电脑上删除。${problem}`);
 	}
 	await showAccount(session, account);
-	write("提醒：B 如果在网页上启用过交易，还有一把没有名字的钥匙，这里看不到。");
-	write(`\n接下来启动执行器，让这个窗口一直开着：\n  ${commandLine("run", directory)}`);
+	write(
+		"提醒：B 还可能有未命名的交易授权。API 钱包页不显示这类授权，移除 sairn-ai 也不会撤销它们。若怀疑有陌生授权，请立即停用 B，不再转入资金，先在可信设备上核对权限。",
+	);
+	write(`\n确认没有陌生授权后，再启动执行器，让这个窗口一直开着：\n  ${commandLine("run", directory)}`);
 	write(`第一次用的话，还要把 AI 客户端接上，做法见：\n  ${commandLine("connect", directory)}`);
 	return true;
 }

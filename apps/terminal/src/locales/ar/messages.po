@@ -970,7 +970,6 @@ msgid "API wallet action progress"
 msgstr "تقدم إجراء محفظة API"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -985,17 +984,9 @@ msgstr "تم اعتماد محفظة API"
 msgid "API wallet data changed before signing. Close this request and review the refreshed list."
 msgstr "تغيّرت بيانات محفظة API قبل التوقيع. أغلق هذا الطلب وراجع القائمة المحدّثة."
 
-#: src/components/api-wallet/api-wallet-list.tsx
-#~ msgid "API wallet list is temporarily unavailable"
-#~ msgstr "قائمة محافظ API غير متاحة مؤقتًا"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "API wallet removed"
 msgstr "تمت إزالة محفظة API"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "API wallets, also called agents, can sign delegated actions for your Hyperliquid account. Information requests still use the account's public address."
-msgstr "يمكن لمحافظ API، التي تُسمى أيضًا الوكلاء، توقيع الإجراءات المفوّضة لحسابك على Hyperliquid. وتظل طلبات المعلومات تستخدم العنوان العام للحساب."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Approval"
@@ -1248,6 +1239,7 @@ msgstr "متوسط السعر"
 msgid "Avg. {price}"
 msgstr "المتوسط {price}"
 
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1688,9 +1680,17 @@ msgstr "انتهت مهلة طلب سجل الرسم البياني"
 msgid "Chart views"
 msgstr "عروض الرسم البياني"
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check code"
+msgstr "رمز التحقق"
+
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "راجع سجل إجراءات العوائد قبل إعادة المحاولة."
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
+msgstr "تحقّق من الطلب والرمز والحساب والشبكة والوقت على كلا الجهازين. تنتهي صلاحية الطلب بعد 10 دقائق."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Check the wallet address or display name, or the account may not meet the current criteria."
@@ -1885,7 +1885,6 @@ msgstr "انقر لمعرفة المزيد عن هذا الأصل."
 msgid "Click to submit · Filled trades cannot be reversed"
 msgstr "انقر للإرسال · لا يمكن التراجع عن الصفقات المنفذة"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -2089,6 +2088,10 @@ msgstr "يُغلق خلال {remainingSeconds} ث"
 msgid "Closing cost"
 msgstr "تكلفة الإغلاق"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Closing discards your local key."
+msgstr "سيؤدي الإغلاق إلى حذف المفتاح الخاص المحلي."
+
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Closing this dialog will not cancel it."
 msgstr "لن يؤدي إغلاق مربع الحوار هذا إلى إلغائه."
@@ -2143,6 +2146,10 @@ msgstr "العمولة"
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Commodities"
 msgstr "السلع"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Compare both full addresses with your executor. This key can trade the entire balance."
+msgstr "طابق العنوانين بالكامل مع ما يظهر في برنامج التنفيذ. يتيح هذا المفتاح التداول بكامل الرصيد."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Compare public account performance across the time window you choose."
@@ -2301,6 +2308,10 @@ msgstr "اربط محفظة على هذا الهاتف، أو امسح مفتا�
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "اربط حساباً يتوفر له تخزين المتصفح لإدارة هذا التفضيل."
+
+#: src/components/api-wallet/api-wallet-view.tsx
+msgid "Connect local executor"
+msgstr "ربط برنامج التنفيذ المحلي"
 
 #: src/components/vaults/vaults-list.tsx
 msgid "Connect or restore the verified owner account to use account-specific Vault filters."
@@ -2465,6 +2476,15 @@ msgstr "عنوان الاتصال"
 #: src/components/trade/layout/terminal-boot-error.tsx
 msgid "Connection could not be established."
 msgstr "تعذر إنشاء الاتصال."
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Connection request"
+msgstr "طلب الاتصال"
+
+#: src/components/api-wallet/use-api-wallet-controller.ts
+#: src/hooks/wallet/use-explicit-agent-approval.ts
+msgid "Connection request expired. Start again on your executor."
+msgstr "انتهت صلاحية طلب الاتصال. ابدأ مجددًا من برنامج التنفيذ."
 
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
@@ -4013,10 +4033,6 @@ msgstr "تعذّر التحقق من بيانات حديثة لمحفظة API ق
 msgid "Fresh eligibility or account data could not be verified. Review and try again."
 msgstr "تعذّر التحقق من أحدث بيانات الأهلية أو الحساب. راجع وحاول مرة أخرى."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Fresh extraAgents data is being checked before the result is accepted."
-msgstr "جارٍ التحقق من بيانات extraAgents الحديثة قبل قبول النتيجة."
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Fresh Vault balances and limits could not be verified."
 msgstr "تعذّر التحقق من أحدث أرصدة الخزنة وحدودها."
@@ -4333,11 +4349,6 @@ msgstr "س"
 msgid "HYPE is the native token of Hyperliquid."
 msgstr "HYPE هو الرمز الأصلي لشبكة Hyperliquid."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid account"
-msgstr "حساب Hyperliquid"
-
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "Hyperliquid approval could not be checked. Check your connection and retry."
 #~ msgstr "تعذر التحقق من الموافقة لدى Hyperliquid. تحقق من اتصالك وأعد المحاولة."
@@ -4402,10 +4413,6 @@ msgstr "يشترط Hyperliquid أن تتجاوز المكافآت المؤهلة
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Hyperliquid returns at most the most recent {ORDER_HISTORY_API_LIMIT} ordinary orders. TWAP history is separate and is not included."
 msgstr "تعيد Hyperliquid بحد أقصى أحدث {ORDER_HISTORY_API_LIMIT} من الأوامر العادية. سجل TWAP منفصل وغير مشمول."
-
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid testnet account"
-msgstr "حساب Hyperliquid على شبكة الاختبار"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Hyperliquid verifies the listed unclaimed rewards and credits eligible rewards to your Spot balance."
@@ -4663,6 +4670,10 @@ msgstr "أبقِ هذه النافذة مفتوحة وأكّد الطلب أو �
 #: src/components/referrals/referral-action-modal.tsx
 #~ msgid "Keep this window open while Hyperliquid processes the request."
 #~ msgstr "أبقِ هذه النافذة مفتوحة بينما يعالج Hyperliquid الطلب."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Keep this window open."
+msgstr "أبقِ هذه النافذة مفتوحة."
 
 #: src/components/trade/header/desktop-utilities-menu.tsx
 #: src/components/trade/header/language-switcher.tsx
@@ -5078,10 +5089,6 @@ msgstr "جاري تحميل المحفظة..."
 msgid "Loading..."
 msgstr "جارٍ التحميل..."
 
-#: src/components/api-wallet/api-wallet-list.tsx
-#~ msgid "Loading…"
-#~ msgstr "جارٍ التحميل…"
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Location eligibility could not be verified."
 msgstr "تعذّر التحقق من الأهلية حسب الموقع."
@@ -5147,6 +5154,8 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -5639,7 +5648,6 @@ msgid "N/A"
 msgstr "غير متاح"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Name"
@@ -5658,14 +5666,11 @@ msgstr "قريب من التصفية"
 msgid "Negative PNL"
 msgstr "أرباح وخسائر سالبة"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Neither the exact name nor the old public address appears in fresh extraAgents data."
-msgstr "لا يظهر الاسم الدقيق ولا العنوان العام القديم في بيانات extraAgents الجديدة."
-
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Net received"
 msgstr "الصافي المستلم"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/trade/components/global-settings-modal.tsx
@@ -6118,7 +6123,6 @@ msgid "Not connected"
 msgstr "غير متصل"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
@@ -6205,8 +6209,8 @@ msgid "Only the matching master wallet can approve or remove API wallets. Switch
 msgstr "لا يمكن إلا للمحفظة الرئيسية المطابقة الموافقة على محافظ API أو إزالتها. بدّل المحفظة للمتابعة."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Only the public address is submitted for approval. After fresh extraAgents data confirms the approval, the private key is shown once for download and secure storage."
-msgstr "لا يُرسل للموافقة سوى العنوان العام. بعد أن تؤكد بيانات extraAgents الجديدة الموافقة، يُعرض المفتاح الخاص مرة واحدة لتنزيله وتخزينه بأمان."
+msgid "Only the public address is submitted. Download the key after verification."
+msgstr "يُرسَل العنوان العام فقط. نزّل المفتاح بعد التحقق."
 
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Only this requested time window is shown. Older payments have not been loaded and are not included in this count."
@@ -6563,6 +6567,8 @@ msgstr "أخرى"
 msgid "Other Ledger Update"
 msgstr "تحديث آخر في دفتر الحسابات"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/vaults/vault-action-modal.tsx
@@ -7170,10 +7176,6 @@ msgstr "وقت المعالجة"
 msgid "Processing..."
 msgstr "جارٍ المعالجة..."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-#~ msgid "Processing…"
-#~ msgstr "جارٍ المعالجة…"
-
 #: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/tradebox/trade-form-tp-sl.tsx
 msgid "Profit"
@@ -7273,10 +7275,6 @@ msgstr "قراءة قواعد الإحالة الرسمية"
 #: src/components/staking/staking-view.tsx
 msgid "Read only"
 msgstr "للقراءة فقط"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "Read the official agent wallet documentation"
-msgstr "قراءة الوثائق الرسمية لمحفظة الوكيل"
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "Ready for verification"
@@ -7679,10 +7677,6 @@ msgstr "سحب الهامش"
 msgid "Removing margin increases liquidation risk. Hyperliquid will reject amounts that breach margin requirements."
 msgstr "يؤدي سحب الهامش إلى زيادة مخاطر التصفية. سيرفض Hyperliquid المبالغ التي تخالف متطلبات الهامش."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Removing this approval immediately stops programs using this exact API wallet. Restoring access requires a new approval."
-msgstr "تؤدي إزالة هذه الموافقة إلى إيقاف البرامج التي تستخدم محفظة API هذه تحديدًا فورًا. تتطلب استعادة الوصول موافقة جديدة."
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Rendering QR"
 #~ msgstr "جارٍ عرض رمز QR"
@@ -7778,6 +7772,10 @@ msgid "Restore"
 msgstr "استعادة"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Restoring access requires a new approval."
+msgstr "تتطلب استعادة الوصول موافقة جديدة."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Result not yet confirmed"
 msgstr "لم تُؤكد النتيجة بعد"
 
@@ -7859,6 +7857,10 @@ msgstr "إعادة المحاولة"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "العائد على حقوق الملكية (ROE)"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Return to your executor and press Enter to verify."
+msgstr "ارجع إلى برنامج التنفيذ واضغط على Enter للتحقق."
 
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -7964,6 +7966,7 @@ msgid "Review positions"
 msgstr "راجع المراكز"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Review request"
 msgstr "مراجعة الطلب"
 
@@ -9524,6 +9527,8 @@ msgstr "شروط الاستخدام وسياسة الخصوصية وسياسة �
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -9695,10 +9700,6 @@ msgstr "انتهت صلاحية المفتاح المعتمد من سطح الم
 msgid "The destination address has never sent a transaction on Hyperliquid. Do not use Send to transfer to an exchange or another platform that does not support the Hyperliquid blockchain, or your funds will be lost. To move USDC to Arbitrum, use Withdraw instead."
 msgstr "لم يُرسل عنوان الوجهة أي معاملة على Hyperliquid من قبل. لا تستخدم الإرسال للتحويل إلى منصة تداول أو منصة أخرى لا تدعم سلسلة Hyperliquid، وإلا ستفقد أموالك. لنقل USDC إلى Arbitrum، استخدم السحب بدلًا من ذلك."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The exact name and public address are now present in fresh extraAgents data."
-msgstr "الاسم الدقيق والعنوان العام موجودان الآن في بيانات extraAgents الجديدة."
-
 #: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The exchange did not accept every order."
 msgstr "لم تقبل المنصة جميع الأوامر."
@@ -9723,10 +9724,6 @@ msgstr "لم تُرجع المنصة الحالة النهائية لأمر TWAP
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "تم إلغاء TP/SL الحالي، لكن لم يتم وضع TP/SL الجديد."
-
-#: src/components/api-wallet/api-wallet-list.tsx
-#~ msgid "The extraAgents request failed. Existing API wallets continue to operate, but management stays disabled until fresh data can be verified."
-#~ msgstr "فشل طلب extraAgents. تواصل محافظ API الحالية العمل، لكن تظل الإدارة معطلة حتى يمكن التحقق من بيانات جديدة."
 
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "The gas-sponsored wallet is configured for a different Arbitrum network."
@@ -9913,10 +9910,6 @@ msgstr "تم قطع اتصال المحفظة السابقة، لكن تعذر �
 msgid "The prior request may have reached Hyperliquid. Do not submit it again. Open the related page to continue read-only reconciliation."
 msgstr "ربما وصل الطلب السابق إلى Hyperliquid. لا ترسله مجددًا. افتح الصفحة ذات الصلة لمتابعة المطابقة للقراءة فقط."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "The private key is created in this browser and is never uploaded or stored by {BRAND_NAME}."
-msgstr "يُنشأ المفتاح الخاص في هذا المتصفح ولا ترفعه {BRAND_NAME} أو تخزنه مطلقًا."
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "The private key is created on this desktop and embedded in the QR code."
 #~ msgstr "يُنشأ المفتاح الخاص على جهاز سطح المكتب هذا ويُضمَّن في رمز QR."
@@ -9991,6 +9984,10 @@ msgstr "تعذّر تجهيز الطلب. حدّث الصفحة ثم حاول م
 msgid "The request expired before the exchange processed it. Try again."
 msgstr "انتهت صلاحية الطلب قبل أن تعالجه منصة التداول. حاول مرة أخرى."
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "The request may have succeeded. Verify again. Do not submit another request."
+msgstr "ربما نجح الطلب. تحقق مرة أخرى. لا ترسل طلبًا آخر."
+
 #: src/lib/errors/action-error.ts
 msgid "The request status could not be confirmed. Review your account before retrying."
 msgstr "تعذّر تأكيد حالة الطلب. راجع حسابك قبل إعادة المحاولة."
@@ -10058,14 +10055,6 @@ msgstr "رفض الخادم الطلب. حاول مرة أخرى لاحقًا."
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
 msgstr "يتم إرسال طلب الإيداع الموقَّع مرة واحدة ولن تُعاد المحاولة تلقائيًا."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request has been submitted. Keep this window open."
-msgstr "أُرسل الطلب الموقّع. أبقِ هذه النافذة مفتوحة."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request may have succeeded, but reconciliation timed out. Do not submit it again; verify against fresh extraAgents data. Closing before verification discards the local key."
-msgstr "ربما نجح الطلب الموقّع، لكن انتهت مهلة المطابقة. لا ترسله مجددًا؛ تحقّق منه باستخدام بيانات extraAgents جديدة. يؤدي الإغلاق قبل التحقق إلى تجاهل المفتاح المحلي."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed withdrawal request is dispatched once and will not be retried automatically."
@@ -10678,10 +10667,6 @@ msgstr "سيؤدي هذا إلى إغلاق المركز الحالي وفتح �
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "This will replace any current mobile trading key with an inaccessible key. Existing phones will stop trading after Hyperliquid confirms the replacement."
 #~ msgstr "سيستبدل هذا أي مفتاح تداول حالي للهاتف بمفتاح يتعذر الوصول إليه. ستتوقف الهواتف الحالية عن التداول بعد أن يؤكد Hyperliquid الاستبدال."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "This window stays locked until the request reaches a verifiable result."
-msgstr "تظل هذه النافذة مقفلة حتى يصل الطلب إلى نتيجة قابلة للتحقق."
 
 #: src/components/trade/tradebox/trade-form-tif.tsx
 #: src/components/trade/tradebox/trade-form-tif.tsx
@@ -11725,6 +11710,10 @@ msgstr "استخدام {priceText} كسعر حد"
 msgid "Use 2–16 letters, numbers, underscores, or hyphens."
 msgstr "استخدم من 2 إلى 16 حرفًا أو رقمًا أو شرطة سفلية أو شرطة."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use a dedicated account with no other named API wallets. Check the list below."
+msgstr "استخدم حسابًا مخصصًا لا يضم محافظ API أخرى تحمل أسماء. راجع القائمة أدناه."
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Use a valid HYPE amount with no more than eight decimal places."
 msgstr "استخدم مبلغ HYPE صالحًا بثماني منازل عشرية كحد أقصى."
@@ -11745,6 +11734,10 @@ msgstr "استخدام أقصى كمية قابلة للتخفيض"
 #: src/components/trade/tradebox/scale-mid-button.tsx
 msgid "Use mid price"
 msgstr "استخدام السعر الأوسط"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use only the request and code from your own executor on another device. Never enter a private key."
+msgstr "استخدم فقط الطلب والرمز من برنامج التنفيذ الخاص بك على جهاز آخر. لا تُدخل مفتاحًا خاصًا أبدًا."
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Use referral code {code} when joining Hyperliquid."

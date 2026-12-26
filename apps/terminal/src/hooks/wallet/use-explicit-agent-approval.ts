@@ -45,7 +45,10 @@ export interface ExplicitAgentApproval {
 	isPending: boolean;
 }
 
-export type ExplicitAgentApprovalOptions = AgentApprovalOptions;
+export type ExplicitAgentApprovalOptions = AgentApprovalOptions & {
+	/** A short-lived executor connection request also expires during legal checks or an external wallet prompt. */
+	requestExpiresAt?: number;
+};
 
 /**
  * Agent approval must always be initiated by an explicit master-wallet action.
@@ -169,6 +172,9 @@ export function useExplicitAgentApproval(): ExplicitAgentApproval {
 			}
 			const assertApprovalSessionCurrent = () => {
 				throwIfApprovalAborted(options.signal);
+				if (options.requestExpiresAt !== undefined && !(Date.now() < options.requestExpiresAt)) {
+					throw new LocalizedActionError(msg`Connection request expired. Start again on your executor.`);
+				}
 				const current = identityRef.current;
 				if (
 					!exchangeLifecycle.active ||
