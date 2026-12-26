@@ -1,3 +1,9 @@
+import {
+	EXECUTOR_AGENT_NAME,
+	EXECUTOR_APPROVAL_DAYS,
+	type ExecutorPairingInput,
+	readExecutorPairing,
+} from "@sairn/hl-core/executor-pairing";
 import { type ExtraAgent, isApiWalletExtraAgentSnapshot } from "@/lib/hyperliquid/extra-agent-snapshot";
 import { getPassiveQueryState } from "@/lib/passive-query-state";
 
@@ -47,6 +53,7 @@ export interface ApiWalletApproval {
 	address: string;
 	validUntil: number;
 	approveAgent: ApproveAgentInput;
+	requestExpiresAt?: number;
 }
 
 export interface ApiWalletRemoval {
@@ -127,16 +134,42 @@ export function createApiWalletApproval(
 	if (!API_WALLET_EXPIRY_DAYS.includes(expiryDays)) throw new Error("Invalid API wallet expiry");
 	if (!Number.isSafeInteger(nowMs) || nowMs < 0) throw new Error("Invalid current time");
 
+	return buildApproval(nameValidation.name, address, expiryDays, nowMs);
+}
+
+/** An executor key is never generated, revealed or downloaded here. Only its fixed approval can be requested. */
+export function createExecutorApproval(
+	input: ExecutorPairingInput,
+	env: string,
+	owner: string,
+	nowMs: number,
+): ApiWalletApproval | null {
+	if (env !== "Mainnet" && env !== "Testnet") return null;
+	const network = env === "Mainnet" ? "mainnet" : "testnet";
+	const pairing = readExecutorPairing(input, network, owner, nowMs);
+	if (!pairing) return null;
+	return {
+		...buildApproval(EXECUTOR_AGENT_NAME, pairing.address, EXECUTOR_APPROVAL_DAYS[network], nowMs),
+		requestExpiresAt: pairing.expiresAt,
+	};
+}
+
+function buildApproval(
+	name: string,
+	address: string,
+	expiryDays: ApiWalletExpiryDays | 7,
+	nowMs: number,
+): ApiWalletApproval {
 	const validUntil = nowMs + expiryDays * MILLISECONDS_PER_DAY;
 	if (!Number.isSafeInteger(validUntil)) throw new Error("Invalid API wallet expiry");
 
 	return {
-		baseName: nameValidation.name,
+		baseName: name,
 		address,
 		validUntil,
 		approveAgent: {
 			agentAddress: address,
-			agentName: `${nameValidation.name} valid_until ${validUntil}`,
+			agentName: `${name} valid_until ${validUntil}`,
 		},
 	};
 }

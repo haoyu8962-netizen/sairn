@@ -406,6 +406,16 @@ approval beyond the account's cap is rejected with
 `Too many extra agents for cumulative volume traded. Current limit is N`
 ([ADR 0038](adr/0038-unnamed-default-agent-for-trading-connection.md)).
 
+With `AGENTS_FEATURES.autoEnabled` the API wallet page supports a separate local executor flow ([ADR 0074](adr/0074-sairn-executor-approval.md)).
+The owner enters a short-lived public request and its check code on a second device, then compares
+both complete addresses with the local terminal. A matching code only detects a copying error.
+The page never creates or receives the executor's private key. A grant needs an empty named-wallet
+list at review and fresh preflight. It retains the ordinary exact-owner, legal, region and deadline
+checks. A request that expires during signing cannot be dispatched. Success requires the sole fresh
+entry to match `sairn-ai`, its address and its expiry. An unknown outcome offers a read-only recheck.
+The terminal checks ownership independently. Revocation uses the existing named-wallet action.
+The browser-generated API wallet still requires a one-time download and acknowledgement.
+
 ### Current Implementation
 
 ```typescript

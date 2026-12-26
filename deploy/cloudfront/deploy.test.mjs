@@ -1188,7 +1188,7 @@ test("AI Trading needs its own acknowledgements, and a build from before it can 
 	const automatic = { ...BUILD_META, agents: { enabled: true, autoEnabled: true } };
 	const named = evaluateReleaseGates({ buildMeta: automatic, acknowledged: ["ai-trading"] });
 	assert.equal(named.problems.length, 1);
-	assert.match(named.problems[0], /exposes automatic AI Trading; pass --allow-ai-auto-trading/);
+	assert.match(named.problems[0], /exposes local executor approval on mainnet and testnet; pass --allow-ai-auto-trading/);
 	assert.deepEqual(evaluateReleaseGates({ buildMeta: automatic, acknowledged: ["ai-trading", "ai-auto-trading"] }).problems, []);
 	assert.match(evaluateReleaseGates({ buildMeta: BUILD_META, acknowledged: ["ai-trading"] }).problems[0], /--allow-ai-trading was passed but this build does not expose/);
 
@@ -1196,7 +1196,7 @@ test("AI Trading needs its own acknowledgements, and a build from before it can 
 	assert.deepEqual(evaluateReleaseGates({ buildMeta: before }).problems, []);
 	assert.equal(releaseGateState(before)["ai-trading"], false);
 	for (const agents of [null, {}, { enabled: "true", autoEnabled: false }, { enabled: true }]) {
-		assert.throws(() => releaseGateState({ ...BUILD_META, agents }), /does not record (AI Trading order links|automatic AI Trading); rebuild/);
+		assert.throws(() => releaseGateState({ ...BUILD_META, agents }), /does not record (AI Trading order links|local executor approval on mainnet and testnet); rebuild/);
 	}
 });
 

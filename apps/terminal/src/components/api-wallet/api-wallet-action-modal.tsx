@@ -15,14 +15,8 @@ import {
 } from "@/lib/brand/brand-motion.gen";
 import type { BrandMotionDefinition } from "@/lib/brand/status-glyph.gen";
 import { cn } from "@/lib/cn";
-import { shortenAddress } from "@/lib/format";
 import { ApiWalletCredentialBox } from "./api-wallet-credential-box";
-import type {
-	ApiWalletActionResult,
-	ApiWalletActionSigner,
-	ApiWalletActionStage,
-	ApiWalletActionView,
-} from "./api-wallet-view";
+import type { ApiWalletActionResult, ApiWalletActionStage, ApiWalletActionView } from "./api-wallet-view";
 
 const ACTION_STAGE_ORDER: ApiWalletActionStage[] = ["review", "awaiting", "submitted", "reconciling", "done"];
 
@@ -128,42 +122,39 @@ function ActionStepper({ action }: { action: ApiWalletActionView }) {
 	);
 }
 
-function ReviewContent({ action }: { action: ApiWalletActionView }) {
+// These three mutually exclusive bodies use only the action and subscribed <Trans> children.
+// Memoize each body at its call site instead of generating per-field caches for the whole dialog.
+function renderReview(action: ApiWalletActionView) {
 	const isRemove = action.kind === "remove";
-	const rows: { key: string; label: ReactNode; value: ReactNode; detail?: string; danger?: boolean; ltr?: boolean }[] =
+	const executor = action.kind === "executor";
+	const rows: { key: string; label: ReactNode; value: ReactNode; danger?: boolean; ltr?: boolean }[] = [];
+	if (executor) {
+		rows.push(
+			{
+				key: "network",
+				label: <Trans>Network</Trans>,
+				value: action.executorNetwork === "Mainnet" ? <Trans>Mainnet</Trans> : <Trans>Testnet</Trans>,
+			},
+			{ key: "owner", label: <Trans>Owner</Trans>, value: action.executorOwner, ltr: true },
+		);
+	}
+	rows.push(
+		{ key: "name", label: <Trans>Name</Trans>, value: action.agentName },
+		{
+			key: "address",
+			label: <Trans>API wallet address</Trans>,
+			value: action.agentAddress,
+			ltr: true,
+		},
+		{
+			key: "validity",
+			label: isRemove ? <Trans>Current validity</Trans> : <Trans>Validity</Trans>,
+			value: action.validityLabel ?? <Trans>Not reported</Trans>,
+		},
 		isRemove
-			? [
-					{ key: "name", label: <Trans>Name</Trans>, value: action.agentName },
-					{
-						key: "address",
-						label: <Trans>API wallet address</Trans>,
-						value: shortenAddress(action.agentAddress),
-						detail: action.agentAddress,
-						ltr: true,
-					},
-					{
-						key: "validity",
-						label: <Trans>Current validity</Trans>,
-						value: action.validityLabel ?? <Trans>Not reported</Trans>,
-					},
-					{ key: "result", label: <Trans>After removal</Trans>, value: <Trans>Access disabled</Trans>, danger: true },
-				]
-			: [
-					{ key: "name", label: <Trans>Name</Trans>, value: action.agentName },
-					{
-						key: "address",
-						label: <Trans>API wallet address</Trans>,
-						value: shortenAddress(action.agentAddress),
-						detail: action.agentAddress,
-						ltr: true,
-					},
-					{
-						key: "validity",
-						label: <Trans>Validity</Trans>,
-						value: action.validityLabel ?? <Trans>Not reported</Trans>,
-					},
-					{ key: "approval", label: <Trans>Approval</Trans>, value: <Trans>Account-level agent approval</Trans> },
-				];
+			? { key: "result", label: <Trans>After removal</Trans>, value: <Trans>Access disabled</Trans>, danger: true }
+			: { key: "approval", label: <Trans>Approval</Trans>, value: <Trans>Account-level agent approval</Trans> },
+	);
 
 	return (
 		<div className="space-y-3">
@@ -174,33 +165,28 @@ function ReviewContent({ action }: { action: ApiWalletActionView }) {
 			) : null}
 			<div className="space-y-2 py-3">
 				{rows.map((row) => (
-					<div key={row.key} className="flex items-start justify-between gap-3">
-						<span className="shrink-0 text-xs text-api-wallet-muted">{row.label}</span>
-						<span className="min-w-0 text-right">
-							<span
-								className={cn("block truncate text-2sm font-semibold text-api-wallet-fg", row.danger && "text-error")}
-							>
-								{row.ltr ? <bdi dir="ltr">{row.value}</bdi> : row.value}
-							</span>
-							{row.detail ? (
-								<span
-									className="block truncate font-mono text-3xs tabular-nums text-api-wallet-subtle"
-									title={String(row.detail)}
-								>
-									{row.ltr ? <bdi dir="ltr">{row.detail}</bdi> : row.detail}
-								</span>
-							) : null}
+					<div key={row.key} className={row.ltr ? "space-y-1" : "flex items-start justify-between gap-3"}>
+						<span className="text-xs text-api-wallet-muted">{row.label}</span>
+						<span
+							className={cn(
+								"block min-w-0 text-2sm font-semibold text-api-wallet-fg",
+								row.ltr ? "break-all font-mono" : "text-end break-words",
+								row.danger && "text-error",
+							)}
+						>
+							{row.ltr ? <bdi dir="ltr">{row.value}</bdi> : row.value}
 						</span>
 					</div>
 				))}
 			</div>
 
-			{isRemove ? (
+			{executor ? (
+				<p className="text-xs leading-5 text-api-wallet-fg">
+					<Trans>Compare both full addresses with your executor. This key can trade the entire balance.</Trans>
+				</p>
+			) : isRemove ? (
 				<p role="alert" className="text-xs leading-5 text-error">
-					<Trans>
-						Removing this approval immediately stops programs using this exact API wallet. Restoring access requires a
-						new approval.
-					</Trans>
+					<Trans>Restoring access requires a new approval.</Trans>
 				</p>
 			) : (
 				<div className="rounded-20 border border-dashed border-api-wallet-stroke-input px-3 py-2.5">
@@ -208,10 +194,7 @@ function ReviewContent({ action }: { action: ApiWalletActionView }) {
 						<Trans>Private-key handling</Trans>
 					</p>
 					<p className="mt-1 text-xs leading-5 text-api-wallet-muted">
-						<Trans>
-							Only the public address is submitted for approval. After fresh extraAgents data confirms the approval, the
-							private key is shown once for download and secure storage.
-						</Trans>
+						<Trans>Only the public address is submitted. Download the key after verification.</Trans>
 					</p>
 				</div>
 			)}
@@ -232,13 +215,7 @@ function getApiWalletResultMotion(result: ApiWalletActionResult): BrandMotionDef
 	return BRAND_MOTION_UNKNOWN;
 }
 
-function ProgressContent({
-	stage,
-	signer,
-}: {
-	stage: ApiWalletActionStage;
-	signer: ApiWalletActionSigner | undefined;
-}) {
+function renderProgress({ stage, signer }: ApiWalletActionView) {
 	const signsSilently = signer === "embedded";
 	const progressMotion = getApiWalletProgressMotion(stage, signsSilently);
 	return (
@@ -271,26 +248,21 @@ function ProgressContent({
 						) : (
 							<Trans>Confirm the request in the matching master wallet. Nothing changes before you approve it.</Trans>
 						)
-					) : stage === "submitted" ? (
-						<Trans>The signed request has been submitted. Keep this window open.</Trans>
 					) : (
-						<Trans>Fresh extraAgents data is being checked before the result is accepted.</Trans>
+						<Trans>Keep this window open.</Trans>
 					)}
 				</p>
 			</div>
-			<p className="text-2xs leading-5 text-api-wallet-subtle">
-				<Trans>This window stays locked until the request reaches a verifiable result.</Trans>
-			</p>
 		</div>
 	);
 }
 
-function ResultContent({ action }: { action: ApiWalletActionView }) {
+function renderResult(action: ApiWalletActionView) {
 	const result = action.result ?? "unknown";
 	const isSuccess = result === "success";
 	const resultMotion = getApiWalletResultMotion(result);
 	const title = isSuccess ? (
-		action.kind === "authorize" ? (
+		action.kind !== "remove" ? (
 			<Trans>API wallet authorized</Trans>
 		) : (
 			<Trans>API wallet removed</Trans>
@@ -303,20 +275,23 @@ function ResultContent({ action }: { action: ApiWalletActionView }) {
 		<Trans>Result not yet confirmed</Trans>
 	);
 	const description = isSuccess ? (
-		action.kind === "authorize" ? (
-			<Trans>The exact name and public address are now present in fresh extraAgents data.</Trans>
-		) : (
-			<Trans>Neither the exact name nor the old public address appears in fresh extraAgents data.</Trans>
-		)
+		action.kind === "executor" ? (
+			<Trans>Return to your executor and press Enter to verify.</Trans>
+		) : null
 	) : result === "rejected" ? (
 		<Trans>The wallet did not sign, so no request was submitted. You can review the details and try again.</Trans>
 	) : result === "apiError" ? (
 		<Trans>Review fresh API wallet data before creating another signed request.</Trans>
 	) : (
-		<Trans>
-			The signed request may have succeeded, but reconciliation timed out. Do not submit it again; verify against fresh
-			extraAgents data. Closing before verification discards the local key.
-		</Trans>
+		<>
+			<Trans>The request may have succeeded. Verify again. Do not submit another request.</Trans>
+			{action.kind === "authorize" ? (
+				<>
+					{" "}
+					<Trans>Closing discards your local key.</Trans>
+				</>
+			) : null}
+		</>
 	);
 
 	return (
@@ -324,7 +299,7 @@ function ResultContent({ action }: { action: ApiWalletActionView }) {
 			<BrandMotion key={resultMotion.id} motion={resultMotion} size={48} />
 			<div>
 				<p className="text-sm font-bold text-api-wallet-fg">{title}</p>
-				<p className="mt-1 text-xs leading-5 text-api-wallet-muted">{description}</p>
+				{description ? <p className="mt-1 text-xs leading-5 text-api-wallet-muted">{description}</p> : null}
 				{result === "apiError" && action.errorMessage ? (
 					<p className="mt-2 rounded-16 bg-error-soft px-3 py-2 font-mono text-xs text-error">{action.errorMessage}</p>
 				) : null}
@@ -373,6 +348,11 @@ export function ApiWalletActionModal({
 		action.stage === "done" && result === "success" && action.kind === "authorize" && !credentialReady;
 	const requiresExplicitDiscard = action.stage === "done" && result === "unknown" && action.kind === "authorize";
 	const locked = action.locked || isProgress || credentialsPending || requiresExplicitDiscard;
+	const reviewing = action.stage === "review";
+	const removing = reviewing && action.kind === "remove";
+	const verifying = action.stage === "done" && result === "unknown";
+	const finished = action.stage === "done" && result === "success";
+	const size = isMobile ? "lg" : "md";
 
 	return (
 		<AdaptiveModal
@@ -399,10 +379,10 @@ export function ApiWalletActionModal({
 							: "text-[length:var(--api-wallet-modal-title-font-size)] leading-[var(--api-wallet-modal-title-line-height)]",
 					)}
 				>
-					{action.kind === "authorize" ? <Trans>Authorize API wallet</Trans> : <Trans>Remove API wallet</Trans>}
+					{action.kind !== "remove" ? <Trans>Authorize API wallet</Trans> : <Trans>Remove API wallet</Trans>}
 				</ModalTitle>
 				<ModalDescription className="text-xs leading-5 text-api-wallet-muted">
-					{action.kind === "authorize" ? (
+					{action.kind !== "remove" ? (
 						<Trans>The matching master wallet signs this account-level agent approval.</Trans>
 					) : (
 						<Trans>Programs using this exact API wallet lose access after removal is verified.</Trans>
@@ -412,12 +392,12 @@ export function ApiWalletActionModal({
 
 			<ModalContent className="space-y-4 px-4 py-3" aria-busy={action.locked || undefined}>
 				<ActionStepper action={action} />
-				{action.stage === "review" ? <ReviewContent action={action} /> : null}
+				{action.stage === "review" ? renderReview(action) : null}
 				{action.stage === "review" && action.locked ? <ReviewPreflightStatus /> : null}
-				{isProgress ? <ProgressContent stage={action.stage} signer={action.signer} /> : null}
+				{isProgress ? renderProgress(action) : null}
 				{action.stage === "done" ? (
 					<div>
-						<ResultContent action={action} />
+						{renderResult(action)}
 						{result === "success" && action.kind === "authorize" ? (
 							<div className="mt-3">
 								<ApiWalletCredentialBox
@@ -437,86 +417,50 @@ export function ApiWalletActionModal({
 			</ModalContent>
 
 			<ModalFooter className="gap-2 px-4 pt-1 pb-5">
-				{action.stage === "review" ? (
-					<>
-						<Button
-							type="button"
-							variant="outline"
-							intent="neutral"
-							size={isMobile ? "lg" : "md"}
-							className="flex-1 rounded-20 active:scale-100"
-							disabled={action.locked}
-							onClick={onClose}
-						>
-							<Trans>Cancel</Trans>
-						</Button>
-						<Button
-							type="button"
-							intent={action.kind === "remove" ? "error" : "brand"}
-							size={isMobile ? "lg" : "md"}
-							className={cn(
-								"flex-1 rounded-20 active:scale-100",
-								action.kind === "authorize" && "bg-api-wallet-control text-api-wallet-on-control",
-							)}
-							disabled={action.locked || action.confirmDisabled === true}
-							onClick={onConfirm}
-						>
-							{action.kind === "remove" ? <Trans>Confirm removal</Trans> : <Trans>Sign and authorize</Trans>}
-						</Button>
-					</>
-				) : isProgress ? null : result === "success" ? (
+				{!isProgress && !finished ? (
 					<Button
 						type="button"
-						size={isMobile ? "lg" : "md"}
-						className="w-full rounded-20 bg-api-wallet-control text-api-wallet-on-control active:scale-100"
-						disabled={action.kind === "authorize" && !credentialReady}
-						onClick={onFinish}
+						variant="outline"
+						intent={requiresExplicitDiscard ? "error" : "neutral"}
+						size={size}
+						className="flex-1 rounded-20 active:scale-100"
+						disabled={action.locked}
+						onClick={onClose}
 					>
-						<Trans>Finish</Trans>
-					</Button>
-				) : result === "unknown" ? (
-					<>
-						<Button
-							type="button"
-							variant="outline"
-							intent={action.kind === "authorize" ? "error" : "neutral"}
-							size={isMobile ? "lg" : "md"}
-							className="flex-1 rounded-20 active:scale-100"
-							onClick={onClose}
-						>
-							{action.kind === "authorize" ? <Trans>Discard local key</Trans> : <Trans>Close</Trans>}
-						</Button>
-						<Button
-							type="button"
-							size={isMobile ? "lg" : "md"}
-							className="flex-1 rounded-20 bg-api-wallet-control text-api-wallet-on-control active:scale-100"
-							onClick={onVerifyAgain}
-						>
-							<Trans>Verify again</Trans>
-						</Button>
-					</>
-				) : (
-					<>
-						<Button
-							type="button"
-							variant="outline"
-							intent="neutral"
-							size={isMobile ? "lg" : "md"}
-							className="flex-1 rounded-20 active:scale-100"
-							onClick={onClose}
-						>
+						{reviewing ? (
+							<Trans>Cancel</Trans>
+						) : requiresExplicitDiscard ? (
+							<Trans>Discard local key</Trans>
+						) : (
 							<Trans>Close</Trans>
-						</Button>
-						<Button
-							type="button"
-							size={isMobile ? "lg" : "md"}
-							className="flex-1 rounded-20 bg-api-wallet-control text-api-wallet-on-control active:scale-100"
-							onClick={onConfirm}
-						>
+						)}
+					</Button>
+				) : null}
+				{!isProgress ? (
+					<Button
+						type="button"
+						intent={removing ? "error" : "brand"}
+						size={size}
+						className={cn(
+							"flex-1 rounded-20 active:scale-100",
+							!removing && "bg-api-wallet-control text-api-wallet-on-control",
+						)}
+						disabled={action.locked || credentialsPending || (reviewing && action.confirmDisabled === true)}
+						onClick={finished ? onFinish : verifying ? onVerifyAgain : onConfirm}
+					>
+						{finished ? (
+							<Trans>Finish</Trans>
+						) : verifying ? (
+							<Trans>Verify again</Trans>
+						) : !reviewing ? (
 							<Trans>Review request</Trans>
-						</Button>
-					</>
-				)}
+						) : removing ? (
+							<Trans>Confirm removal</Trans>
+						) : (
+							<Trans>Sign and authorize</Trans>
+						)}
+					</Button>
+				) : null}
 			</ModalFooter>
 		</AdaptiveModal>
 	);

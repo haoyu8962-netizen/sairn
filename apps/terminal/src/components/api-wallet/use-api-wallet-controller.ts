@@ -1,10 +1,12 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import type { ExecutorPairingInput } from "@sairn/hl-core/executor-pairing";
 import { useActiveAgentOwner } from "@sairn/hl-react";
 import { startExchangeActionDeadline } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Address, Hex } from "viem";
+import { AGENTS_FEATURES } from "@/config/agents-features";
 import { useDataReceivedSinceMount } from "@/hooks/portfolio/use-data-received-since-mount";
 import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useMasterWalletActionReason } from "@/hooks/trade/use-master-wallet-action-reason";
@@ -48,6 +50,7 @@ import {
 	type ApiWalletRemoval,
 	createApiWalletApproval,
 	createApiWalletRemoval,
+	createExecutorApproval,
 	deriveApiWalletAgentStatus,
 	deriveApiWalletListState,
 	deriveApiWalletPageState,
@@ -154,6 +157,7 @@ export function useApiWalletController({
 	);
 	const [name, setName] = useState("");
 	const [validityDays, setValidityDays] = useState<ApiWalletExpiryDays>(90);
+	const [executorOpen, setExecutorOpen] = useState(false);
 	const [generatedAddress, setGeneratedAddress] = useState<Address>();
 	const credentialRef = useRef<BoundCredential | undefined>(undefined);
 	const [activeAction, setActiveAction] = useState<ActiveAction | undefined>(undefined);
@@ -209,6 +213,7 @@ export function useApiWalletController({
 		executionRef.current?.abortController.abort();
 		executionRef.current = undefined;
 		setGeneratedAddress(undefined);
+		setExecutorOpen(false);
 		const boundAction = activeActionRef.current;
 		if (!boundAction) {
 			credentialRef.current = undefined;
@@ -242,10 +247,11 @@ export function useApiWalletController({
 	const nameValidation = validateApiWalletName(name, presentedAgents);
 	const nameError = getNameError(name, nameValidation.error, translate);
 	const canOperate = isApiWalletPageOperable(pageState) && !identityBoundAction && !approvalMutation.isPending;
-	const canGenerate = canOperate;
+	const canGenerate = canOperate && !executorOpen;
+	const canPair = AGENTS_FEATURES.autoEnabled && canOperate && !sessionHeld && pageState === "empty";
 	const visibleGeneratedAddress = identityBoundCredential ? generatedAddress : undefined;
 	const canAuthorize =
-		canOperate && nameValidation.valid && Boolean(visibleGeneratedAddress && identityBoundCredential);
+		canGenerate && nameValidation.valid && Boolean(visibleGeneratedAddress && identityBoundCredential);
 
 	function updateAction(next: ActiveAction | undefined): void {
 		activeActionRef.current = next;
@@ -281,12 +287,39 @@ export function useApiWalletController({
 		) {
 			return;
 		}
-		const approval = createApiWalletApproval(nameValidation.name, visibleGeneratedAddress, validityDays);
+		reviewApproval(createApiWalletApproval(nameValidation.name, visibleGeneratedAddress, validityDays), accountAddress);
+	}
+
+	function toggleExecutor(): void {
+		if (activeActionRef.current || (!executorOpen && (!canOperate || sessionHeld))) return;
+		clearCredential();
+		setExecutorOpen(!executorOpen);
+	}
+
+	function reviewExecutor(input: ExecutorPairingInput): boolean {
+		if (
+			!canPair ||
+			!executorOpen ||
+			!accountAddress ||
+			activeActionRef.current ||
+			identityKey !== identityKeyRef.current
+		)
+			return false;
+		const approval = createExecutorApproval(input, env, accountAddress, Date.now());
+		if (!approval) return false;
+		clearCredential();
+		setExecutorOpen(false);
+		reviewApproval(approval, accountAddress);
+		return true;
+	}
+
+	function reviewApproval(approval: ApiWalletApproval, owner: string): void {
+		const kind = approval.requestExpiresAt === undefined ? "authorize" : "executor";
 		updateAction({
-			state: transitionApiWalletAction(createApiWalletActionState("authorize"), { type: "review" }),
+			state: transitionApiWalletAction(createApiWalletActionState(kind), { type: "review" }),
 			identityKey,
 			identity: sessionIdentity,
-			ownerAddress: accountAddress,
+			ownerAddress: owner,
 			approval,
 			privateKeyVisible: false,
 			credentialDownloaded: false,
@@ -300,6 +333,7 @@ export function useApiWalletController({
 		);
 		if (!agent) return;
 		clearCredential();
+		setExecutorOpen(false);
 		const removal = createApiWalletRemoval(agent);
 		updateAction({
 			state: transitionApiWalletAction(createApiWalletActionState("remove"), { type: "review" }),
@@ -344,10 +378,16 @@ export function useApiWalletController({
 			return;
 		}
 		if (
-			current.approval &&
-			(!credentialRef.current || credentialRef.current.address.toLowerCase() !== current.approval.address.toLowerCase())
+			current.state.action === "authorize" &&
+			(!current.approval ||
+				!credentialRef.current ||
+				credentialRef.current.address.toLowerCase() !== current.approval.address.toLowerCase())
 		) {
 			closeAction();
+			return;
+		}
+		if (current.state.action === "executor" && !(Date.now() < (current.approval?.requestExpiresAt ?? 0))) {
+			updateAction({ ...current, failure: msg`Connection request expired. Start again on your executor.` });
 			return;
 		}
 		if (deadline.startedOffline) {
@@ -394,6 +434,7 @@ export function useApiWalletController({
 			await approvalMutation.mutateAsync(getApprovalParameters(current), {
 				signal: lease.abortController.signal,
 				applicationReview: "confirmed",
+				requestExpiresAt: current.approval?.requestExpiresAt,
 				deadline,
 			});
 			if (!executionIsCurrent(lease)) return;
@@ -547,7 +588,8 @@ export function useApiWalletController({
 		const current = activeActionRef.current;
 		const credential = credentialRef.current;
 		if (
-			!current?.approval ||
+			current?.state.action !== "authorize" ||
+			!current.approval ||
 			!credential ||
 			current.state.result !== "success" ||
 			credential.identityKey !== current.identityKey ||
@@ -590,9 +632,17 @@ export function useApiWalletController({
 		listState,
 		masterWalletReason,
 		accountAddress,
-		accountLabel: env === "Testnet" ? t`Hyperliquid testnet account` : t`Hyperliquid account`,
+		accountLabel: env === "Testnet" ? t`Testnet` : t`Mainnet`,
 		name,
 		nameError,
+		executor: AGENTS_FEATURES.autoEnabled
+			? {
+					open: executorOpen,
+					disabled: !canOperate || sessionHeld,
+					onToggle: toggleExecutor,
+					onReview: reviewExecutor,
+				}
+			: undefined,
 		generatedAddress: visibleGeneratedAddress,
 		validityDays,
 		agents,
@@ -668,15 +718,16 @@ function createActionView(
 	return {
 		open: true,
 		kind: action.state.action,
+		executorOwner: action.state.action === "executor" ? action.ownerAddress : undefined,
+		executorNetwork: action.state.action === "executor" ? action.identity.env : undefined,
 		stage: action.state.stage,
 		signer,
 		result,
 		agentName: approval?.baseName ?? action.removal?.target.name ?? "",
 		agentAddress: approval?.address ?? action.removal?.target.address ?? "",
-		validityLabel:
-			action.state.action === "authorize"
-				? formatValidityDays(approval ? Math.ceil((approval.validUntil - Date.now()) / 86_400_000) : 0, translate)
-				: formatValidityDate(action.removal?.target.validUntil ?? null, locale, translate),
+		validityLabel: approval
+			? formatValidityDays(Math.ceil((approval.validUntil - Date.now()) / 86_400_000), translate)
+			: formatValidityDate(action.removal?.target.validUntil ?? null, locale, translate),
 		errorMessage: action.failure ? formatApiWalletFailure(action.failure, translate, numberFormat) : undefined,
 		privateKey: result === "success" && action.state.action === "authorize" ? privateKey : undefined,
 		privateKeyVisible: action.privateKeyVisible,
@@ -763,6 +814,9 @@ function getApprovalParameters(action: ActiveAction): { agentAddress: string; ag
 }
 
 function preflightApiWalletAction(action: ActiveAction, agents: readonly ApiWalletAgentTuple[]): boolean {
+	if (action.state.action === "executor") {
+		return agents.length === 0 && Date.now() < (action.approval?.requestExpiresAt ?? 0);
+	}
 	if (action.approval) {
 		const normalizedName = action.approval.baseName.toLowerCase();
 		return !agents.some((agent) => agent.name.toLowerCase() === normalizedName);

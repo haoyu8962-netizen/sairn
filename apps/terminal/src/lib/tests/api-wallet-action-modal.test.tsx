@@ -185,6 +185,37 @@ describe("API wallet action modal", () => {
 		);
 	}
 
+	it("keeps both executor addresses and the network visible in review, with no browser key to save or discard", () => {
+		const owner = `0x${"1".repeat(40)}`;
+		const action = createAction({
+			kind: "executor",
+			agentName: "sairn-ai",
+			executorOwner: owner,
+			executorNetwork: "Mainnet",
+			validityLabel: "7 days",
+		});
+		renderAction(action);
+		expect(container.textContent).toContain("Mainnet");
+		expect(container.textContent).toContain("7 days");
+		expect(container.textContent).toContain("entire balance");
+		expect(container.textContent).toContain("Sign and authorize");
+		for (const address of [owner, action.agentAddress]) {
+			const element = [...container.querySelectorAll("bdi")].find((node) => node.textContent === address);
+			expect(element?.dir).toBe("ltr");
+			expect(element?.parentElement?.className).toContain("break-all");
+			expect(element?.closest(".truncate")).toBeNull();
+		}
+		expect(container.textContent).not.toContain("Download");
+		renderAction({ ...action, stage: "done", result: "unknown" });
+		expect(container.textContent).toContain("Verify again");
+		expect(container.textContent).not.toMatch(/discard|download|Sign and authorize/i);
+		renderAction({ ...action, stage: "done", result: "success" });
+		expect(container.textContent).toContain("press Enter");
+		expect(container.textContent).not.toMatch(/discard|download|private key/i);
+		expect(container.querySelector("footer button")?.hasAttribute("disabled")).toBe(false);
+		expect(modalState.dismissible).toBe(true);
+	});
+
 	it("keeps the confirm control named after its action while fresh data is checked", () => {
 		renderAction(createAction({ stage: "review", locked: true }));
 

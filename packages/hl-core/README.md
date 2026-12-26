@@ -9,6 +9,7 @@ Source-shipped workspace package with no build step and no index barrel: each fi
 | Export | Contents |
 | --- | --- |
 | `asset-id` | Asset ID ranges (perp, spot `10000 + pair`, builder perps) and their parsing; moved from `@sairn/hl-react` |
+| `executor-pairing` | Public connection request and copy check for a dedicated Sairn API wallet ([ADR 0074](../../docs/adr/0074-sairn-executor-approval.md)). Both devices verify the same network, owner, address and time. The user checks the source. |
 | `decimal` | `Numeric` and `toBig`, which the terminal's `lib/trade/numbers.ts` re-exports, and `readBoundedDecimal` for untrusted decimal text (64 characters, 10^±40) |
 | `trading-rules` | Protocol constants: minimum order value, price significant figures and decimal caps, quote input decimals, default market slippage, draft limit-price deviation caps |
 | `rounding` | Order price and size rounding, the off-tick example, the frontend market price and the quote-to-size conversion; `formatPriceForInput` stays in the terminal |

@@ -10,6 +10,7 @@
 		"./cloid": "./src/cloid.ts",
 		"./decimal": "./src/decimal.ts",
 		"./draft-check": "./src/draft-check.ts",
+		"./executor-pairing": "./src/executor-pairing.ts",
 		"./market-ids": "./src/market-ids.ts",
 		"./order-link": "./src/order-link.ts",
 		"./rounding": "./src/rounding.ts",

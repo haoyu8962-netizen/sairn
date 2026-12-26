@@ -149,7 +149,7 @@ describe("a question about an order", () => {
 		const unknown = await ask(question);
 		expect(unknown).toMatchObject({ isError: false, data: { order: null } });
 		expect(unknown.text).toBe(
-			"这个账本里没有编号 a 的记录。如果换过账户或目录，以前的订单要到 https://app.hyperliquid-testnet.xyz 上查。",
+			"这个账本里没有编号 a 的记录。如果换过账户或目录，以前的订单要到 https://testnet.sairn.ai 上查。",
 		);
 		bench.exchange.readFaults.set("order", "silent");
 		const first = place({ requestId: "a" });

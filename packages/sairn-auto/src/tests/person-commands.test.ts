@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync }
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { promisify } from "node:util";
+import { readExecutorPairing } from "@sairn/hl-core/executor-pairing";
 import { describe, expect, it } from "vitest";
 import { programOf, shellLine } from "../cli/command.ts";
 import { describeConnections } from "../cli/connect.ts";
@@ -48,6 +49,23 @@ describe("authorize and run", () => {
 });
 
 describe("authorize", () => {
+	it("prints one matching Sairn request and separate copy check for this account, without a link payload", async () => {
+		const world = await createWorld();
+		const { agent, output } = await authorize(world);
+		const request = /^sairn-ai:1:testnet:.*$/m.exec(output)?.[0] ?? "";
+		const check = /校验码\n([0-9a-f]{8})\n/.exec(output)?.[1] ?? "";
+		expect(readExecutorPairing({ request, check }, "testnet", ACCOUNT, Date.now())?.address).toBe(agent);
+		expect(readExecutorPairing({ request, check }, "mainnet", ACCOUNT, Date.now())).toBeNull();
+		expect(output).toContain("https://testnet.sairn.ai/api-wallet");
+		expect(output).toContain(`账户 B\n${ACCOUNT}`);
+		expect(output).toContain("有效期为 30 天");
+		expect(output).toContain("没有这个入口就先停止");
+		expect(output).toContain("两台设备都要校准时间");
+		expect(output).toContain("https://testnet.sairn.ai/portfolio 选择「发送」给 B");
+		expect(output).toContain("移除 sairn-ai 也不会撤销它们");
+		expect(output).not.toMatch(/app\.hyperliquid|app\.sairn\.ai|api-wallet[?#]|\/drip/);
+	});
+
 	it("does nothing without the person's consent", async () => {
 		const { directory, start, hyperliquid } = await createWorld();
 		const terminal = start("authorize");
@@ -89,14 +107,14 @@ describe("authorize", () => {
 		hyperliquid.agents.set(agent, Date.now() + 30 * DAY);
 		hyperliquid.answers.set("extraAgents", []);
 		await terminal.answer("", "");
-		expect(await terminal.waitFor(APPROVED)).toContain("重新授权一次，名字填 sairn-ai");
+		expect(await terminal.waitFor(APPROVED)).toContain("名单里没有对应的 sairn-ai 时，不要继续交易");
 		hyperliquid.answers.set("extraAgents", [
 			{ name: "bot", address: OTHER, validUntil: Date.now() + DAY },
 			{ name: "sairn-ai", address: agent, validUntil: Date.now() + DAY },
 		]);
 		await terminal.answer("", "");
 		expect(await terminal.waitFor(APPROVED)).toContain(
-			`账户里还有别的钥匙，请先到 https://app.hyperliquid-testnet.xyz/API 删除：bot ${OTHER}`,
+			`账户里还有别的钥匙，请先到 https://testnet.sairn.ai/api-wallet 删除：bot ${OTHER}`,
 		);
 		expect(listAgents(directory)).toEqual([agent]);
 		hyperliquid.answers.delete("extraAgents");
@@ -168,7 +186,7 @@ describe("authorize", () => {
 		expect(await terminal.end("SIGINT")).toBe(1);
 		expect(terminal.output).toContain("没有授权。新钥匙没能从这台电脑上删除，文件可能还在。");
 		expect(terminal.output).toContain(
-			`如果已经批准过它，请到批准它的页面（https://app.hyperliquid-testnet.xyz/API）删除：${agent}\n`,
+			`如果已经批准过它，请到批准它的页面（https://testnet.sairn.ai/api-wallet）删除：${agent}\n`,
 		);
 		expect(terminal.output).not.toContain("新钥匙已经从这台电脑上删除");
 		expect(listAgents(`${directory}-moved`)).toEqual([agent]);
@@ -190,7 +208,8 @@ describe("authorize", () => {
 		expect(await terminal.exitCode).toBe(0);
 		expect(terminal.output).toContain("授权成功");
 		expect(terminal.output).toContain(`旧钥匙 ${old} 没能从这台电脑上删除。读写文件失败：`);
-		expect(terminal.output).toContain("接下来启动执行器");
+		expect(terminal.output).toContain("若怀疑有陌生授权，请立即停用 B，不再转入资金");
+		expect(terminal.output).toContain("确认没有陌生授权后，再启动执行器");
 	});
 
 	it("shows trades that are not the executor's before it stops waiting for a look at them", async () => {
@@ -214,7 +233,7 @@ describe("authorize", () => {
 		const shown = output.indexOf("1 笔，最近一笔是");
 		expect(shown).toBeGreaterThan(-1);
 		expect(shown).toBeLessThan(output.indexOf("账户 B："));
-		expect(output).toContain("说明有别人在用这个账户：请马上到 https://app.hyperliquid-testnet.xyz/API 删除钥匙。");
+		expect(output).toContain("说明有别人在用这个账户：请马上到 https://testnet.sairn.ai/api-wallet 删除钥匙。");
 		expect(output).toContain("重新授权以后，不会再为它停止买入。");
 		expect((await startExecutor(world)).output).toContain("状态：本地允许尝试买入");
 	});
@@ -395,7 +414,7 @@ describe("authorize", () => {
 		const status = world.start("status");
 		expect(await status.exitCode).toBe(0);
 		const mayBeWaiting = "如果授权窗口还开着，这就是正在等批准的那一把，先不要删除。";
-		const place = "如果批准过它，请到 https://app.hyperliquid-testnet.xyz/API 删除。";
+		const place = "如果批准过它，请到 https://testnet.sairn.ai/api-wallet 删除。";
 		expect(status.output).toContain(
 			`有一把没有在用的钥匙，还在这台电脑上，重新授权时会删除：${left}。${place}${mayBeWaiting}\n`,
 		);

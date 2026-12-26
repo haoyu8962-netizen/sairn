@@ -876,7 +876,6 @@ msgid "API wallet action progress"
 msgstr "API 지갑 작업 진행 상태"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -894,10 +893,6 @@ msgstr "서명 전에 API 지갑 데이터가 변경되었습니다. 이 요청�
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "API wallet removed"
 msgstr "API 지갑 제거됨"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "API wallets, also called agents, can sign delegated actions for your Hyperliquid account. Information requests still use the account's public address."
-msgstr "에이전트라고도 불리는 API 지갑은 Hyperliquid 계정의 위임된 작업에 서명할 수 있습니다. 정보 조회 요청에는 여전히 계정의 공개 주소가 사용됩니다."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Approval"
@@ -1118,6 +1113,7 @@ msgstr "평균가"
 msgid "Avg. {price}"
 msgstr "평균 {price}"
 
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1517,9 +1513,17 @@ msgstr "차트 기록 요청 시간이 초과되었습니다"
 msgid "Chart views"
 msgstr "차트 보기"
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check code"
+msgstr "확인 코드"
+
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "다시 시도하기 전에 Earn 작업 내역을 확인하세요."
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
+msgstr "요청, 확인 코드, 계정, 네트워크 및 두 기기의 시간을 확인하세요. 요청은 10분 후에 만료됩니다."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Check the wallet address or display name, or the account may not meet the current criteria."
@@ -1676,7 +1680,6 @@ msgstr "이 자산에 대해 자세히 보려면 클릭하세요."
 msgid "Click to submit · Filled trades cannot be reversed"
 msgstr "클릭하여 제출 · 체결된 거래는 되돌릴 수 없습니다"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1872,6 +1875,10 @@ msgstr "{remainingSeconds}초 후 닫힘"
 msgid "Closing cost"
 msgstr "종료 비용"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Closing discards your local key."
+msgstr "닫으면 로컬 개인 키가 삭제됩니다."
+
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Closing this dialog will not cancel it."
 msgstr "이 창을 닫아도 취소되지 않습니다."
@@ -1926,6 +1933,10 @@ msgstr "수수료율"
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Commodities"
 msgstr "원자재"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Compare both full addresses with your executor. This key can trade the entire balance."
+msgstr "실행기에 표시된 두 주소를 끝까지 대조하세요. 이 키로 잔액 전부를 거래할 수 있습니다."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Compare public account performance across the time window you choose."
@@ -2052,6 +2063,10 @@ msgstr "이 휴대전화에서 지갑을 연결하거나 데스크톱에서 승�
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "이 설정을 관리하려면 브라우저 저장소를 사용할 수 있는 상태에서 계정을 연결하세요."
+
+#: src/components/api-wallet/api-wallet-view.tsx
+msgid "Connect local executor"
+msgstr "로컬 실행기 연결"
 
 #: src/components/vaults/vaults-list.tsx
 msgid "Connect or restore the verified owner account to use account-specific Vault filters."
@@ -2204,6 +2219,15 @@ msgstr "연결 주소"
 #: src/components/trade/layout/terminal-boot-error.tsx
 msgid "Connection could not be established."
 msgstr "연결을 설정할 수 없습니다."
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Connection request"
+msgstr "연결 요청"
+
+#: src/components/api-wallet/use-api-wallet-controller.ts
+#: src/hooks/wallet/use-explicit-agent-approval.ts
+msgid "Connection request expired. Start again on your executor."
+msgstr "연결 요청이 만료되었습니다. 실행기에서 다시 시작하세요."
 
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
@@ -3571,10 +3595,6 @@ msgstr "서명 전에 최신 API 지갑 데이터를 확인할 수 없습니다.
 msgid "Fresh eligibility or account data could not be verified. Review and try again."
 msgstr "최신 자격 또는 계정 데이터를 확인할 수 없습니다. 확인 후 다시 시도하세요."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Fresh extraAgents data is being checked before the result is accepted."
-msgstr "결과를 승인하기 전에 최신 extraAgents 데이터를 확인하고 있습니다."
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Fresh Vault balances and limits could not be verified."
 msgstr "최신 볼트 잔고 및 한도를 확인할 수 없습니다."
@@ -3840,11 +3860,6 @@ msgstr "시간"
 msgid "HYPE is the native token of Hyperliquid."
 msgstr "HYPE는 Hyperliquid의 네이티브 토큰입니다."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid account"
-msgstr "Hyperliquid 계정"
-
 #: src/components/agents/agents-view.tsx
 msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
 msgstr "Hyperliquid의 잔액, 포지션, 거래 내역은 공개됩니다. 계정 없이 연결할 수 있습니다. AI 앱의 권한도 확인하세요."
@@ -3901,10 +3916,6 @@ msgstr "Hyperliquid에서 리워드를 수령하려면 대상 리워드가 $1를
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Hyperliquid returns at most the most recent {ORDER_HISTORY_API_LIMIT} ordinary orders. TWAP history is separate and is not included."
 msgstr "Hyperliquid는 최근 일반 주문을 최대 {ORDER_HISTORY_API_LIMIT}건까지 반환합니다. TWAP 내역은 별도 제공되며 포함되지 않습니다."
-
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid testnet account"
-msgstr "Hyperliquid 테스트넷 계정"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Hyperliquid verifies the listed unclaimed rewards and credits eligible rewards to your Spot balance."
@@ -4134,6 +4145,10 @@ msgstr "{remainingSeconds}초 더 길게 누르세요"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
 msgstr "이 창을 열어 둔 상태에서 지갑에서 요청을 승인하거나 거부하세요. 입금을 다시 제출하지 마세요."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Keep this window open."
+msgstr "이 창을 열어 두세요."
 
 #: src/components/trade/header/desktop-utilities-menu.tsx
 #: src/components/trade/header/language-switcher.tsx
@@ -4551,6 +4566,8 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -4988,7 +5005,6 @@ msgid "N/A"
 msgstr "해당 없음"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Name"
@@ -5007,14 +5023,11 @@ msgstr "강제청산 임박"
 msgid "Negative PNL"
 msgstr "마이너스 손익"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Neither the exact name nor the old public address appears in fresh extraAgents data."
-msgstr "최신 extraAgents 데이터에 정확한 이름과 이전 공개 주소가 모두 표시되지 않습니다."
-
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Net received"
 msgstr "실수령액"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/trade/components/global-settings-modal.tsx
@@ -5447,7 +5460,6 @@ msgid "Not connected"
 msgstr "미연결"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
@@ -5530,8 +5542,8 @@ msgid "Only the matching master wallet can approve or remove API wallets. Switch
 msgstr "일치하는 마스터 지갑에서만 API 지갑을 승인하거나 제거할 수 있습니다. 계속하려면 지갑을 전환하세요."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Only the public address is submitted for approval. After fresh extraAgents data confirms the approval, the private key is shown once for download and secure storage."
-msgstr "승인을 위해 공개 주소만 제출됩니다. 최신 extraAgents 데이터로 승인이 확인되면 다운로드하여 안전하게 보관할 수 있도록 개인 키가 한 번만 표시됩니다."
+msgid "Only the public address is submitted. Download the key after verification."
+msgstr "공개 주소만 제출됩니다. 확인 후 개인 키를 다운로드하세요."
 
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Only this requested time window is shown. Older payments have not been loaded and are not included in this count."
@@ -5819,6 +5831,8 @@ msgstr "기타"
 msgid "Other Ledger Update"
 msgstr "기타 원장 업데이트"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/vaults/vault-action-modal.tsx
@@ -6470,10 +6484,6 @@ msgstr "공식 추천 규칙 읽기"
 msgid "Read only"
 msgstr "읽기 전용"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "Read the official agent wallet documentation"
-msgstr "공식 에이전트 지갑 문서 읽기"
-
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "실현 손익"
@@ -6819,10 +6829,6 @@ msgstr "증거금 제거"
 msgid "Removing margin increases liquidation risk. Hyperliquid will reject amounts that breach margin requirements."
 msgstr "증거금을 제거하면 강제청산 위험이 높아집니다. 증거금 요건을 충족하지 않는 금액은 Hyperliquid에서 거부됩니다."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Removing this approval immediately stops programs using this exact API wallet. Restoring access requires a new approval."
-msgstr "이 승인을 제거하면 해당 API 지갑을 사용하는 프로그램이 즉시 중단됩니다. 액세스를 복구하려면 새로 승인해야 합니다."
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid {quantity}"
 msgstr "{quantity} 상환됨"
@@ -6902,6 +6908,10 @@ msgid "Restore"
 msgstr "복원"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Restoring access requires a new approval."
+msgstr "접근 권한을 복구하려면 다시 승인해야 합니다."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Result not yet confirmed"
 msgstr "결과가 아직 확인되지 않음"
 
@@ -6967,6 +6977,10 @@ msgstr "다시 시도"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "수익률 (ROE)"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Return to your executor and press Enter to verify."
+msgstr "실행기로 돌아가 Enter 키를 눌러 확인하세요."
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Returns delegated HYPE immediately to your available staking balance."
@@ -7038,6 +7052,7 @@ msgid "Review positions"
 msgstr "포지션 확인"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Review request"
 msgstr "요청 확인"
 
@@ -8452,6 +8467,8 @@ msgstr "이용약관, 개인정보 처리방침 및 쿠키 정책"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -8594,10 +8611,6 @@ msgstr "데스크톱에서 승인한 키가 만료되었거나 데스크톱에�
 #: src/components/trade/positions/send-modal.tsx
 msgid "The destination address has never sent a transaction on Hyperliquid. Do not use Send to transfer to an exchange or another platform that does not support the Hyperliquid blockchain, or your funds will be lost. To move USDC to Arbitrum, use Withdraw instead."
 msgstr "받는 주소는 Hyperliquid에서 트랜잭션을 전송한 이력이 없습니다. 거래소 등 Hyperliquid 블록체인을 지원하지 않는 플랫폼으로 자산을 보낼 때 '전송'을 사용하지 마세요. 자산을 잃을 수 있습니다. USDC를 Arbitrum으로 이동하려면 '출금'을 사용하세요."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The exact name and public address are now present in fresh extraAgents data."
-msgstr "최신 extraAgents 데이터에서 일치하는 이름과 공개 주소가 확인되었습니다."
 
 #: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The exchange did not accept every order."
@@ -8781,10 +8794,6 @@ msgstr "이전 지갑의 연결이 해제되었으나 로컬 거래 키를 제�
 msgid "The prior request may have reached Hyperliquid. Do not submit it again. Open the related page to continue read-only reconciliation."
 msgstr "이전 요청이 Hyperliquid에 도달했을 수 있습니다. 다시 제출하지 마세요. 관련 페이지를 열어 읽기 전용 대조를 계속하세요."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "The private key is created in this browser and is never uploaded or stored by {BRAND_NAME}."
-msgstr "개인키는 이 브라우저에서 생성되며 {BRAND_NAME}에 업로드되거나 저장되지 않습니다."
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR can trade but not withdraw. Approving replaces the mobile key of a phone that is already linked, including one linked in the Hyperliquid app. Do not share it, screenshot it or show it while sharing your screen."
 msgstr "이 QR 코드로 거래는 가능하지만 출금은 불가능합니다. 승인하면 Hyperliquid 앱에서 연결된 기기를 포함해 이미 연결된 휴대폰의 모바일 키가 교체됩니다. 공유하거나 스크린샷을 찍거나 화면 공유 중에 표시하지 마세요."
@@ -8826,6 +8835,10 @@ msgstr "요청을 준비할 수 없습니다. 페이지를 새로고침하고 �
 #: src/lib/errors/exchange-error-text.ts
 msgid "The request expired before the exchange processed it. Try again."
 msgstr "거래소가 처리하기 전에 요청이 만료되었습니다. 다시 시도하세요."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "The request may have succeeded. Verify again. Do not submit another request."
+msgstr "요청이 이미 성공했을 수 있습니다. 다시 확인하세요. 요청을 다시 제출하지 마세요."
 
 #: src/lib/errors/action-error.ts
 msgid "The request status could not be confirmed. Review your account before retrying."
@@ -8873,14 +8886,6 @@ msgstr "서버에서 요청을 거부했습니다. 나중에 다시 시도하세
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
 msgstr "서명된 입금 요청은 1회만 전송되며 자동으로 재시도되지 않습니다."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request has been submitted. Keep this window open."
-msgstr "서명된 요청이 제출되었습니다. 이 창을 열어 두세요."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request may have succeeded, but reconciliation timed out. Do not submit it again; verify against fresh extraAgents data. Closing before verification discards the local key."
-msgstr "서명된 요청이 성공했을 수 있으나 대조 시간이 초과되었습니다. 다시 제출하지 말고 최신 extraAgents 데이터로 확인하세요. 확인 전에 창을 닫으면 로컬 키가 삭제됩니다."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed withdrawal request is dispatched once and will not be retried automatically."
@@ -9378,10 +9383,6 @@ msgstr "샌드박스 테스트입니다: 카드가 결제되지 않았으며 USD
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "This will close the current position and open an equal position in the opposite direction at market price."
 msgstr "현재 포지션을 종료하고 반대 방향으로 동일한 수량의 포지션을 시장가로 진입합니다."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "This window stays locked until the request reaches a verifiable result."
-msgstr "요청이 확인 가능한 결과에 도달할 때까지 이 창은 잠금 상태로 유지됩니다."
 
 #: src/components/trade/tradebox/trade-form-tif.tsx
 #: src/components/trade/tradebox/trade-form-tif.tsx
@@ -10319,6 +10320,10 @@ msgstr "지정가로 {priceText} 사용"
 msgid "Use 2–16 letters, numbers, underscores, or hyphens."
 msgstr "2~16자의 영문자, 숫자, 밑줄 또는 하이픈을 사용하세요."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use a dedicated account with no other named API wallets. Check the list below."
+msgstr "이름이 지정된 다른 API 지갑이 없는 전용 계정을 사용하세요. 아래 목록을 확인하세요."
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Use a valid HYPE amount with no more than eight decimal places."
 msgstr "소수점 이하 최대 8자리까지의 유효한 HYPE 수량을 입력하세요."
@@ -10339,6 +10344,10 @@ msgstr "최대 축소 가능 수량 사용"
 #: src/components/trade/tradebox/scale-mid-button.tsx
 msgid "Use mid price"
 msgstr "중간가 사용"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use only the request and code from your own executor on another device. Never enter a private key."
+msgstr "다른 기기에 있는 본인의 실행기에 표시된 요청과 코드만 사용하세요. 개인 키는 절대로 입력하지 마세요."
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Use referral code {code} when joining Hyperliquid."
