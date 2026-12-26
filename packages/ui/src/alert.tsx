@@ -35,7 +35,6 @@ const alertVariants = cva(["flex items-start overflow-clip rounded-16"], {
 const toneColors: Record<
 	AlertTone,
 	{
-		accent: string;
 		icon: string;
 		title: string;
 		description: string;
@@ -43,56 +42,48 @@ const toneColors: Record<
 	}
 > = {
 	error: {
-		accent: "bg-stroke-error-strong",
 		icon: "text-icon-error",
 		title: "text-fg",
 		description: "text-fg-muted",
 		close: "text-icon",
 	},
 	warning: {
-		accent: "bg-stroke-warning-strong",
 		icon: "text-icon-warning",
 		title: "text-fg",
 		description: "text-fg-muted",
 		close: "text-icon",
 	},
 	success: {
-		accent: "bg-stroke-success-strong",
 		icon: "text-icon-success",
 		title: "text-fg",
 		description: "text-fg-muted",
 		close: "text-icon",
 	},
 	information: {
-		accent: "bg-stroke-info-strong",
 		icon: "text-icon-info",
 		title: "text-fg",
 		description: "text-fg-muted",
 		close: "text-icon",
 	},
 	neutral: {
-		accent: "bg-stroke-strong",
 		icon: "text-icon",
 		title: "text-fg",
 		description: "text-fg-muted",
 		close: "text-icon",
 	},
 	brand: {
-		accent: "bg-signal",
 		icon: "text-icon-signal",
 		title: "text-fg",
 		description: "text-fg-muted",
 		close: "text-icon",
 	},
 	"inverse-neutral": {
-		accent: "bg-stroke-inverse-strong",
 		icon: "text-icon-inverse",
 		title: "text-fg-inverse",
 		description: "text-fg-inverse-muted",
 		close: "text-icon-inverse",
 	},
 	"inverse-brand": {
-		accent: "bg-on-action/60",
 		icon: "text-on-action",
 		title: "text-on-action",
 		description: "text-on-action/80",
@@ -146,7 +137,6 @@ interface AlertProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title">
 	tone?: AlertTone;
 	size?: "xxs" | "xs" | "sm" | "md" | "lg";
 	layout?: "horizontal" | "vertical";
-	borderLeft?: boolean;
 	icon?: React.ReactNode;
 	title?: string;
 	description?: string;
@@ -161,7 +151,6 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
 			tone = "neutral",
 			size: sizeProp,
 			layout = "horizontal",
-			borderLeft = true,
 			icon,
 			title,
 			description,
@@ -183,7 +172,6 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
 
 		return (
 			<div className={cn(alertVariants({ tone, className }))} ref={ref} role="alert" {...props}>
-				{borderLeft && <div className={cn("self-stretch shrink-0 w-1", colors.accent)} />}
 				<div
 					className={cn(
 						"flex flex-1 gap-3 min-w-px",

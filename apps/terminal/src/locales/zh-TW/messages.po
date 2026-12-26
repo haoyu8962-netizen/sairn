@@ -410,8 +410,8 @@ msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "帳戶 {user} 在 Hyperliquid 上無餘額。請先存入資金。"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Account / API Wallet"
-msgstr "帳戶 / API 錢包"
+#~ msgid "Account / API Wallet"
+#~ msgstr "帳戶 / API 錢包"
 
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
@@ -496,8 +496,8 @@ msgid "Action"
 msgstr "操作"
 
 #: src/components/staking/staking-view.tsx
-msgid "Action history is scoped to the verified owner."
-msgstr "操作紀錄僅限於已驗證的所有者。"
+#~ msgid "Action history is scoped to the verified owner."
+#~ msgstr "操作紀錄僅限於已驗證的所有者。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -923,8 +923,8 @@ msgid "Approving {symbol}..."
 msgstr "正在授權 {symbol}..."
 
 #: src/components/staking/staking-view.tsx
-msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-msgstr "近似值：SDK 會將原始總量解析為 JavaScript 數值。"
+#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
+#~ msgstr "近似值：SDK 會將原始總量解析為 JavaScript 數值。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1939,12 +1939,12 @@ msgid "Compare both full addresses with your executor. This key can trade the en
 msgstr "請與執行器逐字核對兩個完整地址。這把金鑰可動用全部餘額交易。"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Compare public account performance across the time window you choose."
-msgstr "比較公開帳戶在您所選期間內的績效。"
+#~ msgid "Compare public account performance across the time window you choose."
+#~ msgstr "比較公開帳戶在您所選期間內的績效。"
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-msgstr "完成協定階段後，即可分享您的官方 Hyperliquid 推薦連結。"
+#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
+#~ msgstr "完成協定階段後，即可分享您的官方 Hyperliquid 推薦連結。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2511,8 +2511,8 @@ msgid "Delegate HYPE to validators to support consensus and earn rewards. Undele
 msgstr "將 HYPE 委任給驗證者以支援共識並賺取獎勵。解除委任會將 HYPE 退回至質押可用餘額；僅在另行劃轉至現貨時，才會啟動測試網佇列，約需 5 分鐘。"
 
 #: src/components/staking/staking-view.tsx
-msgid "Delegated"
-msgstr "已委任"
+#~ msgid "Delegated"
+#~ msgstr "已委任"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2672,8 +2672,8 @@ msgid "Depositors"
 msgstr "存入者"
 
 #: src/components/vaults/vault-detail-view.tsx
-msgid "Depositors shown"
-msgstr "顯示的存入者"
+#~ msgid "Depositors shown"
+#~ msgstr "顯示的存入者"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3671,8 +3671,8 @@ msgid "Funding Rate"
 msgstr "資金費率"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
-msgid "Funding rate differences across exchanges."
-msgstr "各交易所之間的資金費率差異。"
+#~ msgid "Funding rate differences across exchanges."
+#~ msgstr "各交易所之間的資金費率差異。"
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -4779,8 +4779,8 @@ msgid "Markets"
 msgstr "市場"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Markets / Leaderboard"
-msgstr "市場 / 排行榜"
+#~ msgid "Markets / Leaderboard"
+#~ msgstr "市場 / 排行榜"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5374,20 +5374,20 @@ msgid "No reward assets are currently reported for this account."
 msgstr "目前未回報此帳戶的任何獎勵資產。"
 
 #: src/components/staking/staking-view.tsx
-msgid "No reward records were returned for this account."
-msgstr "未回傳此帳戶的獎勵紀錄。"
+#~ msgid "No reward records were returned for this account."
+#~ msgstr "未回傳此帳戶的獎勵紀錄。"
 
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "目前無可用路徑。請嘗試其他金額或資產。"
 
 #: src/components/staking/staking-view.tsx
-msgid "No separate staking account is linked."
-msgstr "未連結獨立的質押帳戶。"
+#~ msgid "No separate staking account is linked."
+#~ msgstr "未連結獨立的質押帳戶。"
 
 #: src/components/staking/staking-view.tsx
-msgid "No staking action records were returned for this account."
-msgstr "未回傳此帳戶的質押操作紀錄。"
+#~ msgid "No staking action records were returned for this account."
+#~ msgstr "未回傳此帳戶的質押操作紀錄。"
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5924,8 +5924,8 @@ msgid "Pending operation needs verification"
 msgstr "待處理操作需要驗證"
 
 #: src/components/staking/staking-view.tsx
-msgid "Pending Spot transfer"
-msgstr "待處理現貨劃轉"
+#~ msgid "Pending Spot transfer"
+#~ msgstr "待處理現貨劃轉"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6407,8 +6407,8 @@ msgid "Protection price"
 msgstr "保護價"
 
 #: src/components/staking/staking-view.tsx
-msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-msgstr "公開驗證者資料仍可檢視。檢視帳戶餘額與執行操作需經由已驗證的擁有者。"
+#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
+#~ msgstr "公開驗證者資料仍可檢視。檢視帳戶餘額與執行操作需經由已驗證的擁有者。"
 
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -6440,8 +6440,8 @@ msgid "Quote updated. Review the new amount before confirming."
 msgstr "報價已更新，請核對新金額後再確認。"
 
 #: src/components/referrals/referral-rewards-card.tsx
-msgid "Quote-asset rewards are shown separately and are never added together as USD."
-msgstr "不同報價資產的獎勵將分別顯示，不會加總為 USD 金額。"
+#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
+#~ msgstr "不同報價資產的獎勵將分別顯示，不會加總為 USD 金額。"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6481,8 +6481,8 @@ msgid "Read official referral rules"
 msgstr "閱讀官方推薦規則"
 
 #: src/components/staking/staking-view.tsx
-msgid "Read only"
-msgstr "唯讀"
+#~ msgid "Read only"
+#~ msgstr "唯讀"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6645,8 +6645,8 @@ msgid "Referral request is no longer active."
 msgstr "此推薦請求已失效。"
 
 #: src/components/referrals/referral-dashboard.tsx
-msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-msgstr "推薦階段、獎勵、折扣與領取紀錄均僅適用於您的 Hyperliquid 帳戶。"
+#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
+#~ msgstr "推薦階段、獎勵、折扣與領取紀錄均僅適用於您的 Hyperliquid 帳戶。"
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7090,8 +7090,8 @@ msgid "Reward assets"
 msgstr "獎勵資產"
 
 #: src/components/staking/staking-view.tsx
-msgid "Reward history is scoped to the verified owner."
-msgstr "獎勵紀錄僅顯示已驗證所有者的資料。"
+#~ msgid "Reward history is scoped to the verified owner."
+#~ msgstr "獎勵紀錄僅顯示已驗證所有者的資料。"
 
 #: src/components/staking/staking-view.tsx
 msgid "Reward source"
@@ -7119,8 +7119,8 @@ msgid "Rewards claimed"
 msgstr "獎勵已領取"
 
 #: src/components/staking/staking-view.tsx
-msgid "Rewards compound automatically"
-msgstr "獎勵自動複利"
+#~ msgid "Rewards compound automatically"
+#~ msgstr "獎勵自動複利"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7585,8 +7585,8 @@ msgid "Signing account"
 msgstr "簽署帳戶"
 
 #: src/components/staking/staking-view.tsx
-msgid "Signing ready"
-msgstr "簽署已就緒"
+#~ msgid "Signing ready"
+#~ msgstr "簽署已就緒"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8045,8 +8045,8 @@ msgid "Stays on this phone until {0} unless you revoke it from the master wallet
 msgstr "此金鑰將保留在此手機直到 {0}，除非您在桌面版主錢包中撤銷。"
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Step {currentStep} of 3"
-msgstr "第 {currentStep} 步，共 3 步"
+#~ msgid "Step {currentStep} of 3"
+#~ msgstr "第 {currentStep} 步，共 3 步"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8766,8 +8766,8 @@ msgid "The page loads one recent-fill snapshot. Export CSV to request a broader 
 msgstr "此頁面會載入一份近期成交快照。請匯出 CSV 以請求更完整的可存取紀錄。"
 
 #: src/components/pages/not-found-page.tsx
-msgid "The page you are looking for does not exist."
-msgstr "您尋找的頁面不存在。"
+#~ msgid "The page you are looking for does not exist."
+#~ msgstr "您尋找的頁面不存在。"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -10158,8 +10158,8 @@ msgid "Underlying asset"
 msgstr "標的資產"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Understand the approval boundary"
-msgstr "了解授權範圍"
+#~ msgid "Understand the approval boundary"
+#~ msgstr "了解授權範圍"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"

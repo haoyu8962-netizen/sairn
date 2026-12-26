@@ -81,20 +81,10 @@ export function ReferralCodeCard({
 	}
 
 	return (
-		<article className="h-full rounded-16 border border-stroke-weak bg-surface px-3 py-3 min-[1001px]:px-4 min-[1001px]:py-3.5">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div>
-					<h2 className="text-xs font-bold text-fg min-[1001px]:text-2sm">
-						<Trans>Your referral</Trans>
-					</h2>
-					<p className="mt-1 text-2xs leading-4 text-fg-muted max-[1000px]:hidden">
-						<Trans>Complete the protocol stages, then share your official Hyperliquid referral link.</Trans>
-					</p>
-				</div>
-				<span className="rounded-full border border-stroke-signal/30 bg-signal-soft px-2 py-0.5 text-2xs font-semibold text-signal">
-					<Trans>Step {currentStep} of 3</Trans>
-				</span>
-			</div>
+		<article className="h-full py-3">
+			<h2 className="text-xs font-bold text-fg min-[1001px]:text-2sm">
+				<Trans>Your referral</Trans>
+			</h2>
 
 			<ol className="mt-3 grid grid-cols-3 gap-1.5" aria-label={t`Referral activation progress`}>
 				{[t`Trade`, t`Create code`, t`Invite traders`].map((label, index) => {
@@ -104,6 +94,7 @@ export function ReferralCodeCard({
 					return (
 						<li
 							key={label}
+							aria-current={active ? "step" : undefined}
 							className={
 								active
 									? "flex min-w-0 items-center gap-1.5 overflow-hidden rounded-16 bg-fill-weaker px-1.5 py-2 min-[1001px]:px-2"
@@ -182,10 +173,10 @@ export function ReferralCodeCard({
 			{code && referralUrl ? (
 				<div className="mt-3 space-y-2.5">
 					<div>
-						<p className="text-2xs font-medium uppercase tracking-wide text-fg-muted">
+						<p className="text-2xs font-medium text-fg-muted">
 							<Trans>Referral code</Trans>
 						</p>
-						<div className="mt-1 flex min-h-[50px] items-center gap-2 rounded-16 border border-stroke-weak bg-fill-weaker px-3 py-2.5">
+						<div className="mt-1 flex min-h-[50px] items-center gap-2 rounded-16 bg-fill-weaker px-3 py-2.5">
 							<span className="min-w-0 flex-1 break-all text-lg font-bold tracking-wider text-fg">{code}</span>
 							<ButtonIcon
 								variant="ghost"
@@ -203,14 +194,14 @@ export function ReferralCodeCard({
 						</div>
 					</div>
 					<div>
-						<p className="text-2xs font-medium uppercase tracking-wide text-fg-muted">
+						<p className="text-2xs font-medium text-fg-muted">
 							{usesBrandInvitationLink ? (
 								<Trans>{BRAND_NAME} invitation link</Trans>
 							) : (
 								<Trans>Official referral link</Trans>
 							)}
 						</p>
-						<div className="mt-1 flex min-h-[39px] items-center gap-2 rounded-16 border border-stroke-weak px-3 py-2">
+						<div className="mt-1 flex min-h-[39px] items-center gap-2 rounded-16 bg-fill-weaker px-3 py-2">
 							<LinkSimpleIcon className="size-4 shrink-0 text-fg-muted" />
 							<span className="min-w-0 flex-1 truncate text-xs text-fg min-[1001px]:text-2sm">{referralUrl}</span>
 							<ButtonIcon
@@ -259,9 +250,12 @@ export function ReferralCodeCard({
 						<span className="text-fg-muted">
 							<Trans>Your account was referred by</Trans>
 						</span>
-						<span className="font-medium text-fg">
-							<bdi dir="ltr">
-								{data.referredBy.code} · {shortenAddress(data.referredBy.referrer)}
+						<span className="flex flex-wrap gap-x-2 text-fg">
+							<bdi dir="ltr" className="font-medium">
+								{data.referredBy.code}
+							</bdi>
+							<bdi dir="ltr" className="text-fg-muted">
+								{shortenAddress(data.referredBy.referrer)}
 							</bdi>
 						</span>
 					</div>

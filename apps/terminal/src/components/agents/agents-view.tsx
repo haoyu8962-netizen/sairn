@@ -114,7 +114,7 @@ export function AgentsView({ network }: Props) {
 						<h2 className={HEADING_CLASS}>
 							<Trans>Try asking</Trans>
 						</h2>
-						<ul className="mt-2 flex flex-col gap-2">
+						<ul className="mt-1 flex flex-col divide-y divide-stroke-weak">
 							{prompts.map((prompt) => (
 								<PromptRow key={prompt.id} text={prompt.text} />
 							))}
@@ -162,7 +162,7 @@ export function AgentsView({ network }: Props) {
 function PromptRow({ text }: { text: string }) {
 	const id = useId();
 	return (
-		<li className="flex items-start justify-between gap-3 rounded-16 border border-stroke-weak p-3">
+		<li className="flex items-start justify-between gap-3 py-2.5">
 			<p id={id} className="min-w-0 text-2sm text-fg">
 				{text}
 			</p>

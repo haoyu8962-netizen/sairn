@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowSquareOutIcon, CaretDownIcon, InfoIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, CaretDownIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
 import { TOUCH_PRESS_CLASS } from "@/components/ui/touch-press";
 import { cn } from "@/lib/cn";
@@ -16,19 +16,12 @@ export function ReferralRewardsCard({ rewards, snapshotCurrent, onRetry }: Props
 	const { formatToken } = useNumberFormat();
 	const { t } = useLingui();
 	return (
-		<article className="h-full rounded-16 border border-stroke-weak bg-surface px-3 py-3 min-[1001px]:px-4 min-[1001px]:py-3.5">
-			<div className="flex items-start justify-between gap-3">
-				<div>
-					<h2 className="text-xs font-bold text-fg min-[1001px]:text-2sm">
-						<Trans>Rewards by asset</Trans>
-					</h2>
-					<p className="mt-1 text-2xs leading-4 text-fg-muted">
-						<Trans>Quote-asset rewards are shown separately and are never added together as USD.</Trans>
-					</p>
-				</div>
-			</div>
+		<article className="h-full py-3">
+			<h2 className="text-xs font-bold text-fg min-[1001px]:text-2sm">
+				<Trans>Rewards by asset</Trans>
+			</h2>
 
-			<div className="mt-3 divide-y divide-stroke-weak border-y border-stroke-weak">
+			<div className="mt-1 divide-y divide-stroke-weak">
 				{rewards.length ? (
 					rewards.map((reward) => {
 						const { tokenId } = reward;
@@ -36,7 +29,7 @@ export function ReferralRewardsCard({ rewards, snapshotCurrent, onRetry }: Props
 						return (
 							<div
 								key={tokenId}
-								className="grid grid-cols-1 gap-x-3 gap-y-2 px-3 py-2.5 min-[420px]:grid-cols-2 min-[1200px]:grid-cols-4"
+								className="grid grid-cols-1 gap-x-3 gap-y-2 py-2.5 min-[420px]:grid-cols-2 min-[1200px]:grid-cols-4"
 							>
 								<div className="min-w-0 min-[420px]:col-span-2 min-[1200px]:col-span-1">
 									<p className="break-words [overflow-wrap:anywhere] text-xs font-semibold text-fg min-[1001px]:text-2sm">
@@ -99,17 +92,16 @@ export function ReferralRewardsCard({ rewards, snapshotCurrent, onRetry }: Props
 			<details className="group mt-3">
 				<summary
 					className={cn(
-						"flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-xs font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus",
+						"flex cursor-pointer list-none items-center gap-2 py-2.5 text-xs font-semibold text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus",
 						TOUCH_PRESS_CLASS,
 					)}
 				>
-					<InfoIcon className="size-4 text-info" />
 					<span className="flex-1">
 						<Trans>How Hyperliquid referrals work</Trans>
 					</span>
 					<CaretDownIcon className="size-3.5 text-fg-muted transition-transform group-open:rotate-180" />
 				</summary>
-				<div className="border-t border-stroke-weak px-3 py-3">
+				<div className="pb-3">
 					<ul className="space-y-1.5 text-2xs leading-4 text-fg-muted">
 						<li>
 							<Trans>Referred traders currently receive a 4% fee discount on their first $25M of volume.</Trans>

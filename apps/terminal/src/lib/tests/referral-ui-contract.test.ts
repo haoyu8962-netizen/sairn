@@ -27,7 +27,7 @@ describe("referral UI governance contract", () => {
 		expect(dashboard).not.toContain('<div className="mb-4">{header}</div>');
 		expect(dashboard).toContain("aria-busy={busy || undefined}");
 		expect(dashboard).toContain("min-[1001px]:grid-cols-[minmax(0,560px)_minmax(0,1fr)]");
-		expect(dashboard).toContain("min-[1001px]:gap-4");
+		expect(dashboard).toContain("min-[1001px]:gap-x-10 min-[1001px]:gap-y-4");
 		expect(dashboard).toContain("} else if (!readyData) {");
 	});
 
@@ -73,6 +73,7 @@ describe("referral UI governance contract", () => {
 		expect(summary).toContain("min-[1001px]:text-lg");
 		expect(code).toContain('role="progressbar"');
 		expect(code).toContain("aria-valuenow={activationProgress ?? 0}");
+		expect(code).toContain('aria-current={active ? "step" : undefined}');
 	});
 
 	it("does not reintroduce arbitrary pixel type or radius values", () => {
@@ -128,16 +129,18 @@ describe("referral UI governance contract", () => {
 		expect(rewards).not.toContain("Total claimable");
 	});
 
-	it("keeps structural cards outlined without stacking translucent fills", () => {
+	it("keeps the referral and reward sections flat on the page surface, with fills only on the copy fields", () => {
 		const code = readReferralComponent("referral-code-card.tsx");
 		const rewards = readReferralComponent("referral-rewards-card.tsx");
 
-		expect(code).toContain("rounded-16 border border-stroke-weak bg-surface");
-		expect(rewards).toContain("rounded-16 border border-stroke-weak bg-surface");
-		expect(code).toContain("rounded-16 bg-fill-weaker");
+		for (const source of [code, rewards]) {
+			expect(source).toContain('<article className="h-full py-3">');
+			expect(source).not.toMatch(/rounded-16 border border-stroke-weak/);
+		}
+		expect(code.match(/rounded-16 bg-fill-weaker/g)?.length).toBeGreaterThanOrEqual(2);
 		expect(rewards).toContain('<details className="group mt-3">');
 		expect(rewards).not.toContain("group mt-3 rounded-20 bg-fill-weaker");
-		expect(rewards).toContain("divide-y divide-stroke-weak border-y border-stroke-weak");
+		expect(rewards).toContain('<div className="mt-1 divide-y divide-stroke-weak">');
 		expect(rewards).toContain("min-[1200px]:grid-cols-4");
 		expect(rewards).not.toContain("min-[1001px]:grid-cols-4");
 	});
@@ -157,8 +160,8 @@ describe("referral UI governance contract", () => {
 	it("keeps activity flush with the page surface instead of nesting another card", () => {
 		const activity = readReferralComponent("referral-activity.tsx");
 
-		expect(activity).toContain("overflow-hidden border-y border-stroke-weak bg-surface");
-		expect(activity).not.toContain("overflow-hidden rounded-12 border");
+		expect(activity).toContain('<section className="overflow-hidden border-t border-stroke-weak"');
+		expect(activity).not.toMatch(/rounded-\d+ border/);
 		expect(activity).toContain("min-[1001px]:gap-[18px]");
 	});
 

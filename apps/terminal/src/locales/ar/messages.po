@@ -454,8 +454,8 @@ msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "لا يوجد رصيد للحساب {user} على Hyperliquid. أودع أولاً."
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Account / API Wallet"
-msgstr "الحساب / محفظة API"
+#~ msgid "Account / API Wallet"
+#~ msgstr "الحساب / محفظة API"
 
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
@@ -552,8 +552,8 @@ msgid "Action"
 msgstr "الإجراء"
 
 #: src/components/staking/staking-view.tsx
-msgid "Action history is scoped to the verified owner."
-msgstr "يقتصر سجل الإجراءات على المالك الذي تم التحقق منه."
+#~ msgid "Action history is scoped to the verified owner."
+#~ msgstr "يقتصر سجل الإجراءات على المالك الذي تم التحقق منه."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -1045,8 +1045,8 @@ msgstr "جارٍ اعتماد {symbol}..."
 #~ msgstr "تؤدي الموافقة على مفتاح هاتف جديد إلى استبدال مفتاح الهاتف السابق."
 
 #: src/components/staking/staking-view.tsx
-msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-msgstr "تقريبي: تحلّل حزمة SDK الإجمالي الخام كرقم JavaScript."
+#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
+#~ msgstr "تقريبي: تحلّل حزمة SDK الإجمالي الخام كرقم JavaScript."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -2152,12 +2152,12 @@ msgid "Compare both full addresses with your executor. This key can trade the en
 msgstr "طابق العنوانين بالكامل مع ما يظهر في برنامج التنفيذ. يتيح هذا المفتاح التداول بكامل الرصيد."
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Compare public account performance across the time window you choose."
-msgstr "قارن أداء الحسابات العامة خلال الفترة الزمنية التي تختارها."
+#~ msgid "Compare public account performance across the time window you choose."
+#~ msgstr "قارن أداء الحسابات العامة خلال الفترة الزمنية التي تختارها."
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-msgstr "أكمل مراحل البروتوكول، ثم شارك رابط إحالتك الرسمي على Hyperliquid."
+#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
+#~ msgstr "أكمل مراحل البروتوكول، ثم شارك رابط إحالتك الرسمي على Hyperliquid."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2808,8 +2808,8 @@ msgid "Delegate HYPE to validators to support consensus and earn rewards. Undele
 msgstr "فوّض HYPE إلى جهات التحقق لدعم آلية الإجماع وكسب المكافآت. يعيد إلغاء التفويض HYPE إلى الرصيد المتاح للتخزين؛ ولا يبدأ طابور شبكة الاختبار، الذي يستغرق نحو خمس دقائق، إلا بتحويل منفصل إلى الحساب الفوري."
 
 #: src/components/staking/staking-view.tsx
-msgid "Delegated"
-msgstr "مفوّض"
+#~ msgid "Delegated"
+#~ msgstr "مفوّض"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2981,8 +2981,8 @@ msgid "Depositors"
 msgstr "المودِعون"
 
 #: src/components/vaults/vault-detail-view.tsx
-msgid "Depositors shown"
-msgstr "المودِعون المعروضون"
+#~ msgid "Depositors shown"
+#~ msgstr "المودِعون المعروضون"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -4131,8 +4131,8 @@ msgid "Funding Rate"
 msgstr "معدل التمويل"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
-msgid "Funding rate differences across exchanges."
-msgstr "فروق معدلات التمويل بين المنصات."
+#~ msgid "Funding rate differences across exchanges."
+#~ msgstr "فروق معدلات التمويل بين المنصات."
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -5387,8 +5387,8 @@ msgid "Markets"
 msgstr "الأسواق"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Markets / Leaderboard"
-msgstr "الأسواق / لوحة المتصدرين"
+#~ msgid "Markets / Leaderboard"
+#~ msgstr "الأسواق / لوحة المتصدرين"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Master wallet"
@@ -6037,20 +6037,20 @@ msgid "No reward assets are currently reported for this account."
 msgstr "لا توجد حاليًا أصول مكافآت معروضة لهذا الحساب."
 
 #: src/components/staking/staking-view.tsx
-msgid "No reward records were returned for this account."
-msgstr "لم يتم إرجاع سجلات مكافآت لهذا الحساب."
+#~ msgid "No reward records were returned for this account."
+#~ msgstr "لم يتم إرجاع سجلات مكافآت لهذا الحساب."
 
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "لا يوجد مسار متاح. جرّب مبلغاً أو أصلاً مختلفاً."
 
 #: src/components/staking/staking-view.tsx
-msgid "No separate staking account is linked."
-msgstr "لا يوجد حساب تخزين منفصل مرتبط."
+#~ msgid "No separate staking account is linked."
+#~ msgstr "لا يوجد حساب تخزين منفصل مرتبط."
 
 #: src/components/staking/staking-view.tsx
-msgid "No staking action records were returned for this account."
-msgstr "لم يتم إرجاع سجلات إجراءات التخزين لهذا الحساب."
+#~ msgid "No staking action records were returned for this account."
+#~ msgstr "لم يتم إرجاع سجلات إجراءات التخزين لهذا الحساب."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -6676,8 +6676,8 @@ msgid "Pending operation needs verification"
 msgstr "تحتاج العملية المعلقة إلى تحقق"
 
 #: src/components/staking/staking-view.tsx
-msgid "Pending Spot transfer"
-msgstr "تحويل فوري معلق"
+#~ msgid "Pending Spot transfer"
+#~ msgstr "تحويل فوري معلق"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -7195,8 +7195,8 @@ msgid "Protection price"
 msgstr "سعر الحماية"
 
 #: src/components/staking/staking-view.tsx
-msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-msgstr "تظل بيانات جهة التحقق العامة ظاهرة. تتطلب أرصدة الحساب وإجراءاته مالكًا تم التحقق منه."
+#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
+#~ msgstr "تظل بيانات جهة التحقق العامة ظاهرة. تتطلب أرصدة الحساب وإجراءاته مالكًا تم التحقق منه."
 
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -7232,8 +7232,8 @@ msgid "Quote updated. Review the new amount before confirming."
 msgstr "تم تحديث عرض السعر. راجع المبلغ الجديد قبل التأكيد."
 
 #: src/components/referrals/referral-rewards-card.tsx
-msgid "Quote-asset rewards are shown separately and are never added together as USD."
-msgstr "تُعرض مكافآت أصول التسعير كلٌّ على حدة، ولا تُجمع مطلقًا بوصفها USD."
+#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
+#~ msgstr "تُعرض مكافآت أصول التسعير كلٌّ على حدة، ولا تُجمع مطلقًا بوصفها USD."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -7273,8 +7273,8 @@ msgid "Read official referral rules"
 msgstr "قراءة قواعد الإحالة الرسمية"
 
 #: src/components/staking/staking-view.tsx
-msgid "Read only"
-msgstr "للقراءة فقط"
+#~ msgid "Read only"
+#~ msgstr "للقراءة فقط"
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "Ready for verification"
@@ -7461,8 +7461,8 @@ msgid "Referral request is no longer active."
 msgstr "لم يعد طلب الإحالة نشطًا."
 
 #: src/components/referrals/referral-dashboard.tsx
-msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-msgstr "ترتبط مراحل الإحالة ومكافآتها وخصمها وسجل المطالبات بحسابك على Hyperliquid."
+#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
+#~ msgstr "ترتبط مراحل الإحالة ومكافآتها وخصمها وسجل المطالبات بحسابك على Hyperliquid."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -8020,8 +8020,8 @@ msgid "Reward assets"
 msgstr "أصول المكافآت"
 
 #: src/components/staking/staking-view.tsx
-msgid "Reward history is scoped to the verified owner."
-msgstr "يقتصر سجل المكافآت على المالك الذي تم التحقق منه."
+#~ msgid "Reward history is scoped to the verified owner."
+#~ msgstr "يقتصر سجل المكافآت على المالك الذي تم التحقق منه."
 
 #: src/components/staking/staking-view.tsx
 #~ msgid "Reward history unavailable"
@@ -8053,8 +8053,8 @@ msgid "Rewards claimed"
 msgstr "تمت المطالبة بالمكافآت"
 
 #: src/components/staking/staking-view.tsx
-msgid "Rewards compound automatically"
-msgstr "تُعاد استثمار المكافآت تلقائيًا"
+#~ msgid "Rewards compound automatically"
+#~ msgstr "تُعاد استثمار المكافآت تلقائيًا"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -8576,8 +8576,8 @@ msgid "Signing account"
 msgstr "حساب التوقيع"
 
 #: src/components/staking/staking-view.tsx
-msgid "Signing ready"
-msgstr "التوقيع جاهز"
+#~ msgid "Signing ready"
+#~ msgstr "التوقيع جاهز"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -9052,8 +9052,8 @@ msgstr "يبقى على هذا الهاتف حتى {0} ما لم تُلغِه م
 #~ msgstr ""
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Step {currentStep} of 3"
-msgstr "الخطوة {currentStep} من 3"
+#~ msgid "Step {currentStep} of 3"
+#~ msgstr "الخطوة {currentStep} من 3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -9882,8 +9882,8 @@ msgid "The page loads one recent-fill snapshot. Export CSV to request a broader 
 msgstr "تحمّل الصفحة لقطة واحدة لعمليات التنفيذ الأخيرة. صدّر ملف CSV لطلب سجل أوسع متاح."
 
 #: src/components/pages/not-found-page.tsx
-msgid "The page you are looking for does not exist."
-msgstr "الصفحة التي تبحث عنها غير موجودة."
+#~ msgid "The page you are looking for does not exist."
+#~ msgstr "الصفحة التي تبحث عنها غير موجودة."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -11527,8 +11527,8 @@ msgid "Underlying asset"
 msgstr "الأصل الأساسي"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Understand the approval boundary"
-msgstr "فهم حدود الموافقة"
+#~ msgid "Understand the approval boundary"
+#~ msgstr "فهم حدود الموافقة"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"

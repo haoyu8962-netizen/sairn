@@ -83,7 +83,7 @@ export function ReferralActivity({
 	}
 
 	return (
-		<section className="overflow-hidden border-y border-stroke-weak bg-surface" aria-label={t`Referral activity`}>
+		<section className="overflow-hidden border-t border-stroke-weak" aria-label={t`Referral activity`}>
 			<Tabs defaultValue="traders" onValueChange={handleActivityChange}>
 				<TabsList
 					aria-label={t`Referral activity views`}
@@ -128,7 +128,7 @@ export function ReferralActivity({
 					{renderReferredTraders()}
 				</TabsContent>
 				<TabsContent value="claims" className="mt-0">
-					<div className="border-b border-stroke-weak px-4 py-3 text-2xs leading-4 text-fg-muted min-[1001px]:px-6">
+					<div className="px-4 pt-3 text-2xs leading-4 text-fg-muted min-[1001px]:px-6">
 						<Trans>
 							Shows reward claims reported in the last 30 days. Claims can include referral and builder rewards.
 						</Trans>
@@ -136,7 +136,7 @@ export function ReferralActivity({
 					{renderClaimHistory()}
 				</TabsContent>
 				<TabsContent value="legacy" className="mt-0">
-					<div className="border-b border-stroke-weak px-4 py-3 text-2xs leading-4 text-fg-muted min-[1001px]:px-6">
+					<div className="px-4 pt-3 text-2xs leading-4 text-fg-muted min-[1001px]:px-6">
 						<Trans>This is the legacy earned-reward history. Current claims are shown in the previous tab.</Trans>
 					</div>
 					{renderLegacyHistory()}

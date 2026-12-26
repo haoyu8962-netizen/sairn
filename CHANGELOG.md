@@ -196,6 +196,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Dashboard pages (Staking, Vaults, Leaderboard, Funding Comparison, API Wallet, Referrals, Earn and AI Trading) are
+  calmer: boxes inside a page surface no longer have their own outline, phone lists use divided rows instead of
+  outlined cards, and subtitles, breadcrumbs, badges and icons that repeated what the page already showed are gone.
+  On Staking the bottom notice is now part of the Staking rewards tab, and the transfer-queue note shows only while a
+  transfer to Spot is pending. Labels in Settings, the footer, the order form's TP/SL fields and the TP/SL, Swap,
+  Transfer, account-type and margin-mode dialogs are no longer in capitals. Risk and private-key notices, actions and
+  amounts are unchanged.
 - Phone account tabs have fewer lines: the filter buttons (also in the phone order book header), Close all, the TWAP
   Terminate button and the Balances buttons no longer have an outline. Filters sit on a light fill and Close all is
   plain red text like Cancel all; sizes, touch areas and behaviour are unchanged.

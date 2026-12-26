@@ -164,7 +164,7 @@ function ModeOption({ option, description, isSelected, isCurrent, isDisabled, is
 				</span>
 				<span className="min-w-0 flex-1 text-2sm font-semibold text-trading-panel-fg">{label}</span>
 				{isCurrent ? (
-					<span className="shrink-0 text-2xs font-medium uppercase text-trading-panel-subtle">
+					<span className="shrink-0 text-2xs font-medium text-trading-panel-subtle">
 						<Trans>Current</Trans>
 					</span>
 				) : null}
