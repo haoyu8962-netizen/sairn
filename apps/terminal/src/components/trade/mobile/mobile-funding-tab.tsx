@@ -34,6 +34,7 @@ import {
 } from "@/lib/trade/history-filter-presentation";
 import { getUserFundingKey, mergeUserFundingSources } from "@/lib/trade/user-funding";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import { MobileBulkDisclosureActions } from "./mobile-bulk-disclosure-actions";
 import { MobileDisclosureHeader } from "./mobile-disclosure-header";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
@@ -277,11 +278,7 @@ function MobileFundingTabContent({
 								}
 
 								return (
-									<article
-										key={cardKey}
-										data-account-card
-										className="overflow-hidden rounded-[14px] border border-market-close-stroke-card bg-surface"
-									>
+									<article key={cardKey} data-account-card className={cn("overflow-hidden", MOBILE_ACCOUNT_CARD_CLASS)}>
 										<MobileDisclosureHeader
 											expanded={isExpanded}
 											label={

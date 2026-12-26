@@ -27,6 +27,7 @@ import type {
 } from "../positions/position-dialog-types";
 import { createPositionPnlShareData } from "../positions/position-pnl-share-data";
 import { positionPnlShareIntentProps } from "../positions/position-pnl-share-host";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import { MobileDisclosureHeader } from "./mobile-disclosure-header";
 
 interface Props {
@@ -53,12 +54,18 @@ interface Props {
 }
 
 const MOBILE_POSITION_HEADER_GRID_CLASS =
-	"flex flex-wrap items-start gap-x-2.5 gap-y-2.5 ps-3.5 pe-10 py-[11px] [&>svg]:absolute [&>svg]:end-3.5 [&>svg]:top-1/2 [&>svg]:-translate-y-1/2 @position-card-one-row/position-card:gap-x-2 @position-card-one-row/position-card:pe-9.5";
+	"flex flex-wrap items-start gap-x-2.5 gap-y-3.5 ps-3.5 pe-10 py-2.5 [&>svg]:absolute [&>svg]:end-3.5 [&>svg]:top-1/2 [&>svg]:-translate-y-1/2 @position-card-one-row/position-card:gap-x-2 @position-card-one-row/position-card:pe-9.5";
 
 const MOBILE_POSITION_COLUMN_CLASS = "min-w-min basis-0 grow";
 
 const MOBILE_POSITION_PNL_COLUMN_CLASS =
 	"flex min-w-min basis-full items-center gap-1 ps-2.5 @position-card-one-row/position-card:basis-0 @position-card-one-row/position-card:grow-[1.25] @position-card-one-row/position-card:ps-0";
+
+const MOBILE_POSITION_METRICS_CLASS =
+	"grid min-w-0 grid-cols-2 gap-x-2.5 gap-y-3 @position-card-one-row/position-card:grid-cols-6 @position-card-one-row/position-card:*:col-span-3 @position-card-one-row/position-card:*:nth-[-n+3]:col-span-2";
+
+const MOBILE_POSITION_PNL_VALUE_CLASS =
+	"flex flex-wrap gap-x-2 text-xs font-bold leading-[17px] tabular-nums @position-card-one-row/position-card:flex-col";
 
 interface PositionMetricProps {
 	className?: string;
@@ -349,10 +356,7 @@ export function MobilePositionCard({
 		/>
 	);
 	return (
-		<div
-			data-account-card
-			className="@container/position-card overflow-hidden rounded-[14px] border border-market-close-stroke-card bg-surface"
-		>
+		<div data-account-card className={cn("@container/position-card overflow-hidden", MOBILE_ACCOUNT_CARD_CLASS)}>
 			<MobileDisclosureHeader
 				expanded={isExpanded}
 				label={isExpanded ? t`Collapse ${displayName} position details` : t`Expand ${displayName} position details`}
@@ -364,14 +368,12 @@ export function MobilePositionCard({
 					<span
 						aria-hidden="true"
 						className={cn(
-							"h-[26px] w-[3px] shrink-0 rounded-[2px]",
+							"my-0.5 w-[3px] shrink-0 self-stretch rounded-[2px]",
 							isLong ? "bg-market-close-success" : "bg-market-close-danger",
 						)}
 					/>
 					<div>
-						<div className="break-words text-3xs leading-[14px] whitespace-normal text-market-close-subtle">
-							{t`Market`}
-						</div>
+						<div className="sr-only">{t`Market`}</div>
 						<button
 							type="button"
 							onClick={() => onSelectMarket(p.coin, isLong ? "buy" : "sell")}
@@ -382,13 +384,13 @@ export function MobilePositionCard({
 							}
 							aria-describedby={leverageId}
 							className={cn(
-								"pointer-events-auto relative z-10 flex max-w-full cursor-pointer flex-wrap items-baseline gap-x-1 gap-y-0.5 rounded-xs text-start after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus",
+								"pointer-events-auto relative z-10 flex max-w-full cursor-pointer flex-wrap items-center gap-x-1 rounded-xs text-start after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus",
 								TOUCH_PRESS_FADE_CLASS,
 							)}
 						>
 							<span
 								data-position-market-segment
-								className="shrink-0 whitespace-nowrap text-2sm font-bold leading-[18px] text-market-close-fg"
+								className="shrink-0 basis-full whitespace-nowrap text-2sm font-bold leading-[18px] text-market-close-fg"
 							>
 								{marketLabel}
 							</span>
@@ -414,7 +416,7 @@ export function MobilePositionCard({
 					</div>
 				</div>
 				<div data-position-column="size" className={MOBILE_POSITION_COLUMN_CLASS}>
-					<div className="break-words text-3xs leading-[14px] whitespace-normal text-market-close-subtle">{t`Size`}</div>
+					<div className="sr-only">{t`Size`}</div>
 					<div className="text-xs font-semibold leading-[17px] tabular-nums text-market-close-fg" title={sizeDisplay}>
 						<bdi dir="ltr">
 							<span data-position-size-number className="whitespace-nowrap">
@@ -423,6 +425,7 @@ export function MobilePositionCard({
 							{sizeParts.unit ? (
 								<>
 									{" "}
+									<br />
 									<span
 										data-position-size-unit
 										className="whitespace-nowrap text-3xs font-medium text-market-close-subtle"
@@ -436,18 +439,13 @@ export function MobilePositionCard({
 				</div>
 				<div data-position-column="pnl" className={MOBILE_POSITION_PNL_COLUMN_CLASS}>
 					<div>
-						<div className="break-words text-3xs leading-[14px] whitespace-normal text-market-close-subtle">
-							{t`PNL (ROE %)`}
-						</div>
-						<div
-							className={cn("flex flex-wrap gap-x-1 text-xs font-bold leading-[17px] tabular-nums", pnlClass)}
-							title={`${pnlDisplay} (${roeDisplay})`}
-						>
+						<div className="sr-only">{t`PNL (ROE %)`}</div>
+						<div className={cn(MOBILE_POSITION_PNL_VALUE_CLASS, pnlClass)} title={`${pnlDisplay} (${roeDisplay})`}>
 							<span data-position-pnl className="shrink-0 whitespace-nowrap">
 								<bdi dir="ltr">{pnlDisplay}</bdi>
 							</span>{" "}
 							<span data-position-roe className="shrink-0 whitespace-nowrap">
-								<bdi dir="ltr">{`(${roeDisplay})`}</bdi>
+								<bdi dir="ltr">{roeDisplay}</bdi>
 							</span>
 						</div>
 					</div>
@@ -463,7 +461,7 @@ export function MobilePositionCard({
 						aria-describedby={shareUnavailableReason ? shareReasonId : undefined}
 						data-position-pnl-share
 						className={cn(
-							"pointer-events-auto relative z-10 inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-xs text-market-close-subtle transition-all duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-40",
+							"pointer-events-auto relative z-10 inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-xs text-market-close-subtle transition-all duration-[120ms] after:absolute after:top-1/2 after:-end-2 after:size-11 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-40",
 							TOUCH_PRESS_FADE_CLASS,
 						)}
 					>
@@ -478,8 +476,8 @@ export function MobilePositionCard({
 			</MobileDisclosureHeader>
 
 			{isExpanded ? (
-				<div id={detailsId} className="flex flex-col gap-3 px-3.5 py-3">
-					<div className="grid min-w-0 grid-cols-2 min-[400px]:grid-cols-3 gap-x-2.5 gap-y-3">
+				<div id={detailsId} className="flex flex-col gap-3 px-3.5 pt-1 pb-1">
+					<div className={MOBILE_POSITION_METRICS_CLASS}>
 						<PositionMetric label={t`Entry Price`} value={<bdi dir="ltr">{formatPositionPrice(p.entryPx)}</bdi>} />
 						<PositionMetric label={t`Mark Price`} value={<bdi dir="ltr">{markPriceDisplay}</bdi>} />
 						<PositionMetric
@@ -563,7 +561,7 @@ export function MobilePositionCard({
 						/>
 					</div>
 
-					<div className="flex items-center border-t border-market-close-stroke-card pt-[11px]">
+					<div className="flex items-center border-t border-market-close-stroke-card pt-1">
 						<div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
 							<button
 								type="button"

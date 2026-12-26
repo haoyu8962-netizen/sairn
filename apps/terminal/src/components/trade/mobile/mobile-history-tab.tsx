@@ -33,6 +33,7 @@ import {
 } from "@/lib/trade/user-fills";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
 import { useIsTestnet } from "@/stores/use-global-settings-store";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import { MobileBulkDisclosureActions } from "./mobile-bulk-disclosure-actions";
 import { MobileDisclosureHeader } from "./mobile-disclosure-header";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
@@ -364,11 +365,7 @@ function MobileHistoryTabContent({
 								}
 
 								return (
-									<article
-										key={cardKey}
-										data-account-card
-										className="overflow-hidden rounded-[14px] border border-market-close-stroke-card bg-surface"
-									>
+									<article key={cardKey} data-account-card className={cn("overflow-hidden", MOBILE_ACCOUNT_CARD_CLASS)}>
 										<MobileDisclosureHeader
 											expanded={isExpanded}
 											label={

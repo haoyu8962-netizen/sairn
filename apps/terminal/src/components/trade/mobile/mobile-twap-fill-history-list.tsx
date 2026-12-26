@@ -14,6 +14,7 @@ import { getFillDirectionPresentation } from "@/lib/trade/fill-direction";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
 import { useMobileTerminalTab } from "./use-mobile-terminal-tab";
 
@@ -101,7 +102,7 @@ export function MobileTwapFillHistoryList({ className, scrollMode = "contained" 
 						<article
 							key={`${fill.twapId}:${fill.tid}:${fill.oid}:${fill.time}`}
 							data-account-card
-							className="flex flex-col gap-3 rounded-[14px] border border-market-close-stroke-card bg-surface px-3.5 py-3"
+							className={cn("flex flex-col gap-3 px-3.5 py-3", MOBILE_ACCOUNT_CARD_CLASS)}
 						>
 							<div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
 								<button
