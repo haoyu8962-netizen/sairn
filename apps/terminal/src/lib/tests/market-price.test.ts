@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	getFastMarketMids,
 	getOrderEntryReferencePrice,
 	isLiveMarkPriceReady,
 	resolveActiveMarketPrice,
@@ -175,5 +176,21 @@ describe("live market price", () => {
 		expect(isLiveMarkPriceReady("success", "100", 1_000, 10_999)).toBe(true);
 		expect(isLiveMarkPriceReady("success", "100", 1_000, 11_001)).toBe(false);
 		expect(isLiveMarkPriceReady("stale", "100", 1_000, 1_001)).toBe(false);
+	});
+
+	it("keys every market's mid by coin, takes the mark only while there is no mid, and leaves out invalid prices", () => {
+		expect(
+			getFastMarketMids({
+				"@107": { markPx: "29", midPx: "30" },
+				"@108": { markPx: "2.50", midPx: null },
+				"#1230": { markPx: "0.5" },
+				"@109": { markPx: "3", midPx: "0" },
+				"@110": { markPx: "0", midPx: null },
+				"@111": {},
+			}),
+		).toEqual({ "@107": "30", "@108": "2.50", "#1230": "0.5" });
+		expect(getFastMarketMids({})).toBeUndefined();
+		expect(getFastMarketMids({ "@107": { markPx: "0", midPx: null } })).toBeUndefined();
+		expect(getFastMarketMids(undefined)).toBeUndefined();
 	});
 });

@@ -888,6 +888,20 @@ not separate app sessions.
 
 - Keep shared mobile shell elements stable: top market selector, bottom nav,
   chart shell, and WebSocket-backed data stores should not churn on tab switches.
+- The Account view releases its subscriptions while it is hidden (`Activity`),
+  and the store drops a stream's data with its last consumer. A stream that only
+  this view reads is therefore empty on every return until its next frame. What
+  the account summary waits for must come from a stream the page keeps open, or
+  from one that answers a subscription with a snapshot: `allMids` does neither
+  (first frame up to about 12 seconds later, measured 2026-12-25), which reset
+  the whole summary to placeholders for about ten seconds on each return
+  ([issue 128](https://github.com/haoyu8962-netizen/sairn/issues/128)). Token
+  prices therefore come from `fastAssetCtxs`. Known exception: when the page
+  cannot use that stream (no `deflate-raw`, or the stream locked) they come from
+  `allMids`, held by the consuming view alone, and the wait on return remains.
+  `spot-token-usd-price-retention.test.tsx` pins the normal path with the real
+  store, `Activity`, account summary and balance rows; the account snapshots in
+  it are fixtures.
 - Prefer same-route view state over full route replacement for Markets/Trade
   tabs.
 - Do not use hidden mounted views if they continue expensive subscriptions or
@@ -1080,9 +1094,12 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   terminal shares one store subscription, so it does not happen there. The
   locking failure and every later rejection are a
   `FastAssetCtxsLockedError` (exported from `@sairn/hl-react`; the store keeps
-  the original error object). `useMarketsInfo` stops subscribing to
-  `fastAssetCtxs` for the life of the hook only on that error, and reports it
-  once per page as `market_ctxs_fast_fallback`. Any other error (a refused or
+  the original error object). `useFastMarketPrices`, the one hook that
+  subscribes to `fastAssetCtxs`, stops for the life of the hook only on that
+  error, and reports it once per page as `market_ctxs_fast_fallback`. It has two
+  consumers, `useMarketsInfo` (the whole page) and `useSpotTokenUsdPriceState`
+  (token prices of the account summaries and balances); both go through it so
+  that the shared store entry always gets the same threshold and no throttling. Any other error (a refused or
   timed-out request, a lost connection) is transient: the store retries with
   its own backoff, fast prices return when it recovers, and rows show
   placeholders meanwhile instead of switching to context prices. A browser without
