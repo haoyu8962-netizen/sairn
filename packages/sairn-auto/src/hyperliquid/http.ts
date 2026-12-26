@@ -1,4 +1,4 @@
-/** The only address this package ever talks to. There is no other one in it, and no setting for it. */
+/** The legacy executor's only exchange. The personal entry point pins its own origins separately. */
 export const TESTNET_ORIGIN = "https://api.hyperliquid-testnet.xyz";
 
 /** The largest answer, the list of every spot market with its prices, is about 1 MB. */
@@ -68,4 +68,19 @@ export function createPost(origin: string): Post {
 			throw error instanceof NoAnswerError ? error : new NoAnswerError("the answer was cut off or is not JSON");
 		}
 	};
+}
+
+/** A separate, anonymous region check. Never send any exchange or account data to the site. */
+export async function getRegion(url: string, signal: AbortSignal): Promise<unknown> {
+	const response = await fetch(url, {
+		signal,
+		redirect: "error",
+		credentials: "omit",
+		headers: { accept: "application/json", "cache-control": "no-store" },
+	});
+	if (response.status !== 200) {
+		await response.body?.cancel();
+		throw new NoAnswerError("region unavailable");
+	}
+	return JSON.parse(await readText(response)) as unknown;
 }

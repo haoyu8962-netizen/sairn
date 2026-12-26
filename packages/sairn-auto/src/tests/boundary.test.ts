@@ -9,6 +9,7 @@ const REPOSITORY = join(SOURCE, "../../..");
 
 /** Every outside name the package may use, module by module. A new one is a decision, not a detail. */
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
+	"node:child_process": ["execFile"],
 	"node:crypto": ["createHash", "randomUUID"],
 	"node:fs": [
 		"chmodSync",
@@ -33,7 +34,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 		"writeSync",
 	],
 	"node:net": ["connect", "createServer", "Socket"],
-	"node:os": ["homedir", "tmpdir"],
+	"node:os": ["homedir", "tmpdir", "userInfo", "platform"],
 	"node:path": ["dirname", "isAbsolute", "join", "resolve"],
 	"node:readline": ["createInterface"],
 	"node:sqlite": ["DatabaseSync"],
@@ -45,8 +46,20 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 	"viem/accounts": ["generatePrivateKey", "PrivateKeyAccount", "privateKeyToAccount"],
 	"@sairn/hl-core/auto-order-id": ["createAutoOrderId", "isAutoOrderId"],
 	"@sairn/hl-core/decimal": ["readBoundedDecimal"],
-	"@sairn/hl-core/executor-pairing": ["createExecutorPairing", "EXECUTOR_AGENT_NAME", "EXECUTOR_APPROVAL_DAYS"],
-	"@sairn/hl-core/market-ids": ["buildMarketDirectory", "DraftNetwork", "SpotMetaInput", "USDC_TOKEN_INDEX"],
+	"@sairn/hl-core/executor-pairing": [
+		"createExecutorPairing",
+		"readExecutorAccountCode",
+		"EXECUTOR_AGENT_NAME",
+		"EXECUTOR_APPROVAL_DAYS",
+	],
+	"@sairn/hl-core/market-ids": [
+		"buildMarketDirectory",
+		"DraftNetwork",
+		"SpotMetaInput",
+		"MarketEntry",
+		"PerpMetaInput",
+		"USDC_TOKEN_INDEX",
+	],
 	"@sairn/hl-core/order-link": ["DRAFT_SPOT_PAIRS", "isDraftMarket"],
 	"@sairn/hl-core/rounding": [
 		"convertQuoteToSize",
@@ -65,10 +78,11 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 
 /** The modules that reach outside or hold a secret, and the only places that may use them. */
 const PLACES: Readonly<Record<string, string>> = {
+	"node:child_process": "cli/personal-confirm.ts",
 	"node:net": "socket/",
 	"node:readline": "cli/prompt.ts",
 	"@modelcontextprotocol/server": "mcp/",
-	"@modelcontextprotocol/server/stdio": "mcp/main.ts",
+	"@modelcontextprotocol/server/stdio": "mcp/",
 	"@nktkas/hyperliquid/signing": "hyperliquid/",
 	"viem/accounts": "keys/agent-key.ts",
 };
@@ -207,8 +221,10 @@ describe("the package's way out", () => {
 		expect(importers.map((path) => relative(SOURCE, path))).toEqual(["cli/demo.ts"]);
 	});
 
-	it("only names the testnet API and Sairn pages, with mainnet confined to key removal", () => {
-		const addresses = FILES.flatMap(
+	it("keeps the original graph testnet-only and pins production endpoints to the personal venue", () => {
+		const legacy = loadedWith("cli/main.ts").files;
+		const original = FILES.filter((path) => legacy.has(relative(SOURCE, path)));
+		const addresses = original.flatMap(
 			(path) => readFileSync(path, "utf8").match(/\b(?:https?|wss?):\/\/[^\s"'`)]+/g) ?? [],
 		);
 		expect([...new Set(addresses)].sort()).toEqual([
@@ -216,6 +232,45 @@ describe("the package's way out", () => {
 			"https://app.sairn.ai/api-wallet",
 			"https://testnet.sairn.ai",
 		]);
+		const extra = FILES.filter((path) => !original.includes(path)).flatMap((path) =>
+			(readFileSync(path, "utf8").match(/\b(?:https?|wss?):\/\/[^\s"'`)]+/g) ?? []).map(
+				(url) => `${relative(SOURCE, path)} ${url}`,
+			),
+		);
+		expect(extra.sort()).toEqual([
+			"cli/personal-operator.ts https://app.sairn.ai/api-wallet",
+			"cli/personal-operator.ts https://testnet.sairn.ai/api-wallet",
+			"hyperliquid/personal-venue.ts https://api.hyperliquid.xyz",
+			"hyperliquid/personal-venue.ts https://app.sairn.ai/api/geo",
+			"hyperliquid/personal-venue.ts https://testnet.sairn.ai/api/geo",
+		]);
+		expect([...legacy].filter((name) => name.includes("personal"))).toEqual([]);
+		expect(loadedWith("cli/personal.ts").files).toContain("hyperliquid/personal-venue.ts");
+	});
+
+	it("confines the personal MCP to its socket and the local dialog to a constant command", () => {
+		const { files, modules } = loadedWith("mcp/personal-main.ts");
+		expect(
+			[...files].filter((path) => /^(cli|journal|keys|testing|hyperliquid)\/|^personal\/(?!contract|paths)/.test(path)),
+		).toEqual(["journal/directory.ts"]);
+		expect([...modules].filter((m) => /viem|nktkas|readline|child_process|sqlite/.test(m))).toEqual([]);
+		const dialog = parse(join(SOURCE, "cli/personal-confirm.ts"));
+		const called: string[] = [];
+		walk(dialog, (node) => {
+			if (ts.isCallExpression(node) && node.expression.getText() === "execFile")
+				called.push(
+					node.arguments
+						.slice(0, 2)
+						.map((x) => x.getText().replace(/\s+/g, ""))
+						.join(" "),
+				);
+		});
+		expect(called).toEqual(['"/usr/bin/osascript" ["-l","JavaScript","-e",DIALOG]']);
+		expect(
+			FILES.filter((path) => readFileSync(path, "utf8").includes("@modelcontextprotocol/server/stdio"))
+				.map((path) => relative(SOURCE, path))
+				.sort(),
+		).toEqual(["mcp/main.ts", "mcp/personal-main.ts"]);
 	});
 
 	it("connects to nothing but a path on this machine", () => {
@@ -239,7 +294,7 @@ describe("the package's way out", () => {
 		expect(loadedWith("cli/main.ts").files).toContain("keys/agent-key.ts");
 	});
 
-	it("has mainnet switched off, as a literal that nothing can change", () => {
+	it("keeps mainnet switched off in the original executor, as an immutable literal", () => {
 		expect(NETWORK_GATES).toEqual({ mainnet: false, testnet: true });
 		const [gate] = FILES.filter((path) => path.endsWith("network-gate.ts"));
 		expect(Object.isFrozen(NETWORK_GATES)).toBe(true);

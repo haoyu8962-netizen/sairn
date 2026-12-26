@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { ExecutorPairingInput } from "@sairn/hl-core/executor-pairing";
+import { createExecutorAccountCode, type ExecutorPairingInput } from "@sairn/hl-core/executor-pairing";
 import { useActiveAgentOwner } from "@sairn/hl-react";
 import { startExchangeActionDeadline } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { useQueryClient } from "@tanstack/react-query";
@@ -294,6 +294,18 @@ export function useApiWalletController({
 		if (activeActionRef.current || (!executorOpen && (!canOperate || sessionHeld))) return;
 		clearCredential();
 		setExecutorOpen(!executorOpen);
+	}
+
+	function executorAccountCode(): string | null {
+		if (
+			!canPair ||
+			!executorOpen ||
+			!accountAddress ||
+			activeActionRef.current ||
+			identityKey !== identityKeyRef.current
+		)
+			return null;
+		return createExecutorAccountCode(env === "Testnet" ? "testnet" : "mainnet", accountAddress, Date.now());
 	}
 
 	function reviewExecutor(input: ExecutorPairingInput): boolean {
@@ -640,6 +652,7 @@ export function useApiWalletController({
 					open: executorOpen,
 					disabled: !canOperate || sessionHeld,
 					onToggle: toggleExecutor,
+					accountCode: executorAccountCode,
 					onReview: reviewExecutor,
 				}
 			: undefined,

@@ -1,0 +1,332 @@
+import type { AbstractWallet } from "@nktkas/hyperliquid/signing";
+import { EXECUTOR_AGENT_NAME } from "@sairn/hl-core/executor-pairing";
+import type { DraftNetwork } from "@sairn/hl-core/market-ids";
+import { ageOf, ExchangeClock, type LocalClock, type Moment, momentOf, systemClock } from "../clock.ts";
+import { ACTION_LIFETIME_MS, READ_TIMEOUT_MS } from "../limits.ts";
+import { ensure, type Intent, type Market } from "../personal/contract.ts";
+import { type Inputs, increasesRisk, isProtected, type Plan } from "../personal/plan.ts";
+import type { ActiveProfile, Mode, Profile } from "../personal/profile.ts";
+import { localEnd, usableUntil } from "../personal/profile.ts";
+import { readAgents, readLegalAllowed, readOwner, readRequestBudget } from "./account-answers.ts";
+import { readInteger, readList, readObject } from "./fields.ts";
+import { createPost, getRegion, NoAnswerError, type Post, TESTNET_ORIGIN } from "./http.ts";
+import { signPersonal } from "./personal-action.ts";
+import { type Receipt, readReceipt, readStatus } from "./personal-receipt.ts";
+import {
+	accountReport,
+	findInstrument,
+	type Instrument,
+	instruments,
+	readable,
+	readCapacity,
+	readQuote,
+	readSnapshot,
+	unsigned,
+} from "./personal-snapshots.ts";
+import { weightOf } from "./request-weight.ts";
+
+const ENDPOINTS = {
+	mainnet: { exchange: "https://api.hyperliquid.xyz", region: "https://app.sairn.ai/api/geo" },
+	testnet: { exchange: TESTNET_ORIGIN, region: "https://testnet.sairn.ai/api/geo" },
+} as const;
+
+export function personalVenue(network: DraftNetwork) {
+	const { exchange, region } = ENDPOINTS[network];
+	return new PersonalVenue(network, createPost(exchange), (signal) => getRegion(region, signal));
+}
+
+function isAbsent(answer: unknown) {
+	const record = readObject(answer);
+	return record.status === "unknownOid" && Object.keys(record).length === 1;
+}
+
+/** A bounded, demand-only adapter. No endpoint, signer, owner or raw action comes from MCP. */
+export class PersonalVenue {
+	readonly network: DraftNetwork;
+	readonly clock: LocalClock;
+	readonly #post: Post;
+	readonly #region: (signal: AbortSignal) => Promise<unknown>;
+	readonly #exchange: ExchangeClock;
+	#usage: { at: Moment; weight: number }[] = [];
+	#catalog?: { at: Moment; value: Map<Market, Instrument> };
+	constructor(
+		network: DraftNetwork,
+		post: Post,
+		region: (signal: AbortSignal) => Promise<unknown>,
+		clock: LocalClock = systemClock,
+	) {
+		this.network = network;
+		this.#post = post;
+		this.#region = region;
+		this.clock = clock;
+		this.#exchange = new ExchangeClock(clock);
+	}
+	now() {
+		const time = this.#exchange.now();
+		ensure(time !== null, "CLOCK", "无法可靠核对交易所时间，请校准系统时钟。");
+		return time;
+	}
+	#limit(weight: number, ceiling = 1100) {
+		this.#usage = this.#usage.filter((v) => ageOf(v.at, this.clock) < 60_000);
+		ensure(
+			this.#usage.reduce((sum, v) => sum + v.weight, 0) + weight <= ceiling,
+			"RATE_LIMIT",
+			"本机一分钟查询预算不足，请稍后重查，不自动重试。",
+		);
+		if (weight > 0) this.#usage.push({ at: momentOf(this.clock), weight });
+	}
+	async #info(type: string, fields: Record<string, unknown> = {}, signal?: AbortSignal): Promise<unknown> {
+		this.#limit(weightOf(type));
+		return this.#post("/info", { type, ...fields }, signal ?? AbortSignal.timeout(READ_TIMEOUT_MS));
+	}
+	async refresh(signal?: AbortSignal) {
+		const sent = momentOf(this.clock);
+		const time = readInteger(readObject(await this.#info("exchangeStatus", {}, signal)).time);
+		ensure(
+			this.#exchange.record(time, sent) && Math.abs(this.clock.wallNow() - time) < 30_000,
+			"CLOCK",
+			"交易所时钟不可用或本机时钟偏差过大。",
+		);
+		return this.now();
+	}
+	async #regionCheck(signal: AbortSignal) {
+		const verdict = readObject(await this.#region(signal));
+		ensure(
+			typeof verdict.country === "string" &&
+				/^[A-Z]{2}$/.test(verdict.country) &&
+				verdict.proxy === false &&
+				verdict.tradeRestricted === false,
+			"REGION",
+			"此地区尚无法确认可交易。",
+		);
+	}
+	async #mode(user: string, signal: AbortSignal): Promise<Mode> {
+		const mode = await this.#info("userAbstraction", { user }, signal);
+		ensure(mode === "disabled" || mode === "unifiedAccount", "ACCOUNT_MODE", "仅支持手动和统一账户，不会自动切换。");
+		return mode;
+	}
+	async #legal(user: string, signal: AbortSignal) {
+		ensure(
+			readLegalAllowed(await this.#info("legalCheck", { user }, signal)),
+			"LEGAL",
+			"条款或交易资格未通过，请本人在 Sairn 核对。",
+		);
+	}
+	async prepareOwner(owner: string) {
+		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+		const [mode, role, agents] = await Promise.all([
+			this.#mode(owner, signal),
+			this.#info("userRole", { user: owner }, signal),
+			this.#agents(owner, signal),
+			this.#legal(owner, signal),
+			this.#regionCheck(signal),
+			this.refresh(signal),
+		]);
+		ensure(readObject(role).role === "user", "OWNER", "需要本人的普通主账户。");
+		ensure(agents.length === 0, "AGENT_EXISTS", "已有具名 API 钱包，请先在 Sairn 确认其用途。本机不会覆盖授权。");
+		return mode;
+	}
+	async #agents(user: string, signal: AbortSignal) {
+		return readAgents(await this.#info("extraAgents", { user }, signal));
+	}
+	async #authorization(p: Profile, signal: AbortSignal, verifyOwner: boolean) {
+		ensure(p.network === this.network, "WRONG_NETWORK", "网络不匹配。");
+		const [agents, owner, mode] = await Promise.all([
+			this.#agents(p.owner, signal),
+			verifyOwner ? this.#info("userRole", { user: p.agent }, signal).then(readOwner) : Promise.resolve(p.owner),
+			this.#mode(p.owner, signal),
+		]);
+		ensure(mode === p.mode, "MODE_CHANGED", "账户模式已变化，请本人核对。");
+		const listed = agents[0];
+		ensure(
+			owner === p.owner &&
+				agents.length === 1 &&
+				listed.address === p.agent &&
+				listed.name === EXECUTOR_AGENT_NAME &&
+				listed.validUntil !== null,
+			"APPROVAL",
+			"未能确认该账户的唯一 sairn-ai 授权和归属，请在 Sairn 核对，避免重复签名。",
+		);
+		return listed.validUntil;
+	}
+	async verify(p: Profile, opening = true, signal = AbortSignal.timeout(READ_TIMEOUT_MS)) {
+		const [until] = await Promise.all([
+			this.#authorization(p, signal, true),
+			this.refresh(signal),
+			this.#legal(p.owner, signal),
+			opening ? this.#regionCheck(signal) : undefined,
+		]);
+		const now = this.now();
+		ensure(
+			p.issuedAt <= now + 2_000 &&
+				Math.min(until, localEnd(p)) > now + ACTION_LIFETIME_MS &&
+				until <= now + (localEnd(p) - p.issuedAt) + 60_000,
+			"EXPIRED",
+			"授权到期或期限异常。",
+		);
+		if ("approvedUntil" in p)
+			ensure(p.approvedUntil === until, "APPROVAL_CHANGED", "授权有效期已改变。请本人重新核对。");
+		return until;
+	}
+	async revoked(p: Profile) {
+		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+		const [agents, role] = await Promise.all([
+			this.#agents(p.owner, signal),
+			this.#info("userRole", { user: p.agent }, signal),
+		]);
+		return (
+			readObject(role).role === "missing" &&
+			!agents.some((a) => a.name === EXECUTOR_AGENT_NAME || a.address === p.agent)
+		);
+	}
+	async #directory(signal: AbortSignal) {
+		if (this.#catalog && ageOf(this.#catalog.at, this.clock) < 300_000) return this.#catalog.value;
+		const at = momentOf(this.clock);
+		const [perp, spot] = await Promise.all([this.#info("meta", {}, signal), this.#info("spotMeta", {}, signal)]);
+		const value = instruments(this.network, perp, spot);
+		this.#catalog = { at, value };
+		return value;
+	}
+	async #account(user: string, signal: AbortSignal) {
+		const [perp, spot, orders] = await Promise.all(
+			["clearinghouseState", "spotClearinghouseState", "frontendOpenOrders"].map((type) =>
+				this.#info(type, { user }, signal),
+			),
+		);
+		return readSnapshot(perp, spot, orders);
+	}
+	async account(p: ActiveProfile) {
+		this.#limit(0, 550);
+		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+		const [data, directory, until] = await Promise.all([
+			this.#account(p.owner, signal),
+			this.#directory(signal),
+			this.#authorization(p, signal, false),
+			this.refresh(signal),
+		]);
+		ensure(until === p.approvedUntil && usableUntil(p) > this.now(), "EXPIRED", "授权已失效。");
+		return {
+			...accountReport(data, directory),
+			mode: p.mode,
+			scope: "主交易所及支持的四个现货交易对，不含子账户、其他交易所和 TWAP。",
+		};
+	}
+	async #market(
+		p: ActiveProfile,
+		id: Market,
+		signal: AbortSignal,
+		action?: Intent["action"],
+	): Promise<Omit<Inputs, "account">> {
+		const market = findInstrument(await this.#directory(signal), id);
+		const { coin } = market;
+		if (action === "cancel") return { market };
+		const leverage = action === "set_leverage";
+		const [active, book] = await Promise.all([
+			market.kind === "perp"
+				? this.#info("activeAssetData", { user: p.owner, coin }, signal)
+				: this.#info("spotMetaAndAssetCtxs", {}, signal),
+			leverage ? undefined : this.#info("l2Book", { coin }, signal),
+		]);
+		if (market.kind === "perp") {
+			const capacity = readCapacity(active, p.owner, coin);
+			return { market, capacity, ...(leverage ? {} : { quote: readQuote(market, capacity.mark, book, this.now()) }) };
+		}
+		const [metadata, ctxs] = readList(active);
+		const live = findInstrument(instruments(this.network, null, metadata), id);
+		readable(live.assetId === market.assetId && live.token === market.token && live.szDecimals === market.szDecimals);
+		const selected = readList(ctxs)
+			.map(readObject)
+			.filter((c) => c.coin === coin);
+		readable(selected.length === 1);
+		return { market, quote: readQuote(market, unsigned(selected[0].markPx, true), book, this.now()) };
+	}
+	async quote(p: ActiveProfile, id: Market) {
+		this.#limit(0, 550);
+		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+		const [until] = await Promise.all([this.#authorization(p, signal, false), this.refresh(signal)]);
+		ensure(until === p.approvedUntil && usableUntil(p) > this.now(), "EXPIRED", "授权已失效。");
+		const { market, quote, capacity } = await this.#market(p, id, signal);
+		return { market: id, sizeDecimals: market.szDecimals, maxLeverage: market.maxLeverage, quote, capacity };
+	}
+	async inputs(p: ActiveProfile, intent: Intent, approved?: Plan): Promise<Inputs> {
+		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+		const opening = increasesRisk(intent);
+		// Leave this process enough IP weight for a reduce-only preview and submission.
+		if (opening) this.#limit(0, approved ? 530 : 400);
+		if (approved) {
+			const [, budget, lookup, child] = await Promise.all([
+				this.verify(p, opening, signal),
+				opening ? this.#info("userRateLimit", { user: p.owner }, signal) : undefined,
+				approved.type === "order" ? this.#lookup(p.owner, approved.cloid, signal) : undefined,
+				approved.type === "order" && approved.stop ? this.#lookup(p.owner, approved.stop.cloid, signal) : undefined,
+			]);
+			ensure(
+				!opening || readRequestBudget(budget) >= 1000,
+				"REQUEST_BUDGET",
+				"账户请求额度不足，已为减仓或撤单保留余量。",
+			);
+			if (approved.type === "order") ensure(isAbsent(lookup), "DUPLICATE", "交易所已知该编号，请先查单。");
+			if (approved.type === "order" && approved.stop)
+				ensure(isAbsent(child), "DUPLICATE", "交易所已知该保护单编号，请先查单。");
+		} else {
+			const [until] = await Promise.all([this.#authorization(p, signal, false), this.refresh(signal)]);
+			ensure(until === p.approvedUntil && usableUntil(p) > this.now(), "EXPIRED", "授权已失效。");
+		}
+		ensure(
+			!opening || usableUntil(p) - this.now() > 86_400_000,
+			"EXPIRING",
+			"授权不足 24 小时，仅接受降低风险的操作。",
+		);
+		const [market, account] = await Promise.all([
+			this.#market(p, intent.market, signal, intent.action),
+			this.#account(p.owner, signal),
+		]);
+		return { ...market, account };
+	}
+	#lookup(user: string, oid: string | number, signal: AbortSignal) {
+		return this.#info("orderStatus", { user, oid }, signal);
+	}
+	async coverage(owner: string, plan: Plan, receipt: Receipt): Promise<Receipt> {
+		if (plan.type !== "order" || !plan.stop || ["rejected", "not_sent"].includes(receipt.state)) return receipt;
+		try {
+			const snapshot = await this.#account(owner, AbortSignal.timeout(3_000));
+			if (isProtected(snapshot, plan.coin, plan.stop.trigger)) return { ...receipt, protection: "verified" };
+		} catch {}
+		return { ...receipt, protection: "unverified" };
+	}
+	async lookup(owner: string, plan: Plan, previous: Receipt): Promise<Receipt> {
+		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+		if (plan.type === "updateLeverage") {
+			const actual = readCapacity(
+				await this.#info("activeAssetData", { user: owner, coin: plan.coin }, signal),
+				owner,
+				plan.coin,
+			);
+			return actual.marginMode === plan.after.marginMode && actual.leverage === plan.after.leverage
+				? { state: "observed" }
+				: previous;
+		}
+		const oid = plan.type === "cancel" ? plan.target.oid : plan.cloid;
+		return readStatus(await this.#lookup(owner, oid, signal), plan, previous);
+	}
+	async send(
+		wallet: AbstractWallet,
+		plan: Plan,
+		nonce: number,
+		expiresAfter: number,
+		check: () => void,
+	): Promise<Receipt> {
+		let sent = false;
+		try {
+			this.#limit(1);
+			check();
+			const body = await signPersonal(wallet, this.network, plan, nonce, expiresAfter);
+			check();
+			sent = true;
+			const answer = await this.#post("/exchange", body, AbortSignal.timeout(8_000));
+			return readReceipt(answer, plan);
+		} catch (error) {
+			return { state: !sent || (error instanceof NoAnswerError && error.isUnsent) ? "not_sent" : "unknown" };
+		}
+	}
+}

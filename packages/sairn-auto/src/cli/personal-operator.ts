@@ -1,0 +1,231 @@
+import { randomUUID } from "node:crypto";
+import { platform } from "node:os";
+import { readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
+import type { DraftNetwork } from "@sairn/hl-core/market-ids";
+import type { PersonalVenue } from "../hyperliquid/personal-venue.ts";
+import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../keys/agent-key.ts";
+import type { PersonalBook } from "../personal/book.ts";
+import { ensure, isRequestId, MARKETS } from "../personal/contract.ts";
+import { checkAddress, readPolicy, usableUntil } from "../personal/profile.ts";
+import { TradingService } from "../personal/service.ts";
+import { listenOnSocket } from "../socket/server.ts";
+import { describeExecutorApproval } from "./executor-approval.ts";
+import { confirmDialog, TerminalConfirmation } from "./personal-confirm.ts";
+import { connection } from "./personal-connect.ts";
+import type { Prompt } from "./prompt.ts";
+
+const PAGE = { mainnet: "https://app.sairn.ai/api-wallet", testnet: "https://testnet.sairn.ai/api-wallet" };
+const RISK =
+	"API 钱包拥有账户级操作权限。能读取本机密钥的程序可能绕过所有本机限额并造成账户资产损失，含以后转入的资金。仅在可信设备上使用。请勿给 AI 文件、命令或屏幕控制权限。";
+type Write = (line: string) => void;
+export interface Operator {
+	book: PersonalBook;
+	venue: PersonalVenue;
+	directory: string;
+	prompt: Prompt;
+	write: Write;
+}
+
+export function accountFromInput(value: string, network: DraftNetwork, now: number) {
+	const account = value.startsWith("sairn-account:")
+		? readExecutorAccountCode(value, network, now)
+		: value.toLowerCase();
+	ensure(account, "ACCOUNT_CODE", "账户码网络不符、错误或已过期。请在 Sairn 重新复制。");
+	checkAddress(account);
+	return account;
+}
+async function accept(prompt: Prompt, words: string) {
+	ensure((await prompt.ask(`本人确认请输入 ${words}，否则退出 > `)) === words, "DECLINED", "已取消。");
+}
+function wallet(directory: string, agent: string) {
+	const key = readAgentKey(directory, agent);
+	ensure(key && key.address.toLowerCase() === agent, "KEY", "找不到匹配的本机 API 钱包，请先在 Sairn 撤销原授权。");
+	return key;
+}
+
+export async function bindAccount({ book, venue: v, directory, prompt, write }: Operator) {
+	const network = book.network;
+	write(`Sairn · ${network} · ${PAGE[network]}\n${RISK}`);
+	ensure(!book.active, "ALREADY_BOUND", "已有绑定。可运行 start，换账户需先停止并在网页撤权。");
+	if (!book.current) {
+		const owner = accountFromInput(
+			await prompt.ask(
+				"在 Sairn 连接自己的主钱包，复制「连接本机执行器」里的账户码。旧版可粘贴公开地址。切勿输入密钥或助记词 > ",
+			),
+			network,
+			Date.now(),
+		);
+		const mode = await prompt.during(v.prepareOwner(owner));
+		write(
+			"请本人逐位核对将绑定的账户 " +
+				owner +
+				" · " +
+				(mode === "disabled" ? "手动" : "统一账户") +
+				"\n现货与永续均为可选，仅交易以下市场。",
+		);
+		write(MARKETS.map((name, i) => `${i + 1} ${name}`).join("  "));
+		const indices = await prompt.ask("输入开放市场编号，用空格分隔 > ");
+		const limits = (
+			await prompt.ask("依次输入单笔、24 小时、永续总仓位的 USDC 上限和杠杆上限（1–3），以空格分隔 > ")
+		).split(/\s+/);
+		ensure(
+			limits.length === 4 && /^[1-8](?:\s+[1-8])*$/.test(indices) && /^[1-3]$/.test(limits[3]),
+			"LIMITS",
+			"请按提示填写市场和限额。",
+		);
+		const policy = readPolicy({
+			markets: indices.split(/\s+/).map((s) => MARKETS[Number(s) - 1]),
+			maxOrder: limits[0],
+			maxDaily: limits[1],
+			maxPosition: limits[2],
+			maxLeverage: Number(limits[3]),
+		});
+		write(`${JSON.stringify(policy)}\n这些是本机估算的下单限制，不是账户最大损失。每一笔操作都需要你确认。`);
+		await accept(prompt, `BIND ${network}`);
+		const issuedAt = await prompt.during(v.refresh());
+		book.check();
+		const agent = createAgentKey(directory);
+		book.save({ type: "pending", data: { owner, network, agent, mode, policy, issuedAt, profileId: randomUUID() } });
+	} else {
+		const p = book.current;
+		write("发现未完成的绑定。只核对同一授权，不会生成第二把钥匙。");
+		const until = await prompt.during(v.verify(p).catch(() => null));
+		if (until !== null) {
+			wallet(directory, p.agent);
+			write(`已有链上授权。核对账户 ${p.owner} 和执行器 ${p.agent}，限额 ${JSON.stringify(p.policy)}`);
+			await accept(prompt, `RESUME ${network}`);
+			book.save({ type: "approved", data: { until: await prompt.during(v.verify(p)) } });
+			return;
+		}
+		await prompt.during(v.prepareOwner(p.owner));
+		await accept(prompt, `SHOW ${network}`);
+	}
+	const p = book.current;
+	ensure(p, "BOOK", "未能保存绑定。");
+	wallet(directory, p.agent);
+	write(describeExecutorApproval(network, PAGE[network], p.owner, p.agent));
+	await prompt.ask("本人在 Sairn 完成签名后按回车核对，未确认时按 Ctrl-C 退出 > ");
+	const until = await prompt.during(v.verify(p));
+	book.save({ type: "approved", data: { until } });
+}
+
+export async function removeAccount({ book, venue, directory, prompt, write }: Operator) {
+	const p = book.current;
+	ensure(p, "NO_PROFILE", "没有本机绑定。");
+	write(
+		"先在 " +
+			PAGE[p.network] +
+			" 移除 sairn-ai，核对账户 " +
+			p.owner +
+			"、执行器 " +
+			p.agent +
+			"。这不会撤销挂单或平仓。",
+	);
+	await accept(prompt, `REMOVED ${p.network}`);
+	ensure(
+		await prompt.during(venue.revoked(p)),
+		"STILL_APPROVED",
+		"无法核实授权已经移除，请在 Sairn 复核。保留本机记录。",
+	);
+	book.check();
+	if (listAgents(directory).includes(p.agent)) deleteAgentKey(directory, p.agent);
+	book.save({ type: "removed", data: {} });
+	write("已核对撤权并移除本地 API 密钥。历史回执和额度记录保留。");
+}
+
+export async function reviewUnknown({ book, venue: v, prompt, write }: Operator, requestId: string) {
+	ensure(isRequestId(requestId), "REQUEST", "请提供原请求编号。");
+	const a = book.find(requestId);
+	ensure(a && a.receipt.state === "unknown", "NO_UNKNOWN", "没有该编号的未明操作。");
+	const now = await prompt.during(v.refresh());
+	ensure(now > a.expiresAfter + 5_000, "WAIT", "上一笔仍可能到达交易所。请稍后再查。");
+	const receipt = await prompt.during(v.lookup(a.owner, a.plan, a.receipt));
+	if (receipt.state !== "unknown") {
+		book.save({ type: "receipt", data: { requestId, receipt } });
+		write(JSON.stringify(receipt));
+		return;
+	}
+	write(
+		"交易所尚未明确结果。请在 Sairn 逐项核对历史、持仓、杠杆、止损和挂单。\n" +
+			JSON.stringify(a.plan.intent) +
+			"\n无法确认请退出。核对后解除阻塞仍保留预算和编号，不会重发。",
+	);
+	await accept(prompt, `REVIEWED ${requestId}`);
+	book.save({ type: "receipt", data: { requestId, receipt: { state: "reviewed" } } });
+}
+
+export async function runPersonal(
+	{ book, venue, directory, prompt, write }: Operator,
+	terminal: boolean,
+	allowPreview: boolean,
+) {
+	const p = book.active;
+	ensure(p, "NO_PROFILE", "请先在本机运行 bind 完成账户授权。");
+	wallet(directory, p.agent);
+	await prompt.during(venue.verify(p, false));
+	write(
+		"Sairn · " +
+			p.network +
+			" · " +
+			p.owner +
+			"\n" +
+			JSON.stringify(p.policy) +
+			"\n" +
+			RISK +
+			"\n本机截止 " +
+			new Date(usableUntil(p)).toISOString(),
+	);
+	if (allowPreview) write("允许私有客户端逐次请求读取账户和起草。不要在共享隧道或公开插件使用。");
+	if (book.unresolved.length)
+		write(`请按原编号先查明未决操作 ${book.unresolved.map((a) => a.plan.intent.requestId).join(" ")}`);
+	await accept(prompt, `START ${p.network}`);
+	const panel = new TerminalConfirmation(write);
+	const dialog = platform() === "darwin" && !terminal;
+	const service = new TradingService(
+		book,
+		venue,
+		() => wallet(directory, p.agent),
+		dialog ? confirmDialog : (message, signal) => panel.ask(message, signal),
+		allowPreview,
+	);
+	prompt.ended.addEventListener("abort", () => service.stop(), { once: true });
+	const listener = await listenOnSocket(directory, (input, signal) => service.answer(input, signal));
+	let review: Promise<void> | undefined;
+	try {
+		write(`已启动 ${p.network} · ${dialog ? "macOS 逐笔弹窗" : "本终端逐笔确认"}。不要关闭此窗口。`);
+		write(
+			"输入 claude、desktop、codex、stdio" +
+				(allowPreview ? "、chatgpt 或 review 八位编号" : "") +
+				"。输入 stop 或按 Ctrl-C 停止。",
+		);
+		while (!prompt.ended.aborted) {
+			const line = await prompt.ask("Sairn > ");
+			if (line === "stop") break;
+			if (panel.answer(line)) continue;
+			if (
+				line === "claude" ||
+				line === "desktop" ||
+				line === "codex" ||
+				line === "stdio" ||
+				(line === "chatgpt" && allowPreview)
+			) {
+				write(connection(p, line));
+				continue;
+			}
+			if (allowPreview && /^review [0-9a-f]{8}$/.test(line) && !review) {
+				review = service
+					.review(line.slice(7))
+					.then((r) => write(`${r.text}\n${JSON.stringify(r.data)}`))
+					.finally(() => {
+						review = undefined;
+					});
+				continue;
+			}
+			write("未知命令或正在确认。输入 stop 可随时停止。");
+		}
+	} finally {
+		service.stop();
+		await Promise.all([listener.close(), review]);
+		write(`已停止新签名。已提交订单请在 Sairn 核对。撤销 API 钱包请打开 ${PAGE[p.network]}`);
+	}
+}

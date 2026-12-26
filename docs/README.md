@@ -9,7 +9,7 @@
 | 了解项目并启动本地环境 | [仓库 README](../README.md)、[本地开发教程](tutorials/local-development.md) |
 | 查目录、路由、Provider、命令 | [Terminal Reference](../apps/terminal/README.md)、[开发约定](../agent.md) |
 | Agent 协作、工作树、审查与交接 | [Agent 工作手册](agent-handbook.md)：与运营方的协作约定、共享检出与工作树、Codex 对抗审查、发布要点与更换账号清单；当前状态看工作记忆里最新的交接与发布记录 |
-| 查共享包与营销站点 | [hl-core](../packages/hl-core/README.md)（终端与 AI 工具共用的纯协议规则，[ADR 0065](adr/0065-agents-entry-and-confirm-link.md)）、[agent](../packages/sairn-agent/README.md)（AI 工具的 MCP 服务，只读 `/info`，只起草不下单）、[auto](../packages/sairn-auto/README.md)（本地执行器，只能在测试网买卖现货，[ADR 0066](adr/0066-local-executor-core.md)、[ADR 0070](adr/0070-testnet-executor.md)）、[remote-mcp](../apps/remote-mcp/README.md)（远程 MCP 地址的无状态入口，[ADR 0068](adr/0068-stateless-remote-mcp.md)）、[hl-react](../packages/hl-react/README.md)、[UI](../packages/ui/README.md)、[Website](../apps/website/README.md) |
+| 查共享包与营销站点 | [hl-core](../packages/hl-core/README.md)（终端与 AI 工具共用的纯协议规则，[ADR 0065](adr/0065-agents-entry-and-confirm-link.md)）、[agent](../packages/sairn-agent/README.md)（AI 工具的 MCP 服务，只读 `/info`，只起草不下单）、[auto](../packages/sairn-auto/README.md)（本地执行器，原入口仅测试网现货，个人入口另见下表，[ADR 0066](adr/0066-local-executor-core.md)、[ADR 0070](adr/0070-testnet-executor.md)）、[remote-mcp](../apps/remote-mcp/README.md)（远程 MCP 地址的无状态入口，[ADR 0068](adr/0068-stateless-remote-mcp.md)）、[hl-react](../packages/hl-react/README.md)、[UI](../packages/ui/README.md)、[Website](../apps/website/README.md) |
 | 营销邮件模板 | [日本用户营销邮件](marketing/jp-launch-email/README.md)：日语 HTML 与纯文本模板、中文对照、发送闸门与法规调研摘要（草案，闸门满足前禁止发送；配套 [ADR 0042](adr/0042-japan-allowed-trading-region.md)） |
 | 官网规划 | [官网规划](website-plan.md)：2026-10-25 的英文官网规划（拟议，已按运营方决定做出取舍；首页 10 个区块、宣传全部 Hyperliquid 市场含 HIP-3 美股与未上市公司、运营方自制视频的位置与规格、实时数据、文案准确性规则、分阶段实施）。背景材料：[官网行业调研（2026-10）](website-industry-research-2026-10.md)；[官网重建规划](website-rebuild-plan.md)已被取代，保留为历史；首屏原型在 `designs/website-hero-prototype/`（未上线）；任务记录见[官网行业调研与重建规划](work-memory/sessions/2026-10-24-website-research-and-rebuild-plan.md) |
 | 「加密之外的市场」事实表 | [审阅文档](marketing/beyond-crypto-review.md)：HIP-3 第三方股票与上市前市场的事实底稿（第 2 节，新规划引用）；原定的律师审阅已按运营方 2026-10-25 的决定取消，问题清单作废，保留为历史；区块草稿与两版视频在 `designs/beyond-crypto-review/` |
@@ -25,6 +25,7 @@
 | 主题 | 设计、行为与验证入口 |
 | --- | --- |
 | 产品稳定约束与运行边界 | [AGENTS](../AGENTS.md)、[Runtime guardrails](runtime-guardrails.md) |
+| 个人账户与多客户端 MCP | [个人执行器操作手册](../packages/sairn-auto/PERSONAL.md)、[逐笔确认与交易边界](adr/0075-personal-account-mcp.md) |
 | 本机执行器授权和撤权 | [Sairn API 钱包页连接与核对](adr/0074-sairn-executor-approval.md)、[执行器操作](../packages/sairn-auto/README.md#connecting-the-executor-to-sairn) |
 | 钱包身份与首次交易 | [首次交易](trading-onboarding.md)、[邮箱签名](email-trading-signing.md)、[签名机制](hyperliquid-signing.md)、[签名 ADR](adr/0002-exact-owner-trading-signers.md)、[邮箱钱包静默创建 ADR 0033](adr/0033-silent-email-wallet-creation.md)、[无名默认 Agent ADR 0038](adr/0038-unnamed-default-agent-for-trading-connection.md)、[关联移动设备只关联不授权与会话优先级 ADR 0039](adr/0039-link-mobile-device-builder-fee-and-session-priority.md)、[新账号自动设为统一账户 ADR 0041](adr/0041-automatic-unified-account-for-new-accounts.md) |
 | 钱包调试与桌面配对 | [初始化调试](wallet-initialization-debugging.md)、[短暂重连实践指南](wallet-session-reconnect-practice.md)（2026-11-22 本机复现、官方终端现场代码与官方文档：草稿保留与签名前后检查的依据）、[Privy 主题与钱包稳定性](adr/0026-privy-follows-theme-after-upgrade.md)、[手机访问与扫码设计](mobile-phone-access-scanner-prd.md)、[设备验证清单](mobile-phone-access-device-validation.md) |

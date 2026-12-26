@@ -9,6 +9,33 @@ const CLOCK_SKEW_MS = 30_000;
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 const ZERO = "0x0000000000000000000000000000000000000000";
 
+/** A short-lived public account hint, never an authorization. The site still verifies the selected signer in v1. */
+export function createExecutorAccountCode(network: DraftNetwork, owner: string, issuedAt: number): string {
+	const address = owner.toLowerCase();
+	if (
+		(network !== "mainnet" && network !== "testnet") ||
+		!ADDRESS.test(address) ||
+		address === ZERO ||
+		!Number.isSafeInteger(issuedAt + LIFETIME_MS) ||
+		issuedAt <= 0
+	)
+		throw new RangeError("Invalid account code");
+	const text = `sairn-account:1:${network}:${issuedAt}:${address}`;
+	return `${text}:${bytesToHex(sha256(utf8ToBytes(text))).slice(0, 24)}`;
+}
+
+export function readExecutorAccountCode(code: string, network: DraftNetwork, now: number): string | null {
+	if (code.length > 120 || !Number.isSafeInteger(now)) return null;
+	const [, , , timestamp, address] = code.split(":");
+	const issuedAt = Number(timestamp);
+	if (!address || issuedAt > now + CLOCK_SKEW_MS || now >= issuedAt + LIFETIME_MS) return null;
+	try {
+		return createExecutorAccountCode(network, address, issuedAt) === code ? address : null;
+	} catch {
+		return null;
+	}
+}
+
 export interface ExecutorPairingInput {
 	request: string;
 	check: string;

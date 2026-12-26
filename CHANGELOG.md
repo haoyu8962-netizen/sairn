@@ -91,6 +91,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- Sairn API Wallet can copy a ten-minute account code for the personal executor. The optional local `personal` command supports explicit account binding, spot and isolated perpetual orders, attached stops, order lookup, and individual approval on mainnet or testnet. The private preview connection exposes account reads and drafts only. Public MCP and the existing testnet CLI retain their current permissions. See the [personal account guide](packages/sairn-auto/PERSONAL.md).
+
 - When the local executor feature is enabled, API Wallet can approve a local executor from a time-limited request without moving its private key. Review and remove it on the same Sairn network. The public executor still trades on testnet only.
 
 - Website articles about a coin or another spot topic can carry the front matter field `riskSentence: spot`. Their
