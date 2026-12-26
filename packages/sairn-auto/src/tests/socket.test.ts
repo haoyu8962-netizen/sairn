@@ -42,7 +42,7 @@ describe("the local socket", () => {
 		expect(existsSync(path)).toBe(false);
 	});
 
-	it("tells that nobody listens apart from every other failure", async () => {
+	it("distinguishes a missing executor from an incomplete or late answer", async () => {
 		const { directory, path } = socketDirectory();
 		await expect(askExecutor(path, {}, 1_000)).rejects.toThrow(ExecutorNotRunningError);
 		const listener = await listenOnSocket(directory, () => Promise.reject(new Error("broken inside")));
@@ -51,12 +51,28 @@ describe("the local socket", () => {
 		const slow = await listenOnSocket(directory, () => wait(200));
 		await expect(askExecutor(path, {}, 20)).rejects.toThrow("in time");
 		await slow.close();
-		const rude = createServer((socket) => socket.once("data", () => socket.destroy()));
-		await new Promise<void>((resolve) => rude.listen(path, resolve));
-		const failure = await askExecutor(path, "x".repeat(10_000_000), 1_000).catch((error: Error) => error);
-		expect(failure).toMatchObject({ code: "EPIPE" });
-		expect(failure).not.toBeInstanceOf(ExecutorNotRunningError);
-		rude.close();
+	});
+
+	it("never reports a missing executor after the peer has received request bytes", async () => {
+		const { path } = socketDirectory();
+		let receivedBytes = 0;
+		const peer = createServer((socket) => {
+			socket.once("data", (chunk: Buffer) => {
+				receivedBytes = chunk.length;
+				socket.destroy();
+			});
+		});
+		peer.listen(path);
+		await once(peer, "listening");
+		try {
+			const answer = askExecutor(path, "x".repeat(10_000_000), 1_000);
+			// Either the pending write (EPIPE) or the read (ECONNRESET) can report the disconnect first.
+			await expect(answer).rejects.toMatchObject({ code: expect.toBeOneOf(["EPIPE", "ECONNRESET"]) });
+			await expect(answer).rejects.not.toBeInstanceOf(ExecutorNotRunningError);
+			expect(receivedBytes).toBeGreaterThan(0);
+		} finally {
+			peer.close();
+		}
 	});
 
 	it("leaves no timer behind once whoever asked has gone", async () => {

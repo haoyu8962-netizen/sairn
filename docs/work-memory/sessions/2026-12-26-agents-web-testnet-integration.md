@@ -17,7 +17,8 @@
     "65ed51ec518b1ff5726af05d31521194e1c9f063",
     "5496c5a90dd1e885d2d363ca88de129cddd1771d",
     "36a11e12e0c91f7e54fb2555c7a9e23c5da802f7",
-    "88e3a88dc756c5608caa0c6533ca8729efc3bf3e"
+    "88e3a88dc756c5608caa0c6533ca8729efc3bf3e",
+    "c1018699cfc62fbdb45e7f8f1dbba6377fe77e42"
   ],
   "sources": [
     {
@@ -49,6 +50,12 @@
     },
     {
       "path": "packages/sairn-auto/src/tests/programs.test.ts"
+    },
+    {
+      "path": "packages/sairn-auto/src/tests/socket.test.ts"
+    },
+    {
+      "path": "packages/sairn-auto/src/socket/client.ts"
     }
   ],
   "supersedes": []
@@ -79,7 +86,14 @@
 - `88e3a88dc` 的本机 Chromium 夹具用两份独立配置运行。分别在 `apps/terminal` 以 `pnpm exec playwright test -c tests/browser/mobile-trade-all-orders.playwright.config.ts agent-draft-hint` 和 `pnpm exec playwright test -c tests/browser/locale-dialogs.playwright.config.ts forced-order-review` 通过 16 项与 6 项。后者同时覆盖三种尺寸、两类委托和 14 种语言。输入为 Playwright 注入，提交为替身。未重验 Safari 或 WebKit，沿用网页记录中 3 项普通 Tab 失败的限制。Lambda 两个入口的构建、自包含检查及 `node --check` 通过。
 - 用 11:22:58 的标记价、买一与卖一做离线回放，仅让本机 `FakeExchange` 收到模拟委托。BTC、ETH、HYPE 未成交，SOL 在提交前返回 `DATA_UNAVAILABLE`。重复同一编号没有重发，模拟余额不变，没有未决单。回放只用价格，不复现完整的真实撮合环境。
 - Node 22.15.0 在 `88e3a88dc` 分别启用配对、网页 AI 与自动执行三个开关，关闭全部开关，以及仅关闭自动执行，逐轮执行 `pnpm --filter @sairn/terminal build`、`pnpm --filter @sairn/terminal perf:startup` 和 `node deploy/verify-chart-build.mjs apps/terminal/public apps/terminal/.output/public deploy/manifests/tradingview-charting-library.json`。三轮构建、静态依赖检查、启动预算和图表校验均通过，回读产物中的开关与预期相符。按此顺序，客户端总计为 3,838,917、3,834,509、3,839,310 gzip 字节，桌面启动为 1,923,700、1,920,859、1,923,944，手机启动为 1,833,285、1,830,577、1,833,507。最小总余量 1,566 字节，最小桌面启动增量余量 326 字节。没有调整预算。仅测量产物和启动依赖，不代表真机时延。
-- 本记录的验证范围为本机集成代码、模拟用例与公开行情预检。记录时尚未开 PR、合入主线或发布。真实测试网仍缺少本人操作、三款客户端的授权提示、满足价格保护的成交、对账与撤权证据。
+- 首次记录的验证范围为本机集成代码、模拟用例与公开行情预检。当时尚未开 PR、合入主线或发布。真实测试网仍缺少本人操作、三款客户端的授权提示、满足价格保护的成交、对账与撤权证据。
+
+## PR #131 的 Linux 断连测试
+
+- 首轮 PR 的提交为 `c1018699c`。[分片 1/2 的日志](https://github.com/haoyu8962-netizen/sairn/actions/runs/51892094079/job/160435665260)显示测试网包 891 项通过，`socket.test.ts` 失败 1 项。服务端收到第一段内容便关闭连接，Linux 的读操作先报 `ECONNRESET`。原用例只接受写操作的 `EPIPE`，同一用例在本机 macOS 的 Node 22.15.0 下通过。
+- 从原用例分出独立断连测试，保留真实 Unix 套接字，断言已收到的字节数大于零、请求被拒且错误码限于上述两个，并拒绝把断连归为 `ExecutorNotRunningError`。用例失败时也关闭监听。连接后中断可能已有委托到达，工具仍报告结果不明。测试只涉及本机，不改运行时代码、检查脚本或工作流。
+- 以 `c1018699c` 加上述测试修正，在隔离 HOME 运行。Node 22.15.0 的 Biome、执行器类型检查、套接字与 MCP 31 项通过，执行器包 `vitest run --maxWorkers=3 --reporter=dot` 24 文件 893 项通过。Node 24.15.0 复跑套接字、MCP 与程序联测 38 项通过。
+- 临时副本中注入两种断连错误码，旧断言遇到 `ECONNRESET` 如期失败，修正后两种都通过。将 `ExecutorNotRunningError` 伪装成 `EPIPE`、把断连码换为 `EPERM`、将收取字节计数置零，三种反例均被检出。首次临时副本无法解析 pnpm 的相对路径，改用原工作树的 Vitest 入口完成。此处记录的是本机验证，更新后 Linux CI 以 PR 上的实际结果为准。
 
 ## 后续与替代关系
 
