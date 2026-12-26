@@ -410,8 +410,8 @@ msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "アカウント {user} には Hyperliquid の残高がありません。先に入金してください。"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Account / API Wallet"
-msgstr "アカウント / API ウォレット"
+#~ msgid "Account / API Wallet"
+#~ msgstr "アカウント / API ウォレット"
 
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
@@ -504,8 +504,8 @@ msgid "Action"
 msgstr "操作"
 
 #: src/components/staking/staking-view.tsx
-msgid "Action history is scoped to the verified owner."
-msgstr "操作履歴は確認済みの所有者に限定されます。"
+#~ msgid "Action history is scoped to the verified owner."
+#~ msgstr "操作履歴は確認済みの所有者に限定されます。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -931,8 +931,8 @@ msgid "Approving {symbol}..."
 msgstr "{symbol} を承認中..."
 
 #: src/components/staking/staking-view.tsx
-msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-msgstr "概算：SDK は元の合計値を JavaScript の数値として解析します。"
+#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
+#~ msgstr "概算：SDK は元の合計値を JavaScript の数値として解析します。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1959,12 +1959,12 @@ msgid "Compare both full addresses with your executor. This key can trade the en
 msgstr "両方のアドレスを実行プログラムの表示と最後まで照合してください。この鍵で全残高を取引に使えます。"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Compare public account performance across the time window you choose."
-msgstr "選択した期間で公開アカウントの運用成績を比較します。"
+#~ msgid "Compare public account performance across the time window you choose."
+#~ msgstr "選択した期間で公開アカウントの運用成績を比較します。"
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-msgstr "プロトコルの手続きを完了してから、公式 Hyperliquid 紹介リンクを共有してください。"
+#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
+#~ msgstr "プロトコルの手続きを完了してから、公式 Hyperliquid 紹介リンクを共有してください。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2543,8 +2543,8 @@ msgid "Delegate HYPE to validators to support consensus and earn rewards. Undele
 msgstr "HYPE をバリデーターに委任してコンセンサスを支え、報酬を獲得します。委任を解除すると HYPE はステーキングで利用可能になります。約5分のテストネット待機は、別途現物への振替を行った時点で始まります。"
 
 #: src/components/staking/staking-view.tsx
-msgid "Delegated"
-msgstr "委任済み"
+#~ msgid "Delegated"
+#~ msgstr "委任済み"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2708,8 +2708,8 @@ msgid "Depositors"
 msgstr "入金者"
 
 #: src/components/vaults/vault-detail-view.tsx
-msgid "Depositors shown"
-msgstr "表示中の入金者"
+#~ msgid "Depositors shown"
+#~ msgstr "表示中の入金者"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3740,8 +3740,8 @@ msgid "Funding Rate"
 msgstr "資金調達率"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
-msgid "Funding rate differences across exchanges."
-msgstr "取引所間の資金調達率の差。"
+#~ msgid "Funding rate differences across exchanges."
+#~ msgstr "取引所間の資金調達率の差。"
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -4860,8 +4860,8 @@ msgid "Markets"
 msgstr "市場"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Markets / Leaderboard"
-msgstr "市場 / リーダーボード"
+#~ msgid "Markets / Leaderboard"
+#~ msgstr "市場 / リーダーボード"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5459,20 +5459,20 @@ msgid "No reward assets are currently reported for this account."
 msgstr "現在、このアカウントの報酬資産は報告されていません。"
 
 #: src/components/staking/staking-view.tsx
-msgid "No reward records were returned for this account."
-msgstr "このアカウントの報酬記録が返されませんでした。"
+#~ msgid "No reward records were returned for this account."
+#~ msgstr "このアカウントの報酬記録が返されませんでした。"
 
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "利用可能な経路がありません。金額または資産を変更してお試しください。"
 
 #: src/components/staking/staking-view.tsx
-msgid "No separate staking account is linked."
-msgstr "別のステーキングアカウントはリンクされていません。"
+#~ msgid "No separate staking account is linked."
+#~ msgstr "別のステーキングアカウントはリンクされていません。"
 
 #: src/components/staking/staking-view.tsx
-msgid "No staking action records were returned for this account."
-msgstr "このアカウントのステーキング操作記録が返されませんでした。"
+#~ msgid "No staking action records were returned for this account."
+#~ msgstr "このアカウントのステーキング操作記録が返されませんでした。"
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -6027,8 +6027,8 @@ msgid "Pending operation needs verification"
 msgstr "保留中の操作の確認が必要です"
 
 #: src/components/staking/staking-view.tsx
-msgid "Pending Spot transfer"
-msgstr "保留中の現物振替"
+#~ msgid "Pending Spot transfer"
+#~ msgstr "保留中の現物振替"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6510,8 +6510,8 @@ msgid "Protection price"
 msgstr "保護価格"
 
 #: src/components/staking/staking-view.tsx
-msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-msgstr "公開バリデーターデータは引き続き表示されます。アカウント残高の表示と操作には、確認済み所有者が必要です。"
+#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
+#~ msgstr "公開バリデーターデータは引き続き表示されます。アカウント残高の表示と操作には、確認済み所有者が必要です。"
 
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -6543,8 +6543,8 @@ msgid "Quote updated. Review the new amount before confirming."
 msgstr "見積もりを更新しました。確定する前に新しい金額を確認してください。"
 
 #: src/components/referrals/referral-rewards-card.tsx
-msgid "Quote-asset rewards are shown separately and are never added together as USD."
-msgstr "決済資産の報酬は個別に表示され、USD として合算されることはありません。"
+#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
+#~ msgstr "決済資産の報酬は個別に表示され、USD として合算されることはありません。"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6584,8 +6584,8 @@ msgid "Read official referral rules"
 msgstr "公式の紹介ルールを読む"
 
 #: src/components/staking/staking-view.tsx
-msgid "Read only"
-msgstr "読み取り専用"
+#~ msgid "Read only"
+#~ msgstr "読み取り専用"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6756,8 +6756,8 @@ msgid "Referral request is no longer active."
 msgstr "紹介リクエストはもう有効ではありません。"
 
 #: src/components/referrals/referral-dashboard.tsx
-msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-msgstr "紹介の段階、報酬、割引、請求履歴は、お使いの Hyperliquid アカウントに限定されます。"
+#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
+#~ msgstr "紹介の段階、報酬、割引、請求履歴は、お使いの Hyperliquid アカウントに限定されます。"
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7229,8 +7229,8 @@ msgid "Reward assets"
 msgstr "報酬資産"
 
 #: src/components/staking/staking-view.tsx
-msgid "Reward history is scoped to the verified owner."
-msgstr "報酬履歴は確認済みの所有者に限定されます。"
+#~ msgid "Reward history is scoped to the verified owner."
+#~ msgstr "報酬履歴は確認済みの所有者に限定されます。"
 
 #: src/components/staking/staking-view.tsx
 #~ msgid "Reward history unavailable"
@@ -7262,8 +7262,8 @@ msgid "Rewards claimed"
 msgstr "報酬を請求しました"
 
 #: src/components/staking/staking-view.tsx
-msgid "Rewards compound automatically"
-msgstr "報酬は自動的に複利運用されます"
+#~ msgid "Rewards compound automatically"
+#~ msgstr "報酬は自動的に複利運用されます"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7736,8 +7736,8 @@ msgid "Signing account"
 msgstr "署名アカウント"
 
 #: src/components/staking/staking-view.tsx
-msgid "Signing ready"
-msgstr "署名準備完了"
+#~ msgid "Signing ready"
+#~ msgstr "署名準備完了"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8200,8 +8200,8 @@ msgid "Stays on this phone until {0} unless you revoke it from the master wallet
 msgstr "デスクトップのマスターウォレットから取り消さない限り、{0} までこのスマートフォンに保存されます。"
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Step {currentStep} of 3"
-msgstr "ステップ {currentStep}/3"
+#~ msgid "Step {currentStep} of 3"
+#~ msgstr "ステップ {currentStep}/3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8933,8 +8933,8 @@ msgid "The page loads one recent-fill snapshot. Export CSV to request a broader 
 msgstr "このページでは最近の約定スナップショットを1回読み込みます。取得可能な履歴をより広くリクエストするには、CSV をエクスポートしてください。"
 
 #: src/components/pages/not-found-page.tsx
-msgid "The page you are looking for does not exist."
-msgstr "お探しのページは存在しません。"
+#~ msgid "The page you are looking for does not exist."
+#~ msgstr "お探しのページは存在しません。"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -10357,8 +10357,8 @@ msgid "Underlying asset"
 msgstr "原資産"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Understand the approval boundary"
-msgstr "承認の範囲を理解する"
+#~ msgid "Understand the approval boundary"
+#~ msgstr "承認の範囲を理解する"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"

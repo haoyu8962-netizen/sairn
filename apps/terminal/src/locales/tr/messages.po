@@ -410,8 +410,8 @@ msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "{user} hesabının Hyperliquid üzerinde bakiyesi yok. Önce yatırma işlemi yapın."
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Account / API Wallet"
-msgstr "Hesap / API cüzdanı"
+#~ msgid "Account / API Wallet"
+#~ msgstr "Hesap / API cüzdanı"
 
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
@@ -496,8 +496,8 @@ msgid "Action"
 msgstr "İşlem"
 
 #: src/components/staking/staking-view.tsx
-msgid "Action history is scoped to the verified owner."
-msgstr "İşlem geçmişi doğrulanmış sahip ile sınırlıdır."
+#~ msgid "Action history is scoped to the verified owner."
+#~ msgstr "İşlem geçmişi doğrulanmış sahip ile sınırlıdır."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -923,8 +923,8 @@ msgid "Approving {symbol}..."
 msgstr "{symbol} onaylanıyor..."
 
 #: src/components/staking/staking-view.tsx
-msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-msgstr "Yaklaşık değer: SDK, ham toplamı bir JavaScript sayısı olarak ayrıştırır."
+#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
+#~ msgstr "Yaklaşık değer: SDK, ham toplamı bir JavaScript sayısı olarak ayrıştırır."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1939,12 +1939,12 @@ msgid "Compare both full addresses with your executor. This key can trade the en
 msgstr "İki adresi de yürütücünüzdeki adreslerle baştan sona karşılaştırın. Bu anahtar tüm bakiyeyle işlem yapabilir."
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Compare public account performance across the time window you choose."
-msgstr "Seçtiğiniz zaman aralığında herkese açık hesap performanslarını karşılaştırın."
+#~ msgid "Compare public account performance across the time window you choose."
+#~ msgstr "Seçtiğiniz zaman aralığında herkese açık hesap performanslarını karşılaştırın."
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-msgstr "Protokol aşamalarını tamamlayın, ardından resmi Hyperliquid referans bağlantınızı paylaşın."
+#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
+#~ msgstr "Protokol aşamalarını tamamlayın, ardından resmi Hyperliquid referans bağlantınızı paylaşın."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2519,8 +2519,8 @@ msgid "Delegate HYPE to validators to support consensus and earn rewards. Undele
 msgstr "Konsensüsü desteklemek ve ödül kazanmak için doğrulayıcılara HYPE delege edin. Delegasyonu kaldırmak HYPE'ı kullanılabilir staking bakiyesine döndürür; yaklaşık beş dakika süren Testnet sırasını yalnızca Spot'a yapılan ayrı bir transfer başlatır."
 
 #: src/components/staking/staking-view.tsx
-msgid "Delegated"
-msgstr "Delege edildi"
+#~ msgid "Delegated"
+#~ msgstr "Delege edildi"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2680,8 +2680,8 @@ msgid "Depositors"
 msgstr "Yatırımcılar"
 
 #: src/components/vaults/vault-detail-view.tsx
-msgid "Depositors shown"
-msgstr "Gösterilen yatırımcılar"
+#~ msgid "Depositors shown"
+#~ msgstr "Gösterilen yatırımcılar"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3679,8 +3679,8 @@ msgid "Funding Rate"
 msgstr "Fonlama oranı"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
-msgid "Funding rate differences across exchanges."
-msgstr "Borsalar arasındaki fonlama oranı farkları."
+#~ msgid "Funding rate differences across exchanges."
+#~ msgstr "Borsalar arasındaki fonlama oranı farkları."
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -4787,8 +4787,8 @@ msgid "Markets"
 msgstr "Piyasalar"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Markets / Leaderboard"
-msgstr "Piyasalar / Liderlik tablosu"
+#~ msgid "Markets / Leaderboard"
+#~ msgstr "Piyasalar / Liderlik tablosu"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5382,20 +5382,20 @@ msgid "No reward assets are currently reported for this account."
 msgstr "Bu hesap için şu anda bildirilen ödül varlığı yok."
 
 #: src/components/staking/staking-view.tsx
-msgid "No reward records were returned for this account."
-msgstr "Bu hesap için ödül kaydı döndürülmedi."
+#~ msgid "No reward records were returned for this account."
+#~ msgstr "Bu hesap için ödül kaydı döndürülmedi."
 
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "Kullanılabilir rota yok. Farklı bir tutar veya varlık deneyin."
 
 #: src/components/staking/staking-view.tsx
-msgid "No separate staking account is linked."
-msgstr "Bağlı ayrı bir staking hesabı yok."
+#~ msgid "No separate staking account is linked."
+#~ msgstr "Bağlı ayrı bir staking hesabı yok."
 
 #: src/components/staking/staking-view.tsx
-msgid "No staking action records were returned for this account."
-msgstr "Bu hesap için staking işlem kaydı döndürülmedi."
+#~ msgid "No staking action records were returned for this account."
+#~ msgstr "Bu hesap için staking işlem kaydı döndürülmedi."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5932,8 +5932,8 @@ msgid "Pending operation needs verification"
 msgstr "Bekleyen işlemin doğrulanması gerekiyor"
 
 #: src/components/staking/staking-view.tsx
-msgid "Pending Spot transfer"
-msgstr "Bekleyen Spot transferi"
+#~ msgid "Pending Spot transfer"
+#~ msgstr "Bekleyen Spot transferi"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6415,8 +6415,8 @@ msgid "Protection price"
 msgstr "Koruma fiyatı"
 
 #: src/components/staking/staking-view.tsx
-msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-msgstr "Herkese açık doğrulayıcı verileri görünür kalır. Hesap bakiyeleri ve işlemler için doğrulanmış bir hesap sahibi gerekir."
+#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
+#~ msgstr "Herkese açık doğrulayıcı verileri görünür kalır. Hesap bakiyeleri ve işlemler için doğrulanmış bir hesap sahibi gerekir."
 
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -6448,8 +6448,8 @@ msgid "Quote updated. Review the new amount before confirming."
 msgstr "Teklif güncellendi. Onaylamadan önce yeni tutarı inceleyin."
 
 #: src/components/referrals/referral-rewards-card.tsx
-msgid "Quote-asset rewards are shown separately and are never added together as USD."
-msgstr "Kotasyon varlığı ödülleri ayrı gösterilir ve hiçbir zaman USD olarak toplanmaz."
+#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
+#~ msgstr "Kotasyon varlığı ödülleri ayrı gösterilir ve hiçbir zaman USD olarak toplanmaz."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6489,8 +6489,8 @@ msgid "Read official referral rules"
 msgstr "Resmi referans kurallarını oku"
 
 #: src/components/staking/staking-view.tsx
-msgid "Read only"
-msgstr "Salt okunur"
+#~ msgid "Read only"
+#~ msgstr "Salt okunur"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6653,8 +6653,8 @@ msgid "Referral request is no longer active."
 msgstr "Referans talebi artık etkin değil."
 
 #: src/components/referrals/referral-dashboard.tsx
-msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-msgstr "Referans aşamaları, ödüller, indirim ve talep geçmişi yalnızca Hyperliquid hesabınız için geçerlidir."
+#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
+#~ msgstr "Referans aşamaları, ödüller, indirim ve talep geçmişi yalnızca Hyperliquid hesabınız için geçerlidir."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7098,8 +7098,8 @@ msgid "Reward assets"
 msgstr "Ödül varlıkları"
 
 #: src/components/staking/staking-view.tsx
-msgid "Reward history is scoped to the verified owner."
-msgstr "Ödül geçmişi yalnızca doğrulanmış hesap sahibine özeldir."
+#~ msgid "Reward history is scoped to the verified owner."
+#~ msgstr "Ödül geçmişi yalnızca doğrulanmış hesap sahibine özeldir."
 
 #: src/components/staking/staking-view.tsx
 msgid "Reward source"
@@ -7127,8 +7127,8 @@ msgid "Rewards claimed"
 msgstr "Ödüller alındı"
 
 #: src/components/staking/staking-view.tsx
-msgid "Rewards compound automatically"
-msgstr "Ödüller otomatik olarak bileşik getiri sağlar"
+#~ msgid "Rewards compound automatically"
+#~ msgstr "Ödüller otomatik olarak bileşik getiri sağlar"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7593,8 +7593,8 @@ msgid "Signing account"
 msgstr "İmzalama hesabı"
 
 #: src/components/staking/staking-view.tsx
-msgid "Signing ready"
-msgstr "İmzalamaya hazır"
+#~ msgid "Signing ready"
+#~ msgstr "İmzalamaya hazır"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8053,8 +8053,8 @@ msgid "Stays on this phone until {0} unless you revoke it from the master wallet
 msgstr "Masaüstündeki ana cüzdandan iptal etmediğiniz sürece {0} tarihine kadar bu telefonda kalır."
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Step {currentStep} of 3"
-msgstr "Adım {currentStep} / 3"
+#~ msgid "Step {currentStep} of 3"
+#~ msgstr "Adım {currentStep} / 3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8774,8 +8774,8 @@ msgid "The page loads one recent-fill snapshot. Export CSV to request a broader 
 msgstr "Bu sayfa son gerçekleşmelerden tek bir anlık görüntü yükler. Erişilebilir daha geniş bir geçmiş istemek için CSV dışa aktarın."
 
 #: src/components/pages/not-found-page.tsx
-msgid "The page you are looking for does not exist."
-msgstr "Aradığınız sayfa mevcut değil."
+#~ msgid "The page you are looking for does not exist."
+#~ msgstr "Aradığınız sayfa mevcut değil."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -10166,8 +10166,8 @@ msgid "Underlying asset"
 msgstr "Dayanak varlık"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Understand the approval boundary"
-msgstr "Onay sınırını anlayın"
+#~ msgid "Understand the approval boundary"
+#~ msgstr "Onay sınırını anlayın"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"

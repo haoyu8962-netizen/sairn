@@ -326,10 +326,10 @@ function AssetSection({ title, kind, rows, data, isMobile, blocks, onOpenAction 
 
 	if (isMobile) {
 		return (
-			<div className="space-y-2">
-				<h2 className="text-sm font-semibold text-fg">{title}</h2>
+			<div className="divide-y divide-stroke-weak">
+				<h2 className="pb-2 text-sm font-semibold text-fg">{title}</h2>
 				{sortedRows.map((row) => (
-					<div key={row.token} className="rounded-16 border border-stroke-weak p-3">
+					<div key={row.token} className="py-3">
 						<span className="text-sm font-semibold text-fg">{row.displayName}</span>
 						<dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
 							{getCells(row, kind, accountReady, showInterest, translate, numberFormat).map((cell) => (

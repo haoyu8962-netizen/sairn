@@ -454,8 +454,8 @@ msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "Le compte {user} n'a aucun solde sur Hyperliquid. Déposez d'abord."
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Account / API Wallet"
-msgstr "Compte / portefeuille API"
+#~ msgid "Account / API Wallet"
+#~ msgstr "Compte / portefeuille API"
 
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
@@ -552,8 +552,8 @@ msgid "Action"
 msgstr "Action"
 
 #: src/components/staking/staking-view.tsx
-msgid "Action history is scoped to the verified owner."
-msgstr "L’historique des actions est limité au propriétaire vérifié."
+#~ msgid "Action history is scoped to the verified owner."
+#~ msgstr "L’historique des actions est limité au propriétaire vérifié."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -1045,8 +1045,8 @@ msgstr "Approbation de {symbol}..."
 #~ msgstr "L'approbation d'une nouvelle clé mobile remplace la clé mobile précédente."
 
 #: src/components/staking/staking-view.tsx
-msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-msgstr "Valeur approximative : le SDK analyse le total brut comme un nombre JavaScript."
+#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
+#~ msgstr "Valeur approximative : le SDK analyse le total brut comme un nombre JavaScript."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -2152,12 +2152,12 @@ msgid "Compare both full addresses with your executor. This key can trade the en
 msgstr "Comparez les deux adresses en entier avec celles de votre exécuteur. Cette clé permet de négocier la totalité du solde."
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Compare public account performance across the time window you choose."
-msgstr "Comparez les performances des comptes publics sur la période de votre choix."
+#~ msgid "Compare public account performance across the time window you choose."
+#~ msgstr "Comparez les performances des comptes publics sur la période de votre choix."
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-msgstr "Suivez toutes les étapes du protocole, puis partagez votre lien de parrainage Hyperliquid officiel."
+#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
+#~ msgstr "Suivez toutes les étapes du protocole, puis partagez votre lien de parrainage Hyperliquid officiel."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2816,8 +2816,8 @@ msgid "Delegate HYPE to validators to support consensus and earn rewards. Undele
 msgstr "Déléguez du HYPE aux validateurs pour soutenir le consensus et gagner des récompenses. L’annulation d’une délégation rend le HYPE disponible pour le staking ; seul un transfert distinct vers Spot lance la file d’attente du Testnet, d’environ cinq minutes."
 
 #: src/components/staking/staking-view.tsx
-msgid "Delegated"
-msgstr "Délégué"
+#~ msgid "Delegated"
+#~ msgstr "Délégué"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2989,8 +2989,8 @@ msgid "Depositors"
 msgstr "Déposants"
 
 #: src/components/vaults/vault-detail-view.tsx
-msgid "Depositors shown"
-msgstr "Déposants affichés"
+#~ msgid "Depositors shown"
+#~ msgstr "Déposants affichés"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -4139,8 +4139,8 @@ msgid "Funding Rate"
 msgstr "Taux de financement"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
-msgid "Funding rate differences across exchanges."
-msgstr "Écarts de taux de financement entre plateformes d’échange."
+#~ msgid "Funding rate differences across exchanges."
+#~ msgstr "Écarts de taux de financement entre plateformes d’échange."
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -5395,8 +5395,8 @@ msgid "Markets"
 msgstr "Marchés"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Markets / Leaderboard"
-msgstr "Marchés / Classement"
+#~ msgid "Markets / Leaderboard"
+#~ msgstr "Marchés / Classement"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Master wallet"
@@ -6045,20 +6045,20 @@ msgid "No reward assets are currently reported for this account."
 msgstr "Aucun actif de récompense n’est actuellement signalé pour ce compte."
 
 #: src/components/staking/staking-view.tsx
-msgid "No reward records were returned for this account."
-msgstr "Aucun enregistrement de récompense n’a été renvoyé pour ce compte."
+#~ msgid "No reward records were returned for this account."
+#~ msgstr "Aucun enregistrement de récompense n’a été renvoyé pour ce compte."
 
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "Aucune route disponible. Essayez un autre montant ou actif."
 
 #: src/components/staking/staking-view.tsx
-msgid "No separate staking account is linked."
-msgstr "Aucun compte de staking distinct n’est lié."
+#~ msgid "No separate staking account is linked."
+#~ msgstr "Aucun compte de staking distinct n’est lié."
 
 #: src/components/staking/staking-view.tsx
-msgid "No staking action records were returned for this account."
-msgstr "Aucun enregistrement d’action de staking n’a été renvoyé pour ce compte."
+#~ msgid "No staking action records were returned for this account."
+#~ msgstr "Aucun enregistrement d’action de staking n’a été renvoyé pour ce compte."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -6684,8 +6684,8 @@ msgid "Pending operation needs verification"
 msgstr "L’opération en attente doit être vérifiée"
 
 #: src/components/staking/staking-view.tsx
-msgid "Pending Spot transfer"
-msgstr "Transfert Spot en attente"
+#~ msgid "Pending Spot transfer"
+#~ msgstr "Transfert Spot en attente"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -7203,8 +7203,8 @@ msgid "Protection price"
 msgstr "Prix de protection"
 
 #: src/components/staking/staking-view.tsx
-msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-msgstr "Les données publiques des validateurs restent visibles. Les soldes et les actions du compte nécessitent un propriétaire vérifié."
+#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
+#~ msgstr "Les données publiques des validateurs restent visibles. Les soldes et les actions du compte nécessitent un propriétaire vérifié."
 
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -7240,8 +7240,8 @@ msgid "Quote updated. Review the new amount before confirming."
 msgstr "Le devis a été mis à jour. Vérifiez le nouveau montant avant de confirmer."
 
 #: src/components/referrals/referral-rewards-card.tsx
-msgid "Quote-asset rewards are shown separately and are never added together as USD."
-msgstr "Les récompenses par actif de cotation sont affichées séparément et ne sont jamais additionnées en USD."
+#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
+#~ msgstr "Les récompenses par actif de cotation sont affichées séparément et ne sont jamais additionnées en USD."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -7281,8 +7281,8 @@ msgid "Read official referral rules"
 msgstr "Lire les règles officielles du parrainage"
 
 #: src/components/staking/staking-view.tsx
-msgid "Read only"
-msgstr "Lecture seule"
+#~ msgid "Read only"
+#~ msgstr "Lecture seule"
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "Ready for verification"
@@ -7469,8 +7469,8 @@ msgid "Referral request is no longer active."
 msgstr "La demande de parrainage n'est plus active."
 
 #: src/components/referrals/referral-dashboard.tsx
-msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-msgstr "Les étapes de parrainage, les récompenses, la réduction et l’historique des réclamations sont associés à votre compte Hyperliquid."
+#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
+#~ msgstr "Les étapes de parrainage, les récompenses, la réduction et l’historique des réclamations sont associés à votre compte Hyperliquid."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -8028,8 +8028,8 @@ msgid "Reward assets"
 msgstr "Actifs de récompense"
 
 #: src/components/staking/staking-view.tsx
-msgid "Reward history is scoped to the verified owner."
-msgstr "L’historique des récompenses est limité au propriétaire vérifié."
+#~ msgid "Reward history is scoped to the verified owner."
+#~ msgstr "L’historique des récompenses est limité au propriétaire vérifié."
 
 #: src/components/staking/staking-view.tsx
 #~ msgid "Reward history unavailable"
@@ -8061,8 +8061,8 @@ msgid "Rewards claimed"
 msgstr "Récompenses réclamées"
 
 #: src/components/staking/staking-view.tsx
-msgid "Rewards compound automatically"
-msgstr "Les récompenses sont automatiquement composées"
+#~ msgid "Rewards compound automatically"
+#~ msgstr "Les récompenses sont automatiquement composées"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -8584,8 +8584,8 @@ msgid "Signing account"
 msgstr "Compte signataire"
 
 #: src/components/staking/staking-view.tsx
-msgid "Signing ready"
-msgstr "Signature prête"
+#~ msgid "Signing ready"
+#~ msgstr "Signature prête"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -9060,8 +9060,8 @@ msgstr "Reste sur ce téléphone jusqu'au {0}, sauf si vous la révoquez depuis 
 #~ msgstr ""
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Step {currentStep} of 3"
-msgstr "Étape {currentStep} sur 3"
+#~ msgid "Step {currentStep} of 3"
+#~ msgstr "Étape {currentStep} sur 3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -9890,8 +9890,8 @@ msgid "The page loads one recent-fill snapshot. Export CSV to request a broader 
 msgstr "La page charge un instantané des exécutions récentes. Exportez un fichier CSV pour demander un historique accessible plus étendu."
 
 #: src/components/pages/not-found-page.tsx
-msgid "The page you are looking for does not exist."
-msgstr "La page que vous recherchez n'existe pas."
+#~ msgid "The page you are looking for does not exist."
+#~ msgstr "La page que vous recherchez n'existe pas."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -11535,8 +11535,8 @@ msgid "Underlying asset"
 msgstr "Actif sous-jacent"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Understand the approval boundary"
-msgstr "Comprendre la portée de l’autorisation"
+#~ msgid "Understand the approval boundary"
+#~ msgstr "Comprendre la portée de l’autorisation"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"

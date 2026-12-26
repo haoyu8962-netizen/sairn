@@ -454,8 +454,8 @@ msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "खाते {user} का Hyperliquid पर कोई बैलेंस नहीं है। पहले जमा करें।"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Account / API Wallet"
-msgstr "खाता / API वॉलेट"
+#~ msgid "Account / API Wallet"
+#~ msgstr "खाता / API वॉलेट"
 
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
@@ -552,8 +552,8 @@ msgid "Action"
 msgstr "कार्रवाई"
 
 #: src/components/staking/staking-view.tsx
-msgid "Action history is scoped to the verified owner."
-msgstr "कार्रवाई का इतिहास सत्यापित मालिक तक सीमित है।"
+#~ msgid "Action history is scoped to the verified owner."
+#~ msgstr "कार्रवाई का इतिहास सत्यापित मालिक तक सीमित है।"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -1045,8 +1045,8 @@ msgstr "{symbol} स्वीकृत किया जा रहा है..."
 #~ msgstr "नई मोबाइल कुंजी स्वीकृत करने से पिछली मोबाइल कुंजी बदल जाती है।"
 
 #: src/components/staking/staking-view.tsx
-msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-msgstr "अनुमानित: SDK कच्चे कुल मान को JavaScript संख्या के रूप में पार्स करता है।"
+#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
+#~ msgstr "अनुमानित: SDK कच्चे कुल मान को JavaScript संख्या के रूप में पार्स करता है।"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -2152,12 +2152,12 @@ msgid "Compare both full addresses with your executor. This key can trade the en
 msgstr "दोनों पूरे पतों का मिलान अपने एक्ज़ीक्यूटर से करें। यह कुंजी पूरे बैलेंस का इस्तेमाल ट्रेडिंग के लिए कर सकती है।"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Compare public account performance across the time window you choose."
-msgstr "अपनी चुनी हुई अवधि में सार्वजनिक खातों के प्रदर्शन की तुलना करें।"
+#~ msgid "Compare public account performance across the time window you choose."
+#~ msgstr "अपनी चुनी हुई अवधि में सार्वजनिक खातों के प्रदर्शन की तुलना करें।"
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-msgstr "प्रोटोकॉल के चरण पूरे करें, फिर अपना आधिकारिक Hyperliquid रेफ़रल लिंक साझा करें।"
+#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
+#~ msgstr "प्रोटोकॉल के चरण पूरे करें, फिर अपना आधिकारिक Hyperliquid रेफ़रल लिंक साझा करें।"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2816,8 +2816,8 @@ msgid "Delegate HYPE to validators to support consensus and earn rewards. Undele
 msgstr "कंसेंसस को समर्थन देने और पुरस्कार अर्जित करने के लिए HYPE को वैलिडेटर के पास डेलीगेट करें। अनडेलीगेट करने पर HYPE उपलब्ध स्टेकिंग बैलेंस में लौटता है; केवल स्पॉट में अलग ट्रांसफ़र करने पर टेस्टनेट कतार शुरू होती है, जिसमें लगभग पाँच मिनट लगते हैं।"
 
 #: src/components/staking/staking-view.tsx
-msgid "Delegated"
-msgstr "डेलीगेट किया गया"
+#~ msgid "Delegated"
+#~ msgstr "डेलीगेट किया गया"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2989,8 +2989,8 @@ msgid "Depositors"
 msgstr "जमाकर्ता"
 
 #: src/components/vaults/vault-detail-view.tsx
-msgid "Depositors shown"
-msgstr "दिखाए गए जमाकर्ता"
+#~ msgid "Depositors shown"
+#~ msgstr "दिखाए गए जमाकर्ता"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -4139,8 +4139,8 @@ msgid "Funding Rate"
 msgstr "फंडिंग दर"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
-msgid "Funding rate differences across exchanges."
-msgstr "एक्सचेंजों के बीच फंडिंग दर का अंतर।"
+#~ msgid "Funding rate differences across exchanges."
+#~ msgstr "एक्सचेंजों के बीच फंडिंग दर का अंतर।"
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -5395,8 +5395,8 @@ msgid "Markets"
 msgstr "मार्केट"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Markets / Leaderboard"
-msgstr "मार्केट / लीडरबोर्ड"
+#~ msgid "Markets / Leaderboard"
+#~ msgstr "मार्केट / लीडरबोर्ड"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 #~ msgid "Master wallet"
@@ -6045,20 +6045,20 @@ msgid "No reward assets are currently reported for this account."
 msgstr "इस खाते के लिए अभी कोई पुरस्कार एसेट रिपोर्ट नहीं किया गया है।"
 
 #: src/components/staking/staking-view.tsx
-msgid "No reward records were returned for this account."
-msgstr "इस खाते के लिए कोई पुरस्कार रिकॉर्ड नहीं मिला।"
+#~ msgid "No reward records were returned for this account."
+#~ msgstr "इस खाते के लिए कोई पुरस्कार रिकॉर्ड नहीं मिला।"
 
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "कोई रूट उपलब्ध नहीं। कोई अलग राशि या एसेट आज़माएँ।"
 
 #: src/components/staking/staking-view.tsx
-msgid "No separate staking account is linked."
-msgstr "कोई अलग स्टेकिंग खाता लिंक नहीं है।"
+#~ msgid "No separate staking account is linked."
+#~ msgstr "कोई अलग स्टेकिंग खाता लिंक नहीं है।"
 
 #: src/components/staking/staking-view.tsx
-msgid "No staking action records were returned for this account."
-msgstr "इस खाते के लिए कोई स्टेकिंग कार्रवाई रिकॉर्ड नहीं मिला।"
+#~ msgid "No staking action records were returned for this account."
+#~ msgstr "इस खाते के लिए कोई स्टेकिंग कार्रवाई रिकॉर्ड नहीं मिला।"
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -6684,8 +6684,8 @@ msgid "Pending operation needs verification"
 msgstr "लंबित ऑपरेशन का सत्यापन आवश्यक है"
 
 #: src/components/staking/staking-view.tsx
-msgid "Pending Spot transfer"
-msgstr "लंबित स्पॉट ट्रांसफ़र"
+#~ msgid "Pending Spot transfer"
+#~ msgstr "लंबित स्पॉट ट्रांसफ़र"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -7203,8 +7203,8 @@ msgid "Protection price"
 msgstr "सुरक्षा मूल्य"
 
 #: src/components/staking/staking-view.tsx
-msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-msgstr "सार्वजनिक वैलिडेटर डेटा दिखाई देता रहेगा। खाता बैलेंस और कार्रवाइयों के लिए सत्यापित मालिक आवश्यक है।"
+#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
+#~ msgstr "सार्वजनिक वैलिडेटर डेटा दिखाई देता रहेगा। खाता बैलेंस और कार्रवाइयों के लिए सत्यापित मालिक आवश्यक है।"
 
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -7240,8 +7240,8 @@ msgid "Quote updated. Review the new amount before confirming."
 msgstr "कोट अपडेट हो गया है। पुष्टि करने से पहले नई राशि की समीक्षा करें।"
 
 #: src/components/referrals/referral-rewards-card.tsx
-msgid "Quote-asset rewards are shown separately and are never added together as USD."
-msgstr "कोट-एसेट पुरस्कार अलग-अलग दिखाए जाते हैं और उन्हें कभी भी USD में जोड़कर नहीं दिखाया जाता।"
+#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
+#~ msgstr "कोट-एसेट पुरस्कार अलग-अलग दिखाए जाते हैं और उन्हें कभी भी USD में जोड़कर नहीं दिखाया जाता।"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -7281,8 +7281,8 @@ msgid "Read official referral rules"
 msgstr "आधिकारिक रेफ़रल नियम पढ़ें"
 
 #: src/components/staking/staking-view.tsx
-msgid "Read only"
-msgstr "केवल पढ़ने योग्य"
+#~ msgid "Read only"
+#~ msgstr "केवल पढ़ने योग्य"
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "Ready for verification"
@@ -7469,8 +7469,8 @@ msgid "Referral request is no longer active."
 msgstr "रेफ़रल अनुरोध अब सक्रिय नहीं है।"
 
 #: src/components/referrals/referral-dashboard.tsx
-msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-msgstr "रेफ़रल चरण, पुरस्कार, छूट और प्राप्ति इतिहास आपके Hyperliquid खाते से संबंधित हैं।"
+#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
+#~ msgstr "रेफ़रल चरण, पुरस्कार, छूट और प्राप्ति इतिहास आपके Hyperliquid खाते से संबंधित हैं।"
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -8028,8 +8028,8 @@ msgid "Reward assets"
 msgstr "पुरस्कार एसेट"
 
 #: src/components/staking/staking-view.tsx
-msgid "Reward history is scoped to the verified owner."
-msgstr "पुरस्कार इतिहास सत्यापित मालिक तक सीमित है।"
+#~ msgid "Reward history is scoped to the verified owner."
+#~ msgstr "पुरस्कार इतिहास सत्यापित मालिक तक सीमित है।"
 
 #: src/components/staking/staking-view.tsx
 #~ msgid "Reward history unavailable"
@@ -8061,8 +8061,8 @@ msgid "Rewards claimed"
 msgstr "पुरस्कार प्राप्त हो गए"
 
 #: src/components/staking/staking-view.tsx
-msgid "Rewards compound automatically"
-msgstr "पुरस्कार अपने-आप कंपाउंड होते हैं"
+#~ msgid "Rewards compound automatically"
+#~ msgstr "पुरस्कार अपने-आप कंपाउंड होते हैं"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -8584,8 +8584,8 @@ msgid "Signing account"
 msgstr "हस्ताक्षर करने वाला खाता"
 
 #: src/components/staking/staking-view.tsx
-msgid "Signing ready"
-msgstr "हस्ताक्षर के लिए तैयार"
+#~ msgid "Signing ready"
+#~ msgstr "हस्ताक्षर के लिए तैयार"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -9060,8 +9060,8 @@ msgstr "यह {0} तक इस फ़ोन पर रहेगी, जब त
 #~ msgstr ""
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Step {currentStep} of 3"
-msgstr "3 में से चरण {currentStep}"
+#~ msgid "Step {currentStep} of 3"
+#~ msgstr "3 में से चरण {currentStep}"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -9890,8 +9890,8 @@ msgid "The page loads one recent-fill snapshot. Export CSV to request a broader 
 msgstr "पेज हाल के फ़िल का एक स्नैपशॉट लोड करता है। अधिक व्यापक उपलब्ध इतिहास के लिए CSV एक्सपोर्ट करें।"
 
 #: src/components/pages/not-found-page.tsx
-msgid "The page you are looking for does not exist."
-msgstr "आप जो पृष्ठ ढूंढ रहे हैं वह मौजूद नहीं है।"
+#~ msgid "The page you are looking for does not exist."
+#~ msgstr "आप जो पृष्ठ ढूंढ रहे हैं वह मौजूद नहीं है।"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -11535,8 +11535,8 @@ msgid "Underlying asset"
 msgstr "अंतर्निहित परिसंपत्ति"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Understand the approval boundary"
-msgstr "स्वीकृति की सीमा समझें"
+#~ msgid "Understand the approval boundary"
+#~ msgstr "स्वीकृति की सीमा समझें"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
