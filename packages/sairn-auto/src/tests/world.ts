@@ -88,7 +88,7 @@ export const APPROVED = "批准之后按回车核对（不做了按 Ctrl-C）：
 
 /** The address that the person is asked to approve. */
 export function agentIn(steps: string): string {
-	return /0x[0-9a-f]{40}(?=\n)/.exec(steps.slice(steps.indexOf("地址填")))?.[0] ?? "";
+	return /执行器地址\n(0x[0-9a-f]{40})\n/.exec(steps)?.[1] ?? "";
 }
 
 /** Goes through the authorization the way a person does and returns the new agent. */

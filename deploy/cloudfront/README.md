@@ -155,7 +155,7 @@ node deploy/cloudfront/deploy.mjs verify --origin https://testnet.sairn.ai --net
 | 移动配对 | `mobileSync.enabled`（2026-09-24 之前的构建为 `importFromQr` 或 `createAndReveal`，两种形状都能读） | `--allow-mobile-pairing` | 原前提（自 2026-10-11 起不再阻断发布，见上）：[真机清单](../../docs/mobile-phone-access-device-validation.md) 记录完成；清单仍待在已发布构建上记录 |
 | 主网银行卡入金 | `privyFiatFunding.mainnet` | `--allow-mainnet-card-funding` | 原前提（自 2026-10-11 起不再阻断发布，见上）：仅在[上线验收清单](../../docs/privy-card-funding-launch-checklist.md)的前两个阶段全部通过之后（[ADR 0034](../../docs/adr/0034-privy-card-funding.md)「上线前提」）：Privy 控制台开启入金方式、审阅后的法律文本已发布、新的响应函数（含 Stripe 的 CSP 来源）已用 `functions --execute` 发布、本地的沙盒与最低金额真实购买已通过、只打开测试网开关的沙盒发布已在测试网站点验收。2026-10-03 的 p24b 是运营方知情后跳过前两个阶段打开两网开关的，见[发布记录](../../docs/work-memory/sessions/2026-10-03-cloudfront-release-p24b.md) |
 | AI 交易（确认链接，阶段 1） | `agents.enabled` | `--allow-ai-trading` | 默认关闭，没有包含在上面「默认全开」的决定里；打开前由运营方另行批准（[ADR 0065](../../docs/adr/0065-agents-entry-and-confirm-link.md)） |
-| AI 自动交易（阶段 2a，未实施） | `agents.autoEnabled` | `--allow-ai-auto-trading` | 同上；目前没有任何代码读取它，打开也不会出现自动交易 |
+| 本机执行器连接（阶段 2a） | `agents.autoEnabled` | `--allow-ai-auto-trading` | 还需要 `agents.enabled`。两网共用同一构建，须先征得运营方明确同意。开启后主网（7 天）和测试网（30 天）同时在 `/api-wallet` 开放[连接本机执行器](../../docs/adr/0074-sairn-executor-approval.md)，主钱包须逐次审核授权。关闭不影响查看和撤权，也不会停止已获授权的独立程序。先验证网页开关和入口，再交付配套命令行。 |
 
 规则是双向精确匹配：构建打开了闸门而没有带参数，拒绝；带了参数而构建没有打开，也拒绝（说明运营方以为在发的版本和实际产物不一致）；`build-meta.json` 没有前三个闸门的字段（旧构建）同样拒绝，需用当前源码重新构建；没有 `agents` 字段的构建早于这个功能，按关闭处理，所以仍能回滚到它。`sync` 每次都会打印一行 `release gates: …`；不带 `--execute` 的演练只给出警告。`verify` 会比较线上与本地构建的全部公开字段。测试网的两个充值开关与测试网银行卡入金开关参与比较，`sync` 无需为这三个测试网开关传确认旗标。
 

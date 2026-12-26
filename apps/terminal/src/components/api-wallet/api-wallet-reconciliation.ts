@@ -49,6 +49,7 @@ export async function reconcileApiWalletAction({
 			observedSnapshot = true;
 			if (
 				target.kind === "authorize" &&
+				(target.approval.requestExpiresAt === undefined || snapshot.data.length === 1) &&
 				snapshot.data.some((agent) => matchesApiWalletApproval(agent, target.approval))
 			) {
 				return { status: "success" };

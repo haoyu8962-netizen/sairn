@@ -1,4 +1,4 @@
-export type ApiWalletAction = "authorize" | "remove";
+export type ApiWalletAction = "authorize" | "executor" | "remove";
 export type ApiWalletActionStage = "input" | "review" | "awaiting" | "submitted" | "reconciling" | "done";
 export type ApiWalletActionResult = "success" | "rejected" | "apiError" | "unknown";
 export type ApiWalletActionStepStage = "review" | "awaiting" | "submitted" | "reconciling";

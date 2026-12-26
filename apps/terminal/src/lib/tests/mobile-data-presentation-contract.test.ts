@@ -193,6 +193,10 @@ describe("mobile passive data presentation contract", () => {
 						count: 2,
 						reason: "failure of a requested approval and the removal consequence in the action dialog",
 					},
+					"api-wallet/api-wallet-executor-form.tsx": {
+						count: 1,
+						reason: "input validation after the user enters or reviews an executor request and check code",
+					},
 					"api-wallet/api-wallet-credential-box.tsx": {
 						count: 1,
 						reason: "one-time private key download warning after a verified approval",

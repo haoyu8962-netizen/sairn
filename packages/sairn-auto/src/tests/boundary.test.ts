@@ -45,6 +45,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 	"viem/accounts": ["generatePrivateKey", "PrivateKeyAccount", "privateKeyToAccount"],
 	"@sairn/hl-core/auto-order-id": ["createAutoOrderId", "isAutoOrderId"],
 	"@sairn/hl-core/decimal": ["readBoundedDecimal"],
+	"@sairn/hl-core/executor-pairing": ["createExecutorPairing", "EXECUTOR_AGENT_NAME", "EXECUTOR_APPROVAL_DAYS"],
 	"@sairn/hl-core/market-ids": ["buildMarketDirectory", "DraftNetwork", "SpotMetaInput", "USDC_TOKEN_INDEX"],
 	"@sairn/hl-core/order-link": ["DRAFT_SPOT_PAIRS", "isDraftMarket"],
 	"@sairn/hl-core/rounding": [
@@ -206,13 +207,14 @@ describe("the package's way out", () => {
 		expect(importers.map((path) => relative(SOURCE, path))).toEqual(["cli/demo.ts"]);
 	});
 
-	it("names no address but the testnet's", () => {
+	it("only names the testnet API and Sairn pages, with mainnet confined to key removal", () => {
 		const addresses = FILES.flatMap(
 			(path) => readFileSync(path, "utf8").match(/\b(?:https?|wss?):\/\/[^\s"'`)]+/g) ?? [],
 		);
 		expect([...new Set(addresses)].sort()).toEqual([
 			"https://api.hyperliquid-testnet.xyz",
-			"https://app.hyperliquid-testnet.xyz",
+			"https://app.sairn.ai/api-wallet",
+			"https://testnet.sairn.ai",
 		]);
 	});
 

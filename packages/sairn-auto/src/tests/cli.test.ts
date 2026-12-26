@@ -27,7 +27,7 @@ import { LongPathError } from "../socket/path.ts";
 import type { BuyingState, ExecutorStatus } from "../status.ts";
 import { ACCOUNT, agent, Bench, DAY, PERMIT, startBench, temporaryDirectory } from "./harness.ts";
 
-const DELETE_THE_KEY = "请到测试网的 API 页面 https://app.hyperliquid-testnet.xyz/API 删除这把钥匙";
+const DELETE_THE_KEY = "请到 Sairn 测试网的 API 钱包页 https://testnet.sairn.ai/api-wallet 删除这把钥匙";
 const AUTHORIZE_AGAIN = "要恢复买入，请用户先到执行器的窗口按 Ctrl-C，再运行 authorize 重新授权";
 const SETTLE_BY_HAND =
 	"过一分钟还是不明的话，请用户到执行器的窗口按 Ctrl-C，再重新运行 run，按提示登记这一笔有没有成交";
@@ -94,8 +94,8 @@ describe("the command line", () => {
 		const answer = await cliWith({ HOME }, "stop", "--network", "mainnet");
 		expect(answer.code).toBe(0);
 		expect(answer.output).toContain("本版本不能在主网交易");
-		expect(answer.output).toContain("主网的 API 页面");
-		expect(answer.output).not.toContain("hyperliquid-testnet");
+		expect(answer.output).toContain("https://app.sairn.ai/api-wallet");
+		expect(answer.output).not.toContain("testnet.sairn.ai");
 		expect(answer.output).not.toContain("authorize --directory");
 	});
 
@@ -193,7 +193,7 @@ describe("the command line", () => {
 		const stopped = await cli("stop", "--directory", bench.directory);
 		expect(stopped).toMatchObject({ code: 0, errors: "" });
 		expect(stopped.output).toContain("已停止买入。正在发送的那一笔（如果有）无法撤回。");
-		expect(stopped.output).toContain("请到 https://app.hyperliquid-testnet.xyz/API 删除它");
+		expect(stopped.output).toContain("请到 https://testnet.sairn.ai/api-wallet 删除它");
 		expect(bench.entries).toHaveLength(entries);
 		expect(await bench.buy()).toMatchObject({ refusal: { code: "STOPPED" } });
 		const again = await cli("stop", "--directory", bench.directory);
@@ -213,8 +213,8 @@ describe("the command line", () => {
 		expect(answer.output).toContain("已移除当前目录的买入许可");
 		expect(answer.output).toContain("文件不安全");
 		expect(answer.output).toContain("本机停买不会撤销交易所授权");
-		expect(answer.output).toContain("Hyperliquid 主网的 API 页面");
-		expect(answer.output).not.toContain("hyperliquid-testnet");
+		expect(answer.output).toContain("https://app.sairn.ai/api-wallet");
+		expect(answer.output).not.toContain("testnet.sairn.ai");
 		expect(answer.output).not.toContain("无法确认停买的网络");
 	});
 
@@ -232,7 +232,7 @@ describe("the command line", () => {
 			expect(answer.output).toContain(removed ? "已移除当前目录的买入许可" : "当前目录没有买入许可");
 			expect(answer.output).toContain("编号 r-1 的买入结果还不清楚");
 			expect(answer.output).toContain("本机停买不会撤销交易所授权");
-			expect(answer.output).toContain("https://app.hyperliquid-testnet.xyz/API");
+			expect(answer.output).toContain("https://testnet.sairn.ai/api-wallet");
 			expect(answer.output).toContain("config.json 里的限额设置有误");
 			expect(answer.output).not.toContain("无法确认停买的网络");
 		}
@@ -242,8 +242,8 @@ describe("the command line", () => {
 		const error = Object.assign(new Error("EACCES"), { code: "EACCES" });
 		const text = describeStopFailure({ kind, error }, defaultDirectory("mainnet"));
 		expect(text).toContain(kind === "failed" ? "没能停止买入" : "断电后可能失效");
-		expect(text).toContain("主网的 API 页面");
-		expect(text).not.toContain("hyperliquid-testnet");
+		expect(text).toContain("https://app.sairn.ai/api-wallet");
+		expect(text).not.toContain("testnet.sairn.ai");
 	});
 
 	it.each(["missing", "damaged"])("gives only mainnet revocation advice for a %s mainnet journal", async (kind) => {
@@ -257,8 +257,8 @@ describe("the command line", () => {
 		expect(answer.output).toContain("无法确认停买的网络");
 		expect(answer.output).toContain("本版本不能在主网交易");
 		expect(answer.output).not.toContain("重新授权");
-		expect(answer.output).toContain("主网的 API 页面");
-		expect(answer.output).not.toContain("hyperliquid-testnet");
+		expect(answer.output).toContain("https://app.sairn.ai/api-wallet");
+		expect(answer.output).not.toContain("testnet.sairn.ai");
 	});
 
 	it("says what to do about a damaged journal, after having stopped", async () => {
@@ -274,7 +274,7 @@ describe("the command line", () => {
 		expect(answer.output).toContain("无法核对是否有未决买入");
 		expect(answer.output).not.toContain("已停止买入。");
 		expect(answer.output).toContain(
-			"先到 https://app.hyperliquid-testnet.xyz/API（主网钥匙请到 Hyperliquid 主网的 API 页面） 删除这把钥匙",
+			"先到 https://testnet.sairn.ai/api-wallet（主网钥匙请到 https://app.sairn.ai/api-wallet） 删除这把钥匙",
 		);
 		expect(existsSync(bench.paths.permit)).toBe(false);
 	});
@@ -494,7 +494,7 @@ describe("the texts", () => {
 	it("say what a person can do about each failure, and call every other one a bug", () => {
 		const failure = (error: unknown) => describeFailure(error, "/d");
 		const wayOut =
-			"为了安全，执行器不会自己修复它。处理方法：先到 https://app.hyperliquid-testnet.xyz/API（主网钥匙请到 Hyperliquid 主网的 API 页面） 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙。新的账本不记得以前的订单；24 小时额度会在下单时按交易所的成交记录补算，状态里看不到。";
+			"为了安全，执行器不会自己修复它。处理方法：先到 https://testnet.sairn.ai/api-wallet（主网钥匙请到 https://app.sairn.ai/api-wallet） 删除这把钥匙，再把整个目录改名留存，然后重新授权一把新钥匙。新的账本不记得以前的订单；24 小时额度会在下单时按交易所的成交记录补算，状态里看不到。";
 		expect(failure(new AlreadyRunningError())).toBe(
 			"另一个窗口里的执行器（或授权）正在使用这个目录。请先到那个窗口按 Ctrl-C 停下，再运行这个命令。",
 		);
@@ -542,13 +542,13 @@ describe("the texts", () => {
 				[{ reason: "no-end" }, "交易所没有给出这把钥匙的到期时间，没有启用"],
 				[
 					{ reason: "other-account", owner: "0x1" },
-					"这把钥匙是另一个账户 0x1 批准的，没有启用；请用那个账户登录 https://app.hyperliquid-testnet.xyz/API 删除它",
+					"这把钥匙是另一个账户 0x1 批准的，没有启用；请用那个账户登录 https://testnet.sairn.ai/api-wallet 删除它",
 				],
 				[
 					{ reason: "other-agents", agents: "bot 0x2" },
-					"账户里还有别的钥匙，请先到 https://app.hyperliquid-testnet.xyz/API 删除：bot 0x2",
+					"账户里还有别的钥匙，请先到 https://testnet.sairn.ai/api-wallet 删除：bot 0x2",
 				],
-				[{ reason: "agent-without-name" }, "这把钥匙批准了，但交易所的列表里没有它：多半是批准时没有填名字"],
+				[{ reason: "agent-without-name" }, "这把钥匙属于账户 B，但未出现在命名授权列表里。请停止使用并核对授权"],
 				[{ reason: "given-up" }, "核对途中已经退出，没有启用"],
 			],
 			AUTH_EXPIRED: [[{}, `授权已经到期，不再发出任何订单。${AUTHORIZE_AGAIN}`]],
@@ -574,19 +574,16 @@ describe("the texts", () => {
 				[{ source: "exchange" }, "没有及时读到可靠的交易所数据，可能是网络不通或者交易所暂时没有回答，请稍后再试"],
 			],
 			LEGAL_NOT_ALLOWED: [
-				[
-					{},
-					"交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 https://app.hyperliquid-testnet.xyz 查看",
-				],
+				[{}, "交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 https://testnet.sairn.ai 查看"],
 			],
 			ACCOUNT_MODE: [
 				[
 					{ mode: "x" },
-					"账户类型是 x，只支持 Standard（disabled）；请到 https://app.hyperliquid-testnet.xyz 的账户类型（Account Type）里改成 Standard",
+					"账户类型是 x，只支持手动（Manual，disabled）。请到 https://testnet.sairn.ai/portfolio 的账户模式里选择手动（Manual）",
 				],
 				[
 					{ mode: "default" },
-					"账户还没有选过类型。请先给它转入测试 USDC（没有入过金就改不了），再到 https://app.hyperliquid-testnet.xyz 的账户类型（Account Type）里改成 Standard",
+					"账户还没有选过类型。请先给它转入测试 USDC（没有入过金就改不了），再到 https://testnet.sairn.ai/portfolio 的账户模式里选择手动（Manual）",
 				],
 			],
 			NOT_DEDICATED: [
@@ -599,7 +596,7 @@ describe("the texts", () => {
 			OTHER_TRADES: [
 				[
 					{ count: "2" },
-					"账户里有 2 笔成交不是执行器下的，要由人处理以后才能买入。如果是用户自己做的，请用户到执行器的窗口按 Ctrl-C，再重新运行 run 并确认；如果不是，请用户马上到 https://app.hyperliquid-testnet.xyz/API 删除钥匙，再运行 authorize 重新授权",
+					"账户里有 2 笔成交不是执行器下的，要由人处理以后才能买入。如果是用户自己做的，请用户到执行器的窗口按 Ctrl-C，再重新运行 run 并确认；如果不是，请用户马上到 https://testnet.sairn.ai/api-wallet 删除钥匙，再运行 authorize 重新授权",
 				],
 			],
 			REQUEST_BUDGET: [[{ left: "9" }, "交易所剩余请求次数只有 9，留给卖出用"]],

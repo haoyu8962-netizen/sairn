@@ -2,6 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { i18n } from "@lingui/core";
+import { createExecutorPairing } from "@sairn/hl-core/executor-pairing";
 import {
 	assertExchangeSigningDeadline,
 	ExchangeActionDeadlineError,
@@ -51,6 +52,7 @@ function activateChinese() {
 }
 
 const testState = vi.hoisted(() => ({
+	features: { enabled: true, autoEnabled: true },
 	activeOwner: null as null | { env: "Mainnet" | "Testnet"; address: `0x${string}` },
 	agents: [] as unknown,
 	approveAgent: vi.fn(),
@@ -72,6 +74,8 @@ const testState = vi.hoisted(() => ({
 		walletAddress: "0x1111111111111111111111111111111111111111" as `0x${string}` | undefined,
 	},
 }));
+
+vi.mock("@/config/agents-features", () => ({ AGENTS_FEATURES: testState.features }));
 
 vi.mock("@sairn/hl-react", () => ({ useActiveAgentOwner: () => testState.activeOwner }));
 
@@ -167,6 +171,8 @@ describe("useApiWalletController", () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		testState.features.enabled = true;
+		testState.features.autoEnabled = true;
 		testState.activeOwner = null;
 		testState.agents = [];
 		testState.env = "Mainnet";
@@ -219,6 +225,20 @@ describe("useApiWalletController", () => {
 		act(() => current().onNameChange(name));
 		act(() => current().onGenerate());
 		act(() => current().onAuthorize());
+		expect(current().action?.stage).toBe("review");
+	}
+
+	function prepareExecutor(issuedAt = Date.now()) {
+		const pair = createExecutorPairing(
+			testState.env === "Mainnet" ? "mainnet" : "testnet",
+			OWNER,
+			AGENT_ADDRESS,
+			issuedAt,
+		);
+		act(() => current().executor?.onToggle());
+		act(() => {
+			expect(current().executor?.onReview(pair)).toBe(true);
+		});
 		expect(current().action?.stage).toBe("review");
 	}
 
@@ -338,6 +358,174 @@ describe("useApiWalletController", () => {
 		await act(async () => current().onConfirmAction());
 
 		expect(current().action).toMatchObject({ result: "apiError", errorMessage: expected });
+	});
+
+	it.each([false, true])(
+		"hides pairing with automatic trading off (stage 1: %s) but still removes an executor",
+		async (enabled) => {
+			testState.features.enabled = enabled;
+			testState.features.autoEnabled = false;
+			act(() => renderProbe());
+			expect(current().executor).toBeUndefined();
+			expect(current().canGenerate).toBe(true);
+			expect(testState.approveAgent).not.toHaveBeenCalled();
+
+			const agent = { address: AGENT_ADDRESS, name: "sairn-ai", validUntil: Date.now() + DAY_MS };
+			testState.agents = [agent];
+			act(() => renderProbe());
+			expect(current().executor).toBeUndefined();
+			act(() => current().onRemove(firstAgent()));
+			testState.readAgents
+				.mockResolvedValueOnce(createQueryResult([agent]))
+				.mockResolvedValueOnce(createQueryResult([]));
+			await act(async () => current().onConfirmAction());
+			expect(testState.approveAgent).toHaveBeenCalledTimes(1);
+			expect(testState.approveAgent).toHaveBeenCalledWith(
+				{ agentAddress: API_WALLET_ZERO_ADDRESS, agentName: "sairn-ai" },
+				expect.anything(),
+			);
+			expect(current().action).toMatchObject({ kind: "remove", result: "success" });
+		},
+	);
+
+	it.each([
+		["Mainnet", 7],
+		["Testnet", 30],
+	] as const)("approves and removes only the %s executor tuple, without a browser credential", async (env, days) => {
+		vi.useFakeTimers();
+		testState.env = env;
+		act(() => renderProbe());
+		const now = Date.now();
+		act(() => current().onGenerate());
+		expect(current().generatedAddress).toBe(AGENT_ADDRESS);
+		prepareExecutor(now);
+		expect(current().generatedAddress).toBeUndefined();
+		expect(current().action).toMatchObject({
+			kind: "executor",
+			agentName: "sairn-ai",
+			agentAddress: AGENT_ADDRESS,
+			executorOwner: OWNER,
+			executorNetwork: env,
+			validityLabel: `${days} days`,
+		});
+		act(() => activateChinese());
+		expect(current().action?.validityLabel).toBe(`${days} 天`);
+		expect(testState.approveAgent).not.toHaveBeenCalled();
+		const agent = { name: "sairn-ai", address: AGENT_ADDRESS, validUntil: now + days * DAY_MS };
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([])).mockResolvedValueOnce(createQueryResult([agent]));
+		await act(async () => {
+			await Promise.all([current().onConfirmAction(), current().onConfirmAction()]);
+		});
+		expect(testState.approveAgent).toHaveBeenCalledExactlyOnceWith(
+			{ agentAddress: AGENT_ADDRESS, agentName: `sairn-ai valid_until ${agent.validUntil}` },
+			expect.objectContaining({
+				applicationReview: "confirmed",
+				requestExpiresAt: now + 600_000,
+				deadline: expect.anything(),
+			}),
+		);
+		expect(current().action).toMatchObject({ kind: "executor", stage: "done", result: "success" });
+		expect(current().action?.privateKey).toBeUndefined();
+		act(() => current().onDownloadCredential());
+		expect(testState.downloadCredential).not.toHaveBeenCalled();
+		act(() => current().onFinishAction());
+		expect(current().action).toBeNull();
+		testState.agents = [agent];
+		act(() => renderProbe());
+		act(() => current().onRemove(firstAgent()));
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([agent])).mockResolvedValueOnce(createQueryResult([]));
+		await act(async () => current().onConfirmAction());
+		expect(testState.approveAgent).toHaveBeenLastCalledWith(
+			{ agentAddress: API_WALLET_ZERO_ADDRESS, agentName: "sairn-ai" },
+			expect.anything(),
+		);
+		expect(current().action).toMatchObject({ kind: "remove", result: "success" });
+	});
+
+	it("rejects the wrong owner, network, check, raw value, old request and a pairing left under another identity", () => {
+		const pair = createExecutorPairing("mainnet", OWNER, AGENT_ADDRESS, Date.now());
+		act(() => current().executor?.onToggle());
+		const entry = current().executor;
+		for (const invalid of [
+			{ ...pair, request: AGENT_ADDRESS },
+			{ ...pair, request: PRIVATE_KEY },
+			{ ...pair, check: "bad" },
+			createExecutorPairing("mainnet", OTHER_OWNER, AGENT_ADDRESS, Date.now()),
+			createExecutorPairing("testnet", OWNER, AGENT_ADDRESS, Date.now()),
+			createExecutorPairing("mainnet", OWNER, AGENT_ADDRESS, Date.now() - 600_000),
+		])
+			expect(entry?.onReview(invalid)).toBe(false);
+		testState.env = "Testnet";
+		act(() => renderProbe());
+		expect(entry?.onReview(pair)).toBe(false);
+		expect(current().executor?.open).toBe(false);
+		expect(current().action).toBeNull();
+		expect(testState.approveAgent).not.toHaveBeenCalled();
+	});
+
+	it("does not open executor review from an Agent-only or mismatched session", () => {
+		testState.wallet.walletAddress = OTHER_OWNER;
+		act(() => renderProbe());
+		act(() => current().executor?.onToggle());
+		expect(current().executor?.open).toBe(false);
+		testState.wallet.sessionMode = "agent-only";
+		testState.wallet.hasWalletAccess = false;
+		testState.activeOwner = { env: "Mainnet", address: OWNER };
+		act(() => renderProbe());
+		act(() => current().executor?.onToggle());
+		expect(current().executor?.open).toBe(false);
+		expect(testState.approveAgent).not.toHaveBeenCalled();
+	});
+
+	it.each(["sairn-ai", "Mobile QR", "other"])(
+		"refuses a fresh named authorization (%s) before signing",
+		async (name) => {
+			prepareExecutor();
+			testState.readAgents.mockResolvedValueOnce(
+				createQueryResult([{ name, address: OTHER_OWNER, validUntil: Date.now() + DAY_MS }]),
+			);
+			await act(async () => current().onConfirmAction());
+			expect(current().action).toMatchObject({ stage: "review", errorMessage: CHANGED_BEFORE_SIGNING });
+			expect(testState.approveAgent).not.toHaveBeenCalled();
+		},
+	);
+
+	it("never signs after a connection request expires during review or preflight", async () => {
+		vi.useFakeTimers();
+		prepareExecutor(Date.now() - 599_000);
+		delayPreflight(1_100);
+		await act(async () => {
+			const pending = current().onConfirmAction();
+			await vi.advanceTimersByTimeAsync(1_100);
+			await pending;
+		});
+		expect(testState.approveAgent).not.toHaveBeenCalled();
+		await act(async () => current().onConfirmAction());
+		expect(current().action?.errorMessage).toContain("Connection request expired");
+		expect(testState.readAgents).toHaveBeenCalledOnce();
+	});
+
+	it("never re-signs after an uncertain executor submission and verifies the sole exact tuple even after the request expires", async () => {
+		vi.useFakeTimers();
+		const now = Date.now();
+		prepareExecutor(now - 599_000);
+		const agent = { name: "sairn-ai", address: AGENT_ADDRESS, validUntil: now + 7 * DAY_MS };
+		testState.approveAgent.mockRejectedValueOnce(new Error("network response lost"));
+		testState.readAgents
+			.mockResolvedValueOnce(createQueryResult([]))
+			.mockResolvedValue(createQueryResult([agent, { ...agent, name: "bot", address: OTHER_OWNER }]));
+		await act(async () => {
+			const pending = current().onConfirmAction();
+			await vi.runAllTimersAsync();
+			await pending;
+		});
+		expect(current().action).toMatchObject({ kind: "executor", result: "unknown" });
+		expect(current().generatedAddress).toBeUndefined();
+		await act(async () => current().onConfirmAction());
+		testState.readAgents.mockResolvedValueOnce(createQueryResult([agent]));
+		await act(async () => current().onVerifyAgain());
+		expect(current().action).toMatchObject({ kind: "executor", result: "success" });
+		expect(testState.approveAgent).toHaveBeenCalledOnce();
 	});
 
 	it("authorizes using only the public tuple and reveals the key after exact reconciliation", async () => {

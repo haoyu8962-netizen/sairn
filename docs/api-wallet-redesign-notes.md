@@ -2,6 +2,12 @@
 
 Last verified: 2026-08-13
 
+**2026-12-26 update.** [ADR 0074](adr/0074-sairn-executor-approval.md) adds a second source
+for local executors behind `AGENTS_FEATURES.autoEnabled`. Switching it off hides the entry and leaves the list and removal available. The original read-only address, 30/90/180 day choices, download and
+discard rules below describe the browser-generated key only. The executor supplies a public
+connection request on its own device. Sairn verifies it on a second device and presents both
+addresses in full. The original approval and removal gates remain in force.
+
 ## Scope decisions
 
 - The repository did not have an API wallet management page or route before this change. This page is being built from scratch.

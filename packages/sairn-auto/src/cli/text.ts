@@ -18,9 +18,9 @@ import { commandLine } from "./command.ts";
 
 const HOUR = 60 * 60 * 1_000;
 
-/** Hyperliquid's own pages. The ones of mainnet look the same, so every hint names the address. */
-export const TESTNET_PAGE = "https://app.hyperliquid-testnet.xyz";
-export const API_PAGE = `${TESTNET_PAGE}/API`;
+/** Sairn web links for the user. The executor itself can only connect to the testnet API. */
+export const TESTNET_PAGE = "https://testnet.sairn.ai";
+export const API_PAGE = `${TESTNET_PAGE}/api-wallet`;
 
 export function formatUsd(value: string, rounding: RoundingMode = Big.roundHalfUp): string {
 	const [whole, fraction] = Big(value).toFixed(2, rounding).split(".");
@@ -75,7 +75,7 @@ const NOT_AUTHORIZED_REASONS: Readonly<Record<string, string>> = {
 	"never-authorized": "还没有授权",
 	"agent-not-listed": "交易所上没有这把钥匙的授权",
 	"approval-gone": `${APPROVAL_GONE}。${AUTHORIZE_AGAIN}`,
-	"agent-without-name": "这把钥匙批准了，但交易所的列表里没有它：多半是批准时没有填名字",
+	"agent-without-name": "这把钥匙属于账户 B，但未出现在命名授权列表里。请停止使用并核对授权",
 	"approval-ended": "这把钥匙的授权已经到期，没有启用",
 	"no-end": "交易所没有给出这把钥匙的到期时间，没有启用",
 	"no-permit": "买入许可文件写不进去，没有启用",
@@ -99,7 +99,7 @@ const DATA_SOURCES: Readonly<Record<string, string>> = {
 	holdings: "账户里的其他资产",
 };
 
-const DELETE_THE_KEY = `请到测试网的 API 页面 ${API_PAGE} 删除这把钥匙`;
+const DELETE_THE_KEY = `请到 Sairn 测试网的 API 钱包页 ${API_PAGE} 删除这把钥匙`;
 const STOP_AT_RISK = `买入已经停止，但不能确认已经写进磁盘，重启后可能失效，${DELETE_THE_KEY}`;
 const OTHERS_MAY_BUY = `不能确认买入已经停止，别的执行器可能还在买入，${DELETE_THE_KEY}`;
 
@@ -202,9 +202,9 @@ const REFUSALS: Readonly<Record<RefusalCode, Describe>> = {
 	LEGAL_NOT_ALLOWED: () =>
 		`交易所条款状态不允许买入（没有接受条款，或者受到限制），请用这个账户登录 ${TESTNET_PAGE} 查看`,
 	ACCOUNT_MODE: ({ mode }) => {
-		const change = `到 ${TESTNET_PAGE} 的账户类型（Account Type）里改成 Standard`;
+		const change = `到 ${TESTNET_PAGE}/portfolio 的账户模式里选择手动（Manual）`;
 		if (mode === "default") return `账户还没有选过类型。请先给它转入测试 USDC（没有入过金就改不了），再${change}`;
-		return `账户类型是 ${mode}，只支持 Standard（disabled）；请${change}`;
+		return `账户类型是 ${mode}，只支持手动（Manual，disabled）。请${change}`;
 	},
 	NOT_DEDICATED: ({ holdings }) => {
 		const names = holdings.split(", ").map((name) => HOLDINGS[name] ?? name);
@@ -357,7 +357,7 @@ export function describeOtherTrades(trades: OtherTrades, network: DraftNetwork):
 }
 
 export function revocationPage(network: DraftNetwork): string {
-	return network === "mainnet" ? "Hyperliquid 主网的 API 页面" : API_PAGE;
+	return network === "mainnet" ? "https://app.sairn.ai/api-wallet" : API_PAGE;
 }
 
 /** A key without an authorization can still be approved on the exchange. */

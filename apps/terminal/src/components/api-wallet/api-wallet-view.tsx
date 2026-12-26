@@ -1,16 +1,13 @@
 import { Trans } from "@lingui/react/macro";
-import { ArrowSquareOutIcon, InfoIcon, ShieldCheckIcon, WalletIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { InfoIcon, WalletIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { Button } from "@sairn/ui";
 import { CopyValueButton } from "@/components/ui/copy-value-button";
-import { BRAND_NAME } from "@/config/brand";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/cn";
 import { shortenAddress } from "@/lib/format";
 import { ApiWalletActionModal } from "./api-wallet-action-modal";
+import type { ApiWalletAction } from "./api-wallet-action-state";
+import { type ExecutorEntry, ExecutorForm } from "./api-wallet-executor-form";
 import { ApiWalletForm } from "./api-wallet-form";
 import { ApiWalletList } from "./api-wallet-list";
-
-const OFFICIAL_AGENT_WALLET_DOCS_URL =
-	"https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets";
 
 export type ApiWalletPageState = "normal" | "empty" | "loading" | "error" | "retained" | "disconnected" | "nonMaster";
 
@@ -30,7 +27,7 @@ export interface ApiWalletAgentView {
 	statusDetail?: string;
 }
 
-export type ApiWalletActionKind = "authorize" | "remove";
+export type ApiWalletActionKind = ApiWalletAction;
 
 export type ApiWalletActionStage = "review" | "awaiting" | "submitted" | "reconciling" | "done";
 
@@ -41,6 +38,8 @@ export type ApiWalletActionSigner = "embedded" | "external";
 export interface ApiWalletActionView {
 	open: boolean;
 	kind: ApiWalletActionKind;
+	executorOwner?: string;
+	executorNetwork?: string;
 	stage: ApiWalletActionStage;
 	signer?: ApiWalletActionSigner;
 	result?: ApiWalletActionResult;
@@ -64,6 +63,7 @@ export interface ApiWalletViewProps {
 	accountLabel?: string;
 	name: string;
 	nameError?: string;
+	executor?: ExecutorEntry;
 	generatedAddress?: string;
 	validityDays: ApiWalletValidityDays;
 	agents: ApiWalletAgentView[];
@@ -93,22 +93,12 @@ export function ApiWalletView({
 	masterWalletReason = null,
 	accountAddress,
 	accountLabel,
-	name,
-	nameError,
-	generatedAddress,
-	validityDays,
+	executor,
 	agents,
 	action,
-	canGenerate,
-	canAuthorize,
 	isRefreshing = false,
-	onNameChange,
-	onValidityChange,
-	onGenerate,
-	onAuthorize,
 	onRemove,
 	onRetry,
-	onConnect,
 	onCloseAction,
 	onConfirmAction,
 	onVerifyAgain,
@@ -116,18 +106,14 @@ export function ApiWalletView({
 	onDownloadCredential,
 	onCredentialSavedChange,
 	onFinishAction,
+	...browserForm
 }: ApiWalletViewProps) {
-	const isMobile = useIsMobile();
-
 	return (
 		<section
 			data-api-wallet-state={pageState}
-			className={cn(
-				"mx-auto flex w-full max-w-[var(--api-wallet-content-max)] flex-col overflow-hidden rounded-24 bg-surface text-api-wallet-fg shadow-api-wallet-page",
-				!isMobile && "min-h-[var(--api-wallet-page-min-height)]",
-			)}
+			className="mx-auto flex w-full max-w-[var(--api-wallet-content-max)] flex-col overflow-hidden rounded-24 bg-surface text-api-wallet-fg shadow-api-wallet-page min-[1001px]:min-h-[var(--api-wallet-page-min-height)]"
 		>
-			<header className={cn("flex flex-wrap items-start justify-between gap-4 pt-4 pb-3", isMobile ? "px-4" : "px-5")}>
+			<header className="flex flex-wrap items-start justify-between gap-4 pt-4 pb-3 px-4 min-[1001px]:px-5">
 				<div className="max-w-[var(--api-wallet-description-max)]">
 					<p className="text-2xs text-api-wallet-subtle">
 						<Trans>Account / API Wallet</Trans>
@@ -135,19 +121,13 @@ export function ApiWalletView({
 					<h1 className="mt-1 text-xl font-bold tracking-heading-1 text-api-wallet-fg">
 						<Trans>API Wallet</Trans>
 					</h1>
-					<p className="mt-1 text-2sm leading-6 text-api-wallet-muted">
-						<Trans>
-							API wallets, also called agents, can sign delegated actions for your Hyperliquid account. Information
-							requests still use the account's public address.
-						</Trans>
-					</p>
 				</div>
 
 				{accountAddress ? (
 					<div className="flex items-center gap-2 rounded-20 border border-api-wallet-stroke-input px-3 py-2">
 						<WalletIcon className="size-4 shrink-0 text-api-wallet-subtle" />
 						<div className="min-w-0">
-							<p className="text-3xs text-api-wallet-subtle">{accountLabel ?? <Trans>Hyperliquid account</Trans>}</p>
+							<p className="text-3xs text-api-wallet-subtle">{accountLabel ?? <Trans>Owner</Trans>}</p>
 							<p className="font-mono text-xs font-semibold tabular-nums text-api-wallet-fg">
 								<bdi dir="ltr">{shortenAddress(accountAddress)}</bdi>
 							</p>
@@ -157,7 +137,7 @@ export function ApiWalletView({
 				) : null}
 			</header>
 
-			<div className={cn("mb-4 flex items-start gap-3 py-3", isMobile ? "mx-4" : "mx-5")}>
+			<div className="mb-4 flex items-start gap-3 py-3 mx-4 min-[1001px]:mx-5">
 				<InfoIcon className="mt-0.5 size-4 shrink-0 text-api-wallet-subtle" />
 				<div className="min-w-0 space-y-1">
 					<p className="text-xs font-semibold text-api-wallet-fg">
@@ -170,31 +150,24 @@ export function ApiWalletView({
 							withdrawals, still require the master wallet.
 						</Trans>
 					</p>
-					<p className="flex items-start gap-1.5 text-xs leading-5 text-api-wallet-muted">
-						<ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0 text-api-wallet-success" weight="fill" />
-						<span>
-							<Trans>The private key is created in this browser and is never uploaded or stored by {BRAND_NAME}.</Trans>{" "}
-							<a
-								href={OFFICIAL_AGENT_WALLET_DOCS_URL}
-								target="_blank"
-								rel="noopener"
-								className="inline-flex items-center gap-1 font-semibold text-signal underline decoration-api-wallet-stroke-control underline-offset-4 hover:text-signal-hover"
-							>
-								<Trans>Read the official agent wallet documentation</Trans>
-								<ArrowSquareOutIcon className="size-3" />
-							</a>
-						</span>
-					</p>
+					{executor ? (
+						<Button
+							type="button"
+							variant="link"
+							intent="brand"
+							size="sm"
+							className="h-auto max-w-full whitespace-normal px-0 text-start"
+							disabled={!executor.open && executor.disabled}
+							onClick={executor.onToggle}
+						>
+							{executor.open ? <Trans>Back</Trans> : <Trans>Connect local executor</Trans>}
+						</Button>
+					) : null}
 				</div>
 			</div>
 
 			{pageState === "nonMaster" && masterWalletReason ? (
-				<div
-					className={cn(
-						"mb-3 flex items-start gap-3 rounded-16 border border-stroke-weak px-3.5 py-3",
-						isMobile ? "mx-4" : "mx-5",
-					)}
-				>
+				<div className="mb-3 flex items-start gap-3 rounded-16 border border-stroke-weak px-3.5 py-3 mx-4 min-[1001px]:mx-5">
 					<InfoIcon className="mt-0.5 size-4 shrink-0 text-api-wallet-subtle" />
 					<p className="text-xs leading-5 text-api-wallet-muted">{masterWalletReason}</p>
 				</div>
@@ -203,7 +176,7 @@ export function ApiWalletView({
 			{pageState === "nonMaster" && !masterWalletReason ? (
 				<div
 					role="alert"
-					className={cn("mb-3 flex items-start gap-3 rounded-16 bg-error-soft px-3.5 py-3", isMobile ? "mx-4" : "mx-5")}
+					className="mb-3 flex items-start gap-3 rounded-16 bg-error-soft px-3.5 py-3 mx-4 min-[1001px]:mx-5"
 				>
 					<WarningCircleIcon className="mt-0.5 size-4 shrink-0 text-error" weight="fill" />
 					<div>
@@ -219,20 +192,11 @@ export function ApiWalletView({
 				</div>
 			) : null}
 
-			<ApiWalletForm
-				pageState={pageState}
-				name={name}
-				nameError={nameError}
-				generatedAddress={generatedAddress}
-				validityDays={validityDays}
-				canGenerate={canGenerate}
-				canAuthorize={canAuthorize}
-				onNameChange={onNameChange}
-				onValidityChange={onValidityChange}
-				onGenerate={onGenerate}
-				onAuthorize={onAuthorize}
-				onConnect={onConnect}
-			/>
+			{executor?.open ? (
+				<ExecutorForm executor={executor} hasAgents={pageState === "normal"} />
+			) : (
+				<ApiWalletForm pageState={pageState} {...browserForm} />
+			)}
 
 			<ApiWalletList
 				listState={listState}
