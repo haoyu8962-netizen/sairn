@@ -40,6 +40,7 @@ ADR 0016 让工作分支先进 `dev`，再由 `dev` 晋升到 `main`，有两个
 - 推送发布标签会触发 `Production Builds`；补打的 p41 标签推送时 Actions 关闭，没有运行。
 
 - 2026-12-10 补记（[任务记录](../work-memory/sessions/2026-12-08-ui-audit-integration.md)）：决定 4 说这四个工作流各只剩一个作业。运营方 2026-12-10 决定把账户控件稳定性套件从浏览器回归作业里拆成同一工作流 `slider-browser.yml` 里的第二个作业 `account-control-stability`，所以这个工作流现在有两个作业。两者都没有 `needs` 与 `if`，与晋升覆盖无关，决定 4 要去掉的东西（晋升覆盖作业、作业间等待与条件）仍然不存在；`scripts/ci-workflows.test.mjs` 按工作流列出允许的作业，并要求每个作业都没有 `needs` 与 `if`。
+- 2026-12-26 补记（[任务记录](../work-memory/sessions/2026-12-26-browser-shard-balance.md)）：`slider-browser.yml` 现在有三个作业，新增的 `selector-connection-layout` 跑选币抽屉与连接弹窗两套，同样没有 `needs` 与 `if`。原因与时长见 [ADR 0016](0016-dev-first-pull-requests-and-ci-tiers.md) 的同日补记。
 
 ## 验证
 

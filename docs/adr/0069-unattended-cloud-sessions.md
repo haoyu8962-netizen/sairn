@@ -32,6 +32,7 @@
 
 - `Other workflows passed` 分不清「没有触发」和「登记得晚」：它先等 2 分钟，再要求隔 1 分钟的两次查询结果相同。GitHub 比这更晚才登记的工作流会漏掉。
 - 推标签的规则按名字认 `cloudfront-*`、`refs/tags/` 和 `--tags`；别的短名（如 `v1.2.3`）不弹窗。仓库没有这类标签，推了也只触发构建，所以没有逐个枚举；标签该由 GitHub 的规则集保护。
+- 它按工作流等，不按作业等，所以工作流里增减作业不用改 `check.yml`，但整个工作流要在它自己的 60 分钟上限内结束。2026-12-26 `slider-browser.yml` 增加了作业 `selector-connection-layout`，推算的最长作业从触顶的 35 分钟降到约 25 分钟（[任务记录](../work-memory/sessions/2026-12-26-browser-shard-balance.md)）。
 - 重跑失败的工作流之后，还要重跑 `Other workflows passed`，它不会自己更新。
 - 选测试靠静态的 import 与文件名匹配，看不到运行时拼出来的路径；超过 150 个文件时，较远的留给 CI 的 `Terminal Tests`。
 - 从 fork 来的 PR 拿不到图表库令牌，`Check` 会失败。
