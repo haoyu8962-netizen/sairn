@@ -11,6 +11,8 @@ import { ToolError } from "./errors.ts";
  * every market (resolving a name, drafting) can refuse to go on.
  */
 const DECIMAL = /^-?\d{1,40}(?:\.\d{1,40})?$/;
+// DECIMAL has no exponent. After validation, a nonzero digit anywhere makes the magnitude nonzero.
+const NONZERO_DIGIT = /[1-9]/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const CLOID = /^0x[0-9a-fA-F]{32}$/;
 
@@ -168,13 +170,13 @@ class Reader {
 	/** Zero or more: sizes, volumes, open interest, margin. */
 	nonNegative(value: unknown): string {
 		const decimal = this.decimal(value);
-		return decimal.startsWith("-") && !Big(decimal).eq(0) ? this.fail() : decimal;
+		return decimal.startsWith("-") && NONZERO_DIGIT.test(decimal) ? this.fail() : decimal;
 	}
 
 	/** More than zero: a price that a tool shows or computes with. */
 	positive(value: unknown): string {
 		const decimal = this.decimal(value);
-		return Big(decimal).gt(0) ? decimal : this.fail();
+		return !decimal.startsWith("-") && NONZERO_DIGIT.test(decimal) ? decimal : this.fail();
 	}
 
 	/** `null` is the protocol's "no value" (no mid price on an empty book); anything else must be a positive price. */

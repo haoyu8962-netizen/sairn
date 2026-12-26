@@ -167,6 +167,19 @@ describe("get_candles", () => {
 		await session.close();
 	});
 
+	test("the first instant of 1970 has no usable older cursor", async () => {
+		const session = await connect({ routes: { candleSnapshot: () => [candle(0)] } });
+		const { structured } = await callOk(session, "get_candles", {
+			market: "perp:BTC",
+			interval: "1m",
+			endTime: "1970-01-01T00:00:00Z",
+			limit: 1,
+		});
+		expect(structured?.candles).toHaveLength(1);
+		expect(structured?.olderEndTime).toBeNull();
+		await session.close();
+	});
+
 	test("a bad time or interval is INVALID_ARGUMENT, a broken candle UPSTREAM_INVALID", async () => {
 		const session = await connect({ routes: { candleSnapshot: () => [{ ...candle(NOW), c: null }] } });
 		expect(
@@ -409,6 +422,34 @@ describe("get_history", () => {
 		await session.close();
 	});
 
+	test.each(["funding", "orders"])("filters raw %s by coin before choosing the next cursor", async (type) => {
+		const coins = ["BTC", "ETH", "BTC", "ETH"];
+		const session = await connect({
+			routes: {
+				historicalOrders: () =>
+					coins.map((coin, index) => ({
+						order: frontendOrder({ coin, oid: index + 1, timestamp: NOW - index * 1000 }),
+						status: "canceled",
+						statusTimestamp: NOW,
+					})),
+				userFunding: () =>
+					coins.map((coin, index) => ({
+						time: NOW - index * 1000,
+						delta: { type: "funding", coin, usdc: "-0.5", szi: "0.01", fundingRate: "0.0000125" },
+					})),
+			},
+		});
+		const args = { type, market: "perp:ETH", account: ACCOUNT, limit: 1 };
+		const first = await callOk(session, "get_history", args);
+		expect(first.structured?.[type]).toMatchObject([{ coin: "ETH", time: new Date(NOW - 1000).toISOString() }]);
+		const cursor = first.structured?.nextCursor;
+		expect(cursor).toBeTypeOf("string");
+		const second = await callOk(session, "get_history", { ...args, cursor });
+		expect(second.structured?.[type]).toMatchObject([{ coin: "ETH", time: new Date(NOW - 3000).toISOString() }]);
+		expect(second.structured?.nextCursor).toBeNull();
+		await session.close();
+	});
+
 	test("a cursor from another type or a made-up one is INVALID_ARGUMENT", async () => {
 		const session = await connect();
 		expect(
@@ -590,4 +631,147 @@ describe("get_order_status", () => {
 		expect((await callError(session, "get_order_status", { id: "77" })).code).toBe("ACCOUNT_NOT_SET");
 		await session.close();
 	});
+});
+
+describe("time arguments and snapshot clocks", () => {
+	test.each([
+		"1",
+		"2026-02-30T12:00:00Z",
+		"2025-02-29T12:00:00Z",
+		"2026-04-31T23:00:00-04:00",
+		"2026-12-01",
+		"2026-12-01T04:00:00",
+		"2026-12-01T24:00:00Z",
+		"2026-12-01T08:00:00+24:00",
+		"2026-12-01T08:00:00+08:60",
+		"1969-12-31T23:59:59.999Z",
+	])("rejects %s before reading either history or candles", async (value) => {
+		const session = await connect();
+		try {
+			const market = "perp:BTC";
+			expect((await callError(session, "get_candles", { market, interval: "1m", endTime: value })).code).toBe(
+				"INVALID_ARGUMENT",
+			);
+			expect(
+				(await callError(session, "get_history", { account: ACCOUNT, market, type: "fills", since: value })).code,
+			).toBe("INVALID_ARGUMENT");
+			expect(session.info.requests).toHaveLength(0);
+		} finally {
+			await session.close();
+		}
+	});
+
+	test.each(["2024-02-29T23:30:00.125Z", "2024-03-01T07:30:00.125+08:00", "2024-02-29T18:30:00.125-05:00"])(
+		"resolves %s to the same UTC millisecond for both tools",
+		async (value) => {
+			const time = Date.UTC(2024, 1, 29, 23, 30, 0, 125);
+			const session = await connect({
+				routes: { userFills: () => [fill({ time }), fill({ tid: 2, time: time - 1 })] },
+			});
+			await callOk(session, "get_candles", { market: "perp:BTC", interval: "1m", endTime: value });
+			expect(session.info.requests.find(({ body }) => body.type === "candleSnapshot")?.body.req).toMatchObject({
+				endTime: time,
+			});
+			const { structured } = await callOk(session, "get_history", { account: ACCOUNT, type: "fills", since: value });
+			expect(structured?.fills).toHaveLength(1);
+			await session.close();
+		},
+	);
+
+	test.each(["fills", "orders", "funding"])(
+		"rejects %s starting in the future before any upstream read",
+		async (type) => {
+			const session = await connect();
+			try {
+				const args = { type, account: ACCOUNT, since: new Date(NOW + 1).toISOString() };
+				expect((await callError(session, "get_history", args)).code).toBe("INVALID_ARGUMENT");
+				expect(session.info.requests).toHaveLength(0);
+			} finally {
+				await session.close();
+			}
+		},
+	);
+
+	test("a funding window may start at the current millisecond", async () => {
+		const session = await connect();
+		const since = new Date(NOW).toISOString();
+		await callOk(session, "get_history", { account: ACCOUNT, type: "funding", since });
+		expect(session.info.requests.find(({ body }) => body.type === "userFunding")?.body).toMatchObject({
+			startTime: NOW,
+			endTime: NOW,
+		});
+		await session.close();
+	});
+
+	test.each([5_001, 86_400_000])("rejects book and account timestamps %i ms ahead", async (offset) => {
+		const session = await connect({
+			routes: {
+				l2Book: () => l2Book("BTC", NOW + offset),
+				clearinghouseState: () => clearinghouseState({ time: NOW + offset }),
+			},
+		});
+		try {
+			expect((await callError(session, "get_quote", { market: "perp:BTC" })).code).toBe("STALE_DATA");
+			expect((await callError(session, "get_account", { account: ACCOUNT })).code).toBe("STALE_DATA");
+		} finally {
+			await session.close();
+		}
+	});
+
+	test.each([5_000, -10_000])(
+		"allows timestamps at the clock tolerance and book age limits (%i ms)",
+		async (offset) => {
+			const session = await connect({
+				routes: {
+					l2Book: () => l2Book("BTC", NOW + offset),
+					clearinghouseState: () => clearinghouseState({ time: NOW + offset }),
+				},
+			});
+			await callOk(session, "get_quote", { market: "perp:BTC" });
+			await callOk(session, "get_account", { account: ACCOUNT });
+			await session.close();
+		},
+	);
+});
+
+describe("equity coverage within the declared scope", () => {
+	test.each([
+		["unifiedAccount", "complete_in_scope", "1961"],
+		["dexAbstraction", "unavailable", null],
+	])("reports coverage for %s", async (mode, equityCoverage, equityUsdc) => {
+		const session = await connect({ routes: { userAbstraction: () => mode } });
+		const { structured } = await callOk(session, "get_account", { account: ACCOUNT, include: ["positions"] });
+		expect(structured?.summary).toMatchObject({ equityCoverage, equityUsdc });
+		await session.close();
+	});
+
+	test.each([false, true])(
+		"reports an incomplete subtotal even with balances omitted (also priced %s)",
+		async (priced) => {
+			const session = await connect({
+				routes: {
+					spotClearinghouseState: () =>
+						spotClearinghouseState({
+							balances: [
+								{ coin: "EVIL", token: 300, total: "5", hold: "0", entryNtl: "0" },
+								...(priced ? [{ coin: "USDC", token: 0, total: "12", hold: "0", entryNtl: "0" }] : []),
+							],
+						}),
+					spotMetaAndAssetCtxs: () => spotSnapshot({ "@300": { markPx: "0" } }),
+				},
+			});
+			const { structured } = await callOk(session, "get_account", { account: ACCOUNT, include: ["positions"] });
+			expect(structured).toMatchObject({
+				balances: null,
+				summary: {
+					equityCoverage: "partial",
+					equityUsdc: priced ? "12" : "0",
+					unpricedCount: 1,
+					note: expect.stringContaining("subtotal"),
+				},
+			});
+			expect(session.info.requests).toHaveLength(5);
+			await session.close();
+		},
+	);
 });

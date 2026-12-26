@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+
 import { i18n } from "@lingui/core";
 import { encodeOrderFragment, type OrderDraft } from "@sairn/hl-core/order-link";
+import { IDBFactory } from "fake-indexeddb";
 import { act, useEffect, useSyncExternalStore } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1340,12 +1342,14 @@ describe("AI draft lifecycle, random walks", () => {
 		container.remove();
 		restoreLocks();
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	async function reset() {
 		await act(async () => root.render(null));
 		for (const element of document.querySelectorAll('[role="dialog"]')) element.remove();
 		sessionStorage.clear();
+		vi.stubGlobal("indexedDB", new IDBFactory());
 		localStorage.clear();
 		resetOrderDraftSessionForTests();
 		Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });

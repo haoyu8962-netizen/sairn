@@ -6,6 +6,7 @@
 	"sideEffects": false,
 	"exports": {
 		"./asset-id": "./src/asset-id.ts",
+		"./auto-order-id": "./src/auto-order-id.ts",
 		"./cloid": "./src/cloid.ts",
 		"./decimal": "./src/decimal.ts",
 		"./draft-check": "./src/draft-check.ts",
