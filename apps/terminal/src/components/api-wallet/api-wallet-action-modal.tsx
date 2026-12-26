@@ -16,12 +16,7 @@ import {
 import type { BrandMotionDefinition } from "@/lib/brand/status-glyph.gen";
 import { cn } from "@/lib/cn";
 import { ApiWalletCredentialBox } from "./api-wallet-credential-box";
-import type {
-	ApiWalletActionResult,
-	ApiWalletActionSigner,
-	ApiWalletActionStage,
-	ApiWalletActionView,
-} from "./api-wallet-view";
+import type { ApiWalletActionResult, ApiWalletActionStage, ApiWalletActionView } from "./api-wallet-view";
 
 const ACTION_STAGE_ORDER: ApiWalletActionStage[] = ["review", "awaiting", "submitted", "reconciling", "done"];
 
@@ -127,7 +122,9 @@ function ActionStepper({ action }: { action: ApiWalletActionView }) {
 	);
 }
 
-function ReviewContent({ action }: { action: ApiWalletActionView }) {
+// These three mutually exclusive bodies use only the action and subscribed <Trans> children.
+// Memoize each body at its call site instead of generating per-field caches for the whole dialog.
+function renderReview(action: ApiWalletActionView) {
 	const isRemove = action.kind === "remove";
 	const executor = action.kind === "executor";
 	const rows: { key: string; label: ReactNode; value: ReactNode; danger?: boolean; ltr?: boolean }[] = [];
@@ -218,13 +215,7 @@ function getApiWalletResultMotion(result: ApiWalletActionResult): BrandMotionDef
 	return BRAND_MOTION_UNKNOWN;
 }
 
-function ProgressContent({
-	stage,
-	signer,
-}: {
-	stage: ApiWalletActionStage;
-	signer: ApiWalletActionSigner | undefined;
-}) {
+function renderProgress({ stage, signer }: ApiWalletActionView) {
 	const signsSilently = signer === "embedded";
 	const progressMotion = getApiWalletProgressMotion(stage, signsSilently);
 	return (
@@ -266,7 +257,7 @@ function ProgressContent({
 	);
 }
 
-function ResultContent({ action }: { action: ApiWalletActionView }) {
+function renderResult(action: ApiWalletActionView) {
 	const result = action.result ?? "unknown";
 	const isSuccess = result === "success";
 	const resultMotion = getApiWalletResultMotion(result);
@@ -401,12 +392,12 @@ export function ApiWalletActionModal({
 
 			<ModalContent className="space-y-4 px-4 py-3" aria-busy={action.locked || undefined}>
 				<ActionStepper action={action} />
-				{action.stage === "review" ? <ReviewContent action={action} /> : null}
+				{action.stage === "review" ? renderReview(action) : null}
 				{action.stage === "review" && action.locked ? <ReviewPreflightStatus /> : null}
-				{isProgress ? <ProgressContent stage={action.stage} signer={action.signer} /> : null}
+				{isProgress ? renderProgress(action) : null}
 				{action.stage === "done" ? (
 					<div>
-						<ResultContent action={action} />
+						{renderResult(action)}
 						{result === "success" && action.kind === "authorize" ? (
 							<div className="mt-3">
 								<ApiWalletCredentialBox
