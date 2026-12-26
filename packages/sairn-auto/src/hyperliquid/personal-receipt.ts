@@ -18,6 +18,7 @@ export interface Receipt {
 		| "observed"
 		| "reviewed";
 	oid?: number;
+	statusAt?: number;
 	filledSize?: string;
 	averagePrice?: string;
 	/** What remains unfilled, independent of whether it is still resting. */
@@ -99,9 +100,14 @@ export function readStatus(
 	const unfilled = unsigned(order.sz),
 		filled = Big(plan.size).minus(unfilled);
 	readable(filled.gte(0));
+	// A lagging or contradictory status must not erase an already established fill.
+	if (previous.filledSize !== undefined && filled.lt(previous.filledSize)) return { ...previous, state: "unknown" };
+	const statusAt = record.statusTimestamp === undefined ? undefined : readInteger(record.statusTimestamp);
+	if (statusAt !== undefined && previous.statusAt !== undefined && statusAt < previous.statusAt) return previous;
 	const sameFill = previous.oid === oid && previous.filledSize !== undefined && filled.eq(previous.filledSize);
 	const facts = {
 		oid,
+		...(statusAt === undefined ? {} : { statusAt }),
 		filledSize: filled.toFixed(),
 		unfilled,
 		...(sameFill && previous.averagePrice ? { averagePrice: previous.averagePrice } : {}),
@@ -110,6 +116,7 @@ export function readStatus(
 	if (status === "filled" && filled.eq(plan.size)) return { state: "filled", ...facts };
 	if (status === "triggered") return { state: "triggered", oid };
 	if (canceled) return { state: "canceled", ...facts };
-	if (status === "rejected" || status.endsWith("Rejected")) return { state: "rejected", oid };
+	if (status === "rejected" || status.endsWith("Rejected"))
+		return filled.gt(0) ? { state: "unknown", ...facts } : { state: "rejected", oid };
 	return previous;
 }

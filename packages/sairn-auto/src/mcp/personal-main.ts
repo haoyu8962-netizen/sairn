@@ -12,4 +12,6 @@ const scope = readScope(values.network, values.profile);
 const access = values.access;
 validInput(access === "local" || access === "preview");
 const path = socketPath(personalDirectory(scope.network));
-serveStdio(() => createPersonalServer({ ...scope, access }, (message) => requestPersonal(path, message)));
+serveStdio(() =>
+	createPersonalServer({ ...scope, access }, (message, signal) => requestPersonal(path, message, signal)),
+);

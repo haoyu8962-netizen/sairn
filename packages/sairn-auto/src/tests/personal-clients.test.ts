@@ -98,6 +98,8 @@ describe("operator binding and revocation", () => {
 		expect(f.book.active?.policy.markets).toEqual(["spot:BTC/USDC", "perp:BTC"]);
 		expect(output.join("")).not.toMatch(/0x[0-9a-f]{64}/i);
 		expect(output.join("")).toContain("https://app.sairn.ai/api-wallet");
+		expect(output.join("")).toContain("本次绑定的主钱包");
+		expect(output.join("")).not.toContain("账户 B");
 		expect(f.submitted).toEqual([]);
 		await expect(removeAccount({ ...operator, prompt: promptFor(["REMOVED mainnet"]) })).rejects.toMatchObject({
 			code: "STILL_APPROVED",
@@ -190,6 +192,46 @@ describe("the same local executor across clients", () => {
 		expect((await call("get_order", { requestId: SPOT.requestId })).data.state).toBe("filled");
 		expect((await call("stop_trading")).data.stopped).toBe(true);
 		expect(f.submitted).toHaveLength(1);
+	});
+	it("cancels a pending local confirmation when an MCP client cancels the call without leaving", async () => {
+		const f = new Fixture(),
+			home = await serve(f),
+			{ client, call } = await clientOn(f, home, "local");
+		f.now = Date.now();
+		const preview = await call("preview_order", SPOT);
+		let waiting = false,
+			canceled = false;
+		let release: () => void = () => {};
+		f.confirm = async (_text, signal) =>
+			new Promise((resolve) => {
+				release = () => resolve(false);
+				signal.addEventListener(
+					"abort",
+					() => {
+						canceled = true;
+						release();
+					},
+					{ once: true },
+				);
+				waiting = true;
+			});
+		const control = new AbortController();
+		const pending = client.callTool(
+			{ name: "place_order", arguments: { requestId: SPOT.requestId, previewId: preview.data.previewId } },
+			{ signal: control.signal },
+		);
+		try {
+			await vi.waitFor(() => expect(waiting).toBe(true), { timeout: 3000 });
+			control.abort();
+			await expect(pending).rejects.toThrow();
+			await vi.waitFor(() => expect(canceled).toBe(true), { timeout: 3000 });
+			f.now = Date.now();
+			expect((await call("get_status")).data.busy).toBe(false);
+			expect(f.calls).toBe(0);
+			expect(f.submitted).toHaveLength(0);
+		} finally {
+			release();
+		}
 	});
 	it("private preview never advertises a write tool or accepts network promotion", async () => {
 		const f = new Fixture(),

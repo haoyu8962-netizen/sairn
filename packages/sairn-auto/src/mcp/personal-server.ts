@@ -46,9 +46,9 @@ const order = {
 export interface PersonalClient extends Scope {
 	access: Access;
 }
-export async function requestPersonal(path: string, message: Message): Promise<ExecutorAnswer> {
+export async function requestPersonal(path: string, message: Message, signal?: AbortSignal): Promise<ExecutorAnswer> {
 	try {
-		return readExecutorAnswer(await askExecutor(path, message, 50_000));
+		return readExecutorAnswer(await askExecutor(path, message, 50_000, signal));
 	} catch (error) {
 		const missing = error instanceof ExecutorNotRunningError;
 		return {
@@ -58,7 +58,7 @@ export async function requestPersonal(path: string, message: Message): Promise<E
 		};
 	}
 }
-type Send = (request: Message) => Promise<ExecutorAnswer>;
+type Send = (request: Message, signal: AbortSignal) => Promise<ExecutorAnswer>;
 export function createPersonalServer(client: PersonalClient, send: Send) {
 	const preview = client.access === "preview";
 	const server = new McpServer(
@@ -99,15 +99,18 @@ export function createPersonalServer(client: PersonalClient, send: Send) {
 				},
 				...(write ? { _meta: { "anthropic/requiresUserInteraction": true } } : {}),
 			},
-			async (args) => {
-				const { isError, text, data } = await send({
-					network: client.network,
-					profileId: client.profileId,
-					access: client.access,
-					method,
-					args: { ...args },
-					askedAt: Date.now(),
-				});
+			async (args, ctx) => {
+				const { isError, text, data } = await send(
+					{
+						network: client.network,
+						profileId: client.profileId,
+						access: client.access,
+						method,
+						args: { ...args },
+						askedAt: Date.now(),
+					},
+					ctx.mcpReq.signal,
+				);
 				return { isError, content: [{ type: "text" as const, text: `${text}\n${JSON.stringify(data)}` }] };
 			},
 		);

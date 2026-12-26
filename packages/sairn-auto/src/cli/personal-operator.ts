@@ -104,7 +104,7 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 	const p = book.current;
 	ensure(p, "BOOK", "未能保存绑定。");
 	wallet(directory, p.agent);
-	write(describeExecutorApproval(network, PAGE[network], p.owner, p.agent));
+	write(describeExecutorApproval(network, PAGE[network], p.owner, p.agent, "personal"));
 	await prompt.ask("本人在 Sairn 完成签名后按回车核对，未确认时按 Ctrl-C 退出 > ");
 	const until = await prompt.during(v.verify(p));
 	book.save({ type: "approved", data: { until } });
@@ -142,7 +142,7 @@ export async function reviewUnknown({ book, venue: v, prompt, write }: Operator,
 	ensure(now > a.expiresAfter + ACTION_SETTLE_MARGIN_MS, "WAIT", "上一笔仍可能到达交易所。请稍后再查。");
 	const result = await prompt.during(v.lookup(a.owner, a.plan, a.receipt));
 	if (result.state !== "unknown") {
-		const receipt = await prompt.during(v.coverage(a.owner, a.plan, result));
+		const receipt = await prompt.during(v.coverage(a.owner, a.plan, result, a.nonce, "lookup"));
 		book.save({ type: "receipt", data: { requestId, receipt } });
 		write(JSON.stringify(receipt));
 		return;
@@ -191,7 +191,14 @@ export async function runPersonal(
 		allowPreview,
 	);
 	prompt.ended.addEventListener("abort", () => service.stop(), { once: true });
-	const listener = await listenOnSocket(directory, (input, signal) => service.answer(input, signal));
+	// A peer can leave after submission. Closing the socket server alone would
+	// let the caller release the journal lock before the final receipt is saved.
+	const pending = new Set<ReturnType<TradingService["answer"]>>();
+	const listener = await listenOnSocket(directory, (input, signal) => {
+		const task = service.answer(input, signal);
+		pending.add(task);
+		return task.finally(() => pending.delete(task));
+	});
 	let foreground: Promise<void> | undefined;
 	const display = (answer: ReturnType<TradingService["answer"]>) => {
 		foreground = answer
@@ -247,6 +254,7 @@ export async function runPersonal(
 	} finally {
 		service.stop();
 		await Promise.all([listener.close(), foreground]);
+		await Promise.allSettled(pending);
 		write(`已停止新签名。已提交订单请在 Sairn 核对。撤销 API 钱包请打开 ${PAGE[p.network]}`);
 	}
 }

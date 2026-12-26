@@ -182,7 +182,7 @@ export class TradingService {
 				ensure(attempt, "UNKNOWN_REQUEST", "本机没有该请求的提交记录。不要据此认定交易所没有订单。");
 				if (["unknown", "open", "partial", "triggered"].includes(attempt.receipt.state) || attempt.receipt.protection) {
 					const current = await v.lookup(p.owner, attempt.plan, attempt.receipt);
-					const next = await v.coverage(p.owner, attempt.plan, current);
+					const next = await v.coverage(p.owner, attempt.plan, current, attempt.nonce, "lookup");
 					if (JSON.stringify(next) !== JSON.stringify(attempt.receipt))
 						this.#book.save({ type: "receipt", data: { requestId: args.requestId, receipt: next } });
 				}
@@ -302,7 +302,7 @@ export class TradingService {
 		check();
 		book.save({ type: "reserved", data: { plan, charge: fresh.charge, nonce, expiresAfter } });
 		const result = await v.send(wallet, plan, nonce, expiresAfter, check);
-		const receipt = await v.coverage(p.owner, plan, result);
+		const receipt = await v.coverage(p.owner, plan, result, nonce, "submitted");
 		try {
 			book.save({ type: "receipt", data: { requestId, receipt } });
 		} catch {

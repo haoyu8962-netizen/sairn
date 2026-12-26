@@ -1,8 +1,9 @@
+import { setTimeout as wait } from "node:timers/promises";
 import type { AbstractWallet } from "@nktkas/hyperliquid/signing";
 import { EXECUTOR_AGENT_NAME } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { ageOf, ExchangeClock, type LocalClock, type Moment, momentOf, systemClock } from "../clock.ts";
-import { ACTION_LIFETIME_MS, READ_TIMEOUT_MS } from "../limits.ts";
+import { ACTION_LIFETIME_MS, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS } from "../limits.ts";
 import { ensure, type Intent, type Market } from "../personal/contract.ts";
 import { type Inputs, increasesRisk, isProtected, type Plan } from "../personal/plan.ts";
 import type { ActiveProfile, Mode, Profile } from "../personal/profile.ts";
@@ -205,6 +206,14 @@ export class PersonalVenue {
 		);
 		return readSnapshot(perp, spot, orders);
 	}
+	#fresh(time: number) {
+		const age = this.now() - time;
+		ensure(
+			age >= -2_000 && age <= SNAPSHOT_MAX_AGE_MS,
+			"STALE_ACCOUNT",
+			"持仓快照过期或时间异常。请按原编号核对订单，不要重发。",
+		);
+	}
 	async account(p: ActiveProfile) {
 		this.#limit(0, 550);
 		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
@@ -215,6 +224,7 @@ export class PersonalVenue {
 			this.refresh(signal),
 		]);
 		ensure(until === p.approvedUntil && usableUntil(p) > this.now(), "EXPIRED", "授权已失效。");
+		this.#fresh(data.time);
 		return {
 			...accountReport(data, directory, p.mode === "unifiedAccount"),
 			mode: p.mode,
@@ -265,11 +275,12 @@ export class PersonalVenue {
 		// perpetual exits, TP/SL and cancels may use the exit path.
 		const trade = opening || intent.action === "sell_spot";
 		// Keep 300 of 1100 for a reduce-only preview and send (259 + 40 on a cold
-		// directory). Each new exposure costs at most 88 + 217, plus one cold read.
-		if (opening) {
+		// directory). Submit costs at most 217 plus one exceptional 24-weight
+		// coverage recheck. Even a run of exit previews must leave room to send.
+		if (trade) {
 			const cold = !this.#catalog || ageOf(this.#catalog.at, this.clock) >= CATALOG_MS - READ_TIMEOUT_MS;
-			this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE - 217 - (approved ? 0 : 88) - (cold ? 40 : 0));
-		}
+			this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE - 241 - (approved ? 0 : 88) - (cold ? 40 : 0));
+		} else if (!approved) this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE);
 		if (approved) {
 			const [, budget, lookup, child] = await Promise.all([
 				this.verify(p, trade, signal),
@@ -298,23 +309,48 @@ export class PersonalVenue {
 			this.#market(p, intent.market, signal, intent.action),
 			this.#account(p.owner, signal),
 		]);
+		this.#fresh(account.time);
 		return { ...market, account };
 	}
 	#lookup(user: string, oid: string | number, signal: AbortSignal) {
 		return this.#info("orderStatus", { user, oid }, signal);
 	}
-	async coverage(owner: string, plan: Plan, receipt: Receipt): Promise<Receipt> {
+	async coverage(
+		owner: string,
+		plan: Plan,
+		receipt: Receipt,
+		nonce: number,
+		phase: "submitted" | "lookup",
+	): Promise<Receipt> {
 		if (plan.type !== "order" || !plan.stop || ["rejected", "not_sent"].includes(receipt.state)) return receipt;
+		const signal = AbortSignal.timeout(3_000);
+		const hasFill = !!receipt.filledSize && receipt.filledSize !== "0";
 		try {
-			const snapshot = await this.#account(owner, AbortSignal.timeout(3_000));
-			const current = snapshot.positions.find((pos) => pos.coin === plan.coin);
-			if (!current || current.size === "0") return { ...receipt, protection: "flat" };
-			if (isProtected(snapshot, plan.coin, plan.stop.trigger)) return { ...receipt, protection: "verified" };
-			if (isProtected(snapshot, plan.coin)) return { ...receipt, protection: "other_stop" };
+			const earliest = Math.max(nonce, receipt.statusAt ?? nonce);
+			// A just-reported fill can precede the first position snapshot. A
+			// contradictory empty snapshot never proves an exit on this path.
+			let snapshot = await this.#account(owner, signal);
+			const open = () => snapshot.positions.some((pos) => pos.coin === plan.coin && pos.size !== "0");
+			if (phase === "submitted" && hasFill && (snapshot.time < earliest || !open())) {
+				await wait(150, undefined, { signal });
+				snapshot = await this.#account(owner, signal);
+			}
+			this.#fresh(snapshot.time);
+			if (snapshot.time >= earliest) {
+				if (isProtected(snapshot, plan.coin, plan.stop.trigger)) return { ...receipt, protection: "verified" };
+				if (isProtected(snapshot, plan.coin)) return { ...receipt, protection: "other_stop" };
+				// Without a reported status time, wait for the entire signed window.
+				const flatAfter = receipt.statusAt ?? nonce + ACTION_LIFETIME_MS;
+				const settled = receipt.state === "filled" || receipt.state === "partial" || receipt.state === "canceled";
+				if (!open() && phase === "lookup" && settled && (!hasFill || snapshot.time > Math.max(nonce, flatAfter)))
+					return { ...receipt, protection: "flat" };
+			}
 		} catch {}
 		return { ...receipt, protection: "unverified" };
 	}
 	async lookup(owner: string, plan: Plan, previous: Receipt): Promise<Receipt> {
+		// A protected lookup can read order status, the clock and one account snapshot.
+		this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE - 28);
 		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
 		if (plan.type === "updateLeverage") {
 			const actual = readCapacity(
@@ -327,7 +363,11 @@ export class PersonalVenue {
 				: previous;
 		}
 		const oid = plan.type === "cancel" ? plan.target.oid : plan.cloid;
-		return readStatus(await this.#lookup(owner, oid, signal), plan, previous);
+		const [result] = await Promise.all([
+			this.#lookup(owner, oid, signal),
+			plan.type === "order" && plan.stop ? this.refresh(signal) : undefined,
+		]);
+		return readStatus(result, plan, previous);
 	}
 	async send(
 		wallet: AbstractWallet,

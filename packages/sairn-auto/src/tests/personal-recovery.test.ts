@@ -9,13 +9,90 @@ const PROTECT = { action: "stop_loss", market: LONG.market, requestId: "protect-
 function statusFrom(f: Fixture, status: string, remaining = "0") {
 	const first = f.submitted[0].action.orders?.[0];
 	const order = f.order({ side: "B", origSz: first?.s, cloid: first?.c, limitPx: first?.p, sz: remaining, oid: 987 });
-	return { status: "order", order: { order, status } };
+	return { status: "order", order: { order, status, statusTimestamp: f.now } };
 }
 function entire(f: Fixture) {
 	return { ...f.protectedOrder(), sz: "0.0", origSz: "0", isPositionTpsl: true };
 }
 
 describe("whole-position stops and subsequent snapshots", () => {
+	function flatSnapshot(time: number) {
+		return { time, withdrawable: "25", marginSummary: { accountValue: "25" }, assetPositions: [] };
+	}
+	it.each([true, false])("keeps the warning if both snapshots contradict a new fill, partial=%s", async (partial) => {
+		const f = new Fixture();
+		f.incomplete = partial;
+		f.stopExists = false;
+		const before = f.now - 1;
+		let replies = 0;
+		f.infoOverride = (q) => {
+			if (q.type === "clearinghouseState" && f.submitted.length) {
+				replies++;
+				return flatSnapshot(before);
+			}
+		};
+		const answer = await f.place(LONG);
+		expect(answer).toMatchObject({
+			isError: true,
+			data: { state: partial ? "partial" : "filled", protection: "unverified" },
+		});
+		expect(answer.text).toContain("核对仓位");
+		expect(replies).toBe(2);
+		expect(f.submitted).toHaveLength(1);
+		f.status = statusFrom(f, partial ? "canceled" : "filled", partial ? "0.00005" : "0");
+		const lookup = () => f.send("get_order", { requestId: LONG.requestId });
+		expect((await lookup()).data.protection).toBe("unverified");
+		f.infoOverride = undefined;
+		expect((await lookup()).data.protection).toBe("unverified");
+		f.position = "0";
+		expect((await lookup()).data.protection).toBe("unverified");
+		f.now += 1000;
+		expect((await lookup()).data.protection).toBe("flat");
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("checks the account only once more for a lagging first snapshot and never resends", async () => {
+		const f = new Fixture();
+		let lag = true;
+		f.infoOverride = (q) => {
+			if (lag && q.type === "clearinghouseState" && f.submitted.length) {
+				lag = false;
+				return flatSnapshot(f.now);
+			}
+		};
+		expect((await f.place(LONG)).data.protection).toBe("verified");
+		expect(f.reads.filter((t) => t === "clearinghouseState")).toHaveLength(4);
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("requires a snapshot newer than the exchange status, or later than expiry if no status was returned", async () => {
+		const f = new Fixture();
+		await f.place(LONG);
+		f.orders = [];
+		f.position = "0";
+		const lookup = () => f.send("get_order", { requestId: LONG.requestId });
+		f.now += 3000;
+		expect((await lookup()).data.protection).toBe("unverified");
+		f.status = statusFrom(f, "filled");
+		f.positionDelay = 1;
+		expect((await lookup()).data.protection).toBe("unverified");
+		f.now += 500;
+		expect((await lookup()).data.protection).toBe("flat");
+		f.positionDelay = 6000;
+		expect((await lookup()).data.protection).toBe("unverified");
+	});
+	it("retains contradictory positive volume on an IOC rejection and checks for an uncovered position", async () => {
+		const f = new Fixture();
+		f.ack = false;
+		await f.place(LONG);
+		f.position = "0.0001";
+		f.status = statusFrom(f, "iocCancelRejected", "0.00005");
+		const result = await f.send("get_order", { requestId: LONG.requestId });
+		expect(result).toMatchObject({
+			isError: true,
+			data: { state: "unknown", filledSize: "0.0001", unfilled: "0.00005", protection: "unverified" },
+		});
+		expect(f.book.unresolved).toHaveLength(1);
+		expect(f.submitted).toHaveLength(1);
+	});
 	it("recognizes a whole-position market stop both in the receipt and before another perp entry", async () => {
 		const f = new Fixture();
 		f.infoOverride = (q) =>
@@ -69,6 +146,7 @@ describe("whole-position stops and subsequent snapshots", () => {
 		});
 		f.position = "0";
 		f.orders = [];
+		f.now += 1000;
 		const after = await f.send("get_order", request);
 		expect(after).toMatchObject({ isError: false, data: { state: "filled", protection: "flat" } });
 		expect(after.text).not.toContain("补挂");
@@ -85,6 +163,54 @@ describe("whole-position stops and subsequent snapshots", () => {
 	});
 });
 describe("bounded orders and recovery", () => {
+	it.each(["lookup", "preview"])(
+		"reserves enough weight to confirm the last valid exit under repeated %s calls",
+		async (kind) => {
+			const f = new Fixture();
+			expect((await f.place(LONG)).data.state).toBe("filled");
+			let last: Record<string, unknown> | undefined;
+			let refusal: unknown;
+			for (let i = 0; i < 45; i++) {
+				const result =
+					kind === "lookup"
+						? await f.send("get_order", { requestId: LONG.requestId })
+						: await f.send("preview_order", CLOSE);
+				if (result.isError) {
+					refusal = result.data.code;
+					break;
+				}
+				if (kind === "preview") last = { requestId: CLOSE.requestId, previewId: result.data.previewId };
+			}
+			expect(refusal).toBe("RATE_LIMIT");
+			if (kind === "preview") expect(last).toBeDefined();
+			const exit = await f.send("place_order", last ?? (await f.preview(CLOSE)));
+			expect(exit.data.state).toBe("filled");
+			expect(f.submitted).toHaveLength(2);
+		},
+	);
+	it("never signs on stale position evidence", async () => {
+		const f = new Fixture();
+		const ready = await f.preview(LONG);
+		f.positionDelay = 5001;
+		expect((await f.send("place_order", ready)).data.code).toBe("STALE_ACCOUNT");
+		expect(f.submitted).toHaveLength(0);
+	});
+	it.each([
+		["EMPTY_BOOK", [], [{ px: "100000" }]],
+		["EMPTY_BOOK", [{ px: "99999" }], []],
+		["CROSSED_BOOK", [{ px: "100001" }], [{ px: "100000" }]],
+		["BOOK_DEVIATION", [{ px: "96999" }], [{ px: "100000" }]],
+		["BOOK_DEVIATION", [{ px: "99999" }], [{ px: "103001" }]],
+	] as const)("explains %s on a fresh book and aborts at the last read", async (code, bids, asks) => {
+		const f = new Fixture();
+		const ready = await f.preview(SPOT);
+		f.infoOverride = (q) => (q.type === "l2Book" ? { time: f.now, coin: q.coin, levels: [bids, asks] } : undefined);
+		const quote = await f.send("get_quote", { market: SPOT.market });
+		expect(quote.data.code).toBe(code);
+		expect((await f.send("place_order", ready)).data.code).toBe(code);
+		expect(f.calls).toBe(0);
+		expect(f.submitted).toHaveLength(0);
+	});
 	it("reports only one unified balance and respects held funds and the additional maintenance limit", async () => {
 		const f = new Fixture("mainnet", true, POLICY, "unifiedAccount");
 		let capacity = "12";

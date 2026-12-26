@@ -447,17 +447,17 @@ describe("useApiWalletController", () => {
 		(env) => {
 			testState.env = env;
 			act(() => renderProbe());
-			expect(current().executor?.accountCode()).toBeNull();
+			expect(current().executor?.accountCode?.()).toBeNull();
 			act(() => current().executor?.onToggle());
 			const entry = current().executor;
-			const code = entry?.accountCode() ?? "";
+			const code = entry?.accountCode?.() ?? "";
 			const network = env === "Mainnet" ? "mainnet" : "testnet";
 			expect(readExecutorAccountCode(code, network, Date.now())).toBe(OWNER.toLowerCase());
 			expect(testState.approveAgent).not.toHaveBeenCalled();
 			testState.env = env === "Mainnet" ? "Testnet" : "Mainnet";
 			act(() => renderProbe());
-			expect(entry?.accountCode()).toBeNull();
-			expect(current().executor?.accountCode()).toBeNull();
+			expect(entry?.accountCode?.()).toBeNull();
+			expect(current().executor?.accountCode?.()).toBeNull();
 		},
 	);
 

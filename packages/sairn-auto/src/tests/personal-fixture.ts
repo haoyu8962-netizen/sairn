@@ -78,6 +78,7 @@ export class Fixture {
 	bid = "99999";
 	ask = "100000";
 	quoteDelay = 0;
+	positionDelay = 0;
 	isolated = true;
 	leverage = 2;
 	orders: Record<string, unknown>[] = [];
@@ -277,6 +278,7 @@ export class Fixture {
 				};
 			case "clearinghouseState":
 				return {
+					time: this.now - this.positionDelay,
 					withdrawable: this.perp,
 					marginSummary: { accountValue: this.perp },
 					assetPositions:

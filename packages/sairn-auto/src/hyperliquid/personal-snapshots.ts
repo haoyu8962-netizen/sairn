@@ -50,6 +50,7 @@ export interface OpenOrder {
 	kind: string;
 }
 export interface Snapshot {
+	time: number;
 	positions: Position[];
 	orders: OpenOrder[];
 	perpAccountValue: string;
@@ -100,19 +101,24 @@ export function findInstrument(directory: Map<Market, Instrument>, market: Marke
 
 export function readQuote(m: Instrument, mark: string, book: unknown, now: number): Quote {
 	const { time, coin, levels } = readObject(book);
-	const [bids, asks] = readList(levels);
-	readable(coin === m.coin);
-	const bid = unsigned(readObject(readList(bids)[0]).px, true);
-	const ask = unsigned(readObject(readList(asks)[0]).px, true);
+	const sides = readList(levels);
+	readable(coin === m.coin && sides.length === 2);
 	const at = readInteger(time);
+	ensure(now - at <= 5000 && at - now <= 2000, "STALE_BOOK", "盘口时间已过期或超前，请稍后重新询价。");
+	const bids = readList(sides[0]),
+		asks = readList(sides[1]);
 	ensure(
-		Big(bid).lt(ask) &&
-			now - at <= 5000 &&
-			at - now <= 2000 &&
-			Big(bid).gte(Big(mark).times("0.97")) &&
-			Big(ask).lte(Big(mark).times("1.03")),
-		"STALE_BOOK",
-		"买卖盘过期或偏离标记价过大，请重新查看。",
+		bids.length && asks.length,
+		"EMPTY_BOOK",
+		"当前缺少买盘或卖盘，无法核对双边报价。请等待流动性恢复，不会下单。",
+	);
+	const bid = unsigned(readObject(bids[0]).px, true);
+	const ask = unsigned(readObject(asks[0]).px, true);
+	ensure(Big(bid).lt(ask), "CROSSED_BOOK", "买卖盘价格交叉或相同，请稍后重新询价。");
+	ensure(
+		Big(bid).gte(Big(mark).times("0.97")) && Big(ask).lte(Big(mark).times("1.03")),
+		"BOOK_DEVIATION",
+		"买一或卖一偏离标记价超过 3%，无法核对保护价。请等待盘口恢复，不会下单。",
 	);
 	return { mark, bid, ask, time: at };
 }
@@ -208,6 +214,7 @@ export function readSnapshot(perp: unknown, spot: unknown, orders: unknown): Sna
 		}
 	}
 	return {
+		time: readInteger(account.time),
 		balances,
 		perpAccountValue: Big(readDecimal(readObject(account.marginSummary).accountValue)).toFixed(),
 		perpWithdrawable: unsigned(account.withdrawable),

@@ -1,5 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 import { runPersonal } from "../cli/personal-operator.ts";
 import type { Prompt } from "../cli/prompt.ts";
 import { requestPersonal } from "../mcp/personal-server.ts";
@@ -120,6 +120,57 @@ describe("the foreground delivery path", () => {
 			expect(await panel.lineWith('"averagePrice"')).toContain('"state":"filled"');
 			expect(f.submitted).toHaveLength(1);
 		} finally {
+			panel.close();
+			await running;
+		}
+	});
+	it("waits for the submitted result even if the client leaves and the person immediately stops", async () => {
+		const f = new Fixture(),
+			panel = new Operator(),
+			control = new AbortController();
+		const posted = deferredLine(),
+			release = deferredLine();
+		f.postOverride = async (request) => {
+			const order = request.action.orders?.[0];
+			posted.finish("");
+			await release.line;
+			const filled = { oid: 987, cloid: order?.c, totalSz: order?.s, avgPx: "100000" };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ filled }] } } };
+		};
+		const socket = socketPath(f.directory);
+		let stopped = false;
+		const running = runPersonal(
+			{ directory: f.directory, prompt: panel, book: f.book, venue: f.venue, write: panel.write },
+			true,
+			false,
+		).then(() => {
+			stopped = true;
+		});
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			const ready = await requestPersonal(socket, f.message("preview_order", SPOT));
+			const submitted = requestPersonal(
+				socket,
+				f.message("place_order", { requestId: SPOT.requestId, previewId: ready.data.previewId }),
+				control.signal,
+			);
+			const question = await panel.lineWith("yes ");
+			panel.enter(question.match(/yes [0-9a-f]{8}/)?.[0] ?? "");
+			await posted.line;
+			control.abort();
+			expect((await submitted).data.code).toBe("UNKNOWN");
+			panel.enter("stop");
+			await vi.waitFor(() => expect(existsSync(socket)).toBe(false));
+			await new Promise(setImmediate);
+			expect(stopped).toBe(false);
+			expect(f.book.unresolved).toHaveLength(1);
+			release.finish("");
+			await running;
+			f.restart();
+			expect(f.book.find(SPOT.requestId)?.receipt.state).toBe("filled");
+			expect(f.submitted).toHaveLength(1);
+		} finally {
+			release.finish("");
 			panel.close();
 			await running;
 		}
