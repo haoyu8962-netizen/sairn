@@ -80,7 +80,9 @@ export function OrderConfirmationModal({
 					{_(msg`Confirm Order`)}
 				</ModalTitle>
 				<ModalDescription className="text-2sm leading-5 text-market-close-muted">
-					{_(msg`Review the order before it is sent to the exchange.`)}
+					{forcedReview
+						? _(msg`Confirm on one device only to avoid duplicate orders.`)
+						: _(msg`Review the order before it is sent to the exchange.`)}
 				</ModalDescription>
 			</ModalHeader>
 

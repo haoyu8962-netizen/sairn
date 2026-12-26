@@ -31,7 +31,7 @@
 
 - PR #126：读了远程 MCP 入口、`@sairn/agent` 的数据读取与缓存、限速与告警两组部署脚本，没有发现阻止合并的问题。
 - 缺口：`.claude/settings.json` 的 `ask` 名单只覆盖 `deploy/cloudfront/deploy.mjs` 与 `deploy/remote-mcp/operate.mjs` 的 `--execute`。PR #126 新增的 `deploy/remote-mcp/rate-limit.mjs` 与 `deploy/alerts/operate.mjs` 也用 `--execute` 改 AWS，却不在名单里，所以代理运行它们时不会触发这份名单的确认弹窗。规则禁止代理改这个文件，要由运营方补两行；补上之前不要让代理在线上执行这两个脚本。
-- p46、p47、p48 的发布记录、TradingView 卸载审查和必选检查说明原来只在五个本机分支上，`main` 的手册因此仍写着没有必选检查。这里用合并提交收拢，保留原提交号。`CHANGELOG.md` 与 `docs/adr/README.md` 有冲突：ADR 0065、0068 与更新日志的 AI 交易条目取 p46 上线后的状态，ADR 0069 与官网条目取较新的一侧。合入 PR #126 之后的 `main` 时，`docs/adr/README.md` 再冲突一次：保留上面的状态，加上 0071、0072 两行，并把这两份 ADR 的状态改为已合入 `main`、未部署。
+- p46、p47、p48 的发布记录、TradingView 卸载审查和必选检查说明原来只在五个本机分支上，`main` 的手册因此仍写着没有必选检查。这里用合并提交收拢，保留原提交号。`CHANGELOG.md` 与 `docs/adr/README.md` 有冲突：ADR 0065、0068 与更新日志的 AI 交易条目取 p46 上线后的状态，ADR 0069 与官网条目取较新的一侧。合入 PR #126 之后的 `main` 时，`docs/adr/README.md` 再冲突一次：保留上面的状态，加上 0071、0072 两行，并把这两份 ADR 的状态改为已合入 `main`、未部署。2026-12-26 又合入 PR #129、#131 之后的 `main`（`ab2cdcebb`）：更新日志、ADR 0065 与 0072 的内容取 `main` 的新版本，ADR 0065 的发布记录改为直接链接，索引加入 0066 与 0070，0069 保留已实施的状态；脚本和代码与 `main` 相同。
 
 ## 验证与限制
 

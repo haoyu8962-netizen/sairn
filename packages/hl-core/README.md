@@ -15,6 +15,7 @@ Source-shipped workspace package with no build step and no index barrel: each fi
 | `spot-token-display-names` | The official spot display-name table and `getSpotTokenDisplayNames` ([spot market names](../../docs/spot-market-names.md)) |
 | `market-ids` | `perp:BTC` / `spot:BTC/USDC` market IDs, the market directory built from `meta` and `spotMeta`, and name resolution (`found`, `ambiguous`, `not-found`); the quote follows the protocol token index, and only index 0 is USDC |
 | `cloid` | Draft order IDs: `0x5341`, a source byte, `00`, 12 random bytes |
+| `auto-order-id` | The order ID of the local executor (`@sairn/auto`): the same layout with source byte `02` and twelve bytes of a hash over network, account, request ID and order index, so one request always has one ID. Only the executor imports it |
 | `order-link` | The confirmation link (`/agents/order#…`): encoding, strict decoding, checksum and the draft market list |
 | `draft-check` | Issue codes a draft may have, without wording; the tools and the page share them |
 

@@ -862,7 +862,7 @@ export function TradePanel() {
 		approvalUnavailableReason: ownerApprovalReason,
 		side,
 		sideLabel: perpActionLabel ?? sideLabels[side],
-		isSubmitting,
+		isSubmitting: isSubmitting || confirmation.isConfirmingAgentDraft,
 		onConnectWallet: () => setActiveModal("wallet"),
 		onDeposit: () => openDepositModal("deposit"),
 		onRegister: handleRegister,

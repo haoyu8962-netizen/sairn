@@ -550,6 +550,19 @@ describe("funding pages", () => {
 	});
 });
 
+test("fixed-point validation preserves signed zero only for nonnegative fields and retains every digit", () => {
+	const zero = ["0", "-0", "000.000", "-00.00"];
+	const positive = ["1", "000.0100", `0.${"0".repeat(39)}1`, `${"9".repeat(40)}.${"9".repeat(40)}`];
+	const rejected = ["-1", "-0.00001", "1e0", "+1", ".1", "1.", " 1", "1".repeat(41), `0.${"0".repeat(40)}1`];
+	const all = [...zero, ...positive, ...rejected];
+	for (const field of ["px", "sz"] as const) {
+		const result = readFills(all.map((value, tid) => fill({ tid, [field]: value })));
+		const expected = field === "px" ? [...zero, ...positive] : positive;
+		expect(result.records.map((row) => row[field])).toEqual(expected);
+		expect(result.skipped).toHaveLength(all.length - expected.length);
+	}
+});
+
 test("an unreadable record keeps its identity from where its kind of record has it", () => {
 	const fills = readFills([fill({ oid: 78, tid: 2, fee: null, order: { oid: 77, tid: 3 } })]);
 	expect(fills).toEqual({ records: [], skipped: [{ oid: 78, tid: 2 }] });

@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { IDBFactory } from "fake-indexeddb";
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { encodeOrderFragment, type OrderDraft } from "@sairn/hl-core/order-link";
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
 	clock: 1_800_000_000_000,
 	kind: "perp" as "perp" | "spot",
 	markPx: "100000",
+	midPx: null as string | null,
 	position: null as null | Record<string, unknown>,
 	order: vi.fn(),
 	twapOrder: vi.fn(),
@@ -129,7 +131,7 @@ function market() {
 		maxLeverage: 40,
 		marginMetadataReady: true,
 		markPx: state.markPx,
-		midPx: state.markPx,
+		midPx: state.midPx ?? state.markPx,
 		prevDayPx: state.markPx,
 		markPriceStatus: "success",
 		markPriceReceivedAt: state.clock,
@@ -270,14 +272,21 @@ vi.mock("@/hooks/trade/use-market-navigation", () => ({ useMarketNavigation: () 
 vi.mock("@/hooks/trade/use-prospective-cross-margin-account", () => ({
 	useProspectiveCrossMarginAccount: () => ({ account: null, existingPosition: null }),
 }));
-vi.mock("@/hooks/trade/use-order-entry-data", () => ({
-	useOrderEntryData: (input: {
+vi.mock("@/hooks/trade/use-order-entry-data", async (importOriginal) => {
+	const { getConversionPrice } = await importOriginal<typeof import("@/hooks/trade/use-order-entry-data")>();
+	const { getOrderValue, getSizeStringFromInput } = await import("@/domain/trade/order/size");
+	function useOrderEntryData(input: {
 		sizeInput: string;
+		sizeMode: "base" | "quote";
+		limitPx?: number;
 		orderValueForSize?: (size: string) => number | undefined;
-	}) => {
+	}) {
 		const spot = state.kind === "spot";
-		const size = input.sizeInput;
-		const orderValue = input.orderValueForSize?.(size) ?? 0;
+		const conversionPrice = getConversionPrice(Number(state.markPx), input.limitPx);
+		const size = input.sizeMode === "quote"
+			? getSizeStringFromInput({ ...input, price: conversionPrice, szDecimals: spot ? 2 : 5 })
+			: input.sizeInput;
+		const orderValue = input.orderValueForSize?.(size) ?? getOrderValue(Number(size), conversionPrice);
 		return {
 			accountAbstraction: "unifiedAccount",
 			allowsIsolatedMarginRemoval: false,
@@ -292,10 +301,10 @@ vi.mock("@/hooks/trade/use-order-entry-data", () => ({
 			displayAvailableBalance: 1_000_000,
 			availableBalanceToken: "USDC",
 			baseToken: spot ? "HYPE" : "BTC",
-			sizeModeLabel: spot ? "HYPE" : "BTC",
+			sizeModeLabel: input.sizeMode === "quote" ? "USDC" : spot ? "HYPE" : "BTC",
 			capabilities: { hasReduceOnly: !spot, hasTpSl: !spot },
 			committedLeverage: null,
-			conversionPrice: Number(state.markPx),
+			conversionPrice,
 			currentLeverage: state.margin.leverage,
 			executionAvailability: spot
 				? { kind: "spot", baseAvailable: "1000000", quoteAvailable: "100000000" }
@@ -342,8 +351,9 @@ vi.mock("@/hooks/trade/use-order-entry-data", () => ({
 			szDecimals: spot ? 2 : 5,
 			toggleSizeDenomination: vi.fn(),
 		};
-	},
-}));
+	}
+	return { useOrderEntryData };
+});
 
 import { AgentDraftHost } from "@/components/agents/order-draft/agent-draft-host";
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
@@ -356,6 +366,7 @@ import {
 	storeOpenedOrderLink,
 	updateStoredOrderDraft,
 } from "@/lib/agents/order-draft-session";
+import { createFakeLockManager, installFakeLockManager } from "@/lib/tests/harness/fake-lock-manager";
 import { resetWalletSessionStage } from "@/lib/tests/harness/wallet-session-stage";
 import { resetLeverageChangesForTests } from "@/lib/trade/leverage-change-tracker";
 import { getDefaultOrderSubmissionFeedbackMessage } from "@/lib/trade/order-submission-feedback";
@@ -401,11 +412,12 @@ function draft(patch: Partial<OrderDraft> = {}): OrderDraft {
 	};
 }
 
-function acceptLink(linkDraft: OrderDraft) {
-	storeOpenedOrderLink(encodeOrderFragment(linkDraft), state.clock);
-	const instance = readStoredOrderDraft()?.instance as string;
-	updateStoredOrderDraft(instance, { acceptedAt: state.clock, expiresAt: linkDraft.expiresAt * 1000 });
-	return instance;
+async function acceptLink(linkDraft: OrderDraft) {
+	await act(async () => {
+		storeOpenedOrderLink(encodeOrderFragment(linkDraft), state.clock);
+		const instance = readStoredOrderDraft()?.instance as string;
+		updateStoredOrderDraft(instance, { acceptedAt: state.clock, expiresAt: linkDraft.expiresAt * 1000 });
+	});
 }
 
 function unusedAnswer() {
@@ -460,6 +472,8 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 	let root: Root;
 	let query: QueryClient;
 	let surface: Surface;
+	let locks: LockManager;
+	let restoreLocks: () => void;
 
 	function tree(current: Surface) {
 		return createElement(
@@ -512,32 +526,33 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 
 	async function confirmAfterLock() {
 		state.clock += FORCED_REVIEW_ACTIVATION_DELAY_MS;
+		const previous = getOrderQueueItems().at(-1)?.id;
 		await act(async () => {
 			confirmButton().click();
-			await new Promise((resolve) => setTimeout(resolve, 30));
+			await vi.waitFor(() => {
+				const attempt = getOrderQueueItems().at(-1);
+				expect(attempt?.id).toBeDefined();
+				expect(attempt?.id).not.toBe(previous);
+				expect(attempt?.status).not.toBe("pending");
+			}, { interval: 5 });
 		});
-		await act(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 30));
-		});
+		// Once the queue reports the result, the submitter settles the claim in the background.
+		await act(async () => locks.request("sairn-agent-draft-claims-v1", () => undefined));
 	}
 
 	beforeEach(async () => {
 		i18n.loadAndActivate({ locale: "en", messages: {} });
 		state.clock = 1_800_000_000_000;
 		vi.spyOn(Date, "now").mockImplementation(() => state.clock);
+		vi.stubGlobal("indexedDB", new IDBFactory());
 		localStorage.clear();
 		sessionStorage.clear();
 		localStorage.setItem(
 			`hyperliquid_agent_registration_session_Mainnet_${OWNER}`,
 			JSON.stringify({ version: 1, epoch: "agent-draft-panel-submit", state: "active" }),
 		);
-		Object.defineProperty(navigator, "locks", {
-			configurable: true,
-			value: {
-				request: async (name: string, _options: LockOptions, callback: (lock: Lock) => unknown) =>
-					callback({ name, mode: "exclusive" }),
-			},
-		});
+		locks = createFakeLockManager();
+		restoreLocks = installFakeLockManager(locks);
 		vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 		resetWalletSessionStage("connected");
 		resetOrderDraftSessionForTests();
@@ -546,6 +561,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 		setAgentDraft(null);
 		state.kind = "perp";
 		state.markPx = "100000";
+		state.midPx = null;
 		state.position = null;
 		state.margin = { leverage: 10, marginMode: "cross" };
 		state.exchangeLeverage = null;
@@ -578,6 +594,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 		await act(async () => root?.unmount());
 		container.remove();
 		query.clear();
+		restoreLocks();
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
 	});
@@ -590,7 +607,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			actions.resetForm();
 		});
 		expect(getSkipOrderConfirmation()).toBe(true);
-		acceptLink(linkDraft);
+		await acceptLink(linkDraft);
 		await render(start);
 		await render(start);
 		expect(getAgentDraft()).toMatchObject({ id: linkDraft.id, phase: "filled", idStatus: "unused" });
@@ -645,6 +662,11 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			},
 		},
 		{
+			name: "a spot limit order",
+			kind: "spot",
+			draft: draft({ market: "spot:HYPE/USDC", assetId: SPOT_ASSET_ID, type: "limit", tif: "Gtc", limitPrice: "29.9", size: "3" }),
+		},
+		{
 			name: "a spot market order",
 			kind: "spot",
 			draft: draft({ market: "spot:HYPE/USDC", assetId: SPOT_ASSET_ID, size: "3" }),
@@ -687,11 +709,17 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 				if (linkDraft.type === "limit") {
 					expect(Big(entry.p as string).eq(linkDraft.limitPrice as string)).toBe(true);
 					expect(displayedNumber(shown.get("Price")).eq(entry.p as string)).toBe(true);
-					expect(children.map((child) => Big((child.t as { trigger: { triggerPx: string } }).trigger.triggerPx).toString())).toEqual([
-						linkDraft.takeProfit,
-						linkDraft.stopLoss,
-					]);
-					expect(sent[0].grouping).toBe("normalTpsl");
+					expect(entry.t).toMatchObject({ limit: { tif: linkDraft.tif } });
+					if (kind === "spot") {
+						expect(children).toEqual([]);
+						expect(sent[0].grouping).toBe("na");
+					} else {
+						expect(children.map((child) => Big((child.t as { trigger: { triggerPx: string } }).trigger.triggerPx).toString())).toEqual([
+							linkDraft.takeProfit,
+							linkDraft.stopLoss,
+						]);
+						expect(sent[0].grouping).toBe("normalTpsl");
+					}
 				} else {
 					expect(children).toEqual([]);
 					expect(displayedNumber(shown.get("Worst Price")).eq(entry.p as string)).toBe(true);
@@ -706,6 +734,25 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 	}
 
 	for (const current of ["desktop", "mobile"] as const) {
+		panelCase(`reviews the rounded size and the live price separately for a USDC market buy on ${current}`, async () => {
+			state.kind = "spot";
+			state.markPx = "30";
+			state.midPx = "33";
+			await fillFromLink(draft({ market: "spot:HYPE/USDC", assetId: SPOT_ASSET_ID, size: undefined, notional: "100" }), current);
+			expect(getOrderEntryFormSnapshot()).toMatchObject({ sizeMode: "quote", size: "100" });
+			await pressOrderButton();
+			const shown = rows();
+			expect(displayedNumber(shown.get("Size")).eq("3.33")).toBe(true);
+			expect(displayedNumber(shown.get("Order Value")).eq("99.90")).toBe(true);
+			const bound = displayedNumber(shown.get("Worst Price"));
+			expect(bound.gt("33")).toBe(true);
+			await confirmAfterLock();
+			expect(sentOrders()).toHaveLength(1);
+			const [entry] = sentOrders()[0].orders;
+			expect(entry).toMatchObject({ c: DRAFT_ID, a: SPOT_ASSET_ID, s: "3.33", b: true });
+			expect(bound.eq(entry.p as string)).toBe(true);
+		});
+
 		panelCase(`sends nothing from the ${current} panel when the market moved past the reviewed worst price`, async () => {
 			await fillFromLink(draft(), current);
 			await pressOrderButton();
@@ -789,23 +836,31 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 				state.clock += FORCED_REVIEW_ACTIVATION_DELAY_MS;
 				await act(async () => {
 					confirmButton().click();
-					await new Promise((resolve) => setTimeout(resolve, 30));
+					// The exchange check starts only after IndexedDB commits the claim.
+					await vi.waitFor(() => expect(state.readOrderStatus).toHaveBeenCalledTimes(1), { interval: 5 });
 				});
 				if (failure === "times out") {
+					expect(orderButton().disabled).toBe(true);
+					await pressOrderButton();
+					expect(state.readOrderStatus).toHaveBeenCalledTimes(1);
+					expect(document.querySelector('[data-testid="order-confirmation-rows"]')).toBeNull();
 					const signal = state.readOrderStatus.mock.calls[0]?.[1] as AbortSignal | undefined;
 					const cap = timeouts.find((entry) => entry.controller.signal === signal);
 					expect(cap, "the check carries its own time limit").toBeDefined();
-					expect(cap?.ms).toBeLessThanOrEqual(10_000);
+					expect(cap?.ms).toBe(5_000);
 					await act(async () => {
 						cap?.controller.abort(new DOMException("timed out", "TimeoutError"));
-						await new Promise((resolve) => setTimeout(resolve, 30));
 					});
 				}
 				await act(async () => {
-					await new Promise((resolve) => setTimeout(resolve, 30));
+					// The mirror can be clear while the transaction and the first submission are still pending.
+					await vi.waitFor(() => {
+						expect(getOrderQueueItems().at(-1)).toMatchObject({ status: "failed", error: { code: "ai-draft-unchecked" } });
+					}, { interval: 5 });
 				});
-				expect(state.order).not.toHaveBeenCalled();
 				expect(readDraftClaimState(OWNER, DRAFT_ID)).toBe("none");
+				expect(orderButton().disabled).toBe(false);
+				expect(state.order).not.toHaveBeenCalled();
 				expect(getAgentDraft()).toMatchObject({ phase: "filled", idStatus: "unused" });
 				vi.mocked(AbortSignal.timeout).mockRestore();
 				state.readOrderStatus.mockImplementation(async () => ({ status: "unknownOid" }));
@@ -943,7 +998,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 					actions.resetForm();
 				});
 				breakBrowser();
-				acceptLink(draft());
+				await acceptLink(draft());
 				await render(current);
 				await render(current);
 				expect(getAgentDraft()).toBeNull();
@@ -998,19 +1053,16 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			state.clock += FORCED_REVIEW_ACTIVATION_DELAY_MS;
 			await act(async () => {
 				confirmButton().click();
-				await new Promise((resolve) => setTimeout(resolve, 30));
+				await vi.waitFor(() => expect(state.readOrderStatus).toHaveBeenCalledTimes(1), { interval: 5 });
 			});
-			expect(state.readOrderStatus).toHaveBeenCalledTimes(1);
+			expect(orderButton().disabled).toBe(true);
 			state.owner = OTHER_OWNER;
 			state.session.active = false;
 			state.session = { id: Symbol("another account"), active: true };
 			await render();
 			await act(async () => {
 				answer({ status: "unknownOid" });
-				await new Promise((resolve) => setTimeout(resolve, 30));
-			});
-			await act(async () => {
-				await new Promise((resolve) => setTimeout(resolve, 30));
+				await vi.waitFor(() => expect(getOrderQueueItems().at(-1)?.status).toBe("failed"), { interval: 5 });
 			});
 			expect(state.order).not.toHaveBeenCalled();
 			expect(readDraftClaimState(OWNER, DRAFT_ID)).toBe("none");
@@ -1060,7 +1112,7 @@ describe("an AI draft from the real order panel to the exchange", { timeout: CAS
 			panelCase(`keeps the ${current} panel's edited form off the exchange when a newer link ${name}`, async () => {
 				await fillFromLink(draft({ type: "limit", tif: "Gtc", limitPrice: "99000" }), current);
 				await act(async () => actions.setSize("0.05"));
-				acceptLink(newer());
+				await acceptLink(newer());
 				await render();
 				await render();
 				await pressOrderButton();

@@ -116,7 +116,7 @@ This file contains durable project instructions for coding agents. Read `agent.m
 - Recovery starts when the page returns to the foreground or the network returns. It never waits for a periodic check, for a retry backoff or cooldown computed while the page was hidden or offline, or for a dead socket's `close` event.
 - Liveness is proven only by a heartbeat answer (`{"channel":"pong"}`), never by other frames: a suspended phone can deliver frames the kernel buffered before the connection died. When the page returns to the foreground, an open shared socket that is not yet past the inactivity threshold is sent a heartbeat and replaced only when no answer follows; when the network returns, the shared socket is reconnected without a probe; while the page is visible and online, a shared socket that stays quiet for the quiet-probe threshold is asked the same way. A socket that answers in time is never replaced because the page became visible; one that keeps delivering frames but does not answer is replaced, because business frames cannot stop a probe from timing out.
 - Pooled order-book transports do not reconnect on their own. When the page or the network returns, one that has been silent for its stream's staleness threshold is closed, every other open one is sent a heartbeat and closed when no answer follows, and the consumers of a closed one subscribe again through the pool's connection budget. A connection still opening is not probed, and hiding the page, going offline, removing the transport or a newer probe cancels a pending one.
-- Every compressed channel (`pac`, `sac`, `fastAssetCtxs`) decodes through `subscriptions/compact-asset-ctxs.ts`: a frame that fails to decode, or a listener that throws, ends the subscription through the ordinary failure path instead of leaving a stream that looks subscribed but delivers nothing. The first failure of `fastAssetCtxs` on a transport locks that channel on that transport, and `useMarketsInfo` stops subscribing to it only on that locking error (`FastAssetCtxsLockedError`), reported once per page; transient errors are left to the store's retries. Without it, because the browser lacks `DecompressionStream("deflate-raw")` or after that lock, each row takes its price from its own context channel, whose staleness threshold is then the ten-second live-mark limit; switching at runtime resubscribes the context channels once, with a short placeholder gap.
+- Every compressed channel (`pac`, `sac`, `fastAssetCtxs`) decodes through `subscriptions/compact-asset-ctxs.ts`: a frame that fails to decode, or a listener that throws, ends the subscription through the ordinary failure path instead of leaving a stream that looks subscribed but delivers nothing. The first failure of `fastAssetCtxs` on a transport locks that channel on that transport, and `useFastMarketPrices`, its only subscriber (market rows and account token prices), stops only on that locking error (`FastAssetCtxsLockedError`), reported once per page; transient errors are left to the store's retries. Without it, because the browser lacks `DecompressionStream("deflate-raw")` or after that lock, each row takes its price from its own context channel, whose staleness threshold is then the ten-second live-mark limit; switching at runtime resubscribes the context channels once, with a short placeholder gap.
 - `patches/@nktkas__rews@4.1.0.patch` makes `reconnect()` and `close()` act without the old socket's `close` event. Keep it, or its upstream equivalent, when `@nktkas/rews` or the SDK changes, and re-run `apps/terminal/tests/browser/websocket-half-open-probe.mjs`.
 - These rules change when data returns, never what counts as fresh: staleness thresholds, placeholders and every execution guard stay as they are.
 
@@ -184,6 +184,7 @@ The terminal's part (the menu entry, `/agents`, `/agents/order` and the form fil
 - `@sairn/hl-core` is the only source of the protocol rules the web page and the AI tools share (market IDs, rounding, minimums, draft markets, link codec, draft check), free of React, DOM, Lingui and the SDK.
 - A form filled from a draft always goes through the forced order confirmation, whatever the order type and the skip-confirmation setting, and a value worse than the reviewed one fails closed. The order button decides by the form's own source mark (`agentDraftSource`), which survives edits and is cleared only by a form reset or a market change; a marked form is never sent as an ordinary order, and an unmarked form always is.
 - For one account on one network, a browser sends the draft ID once, as the client order ID of the first plain entry order: only after a same-browser claim under a Web Lock and a fresh `orderStatus` answer of exactly `unknownOid`, with the claim rechecked up to the SDK boundary. A missing lock, an unreadable record, or a failed or unrecognized answer sends nothing; a browser that cannot keep claims is not filled and is told to use an up-to-date one. Another account may use the same ID when the link names no account, and two devices that confirm for one account at almost the same moment can still both send; do not describe either as excluded.
+- The local executor (`@sairn/auto`, [ADR 0066](docs/adr/0066-local-executor-core.md) and [0070](docs/adr/0070-testnet-executor.md)) writes and flushes an order to its journal before it is signed, sends one request at most once, and holds back every buy while an outcome is unknown; `unknownOid` never settles an order. An AI can stop buying and never resume it, a local setting only lowers a limit, nothing is signed after the authorization's end, and a buy limit never blocks a sell. The agent key lives only in the executor's process, never in the MCP process, a tool answer, a log or an argument; authorizing, starting the executor and settling an unknown order need a person at a terminal. Its mainnet gate stays closed in code until the operator opens it, and its tests talk to this computer only.
 - What the user typed is never overwritten or dropped silently: a draft that ends after the user edited the form keeps the input, blocks the order button and offers Clear, and every ending the user did not ask for says why.
 
 ## Slider gesture contract
@@ -347,6 +348,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/token-selector-wiring.test.tsx \
   src/lib/tests/use-markets-info-subscriptions.test.tsx \
   src/lib/tests/passive-query-state.test.ts \
+  src/lib/tests/spot-token-usd-price-state.test.tsx \
+  src/lib/tests/spot-token-usd-price-retention.test.tsx \
   src/components/staking/__tests__/staking-passive-data.test.tsx \
   src/lib/tests/referral-passive-data.test.tsx \
   src/lib/tests/vault-passive-data.test.tsx \
@@ -614,9 +617,10 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/dialog-dismiss-control-contract.test.ts \
   tests/mobile-trade-size-validation-a11y.test.tsx
 
-# Sairn for Agents (order links, form fill, /agents page, shared rules, AI tools, remote address; ADR 0065 and 0068)
+# Sairn for Agents (order links, form fill, /agents page, shared rules, AI tools, local executor, remote address; ADR 0065, 0066, 0068 and 0070)
 pnpm --filter @sairn/hl-core test
 pnpm --filter @sairn/agent test
+pnpm --filter @sairn/auto test
 pnpm --filter @sairn/remote-mcp test
 pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/agents-feature-gate.test.ts \
@@ -630,7 +634,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/order-confirmation-forced-review.test.tsx \
   src/lib/tests/leverage-change-tracker.test.ts \
   tests/agent-draft-panel-submit.test.tsx
-pnpm --dir apps/terminal exec playwright test -c tests/browser/mobile-trade-all-orders.playwright.config.ts agent-draft-hint forced-order-review
+pnpm --dir apps/terminal exec playwright test -c tests/browser/mobile-trade-all-orders.playwright.config.ts agent-draft-hint
+pnpm --dir apps/terminal exec playwright test -c tests/browser/locale-dialogs.playwright.config.ts forced-order-review
 
 # Slider gestures (see docs/slider-interactions.md; browser suite: pnpm --dir apps/terminal run test:browser:slider)
 pnpm --dir apps/terminal exec vitest run \

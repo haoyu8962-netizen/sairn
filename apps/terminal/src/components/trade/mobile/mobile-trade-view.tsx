@@ -942,7 +942,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		isRegistering,
 		canApprove,
 		approvalUnavailableReason: ownerApprovalReason,
-		isSubmitting,
+		isSubmitting: isSubmitting || confirmation.isConfirmingAgentDraft,
 		side,
 		sideLabel: perpActionLabel ?? sideLabels[side],
 		labels: {

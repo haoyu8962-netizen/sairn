@@ -244,6 +244,9 @@ importers:
       babel-plugin-react-compiler:
         specifier: 1.0.0
         version: 1.0.0
+      fake-indexeddb:
+        specifier: 6.2.4
+        version: 6.2.4
       jsdom:
         specifier: 29.0.2
         version: 29.0.2(@noble/hashes@1.8.0)
@@ -376,6 +379,40 @@ importers:
       '@nktkas/hyperliquid':
         specifier: 0.33.3
         version: 0.33.3(patch_hash=62816c06be8be0e27c24f434d3141630257dc1f416f67d886cc0b126e8e7cb29)(typescript@5.7.2)
+      '@types/big.js':
+        specifier: 6.2.2
+        version: 6.2.2
+      '@types/node':
+        specifier: 22.19.3
+        version: 22.19.3
+      typescript:
+        specifier: 5.7.2
+        version: 5.7.2
+      vitest:
+        specifier: 4.0.16
+        version: 4.0.16(@types/node@22.19.3)(jiti@2.7.0)(jsdom@29.0.2(@noble/hashes@1.8.0))(lightningcss@1.33.0)(msw@2.12.7(@types/node@22.19.3)(typescript@5.7.2))(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.3)
+
+  packages/sairn-auto:
+    dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@nktkas/hyperliquid':
+        specifier: 0.33.3
+        version: 0.33.3(patch_hash=62816c06be8be0e27c24f434d3141630257dc1f416f67d886cc0b126e8e7cb29)(typescript@5.7.2)
+      '@sairn/hl-core':
+        specifier: workspace:*
+        version: link:../hl-core
+      big.js:
+        specifier: 7.0.1
+        version: 7.0.1
+      viem:
+        specifier: 2.42.1
+        version: 2.42.1(bufferutil@4.1.0)(typescript@5.7.2)(utf-8-validate@6.0.6)(zod@4.3.4)
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
       '@types/big.js':
         specifier: 6.2.2
         version: 6.2.2
@@ -5124,6 +5161,10 @@ packages:
   eyes@0.1.8:
     resolution: {integrity: sha512-GipyPsXO1anza0AOZdy69Im7hGFCNB7Y/NGjDlZGJ3GJJLtwNSb2vrzYrTYJRrRloVx7pl+bhUaTB8yiccPvFQ==}
     engines: {node: '> 0.1.90'}
+
+  fake-indexeddb@6.2.4:
+    resolution: {integrity: sha512-INKeIKEtSViN4yVtEWEUqbsqmaIy7Ls+MfU0yxQVXg67pOJ/sH1ZxcVrP8XrKULUFohcPD9gnmym+qBfEybACw==}
+    engines: {node: '>=18'}
 
   fast-check@3.23.2:
     resolution: {integrity: sha512-h5+1OzzfCC3Ef7VbtKdcv7zsstUQwUDlYpUTvjeUsJAssPgLn7QzbboPtL5ro04Mq0rPOsMzl7q5hIbRs2wD1A==}
@@ -16570,6 +16611,8 @@ snapshots:
       webextension-polyfill: 0.10.0
 
   eyes@0.1.8: {}
+
+  fake-indexeddb@6.2.4: {}
 
   fast-check@3.23.2:
     dependencies:

@@ -802,10 +802,6 @@ msgstr "Akun hanya dikecualikan apabila nilai akunnya di bawah ${accountValueLim
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Akun hanya dikecualikan apabila nilai akunnya di bawah $100,000 dan volume sepanjang waktunya di bawah $10,000,000. ROI adalah nilai yang dilaporkan oleh sumber data aplikasi resmi saat ini. Akun Vault dikecualikan menggunakan dataset Vault yang sesuai dengan jaringan. Kebijakan alamat protokol dan kas yang telah ditinjau belum tersedia, sehingga peringkat ini tidak mengklaim kesamaan persis dengan peringkat resmi Hyperliquid."
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "Saldo, posisi, dan riwayat sebuah alamat memang sudah publik di on-chain. Tetapi begitu Anda memberi tahu AI, perusahaan AI itu tahu alamat tersebut milik Anda. {BRAND_NAME} tidak pernah membagikan alamat Anda atas nama Anda."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Draf AI tidak bisa dikirim sebagai order TWAP atau Scale. Kembalikan ke jenis ordernya, atau kosongkan formulir untuk memasang order ini sendiri."
@@ -1174,10 +1170,6 @@ msgstr "Data saldo tidak tersedia. Coba lagi setelah koneksi pulih."
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "Saldo"
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "Saldo, posisi, dan transaksi setiap alamat Hyperliquid bersifat publik. Alamat koneksi tidak memerlukan akun. Apa yang bisa dilihat AI Anda juga bergantung pada izin dan pengaturan yang Anda berikan."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1989,6 +1981,10 @@ msgstr "Konfirmasi hapus catatan yang tidak terbaca"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "Konfirmasi di dompet"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "Konfirmasi hanya di satu perangkat agar order tidak terkirim dua kali."
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -3849,6 +3845,10 @@ msgstr "HYPE adalah token asli Hyperliquid."
 msgid "Hyperliquid account"
 msgstr "Akun Hyperliquid"
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "Saldo, posisi, dan transaksi di Hyperliquid bersifat publik. Tidak perlu akun untuk terhubung. Periksa juga izin aplikasi AI Anda."
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "Hyperliquid menghitung dan menambahkan margin yang diperlukan untuk mencapai target leverage."
@@ -5454,8 +5454,8 @@ msgid "Not reported"
 msgstr "Tidak dilaporkan"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "Tidak melalui koneksi ini: AI hanya dapat menyusun draf order, tidak mengirimnya. Order baru dikirim setelah dikonfirmasi di situs {BRAND_NAME}. Namun {BRAND_NAME} tidak dapat membedakan apakah yang menekan Konfirmasi adalah Anda atau program yang mengendalikan browser Anda, jadi jika AI Anda dapat mengendalikan browser, konfirmasi order di ponsel."
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Tidak lewat koneksi ini. {BRAND_NAME} hanya mengirim order yang disiapkan AI setelah konfirmasi dan tidak tahu siapa yang mengekliknya. Jika AI mengendalikan browser, konfirmasikan di ponsel."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6781,6 +6781,10 @@ msgstr "Pemulihan muat ulang tidak dapat disimpan. Biarkan tab ini tetap terbuka
 msgid "Reload terminal"
 msgstr "Muat ulang terminal"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "Muat ulang server MCP di aplikasi AI atau buka sesi baru untuk memperbarui daftar alat."
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "Tersisa"
@@ -7477,6 +7481,10 @@ msgstr "Bagikan PNL tidak tersedia hingga harga mark real-time diterima."
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "Bagikan PNL tidak tersedia hingga pasar ini selesai dimuat."
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "Memberikan alamat ke AI memberi tahu penyedianya bahwa alamat itu milik Anda. {BRAND_NAME} tidak membagikannya untuk Anda."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7931,10 +7939,6 @@ msgstr "Penarikan staking"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "Mulai obrolan baru dan tanyakan harga BTC untuk memeriksa koneksi."
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "Mulai sesi baru atau muat ulang server MCP di aplikasi AI Anda. Beberapa aplikasi hanya memuat daftar alat saat sesi dimulai."
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -9035,34 +9039,34 @@ msgstr "Draf AI ini sudah lewat lebih dari 12 jam sejak kedaluwarsa, jadi tidak 
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Draf AI ini sudah lewat lebih dari 12 jam sejak kedaluwarsa, jadi tidak diisikan. Minta AI Anda menyusun order lagi."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Draf AI ini mungkin sudah pernah dikirim. Kali ini tidak ada yang dikirim. Periksa order Anda terlebih dahulu."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Draf AI ini sudah dikirim ({0}). Minta AI Anda menyusun order baru."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Draf AI ini sudah dikirim ({0}). Periksa order Anda terlebih dahulu."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Draf AI ini sudah dikirim dari browser ini, jadi tidak berlaku lagi. Kosongkan formulir sebelum memasang order."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Draf AI ini sudah dikirim dari browser ini. Minta AI Anda menyusun order baru."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Draf AI ini sudah dikirim dari browser ini. Periksa order Anda terlebih dahulu."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Draf AI ini sudah dikirim, jadi tidak berlaku lagi. Kosongkan formulir sebelum memasang order."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Draf AI ini sudah dikirim sebelumnya, jadi tidak ada yang dikirim. Minta AI Anda menyusun order baru."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Draf AI ini sudah dikirim. Minta AI Anda menyusun order baru."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Draf AI ini sudah dikirim. Periksa order Anda terlebih dahulu."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Draf AI ini tidak dikirim: mungkin sudah pernah dikirim, atau browser ini tidak dapat memeriksanya. Minta AI Anda menyusun ulang order tersebut."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Draf AI ini sudah dikirim. Kali ini tidak ada yang dikirim. Periksa order Anda terlebih dahulu."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
@@ -10289,6 +10293,10 @@ msgstr "Deposit USDC dikonfirmasi di Arbitrum"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "USDC sedang dikirim ke dompet Anda di Arbitrum. Buka Deposit setelah tiba."
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "Pada order pasar dalam USDC, harga mark menentukan jumlah (dibulatkan ke bawah) dan nilai order. AI memakai harga tengah jika tersedia. Nilai eksekusi bisa melebihi nominal yang dimasukkan."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

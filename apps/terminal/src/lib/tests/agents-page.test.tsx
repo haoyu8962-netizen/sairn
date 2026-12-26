@@ -179,6 +179,14 @@ describe("AI trading page", () => {
 		);
 	});
 
+	it("explains why a market draft can show a different value before confirmation", () => {
+		act(() => root.render(<AgentsView network="mainnet" />));
+		expect(container.textContent).toContain("mark price for size (rounded down) and Order Value");
+		expect(container.textContent).toContain("AI estimates use the mid price when available");
+		expect(container.textContent).toContain("The fill value may exceed your USDC amount.");
+		expect(container.textContent).toContain("Sharing your address tells the AI provider it's yours.");
+	});
+
 	it("renders the stage 1 blocks for a visitor without a wallet", async () => {
 		act(() => root.render(<AgentsView network="mainnet" />));
 		expect(container.querySelector("h1")?.textContent).toBe("AI Trading");
@@ -201,6 +209,10 @@ describe("AI trading page", () => {
 		expect(triggers[0]?.getAttribute("aria-expanded")).toBe("false");
 		act(() => triggers[0]?.click());
 		expect(triggers[0]?.getAttribute("aria-expanded")).toBe("true");
+		act(() => triggers[1]?.click());
+		expect(container.textContent).toContain("Not through this connection.");
+		expect(container.textContent).toContain("sends AI-drafted orders only after confirmation");
+		expect(container.textContent).toContain("can't tell who clicked Confirm");
 	});
 
 	it("says above the connection steps that orders are unavailable in a restricted region", () => {

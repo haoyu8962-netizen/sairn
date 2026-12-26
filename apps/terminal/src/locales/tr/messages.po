@@ -802,10 +802,6 @@ msgstr "Bir hesap yalnızca hem hesap değeri ${accountValueLimit} altında hem 
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Bir hesap yalnızca hem hesap değeri $100,000'ın hem de tüm zamanlar hacmi $10,000,000'ın altındaysa hariç tutulur. ROI, mevcut resmi uygulama veri kaynağının bildirdiği değerdir. Kasa hesapları, ağla eşleşen kasa veri kümesi kullanılarak hariç tutulur. İncelenmiş bir protokol ve hazine adresi politikası bulunmadığından, bu sıralama Hyperliquid'in resmi liderlik tablosuyla tam eşleşme iddiasında bulunmaz."
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "Bir adresin bakiyesi, pozisyonları ve geçmişi zaten zincir üzerinde herkese açıktır. Ancak yapay zekânıza söylediğinizde, o yapay zekâ şirketi adresin size ait olduğunu öğrenir. {BRAND_NAME} adresinizi sizin yerinize asla paylaşmaz."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Yapay zekâ taslağı TWAP veya Kademeli emir olarak gönderilemez. Emir türünü geri alın ya da bu emri kendiniz vermek için formu temizleyin."
@@ -1174,10 +1170,6 @@ msgstr "Bakiye verileri kullanılamıyor. Bağlantı yeniden kurulduktan sonra t
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "Bakiyeler"
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "Her Hyperliquid adresinin bakiyesi, pozisyonları ve işlemleri herkese açıktır. Bağlantı adresi hesap gerektirmez. Yapay zekânızın neler görebildiği, ona verdiğiniz izinlere ve ayarlara da bağlıdır."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1989,6 +1981,10 @@ msgstr "Okunamayan kaydı temizlemeyi onayla"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "Cüzdanda onayla"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "Yinelenen emirleri önlemek için yalnızca tek cihazda onaylayın."
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -3849,6 +3845,10 @@ msgstr "HYPE, Hyperliquid'in yerel tokenidir."
 msgid "Hyperliquid account"
 msgstr "Hyperliquid hesabı"
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "Hyperliquid bakiyeleri, pozisyonları ve işlemleri herkese açıktır. Bağlanmak için hesap gerekmez. Yapay zekâ uygulamanızın izinlerini de kontrol edin."
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "Hyperliquid, hedef kaldıraca ulaşmak için gereken marjini hesaplar ve ekler."
@@ -5454,8 +5454,8 @@ msgid "Not reported"
 msgstr "Bildirilmedi"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "Bu bağlantı üzerinden hayır: yalnızca emir taslağı hazırlayabilir, gönderemez. Bir emir ancak {BRAND_NAME} web sitesinde onaylandıktan sonra gönderilir. Ancak {BRAND_NAME}, Onayla'ya sizin mi yoksa tarayıcınızı kontrol eden bir programın mı bastığını ayırt edemez; bu yüzden yapay zekânız tarayıcınızı kontrol edebiliyorsa emirleri telefonunuzda onaylayın."
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Bu bağlantıyla veremez. {BRAND_NAME} yapay zekânın hazırladığı emri ancak onaydan sonra gönderir ve kimin onayladığını bilemez. Tarayıcıyı yapay zekâ yönetiyorsa telefondan onaylayın."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6781,6 +6781,10 @@ msgstr "Yeniden yükleme kurtarma bilgisi kaydedilemedi. Köprü tamamlanana kad
 msgid "Reload terminal"
 msgstr "Terminali yenile"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "Araçları yenilemek için yapay zekâ uygulamanızda MCP sunucularını yeniden yükleyin veya yeni oturum açın."
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "Kalan"
@@ -7477,6 +7481,10 @@ msgstr "Canlı işaret fiyatı gelene kadar PnL paylaşımı kullanılamıyor."
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "Bu piyasa yüklenene kadar PnL paylaşımı kullanılamıyor."
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "Adresi paylaşırsanız yapay zekâ sağlayıcısı size ait olduğunu öğrenir. {BRAND_NAME} sizin adınıza paylaşmaz."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7931,10 +7939,6 @@ msgstr "Staking çekimi"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "Yeni bir sohbet başlatın ve bağlantıyı denetlemek için BTC fiyatını sorun."
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "Yeni bir oturum başlatın veya yapay zekâ uygulamanızda MCP sunucularını yeniden yükleyin. Bazı uygulamalar araç listesini yalnızca oturum başlarken yükler."
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -9035,34 +9039,34 @@ msgstr "Bu yapay zekâ taslağının süresi 12 saatten uzun süre önce doldu, 
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Bu yapay zekâ taslağının süresi 12 saatten uzun süre önce doldu, bu yüzden doldurulmadı. Yapay zekânızdan emri yeniden hazırlamasını isteyin."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Bu yapay zekâ taslağı daha önce gönderilmiş olabilir. Bu kez hiçbir şey gönderilmedi. Önce emirlerinizi kontrol edin."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Bu yapay zekâ taslağı zaten gönderildi ({0}). Yapay zekânızdan yeni bir emir hazırlamasını isteyin."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Bu yapay zekâ taslağı zaten gönderildi ({0}). Önce emirlerinizi kontrol edin."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Bu yapay zekâ taslağı bu tarayıcıdan zaten gönderildiği için artık geçerli değil. Emir vermeden önce formu temizleyin."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Bu yapay zekâ taslağı bu tarayıcıdan zaten gönderildi. Yapay zekânızdan yeni bir emir hazırlamasını isteyin."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Bu yapay zekâ taslağı bu tarayıcıdan zaten gönderildi. Önce emirlerinizi kontrol edin."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Bu yapay zekâ taslağı zaten gönderildiği için artık geçerli değil. Emir vermeden önce formu temizleyin."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Bu yapay zekâ taslağı daha önce gönderildiği için hiçbir şey gönderilmedi. Yapay zekânızdan yeni bir emir taslağı isteyin."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Bu yapay zekâ taslağı zaten gönderildi. Yapay zekânızdan yeni bir emir hazırlamasını isteyin."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Bu yapay zekâ taslağı zaten gönderildi. Önce emirlerinizi kontrol edin."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Bu yapay zekâ taslağı gönderilmedi: daha önce gönderilmiş olabilir ya da bu tarayıcı bunu denetleyemiyor. Yapay zekânızdan emri yeniden taslak olarak hazırlamasını isteyin."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Bu yapay zekâ taslağı zaten gönderildi. Bu kez hiçbir şey gönderilmedi. Önce emirlerinizi kontrol edin."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
@@ -10289,6 +10293,10 @@ msgstr "Arbitrum'da USDC yatırma işlemi onaylandı"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "USDC, Arbitrum üzerindeki cüzdanınıza gönderiliyor. Ulaştığında Yatır ekranını açın."
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "USDC ile girilen piyasa emirlerinde miktar (aşağı yuvarlanır) ve emir değeri işaret fiyatıyla hesaplanır. Yapay zekâ varsa orta fiyatı kullanır. Gerçekleşen tutar girileni aşabilir."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

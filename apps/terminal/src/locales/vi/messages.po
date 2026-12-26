@@ -802,10 +802,6 @@ msgstr "Một tài khoản chỉ bị loại trừ khi cả giá trị tài kho�
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Một tài khoản chỉ bị loại trừ khi cả giá trị tài khoản dưới $100,000 và khối lượng toàn thời gian dưới $10,000,000. ROI là giá trị được báo cáo từ nguồn dữ liệu hiện tại của ứng dụng chính thức. Các tài khoản Vault được loại trừ dựa trên bộ dữ liệu Vault tương ứng với mạng. Do chưa có chính sách đã được rà soát cho địa chỉ giao thức và kho bạc, bảng xếp hạng này không khẳng định khớp hoàn toàn với bảng xếp hạng chính thức của Hyperliquid."
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "Số dư, vị thế và lịch sử của một địa chỉ vốn đã công khai trên chuỗi. Nhưng khi bạn cho AI biết, công ty AI đó sẽ biết địa chỉ này là của bạn. {BRAND_NAME} không bao giờ tự chia sẻ địa chỉ của bạn."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Bản nháp AI không thể gửi dưới dạng lệnh TWAP hoặc Chia tỷ lệ. Hãy chuyển lại loại lệnh ban đầu, hoặc xóa biểu mẫu để tự đặt lệnh này."
@@ -1174,10 +1170,6 @@ msgstr "Không có dữ liệu số dư. Vui lòng thử lại sau khi kết n�
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "Số dư"
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "Số dư, vị thế và giao dịch của mọi địa chỉ Hyperliquid đều công khai. Địa chỉ kết nối không cần tài khoản. Những gì AI của bạn thấy được còn tùy vào quyền và cài đặt bạn cấp cho nó."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1989,6 +1981,10 @@ msgstr "Xác nhận xóa bản ghi không đọc được"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "Xác nhận trong ví"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "Chỉ xác nhận trên một thiết bị để tránh đặt lệnh trùng."
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -3849,6 +3845,10 @@ msgstr "HYPE là token gốc của Hyperliquid."
 msgid "Hyperliquid account"
 msgstr "Tài khoản Hyperliquid"
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "Số dư, vị thế và giao dịch trên Hyperliquid đều công khai. Kết nối không cần tài khoản. Hãy kiểm tra cả quyền của ứng dụng AI."
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "Hyperliquid sẽ tính toán và bổ sung phần ký quỹ cần thiết để đạt đòn bẩy mục tiêu."
@@ -5454,8 +5454,8 @@ msgid "Not reported"
 msgstr "Không được báo cáo"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "Không, qua kết nối này thì không: AI chỉ có thể soạn lệnh nháp, không thể gửi lệnh. Lệnh chỉ được gửi sau khi được xác nhận trên trang web {BRAND_NAME}. Nhưng {BRAND_NAME} không phân biệt được người bấm Xác nhận là bạn hay một chương trình đang điều khiển trình duyệt của bạn, nên nếu AI của bạn có thể điều khiển trình duyệt, hãy xác nhận lệnh trên điện thoại."
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Không qua kết nối này. {BRAND_NAME} chỉ gửi lệnh do AI soạn sau khi xác nhận và không biết ai đã nhấn. Nếu AI điều khiển trình duyệt, hãy xác nhận trên điện thoại."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -6781,6 +6781,10 @@ msgstr "Không thể lưu thông tin khôi phục khi tải lại trang. Hãy gi
 msgid "Reload terminal"
 msgstr "Tải lại nền tảng giao dịch"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "Tải lại máy chủ MCP trong ứng dụng AI hoặc mở phiên mới để cập nhật công cụ."
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "Còn lại"
@@ -7477,6 +7481,10 @@ msgstr "Không thể chia sẻ PNL cho đến khi nhận được giá đánh d�
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "Không thể chia sẻ PNL cho đến khi tải xong thị trường này."
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "Khi bạn cho AI biết địa chỉ, nhà cung cấp biết địa chỉ đó là của bạn. {BRAND_NAME} không chia sẻ thay bạn."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -7931,10 +7939,6 @@ msgstr "Rút staking"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "Mở cuộc trò chuyện mới và hỏi giá BTC để kiểm tra kết nối."
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "Mở phiên mới hoặc tải lại các máy chủ MCP trong ứng dụng AI. Một số ứng dụng chỉ tải danh sách công cụ khi bắt đầu phiên."
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -9035,34 +9039,34 @@ msgstr "Bản nháp AI này đã hết hạn hơn 12 giờ nên không còn dùn
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Bản nháp AI này đã hết hạn hơn 12 giờ nên chưa được điền. Hãy nhờ AI soạn lại lệnh."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Bản nháp AI này có thể đã được gửi trước đó. Lần này không có gì được gửi. Hãy kiểm tra lệnh của bạn trước."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Bản nháp AI này đã được gửi ({0}). Hãy yêu cầu AI soạn một lệnh mới."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Bản nháp AI này đã được gửi ({0}). Hãy kiểm tra lệnh của bạn trước."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Bản nháp AI này đã được gửi từ trình duyệt này nên không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Bản nháp AI này đã được gửi từ trình duyệt này. Hãy yêu cầu AI soạn một lệnh mới."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Bản nháp AI này đã được gửi từ trình duyệt này. Hãy kiểm tra lệnh của bạn trước."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Bản nháp AI này đã được gửi nên không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Bản nháp AI này đã được gửi trước đó, nên lần này không có gì được gửi. Hãy nhờ AI soạn một lệnh mới."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Bản nháp AI này đã được gửi. Hãy yêu cầu AI soạn một lệnh mới."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Bản nháp AI này đã được gửi. Hãy kiểm tra lệnh của bạn trước."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Bản nháp AI này chưa được gửi: có thể nó đã được gửi trước đó, hoặc trình duyệt này không kiểm tra được. Hãy yêu cầu AI soạn lại lệnh."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Bản nháp AI này đã được gửi. Lần này không có gì được gửi. Hãy kiểm tra lệnh của bạn trước."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
@@ -10289,6 +10293,10 @@ msgstr "Đã xác nhận nạp USDC trên Arbitrum"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "USDC đang được chuyển đến ví của bạn trên Arbitrum. Hãy mở mục Nạp sau khi nhận được."
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "Với lệnh thị trường bằng USDC, giá đánh dấu dùng để tính số lượng (làm tròn xuống) và giá trị lệnh. AI ước tính theo giá giữa nếu có. Giá trị khớp có thể vượt số tiền đã nhập."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

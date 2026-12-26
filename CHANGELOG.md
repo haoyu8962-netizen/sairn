@@ -8,6 +8,31 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- AI Trading now rejects invalid dates, missing time zones, future history start times and order book
+  or account timestamps too far ahead of the server. Account estimates identify partial totals when prices are missing.
+  Market drafts explain why the AI's mid-price estimate can differ from Order Value at the mark price.
+  When two updated tabs in the same browser storage partition confirm the same AI draft, a database transaction
+  prevents duplicate submissions even if one tab reads stale local storage. Refresh older tabs before confirming.
+  If a draft may already have been submitted, check your orders first. Desktop draft messages give taller
+  characters more room in Firefox. On a broken or wrong-network order link, the way back to trading now
+  uses standard link controls. After you confirm an AI draft, the order button stays disabled until the
+  submission attempt finishes.
+  The confirmation reminds you to use one device to avoid duplicate orders. Reload your AI app's MCP tools
+  or start a new session if it still checks results against the previous format.
+- The local testnet executor honors a repeated stop during renewal, including while it checks the old approval.
+  It distinguishes a removed permit from a confirmed stop and reports pending buys and exhausted budgets.
+  The stop command keeps the network and pending buy visible when limit settings are invalid.
+  Recovery instructions for a damaged mainnet journal now point to the mainnet API page.
+  Sell estimates explain the minimum at the protected price and warn about clock differences without hiding a tradable balance.
+
+- Account equity, PnL, margin and leverage of an account that holds tokens other than USDC no longer fall back to zero
+  for about ten seconds each time the phone Account page is opened again after Markets or Trade, and they appear
+  sooner on first load, on desktop and Portfolio as well: token prices come from the market price stream the page
+  already keeps open. A token whose order book has no mid price is now valued at its mark price instead of its last
+  trade. A browser or connection that cannot use that stream (`DecompressionStream("deflate-raw")` missing, or the
+  stream stopped after a frame it could not read) still uses the slower one and still waits.
+- The USD value of a token in the Balances list shows a dash until token prices have arrived, instead of $0.00, and
+  "hide small balances" no longer hides the token meanwhile.
 - Fixed mirrored or clipped order book prices, sizes and midpoint values in Safari.
 - Website articles and glossary terms: tables have padding, row lines and a header background, fit four columns on a
   375px phone, and otherwise scroll sideways inside their own container (reachable from the keyboard, with a shade on
@@ -72,6 +97,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   pages keep the perpetuals sentence. Any other value, a term with the field, or languages of one article that pick
   different sentences, a translation not yet updated to the latest revision included, fail the build and the content
   checks (the checker compares a translation's sentence when it is given the original).
+- The local Sairn for Agents executor can place spot orders on Hyperliquid testnet only. The account owner
+  approves it separately and starts it in a terminal. Stopping buys leaves sells available and does not
+  revoke the exchange approval. The remote AI tools still only read data and draft orders.
 - AI Trading (Sairn for Agents), stage 1. Behind the `VITE_AGENTS_ENABLED` build flag, which stays off by default in
   the source; release p46 (2026-12-18) was built with it on, so the entry is live, and its remote address was
   deployed the same day. An AI client the user connects can read public Hyperliquid data and the

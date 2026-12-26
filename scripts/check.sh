@@ -224,8 +224,8 @@ catalogs() {
 }
 start "Translation catalogs" catalogs
 start "Biome" pnpm check
-start "Type check: hl-core, agent, remote-mcp" \
-	pnpm --filter @sairn/hl-core --filter @sairn/agent --filter @sairn/remote-mcp typecheck
+start "Type check: hl-core, agent, auto, remote-mcp" \
+	pnpm --filter @sairn/hl-core --filter @sairn/agent --filter @sairn/auto --filter @sairn/remote-mcp typecheck
 start "Type check: hl-react, ui" pnpm --filter @sairn/hl-react --filter @sairn/ui typecheck
 start "Work-memory records" pnpm memory:check
 start "Work-memory tooling" pnpm memory:test
@@ -240,9 +240,9 @@ start "Build, release and workflow validators" node --test \
 	scripts/related-tests.test.mjs \
 	scripts/serve-spa-static.test.mjs \
 	deploy/resolve-client-asset.test.mjs
-start "Package tests: hl-core, agent, remote-mcp" \
-	pnpm --workspace-concurrency=1 --filter @sairn/hl-core --filter @sairn/agent --filter @sairn/remote-mcp \
-	test "${TIMEOUTS[@]}"
+start "Package tests: hl-core, agent, auto, remote-mcp" \
+	pnpm --workspace-concurrency=1 --filter @sairn/hl-core --filter @sairn/agent --filter @sairn/auto \
+	--filter @sairn/remote-mcp test "${TIMEOUTS[@]}"
 drain 0
 
 # --- Terminal Vitest: every contract test, and the tests nearest to the change ---------------

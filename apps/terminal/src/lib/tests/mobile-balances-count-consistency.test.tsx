@@ -67,7 +67,7 @@ vi.mock("@/hooks/trade/use-active-asset-data", () => ({
 }));
 
 vi.mock("@/hooks/trade/use-spot-token-usd-prices", () => ({
-	useSpotTokenUsdPrices: () => ({ USDC: "1", VERYLONGTOKENSYMBOL: "1" }),
+	useSpotTokenUsdPriceState: () => ({ prices: { USDC: "1", VERYLONGTOKENSYMBOL: "1" }, status: "success" }),
 }));
 
 vi.mock("@/hooks/trade/use-account-mode-setup", () => ({

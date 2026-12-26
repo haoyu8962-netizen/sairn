@@ -80,8 +80,15 @@ export function getDraftLimitPriceMaxDeviation(input: Pick<DraftCheckInput, "mar
 	return exits ? DRAFT_EXIT_LIMIT_PRICE_MAX_ADVERSE_DEVIATION : DRAFT_LIMIT_PRICE_MAX_ADVERSE_DEVIATION;
 }
 
-function conversionPrice(input: DraftCheckInput): Big | null {
-	return input.type === "limit" ? positive(input.limitPrice) : positive(input.reference.mark);
+interface DraftSizing {
+	size: string;
+	conversion: { price: Big; basis: "limit" | "mark" } | null;
+}
+
+function conversionPrice(input: DraftCheckInput): DraftSizing["conversion"] {
+	const basis = input.type === "limit" ? "limit" : "mark";
+	const price = positive(basis === "limit" ? input.limitPrice : input.reference.mark);
+	return price && { basis, price };
 }
 
 /**
@@ -89,13 +96,23 @@ function conversionPrice(input: DraftCheckInput): Big | null {
  * (market) and floored to the market's size decimals, as the order form converts a quote amount. Null when the
  * amount or the price is missing, or the market's size decimals are invalid.
  */
-export function resolveDraftSize(input: DraftCheckInput): string | null {
+export function resolveDraftSizing(input: DraftCheckInput): DraftSizing | null {
 	if (!isValidSizeDecimalsForAsset(input.market.assetId, input.market.szDecimals)) return null;
-	if (input.size !== undefined) return positive(input.size)?.toFixed() ?? null;
+	if (input.size !== undefined) {
+		const size = positive(input.size);
+		return size && { size: size.toFixed(), conversion: null };
+	}
 	const notional = positive(input.notional);
-	const price = conversionPrice(input);
-	if (!notional || !price) return null;
-	return convertQuoteToSize(notional, price, input.market.szDecimals);
+	const conversion = conversionPrice(input);
+	if (!notional || !conversion) return null;
+	return {
+		size: convertQuoteToSize(notional, conversion.price, input.market.szDecimals),
+		conversion,
+	};
+}
+
+export function resolveDraftSize(input: DraftCheckInput): string | null {
+	return resolveDraftSizing(input)?.size ?? null;
 }
 
 /** The reference a market draft's take-profit and stop-loss are compared with: the mid, or the mark without a mid. */
@@ -164,10 +181,11 @@ function checkAmount(input: DraftCheckInput, precisionValid: boolean, issues: Dr
 
 /** The order form enforces the minimum on every order, reduce-only included, and so does a draft (no exception). */
 function checkMinimum(input: DraftCheckInput, issues: DraftIssue[]): void {
-	const price = conversionPrice(input);
-	const resolvedSize = resolveDraftSize(input);
-	if (!price || resolvedSize === null) return;
-	const size = Big(resolvedSize);
+	const sizing = resolveDraftSizing(input);
+	if (!sizing) return;
+	const price = (sizing.conversion ?? conversionPrice(input))?.price;
+	if (!price) return;
+	const size = Big(sizing.size);
 	if (size.lte(0)) {
 		issues.push({ code: "size-too-small" });
 		return;

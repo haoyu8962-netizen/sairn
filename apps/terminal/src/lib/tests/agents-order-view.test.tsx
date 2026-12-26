@@ -35,7 +35,11 @@ const env = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@tanstack/react-router")>()),
 	useNavigate: () => env.navigate,
-	Link: ({ children, ...props }: { children?: React.ReactNode }) => <a {...props}>{children}</a>,
+	Link: ({ children, to, ...props }: { children?: React.ReactNode; to: string }) => (
+		<a href={to} {...props}>
+			{children}
+		</a>
+	),
 }));
 vi.mock("@/lib/hyperliquid", () => ({
 	useMarketsInfo: () => ({
@@ -227,6 +231,9 @@ describe("order link page", () => {
 			render();
 			expect(text()).toMatch(message);
 			expect(text()).toContain("Go to trading");
+			const link = container.querySelector('a[href="/"]');
+			expect(link?.textContent).toBe("Go to trading");
+			expect(link?.getAttribute("type")).toBeNull();
 			if (value) expect(text()).not.toContain(value.slice(0, 12));
 			expect(env.navigate).not.toHaveBeenCalled();
 			expect(readStoredOrderDraft()).toBeNull();
@@ -246,6 +253,8 @@ describe("order link page", () => {
 		render("mainnet");
 		expect(getAutoOpenWatch()).not.toBeNull();
 		const stay = [...container.querySelectorAll("a")].find((node) => node.textContent === "Stay on Mainnet");
+		expect(stay?.getAttribute("href")).toBe("/");
+		expect(stay?.getAttribute("type")).toBeNull();
 		act(() => stay?.click());
 		expect(readStoredOrderDraft()).toBeNull();
 		expect(getAutoOpenWatch()).toBeNull();
@@ -296,8 +305,11 @@ describe("order link page", () => {
 			storeOpenedOrderLink(encodeOrderFragment(draft({ network: "testnet" })), NOW);
 			render("mainnet");
 			const button = [...container.querySelectorAll("button")].find((node) => node.textContent === "Switch to Testnet");
-			storeOpenedOrderLink(encodeOrderFragment(draft({ network: "testnet", size: "0.03" })), NOW);
-			act(() => button?.click());
+			act(() => {
+				// The old button is clicked before React commits the replacement link.
+				storeOpenedOrderLink(encodeOrderFragment(draft({ network: "testnet", size: "0.03" })), NOW);
+				button?.click();
+			});
 			expect(text()).not.toContain("didn't let");
 			expect(env.setNetwork).not.toHaveBeenCalled();
 		});
@@ -412,7 +424,9 @@ describe("order link page", () => {
 			env.perpMetas = [
 				catalogPerpMeta([{ name: "BTC", szDecimals: 5, maxLeverage: 40, isDelisted: isDelisted as never }]),
 			];
-			storeOpenedOrderLink(encodeOrderFragment(draft()), NOW);
+			act(() => {
+				storeOpenedOrderLink(encodeOrderFragment(draft()), NOW);
+			});
 			render();
 			expect(text()).toContain("Retry");
 			expect(text()).not.toContain("don't support");
@@ -429,7 +443,9 @@ describe("order link page", () => {
 			expect(env.refetchSpot).toHaveBeenCalledTimes(1);
 		}
 		env.perpMetas = [catalogPerpMeta([{ name: "BTC", szDecimals: 5, maxLeverage: 40, isDelisted: true }])];
-		storeOpenedOrderLink(encodeOrderFragment(draft()), NOW);
+		act(() => {
+			storeOpenedOrderLink(encodeOrderFragment(draft()), NOW);
+		});
 		render();
 		expect(text()).toContain("don't support");
 	});

@@ -4,6 +4,7 @@ import { invalidArgument, ToolError } from "../errors.ts";
 import { knownTokenName, type MarketBook } from "../market-data.ts";
 import { ORDER_STATES, orderProgress, POSITION_SIZED_NOTE } from "../order-state.ts";
 import { commonFields, fitPrefix, type StructuredResult, untrustedFields } from "../result.ts";
+import { readTimeArgument } from "../time.ts";
 import { type JsonSchema, requireAccount, resultSchema, S, type ToolContext, type ToolDefinition } from "../tool.ts";
 import {
 	type Fill,
@@ -13,7 +14,6 @@ import {
 	readFunding,
 	readHistoricalOrders,
 } from "../upstream.ts";
-import { readTimeArgument } from "./get-candles.ts";
 
 const DEFAULT_LIMIT = 50;
 /** Plan §21.5: at most 200 records per call, so one call cannot spend much of the shared rate limit. */
@@ -87,6 +87,7 @@ function sourceOf(cloid: string | null): string | null {
 
 interface Loaded<T> {
 	records: T[];
+	coin: (record: T) => string;
 	position: (record: T) => Position;
 	describe: (record: T) => Record<string, unknown>;
 	/** True when the exchange may hold older matching records than it returned. */
@@ -105,6 +106,7 @@ async function loadFills(context: ToolContext, account: string, book: MarketBook
 	const oldest = fills.reduce((time, fill) => Math.min(time, fill.time), Number.POSITIVE_INFINITY);
 	return {
 		records: fills,
+		coin: (fill: Fill) => fill.coin,
 		position: (fill: Fill) => ({ time: fill.time, key: fill.tid }),
 		describe: (fill: Fill) => {
 			const feeToken = knownTokenName(book, fill.feeToken);
@@ -145,6 +147,7 @@ async function loadOrders(context: ToolContext, account: string, book: MarketBoo
 	const beyondReach = orders.length + skipped.length >= RECENT_RECORDS_CAP;
 	return {
 		records: orders,
+		coin: (record: HistoricalOrder) => record.order.coin,
 		position: (record: HistoricalOrder) => ({ time: record.order.timestamp, key: record.order.oid }),
 		describe: (record: HistoricalOrder) => {
 			const { order, status, statusTimestamp } = record;
@@ -221,6 +224,7 @@ async function loadFunding(
 	}
 	return {
 		records: [...seen.values()],
+		coin: (payment: FundingPayment) => payment.coin,
 		position: (payment: FundingPayment) => ({ time: payment.time, key: fundingKey(payment) }),
 		describe: (payment: FundingPayment) => ({
 			time: new Date(payment.time).toISOString(),
@@ -320,7 +324,7 @@ export const getHistory: ToolDefinition = {
 	name: "get_history",
 	title: "Read history",
 	description:
-		"Read one account's fills, funding payments or past orders, newest first, up to 200 per call. source marks orders an AI drafted (draft) by their order ID prefix. Pass nextCursor back as cursor for the next page. truncated means the exchange may hold matching records it does not serve here: never call such a list complete.",
+		"Read fills, funding or past orders, newest first. source flags draft IDs by prefix. Use nextCursor as cursor to continue. Never call a truncated list complete.",
 	inputSchema: objectArguments(
 		{
 			account: ACCOUNT_ARGUMENT,
@@ -328,7 +332,7 @@ export const getHistory: ToolDefinition = {
 			since: {
 				type: "string",
 				maxLength: 40,
-				description: "ISO 8601 time; only newer records. Funding defaults to 7 days ago.",
+				description: "ISO 8601 with Z or an offset, no later than now. Inclusive. Funding defaults to 7 days ago.",
 			},
 			market: MARKET_ARGUMENT,
 			limit: { type: "integer", minimum: 1, maximum: MAX_HISTORY_LIMIT, default: DEFAULT_LIMIT },
@@ -351,6 +355,7 @@ export const getHistory: ToolDefinition = {
 		const type = args.type as HistoryType;
 		const limit = (args.limit as number | undefined) ?? DEFAULT_LIMIT;
 		const since = readTimeArgument("since", args.since);
+		if (since !== undefined && since > context.now()) throw invalidArgument('"since" cannot be in the future.');
 		const cursor = readCursor(type, args.cursor);
 		const account = requireAccount(args);
 		const resolved = typeof args.market === "string" ? await context.markets.resolve(args.market, context.scope) : null;
@@ -358,18 +363,17 @@ export const getHistory: ToolDefinition = {
 		const loaded = await loadHistory(type, context, account, book, since, cursor);
 		const matching = loaded.records
 			.filter((record) => {
+				if (resolved && loaded.coin(record) !== resolved.market.coin) return false;
 				const position = loaded.position(record);
-				const coin = (loaded.describe(record) as { coin: string }).coin;
-				if (resolved && coin !== resolved.market.coin) return false;
 				if (since !== undefined && position.time < since) return false;
 				return cursor === null || compareDescending(cursor.position, position) < 0;
 			})
 			.sort((left, right) => compareDescending(loaded.position(left), loaded.position(right)));
 		const page = matching.slice(0, limit);
-		const render = (kept: readonly unknown[]): StructuredResult => {
-			const more = kept.length < matching.length;
-			const last = kept.at(-1);
-			const records = kept.map(loaded.describe);
+		// A page can be measured several times. Describe its rows once, after filtering the raw history.
+		const render = (records: readonly Record<string, unknown>[]): StructuredResult => {
+			const more = records.length < matching.length;
+			const last = page[records.length - 1];
 			return {
 				...commonFields(context.network, account, context.now()),
 				type,
@@ -383,7 +387,7 @@ export const getHistory: ToolDefinition = {
 				note: historyNote(type, loaded.skipped),
 			};
 		};
-		const fitted = fitPrefix(page, render);
+		const fitted = fitPrefix(page.map(loaded.describe), render);
 		if (fitted.kept === 0 && page.length > 0) {
 			throw new ToolError(
 				"RESULT_TOO_LARGE",
