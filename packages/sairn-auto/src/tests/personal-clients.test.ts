@@ -13,7 +13,7 @@ import { requestPersonal } from "../mcp/personal-server.ts";
 import type { Access } from "../personal/contract.ts";
 import { socketPath } from "../socket/path.ts";
 import { listenOnSocket } from "../socket/server.ts";
-import { Fixture, noAbort, OWNER, SPOT } from "./personal-fixture.ts";
+import { Fixture, LONG, noAbort, OWNER, SPOT } from "./personal-fixture.ts";
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
@@ -144,6 +144,49 @@ describe("operator binding and revocation", () => {
 		await reviewUnknown(op, SPOT.requestId);
 		expect(f.book.unresolved).toHaveLength(0);
 		expect((await f.send("preview_order", SPOT)).data.code).toBe("DUPLICATE");
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("records contradictory volume before manual review and retains it after restart", async () => {
+		const f = new Fixture();
+		f.ack = false;
+		await f.place(LONG);
+		f.position = "0.0001";
+		f.status = f.entryStatus("iocCancelRejected", "0.00005");
+		f.now += 24_000;
+		const { requestId } = LONG;
+		const output: string[] = [];
+		const evidence = { oid: 987, filledSize: "0.0001", unfilled: "0.00005" };
+		const review = (answer: string) =>
+			reviewUnknown(
+				{
+					directory: f.directory,
+					book: f.book,
+					venue: f.venue,
+					prompt: promptFor([
+						() => {
+							expect(output.join("\n")).toContain('"filledSize":"0.0001"');
+							expect(output.join("\n")).toContain("未核实止损");
+							expect(f.book.find(requestId)?.receipt).toMatchObject({
+								...evidence,
+								state: "unknown",
+								protection: "unverified",
+							});
+							return answer;
+						},
+					]),
+					write: (line) => output.push(line),
+				},
+				requestId,
+			);
+		await expect(review("")).rejects.toMatchObject({ code: "DECLINED" });
+		f.restart();
+		expect(f.book.unresolved[0]?.receipt).toMatchObject(evidence);
+		await review(`REVIEWED ${requestId}`);
+		f.restart();
+		expect(f.book.unresolved).toHaveLength(0);
+		const result = await f.send("get_order", { requestId });
+		expect(result.data).toMatchObject({ ...evidence, state: "reviewed" });
+		expect(result.data).not.toHaveProperty("protection");
 		expect(f.submitted).toHaveLength(1);
 	});
 	it("keeps the one-time confirmation at the terminal and times out closed", async () => {

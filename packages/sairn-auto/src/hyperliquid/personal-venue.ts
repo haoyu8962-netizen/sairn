@@ -2,7 +2,7 @@ import type { AbstractWallet } from "@nktkas/hyperliquid/signing";
 import { EXECUTOR_AGENT_NAME } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { ageOf, ExchangeClock, type LocalClock, type Moment, momentOf, systemClock } from "../clock.ts";
-import { ACTION_LIFETIME_MS, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS } from "../limits.ts";
+import { ACTION_LIFETIME_MS, ACTION_SETTLE_MARGIN_MS, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS } from "../limits.ts";
 import { ensure, type Intent, type Market } from "../personal/contract.ts";
 import { type Inputs, increasesRisk, isProtected, type Plan } from "../personal/plan.ts";
 import type { ActiveProfile, Mode, Profile } from "../personal/profile.ts";
@@ -28,6 +28,13 @@ import { weightOf } from "./request-weight.ts";
 const CATALOG_MS = 300_000;
 const WINDOW_WEIGHT = 1_100;
 const EXIT_RESERVE = 300;
+// Measured against the calls in the full setup, trade and reconciliation flows.
+const DIRECTORY_WEIGHT = weightOf("meta") + weightOf("spotMeta");
+const ACCOUNT_WEIGHT =
+	weightOf("clearinghouseState") + weightOf("spotClearinghouseState") + weightOf("frontendOpenOrders");
+const ENTRY_PREVIEW_WEIGHT = 88;
+const ENTRY_SEND_WEIGHT = 217 + ACCOUNT_WEIGHT; // Includes one exceptional second protection check.
+const PROTECTED_LOOKUP_WEIGHT = weightOf("orderStatus") + weightOf("exchangeStatus") + ACCOUNT_WEIGHT;
 const ENDPOINTS = {
 	mainnet: { exchange: "https://api.hyperliquid.xyz", region: "https://app.sairn.ai/api/geo" },
 	testnet: { exchange: TESTNET_ORIGIN, region: "https://testnet.sairn.ai/api/geo" },
@@ -274,11 +281,11 @@ export class PersonalVenue {
 		// perpetual exits, TP/SL and cancels may use the exit path.
 		const trade = opening || intent.action === "sell_spot";
 		// Keep 300 of 1100 for a reduce-only preview and send (259 + 40 on a cold
-		// directory). Submit costs at most 217 plus one exceptional 24-weight
-		// coverage recheck. Even a run of exit previews must leave room to send.
+		// directory). Even a run of exit previews must leave room to send.
 		if (trade) {
 			const cold = !this.#catalog || ageOf(this.#catalog.at, this.clock) >= CATALOG_MS - READ_TIMEOUT_MS;
-			this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE - 241 - (approved ? 0 : 88) - (cold ? 40 : 0));
+			const cost = ENTRY_SEND_WEIGHT + (approved ? 0 : ENTRY_PREVIEW_WEIGHT) + (cold ? DIRECTORY_WEIGHT : 0);
+			this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE - cost);
 		} else if (!approved) this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE);
 		if (approved) {
 			const [, budget, lookup, child] = await Promise.all([
@@ -324,33 +331,42 @@ export class PersonalVenue {
 		if (plan.type !== "order" || !plan.stop || ["rejected", "not_sent"].includes(receipt.state)) return receipt;
 		const signal = AbortSignal.timeout(3_000);
 		const hasFill = !!receipt.filledSize && receipt.filledSize !== "0";
+		const earliest = Math.max(nonce, receipt.statusAt ?? nonce);
+		const trigger = plan.stop.trigger;
+		const inspect = async (): Promise<NonNullable<Receipt["protection"]>> => {
+			const snapshot = await this.#account(owner, signal);
+			if (snapshot.time < earliest) return "unverified";
+			this.#fresh(snapshot.time);
+			if (isProtected(snapshot, plan.coin, trigger)) return "verified";
+			if (isProtected(snapshot, plan.coin)) return "other_stop";
+			const settled = receipt.state === "filled" || receipt.state === "partial" || receipt.state === "canceled";
+			if (
+				phase !== "lookup" ||
+				!settled ||
+				snapshot.positions.some((pos) => pos.coin === plan.coin && pos.size !== "0")
+			)
+				return "unverified";
+			// The snapshot time is retrieval time, not a guarantee that the node
+			// has seen the fill. Wait through expiry and allow time for a late status.
+			const flatAfter = Math.max(nonce + ACTION_LIFETIME_MS, earliest) + ACTION_SETTLE_MARGIN_MS;
+			const noFill = receipt.state === "canceled" && receipt.filledSize === "0";
+			return noFill || Math.min(this.now(), snapshot.time) > flatAfter ? "flat" : "unverified";
+		};
 		try {
-			const earliest = Math.max(nonce, receipt.statusAt ?? nonce);
-			// A just-reported fill can precede the first position snapshot. A
-			// contradictory empty snapshot never proves an exit on this path.
-			let snapshot = await this.#account(owner, signal);
-			const open = () => snapshot.positions.some((pos) => pos.coin === plan.coin && pos.size !== "0");
-			if (phase === "submitted" && hasFill && (snapshot.time < earliest || !open())) {
+			let protection = await inspect();
+			// Both the position and the attached stop may appear after the fill.
+			if (phase === "submitted" && hasFill && protection === "unverified") {
 				await new Promise<void>((resolve) => setTimeout(resolve, 150));
 				signal.throwIfAborted();
-				snapshot = await this.#account(owner, signal);
+				protection = await inspect();
 			}
-			this.#fresh(snapshot.time);
-			if (snapshot.time >= earliest) {
-				if (isProtected(snapshot, plan.coin, plan.stop.trigger)) return { ...receipt, protection: "verified" };
-				if (isProtected(snapshot, plan.coin)) return { ...receipt, protection: "other_stop" };
-				// Without a reported status time, wait for the entire signed window.
-				const flatAfter = receipt.statusAt ?? nonce + ACTION_LIFETIME_MS;
-				const settled = receipt.state === "filled" || receipt.state === "partial" || receipt.state === "canceled";
-				if (!open() && phase === "lookup" && settled && (!hasFill || snapshot.time > Math.max(nonce, flatAfter)))
-					return { ...receipt, protection: "flat" };
-			}
+			return { ...receipt, protection };
 		} catch {}
 		return { ...receipt, protection: "unverified" };
 	}
 	async lookup(owner: string, plan: Plan, previous: Receipt): Promise<Receipt> {
 		// A protected lookup can read order status, the clock and one account snapshot.
-		this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE - 28);
+		this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE - PROTECTED_LOOKUP_WEIGHT);
 		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
 		if (plan.type === "updateLeverage") {
 			const actual = readCapacity(

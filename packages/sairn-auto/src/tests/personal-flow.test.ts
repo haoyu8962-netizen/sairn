@@ -72,16 +72,23 @@ describe("the foreground delivery path", () => {
 			const invoke = (method: Method, args: Record<string, unknown> = {}) =>
 				requestPersonal(socketPath(f.directory), { ...f.message(method, args), profileId: active.profileId });
 			expect(f.reads.filter((t) => t === "userRole")).toHaveLength(2);
+			expect(f.weight).toBe(246);
 			expect((await invoke("get_account")).isError).toBe(false);
+			expect(f.weight).toBe(246 + 106);
 			expect((await invoke("get_quote", { market: LONG.market })).isError).toBe(false);
+			const before = 246 + 106 + 64;
+			expect(f.weight).toBe(before);
 			const ready = await invoke("preview_order", LONG);
 			expect(ready.data).toMatchObject({ state: "not_submitted" });
+			expect(f.weight).toBe(before + 88);
 			const submission = invoke("place_order", { requestId: LONG.requestId, previewId: ready.data.previewId });
 			const question = await panel.lineWith("yes ");
 			panel.enter(question.match(/yes [0-9a-f]{8}/)?.[0] ?? "");
 			expect((await submission).data).toMatchObject({ state: "filled", protection: "verified" });
+			expect(f.weight).toBe(before + 88 + 217);
 			expect(f.reads.filter((t) => t === "userRole")).toHaveLength(3);
 			expect((await invoke("get_order", { requestId: LONG.requestId })).data.protection).toBe("verified");
+			expect(f.weight).toBe(before + 88 + 217 + 28);
 		} finally {
 			panel.close();
 			await running;

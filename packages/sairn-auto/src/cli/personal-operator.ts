@@ -8,7 +8,7 @@ import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
 import { ensure, isRequestId, MARKETS } from "../personal/contract.ts";
 import { checkAddress, readPolicy, usableUntil } from "../personal/profile.ts";
-import { TradingService } from "../personal/service.ts";
+import { describeReceipt, TradingService } from "../personal/service.ts";
 import { listenOnSocket } from "../socket/server.ts";
 import { describeExecutorApproval } from "./executor-approval.ts";
 import { confirmDialog, TerminalConfirmation } from "./personal-confirm.ts";
@@ -141,19 +141,21 @@ export async function reviewUnknown({ book, venue: v, prompt, write }: Operator,
 	const now = await prompt.during(v.refresh());
 	ensure(now > a.expiresAfter + ACTION_SETTLE_MARGIN_MS, "WAIT", "上一笔仍可能到达交易所。请稍后再查。");
 	const result = await prompt.during(v.lookup(a.owner, a.plan, a.receipt));
-	if (result.state !== "unknown") {
-		const receipt = await prompt.during(v.coverage(a.owner, a.plan, result, a.nonce, "lookup"));
+	const receipt = await prompt.during(v.coverage(a.owner, a.plan, result, a.nonce, "lookup"));
+	if (JSON.stringify(receipt) !== JSON.stringify(a.receipt))
 		book.save({ type: "receipt", data: { requestId, receipt } });
-		write(JSON.stringify(receipt));
-		return;
-	}
+	write(`${describeReceipt(receipt)}\n${JSON.stringify(receipt)}`);
+	if (receipt.state !== "unknown") return;
 	write(
-		"交易所尚未明确结果。请在 Sairn 逐项核对历史、持仓、杠杆、止损和挂单。\n" +
+		"请在 Sairn 逐项核对历史、持仓、杠杆、止损和挂单。\n" +
 			JSON.stringify(a.plan.intent) +
 			"\n无法确认请退出。核对后解除阻塞仍保留预算和编号，不会重发。",
 	);
 	await accept(prompt, `REVIEWED ${requestId}`);
-	book.save({ type: "receipt", data: { requestId, receipt: { state: "reviewed" } } });
+	// Preserve the observed execution facts. The protection snapshot above
+	// belongs to the review, not to subsequent reads of this manual decision.
+	const { protection: _protection, ...facts } = receipt;
+	book.save({ type: "receipt", data: { requestId, receipt: { ...facts, state: "reviewed" } } });
 }
 
 export async function runPersonal(

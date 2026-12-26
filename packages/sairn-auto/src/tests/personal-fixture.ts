@@ -4,6 +4,7 @@ import { afterEach } from "vitest";
 import type { LocalClock } from "../clock.ts";
 import type { Post } from "../hyperliquid/http.ts";
 import { PersonalVenue } from "../hyperliquid/personal-venue.ts";
+import { weightOf } from "../hyperliquid/request-weight.ts";
 import { createAgentKey, readAgentKey } from "../keys/agent-key.ts";
 import { PersonalBook } from "../personal/book.ts";
 import { type Access, MARKETS, type Message, type Method } from "../personal/contract.ts";
@@ -92,6 +93,9 @@ export class Fixture {
 	infoOverride?: (q: Record<string, unknown>) => unknown;
 	submitted: Submitted[] = [];
 	reads: string[] = [];
+	get weight() {
+		return this.reads.reduce((total, type) => total + weightOf(type), this.submitted.length);
+	}
 	venue: PersonalVenue;
 	book: PersonalBook;
 	service!: TradingService;
@@ -188,6 +192,18 @@ export class Fixture {
 	}
 	protectedOrder() {
 		return this.order({ orderType: "Stop Market", isTrigger: true, triggerPx: "96000", reduceOnly: true });
+	}
+	entryStatus(status: string, remaining = "0") {
+		const first = this.submitted[0].action.orders?.[0];
+		const order = this.order({
+			side: "B",
+			origSz: first?.s,
+			cloid: first?.c,
+			limitPx: first?.p,
+			sz: remaining,
+			oid: 987,
+		});
+		return { status: "order", order: { order, status, statusTimestamp: this.now } };
 	}
 	post: Post = async (path, body) => {
 		if (path === "/exchange") {

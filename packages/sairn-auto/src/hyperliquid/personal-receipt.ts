@@ -102,7 +102,8 @@ export function readStatus(
 	readable(filled.gte(0));
 	// A lagging or contradictory status must not erase an already established fill.
 	if (previous.filledSize !== undefined && filled.lt(previous.filledSize)) return { ...previous, state: "unknown" };
-	const statusAt = record.statusTimestamp === undefined ? undefined : readInteger(record.statusTimestamp);
+	// A later lookup that omits the timestamp must not shorten the settlement window.
+	const statusAt = record.statusTimestamp === undefined ? previous.statusAt : readInteger(record.statusTimestamp);
 	if (statusAt !== undefined && previous.statusAt !== undefined && statusAt < previous.statusAt) return previous;
 	const sameFill = previous.oid === oid && previous.filledSize !== undefined && filled.eq(previous.filledSize);
 	const facts = {

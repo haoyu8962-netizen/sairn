@@ -1,16 +1,12 @@
 import { renameSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { directoryPaths } from "../journal/directory.ts";
+import { ACTION_LIFETIME_MS, ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
 import { CANCEL, Fixture, LONG, OWNER, POLICY, SET, SPOT } from "./personal-fixture.ts";
 
 const CLOSE = { action: "close_long", market: LONG.market, requestId: "reduce-1", size: LONG.size };
 const PROTECT = { action: "stop_loss", market: LONG.market, requestId: "protect-1", triggerPrice: LONG.stopLoss };
 
-function statusFrom(f: Fixture, status: string, remaining = "0") {
-	const first = f.submitted[0].action.orders?.[0];
-	const order = f.order({ side: "B", origSz: first?.s, cloid: first?.c, limitPx: first?.p, sz: remaining, oid: 987 });
-	return { status: "order", order: { order, status, statusTimestamp: f.now } };
-}
 function entire(f: Fixture) {
 	return { ...f.protectedOrder(), sz: "0.0", origSz: "0", isPositionTpsl: true };
 }
@@ -38,15 +34,18 @@ describe("whole-position stops and subsequent snapshots", () => {
 		});
 		expect(answer.text).toContain("核对仓位");
 		expect(replies).toBe(2);
+		expect(f.weight).toBe(40 + 88 + 217 + 24);
 		expect(f.submitted).toHaveLength(1);
-		f.status = statusFrom(f, partial ? "canceled" : "filled", partial ? "0.00005" : "0");
+		f.status = f.entryStatus(partial ? "canceled" : "filled", partial ? "0.00005" : "0");
 		const lookup = () => f.send("get_order", { requestId: LONG.requestId });
 		expect((await lookup()).data.protection).toBe("unverified");
 		f.infoOverride = undefined;
 		expect((await lookup()).data.protection).toBe("unverified");
 		f.position = "0";
 		expect((await lookup()).data.protection).toBe("unverified");
-		f.now += 1000;
+		f.now += 1;
+		expect(await lookup()).toMatchObject({ isError: true, data: { protection: "unverified" } });
+		f.now += ACTION_LIFETIME_MS + ACTION_SETTLE_MARGIN_MS;
 		expect((await lookup()).data.protection).toBe("flat");
 		expect(f.submitted).toHaveLength(1);
 	});
@@ -63,28 +62,60 @@ describe("whole-position stops and subsequent snapshots", () => {
 		expect(f.reads.filter((t) => t === "clearinghouseState")).toHaveLength(4);
 		expect(f.submitted).toHaveLength(1);
 	});
-	it("requires a snapshot newer than the exchange status, or later than expiry if no status was returned", async () => {
+	it("also retries once when the position arrives before the attached stop", async () => {
+		const f = new Fixture();
+		let replies = 0;
+		f.infoOverride = (q) => {
+			if (q.type === "frontendOpenOrders" && f.submitted.length && ++replies === 1) return [];
+		};
+		expect(await f.place(LONG)).toMatchObject({ isError: false, data: { protection: "verified" } });
+		expect(replies).toBe(2);
+		expect(f.submitted).toHaveLength(1);
+	});
+	it.each([true, false])(
+		"requires exchange and snapshot time past the entire settlement window, status=%s",
+		async (known) => {
+			const f = new Fixture();
+			await f.place(LONG);
+			f.orders = [];
+			f.position = "0";
+			const lookup = () => f.send("get_order", { requestId: LONG.requestId });
+			if (known) f.status = f.entryStatus("filled");
+			f.now += ACTION_LIFETIME_MS + ACTION_SETTLE_MARGIN_MS;
+			f.positionDelay = -1;
+			expect((await lookup()).data.protection).toBe("unverified");
+			f.now++;
+			f.positionDelay = 1;
+			expect((await lookup()).data.protection).toBe("unverified");
+			f.now++;
+			expect((await lookup()).data.protection).toBe("flat");
+			f.positionDelay = 6000;
+			expect((await lookup()).data.protection).toBe("unverified");
+		},
+	);
+	it("holds the warning for a late fill update even when the original signed window is over", async () => {
 		const f = new Fixture();
 		await f.place(LONG);
 		f.orders = [];
 		f.position = "0";
+		f.now += 30_000;
+		const late = f.entryStatus("filled");
+		f.status = late;
 		const lookup = () => f.send("get_order", { requestId: LONG.requestId });
-		f.now += 3000;
+		f.now++;
 		expect((await lookup()).data.protection).toBe("unverified");
-		f.status = statusFrom(f, "filled");
-		f.positionDelay = 1;
+		f.status = { ...late, order: { ...late.order, statusTimestamp: undefined } };
+		f.now += ACTION_SETTLE_MARGIN_MS - 1;
 		expect((await lookup()).data.protection).toBe("unverified");
-		f.now += 500;
+		f.now++;
 		expect((await lookup()).data.protection).toBe("flat");
-		f.positionDelay = 6000;
-		expect((await lookup()).data.protection).toBe("unverified");
 	});
 	it("retains contradictory positive volume on an IOC rejection and checks for an uncovered position", async () => {
 		const f = new Fixture();
 		f.ack = false;
 		await f.place(LONG);
 		f.position = "0.0001";
-		f.status = statusFrom(f, "iocCancelRejected", "0.00005");
+		f.status = f.entryStatus("iocCancelRejected", "0.00005");
 		const result = await f.send("get_order", { requestId: LONG.requestId });
 		expect(result).toMatchObject({
 			isError: true,
@@ -103,7 +134,7 @@ describe("whole-position stops and subsequent snapshots", () => {
 		f.stopExists = false;
 		expect((await f.place(LONG)).data.protection).toBe("unverified");
 		f.orders = [entire(f)];
-		f.status = statusFrom(f, "canceled", "0.00005");
+		f.status = f.entryStatus("canceled", "0.00005");
 		expect((await f.send("get_order", { requestId: LONG.requestId })).data).toMatchObject({
 			state: "canceled",
 			filledSize: "0.0001",
@@ -115,6 +146,9 @@ describe("whole-position stops and subsequent snapshots", () => {
 		const next = { ...LONG, market: "perp:ETH", requestId: "eth-after-btc" };
 		expect((await f.send("preview_order", next)).data.state).toBe("not_submitted");
 		f.orders = [{ ...entire(f), isPositionTpsl: false }];
+		// The second coverage read consumed the remaining non-exit budget.
+		expect((await f.send("preview_order", next)).data.code).toBe("RATE_LIMIT");
+		f.now += 60_001;
 		expect((await f.send("preview_order", next)).data.code).toBe("UNPROTECTED");
 	});
 	it("does not treat the wrong side, kind, original size, trigger or liquidation guard as coverage", async () => {
@@ -137,7 +171,7 @@ describe("whole-position stops and subsequent snapshots", () => {
 	it("separates changed protection and a flat position from uncovered risk and preserves the execution price", async () => {
 		const f = new Fixture();
 		await f.place(LONG);
-		f.status = statusFrom(f, "filled");
+		f.status = f.entryStatus("filled");
 		f.orders = [{ ...entire(f), triggerPx: "97000" }];
 		const request = { requestId: LONG.requestId };
 		expect(await f.send("get_order", request)).toMatchObject({
@@ -146,7 +180,7 @@ describe("whole-position stops and subsequent snapshots", () => {
 		});
 		f.position = "0";
 		f.orders = [];
-		f.now += 1000;
+		f.now += ACTION_LIFETIME_MS + ACTION_SETTLE_MARGIN_MS + 1;
 		const after = await f.send("get_order", request);
 		expect(after).toMatchObject({ isError: false, data: { state: "filled", protection: "flat" } });
 		expect(after.text).not.toContain("补挂");
@@ -155,7 +189,7 @@ describe("whole-position stops and subsequent snapshots", () => {
 		const f = new Fixture();
 		f.ack = false;
 		expect((await f.place(LONG)).data.state).toBe("unknown");
-		f.status = statusFrom(f, "canceled", LONG.size);
+		f.status = f.entryStatus("canceled", LONG.size);
 		expect(await f.send("get_order", { requestId: LONG.requestId })).toMatchObject({
 			isError: false,
 			data: { state: "canceled", filledSize: "0", protection: "flat" },

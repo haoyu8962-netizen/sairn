@@ -52,8 +52,7 @@ const RESULTS: Record<Receipt["state"], string> = {
 	triggered: "已触发，触发不保证成交。请在 Sairn 核对。",
 	reviewed: "本人已核对并解除本机阻塞，执行结果以交易所记录为准。",
 };
-function report(attempt: Attempt) {
-	const { plan, receipt } = attempt;
+export function describeReceipt(receipt: Receipt) {
 	const coverage = {
 		verified: " 当前仓位有匹配触发价的市价止损。",
 		other_stop: " 当前仓位有其他触发价的市价止损覆盖，请核对新的保护条件。",
@@ -61,8 +60,12 @@ function report(attempt: Attempt) {
 		unverified: " 未核实止损覆盖。请立即在 Sairn 核对仓位，必要时补挂止损或只减仓平仓。",
 	};
 	const note = receipt.protection ? coverage[receipt.protection] : "";
+	return RESULTS[receipt.state] + note;
+}
+function report(attempt: Attempt) {
+	const { plan, receipt } = attempt;
 	return reply(
-		RESULTS[receipt.state] + note,
+		describeReceipt(receipt),
 		{ requestId: plan.intent.requestId, market: plan.intent.market, action: plan.intent.action, ...receipt },
 		receipt.protection === "unverified" || ["unknown", "not_sent", "rejected"].includes(receipt.state),
 	);
