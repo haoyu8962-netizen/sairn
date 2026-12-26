@@ -108,6 +108,74 @@ describe("the programs together", () => {
 		for (const text of answers) expect(text.toLowerCase()).not.toContain(agent.slice(2));
 	});
 
+	it("reconcile both fees and the unsellable remainder after restarting with buys stopped", async () => {
+		const world = await createWorld();
+		await authorize(world);
+		const first = await startExecutor(world);
+		const { call } = await connectClient(world.directory);
+		const buy = { ...BUY, notional: "15" };
+		expect(await call("place_order", buy)).toMatchObject({
+			isError: false,
+			data: { isRepeat: false, order: { state: "executed", filledSize: "0.59", averagePrice: "25" } },
+		});
+		expect(await call("stop_buying")).toMatchObject({ isError: false, data: { isDurable: true } });
+		expect(await first.end("SIGINT")).toBe(0);
+
+		const second = await startExecutor(world);
+		expect(await call("get_status")).toMatchObject({
+			data: { network: "testnet", buying: "stopped", unresolved: [], usage: { orders: 1, sends: 1 } },
+		});
+		expect(await call("get_order", { requestId: buy.requestId })).toMatchObject({
+			data: { order: { state: "executed", requestId: buy.requestId, filledSize: "0.59" } },
+		});
+		expect(await call("place_order", buy)).toMatchObject({ data: { isRepeat: true, order: { state: "executed" } } });
+		expect(await call("place_order", { ...buy, requestId: "new-buy" })).toMatchObject({
+			isError: true,
+			data: { code: "STOPPED" },
+		});
+		// The fixture charges 0.07% in the received asset. Only two decimals can be sold.
+		const account = await call("get_account");
+		expect(account.data.usdc).toMatchObject({ available: "4985.25" });
+		const markets = account.data.markets as { id: string; sellable: string }[];
+		const hype = markets.find(({ id }) => id === HYPE);
+		expect(hype).toMatchObject({ available: "0.589587", sellable: "0.58" });
+		const sale = { requestId: "exit", market: HYPE, side: "sell", size: hype?.sellable };
+		expect(await call("place_order", sale)).toMatchObject({
+			isError: false,
+			data: { isRepeat: false, order: { state: "executed", filledSize: "0.58", averagePrice: "25" } },
+		});
+		expect(await call("place_order", sale)).toMatchObject({ data: { isRepeat: true, order: { state: "executed" } } });
+		const after = await call("get_account");
+		expect(after.data.usdc).toMatchObject({ available: "4999.73985" });
+		expect(after.data.markets).toContainEqual(
+			expect.objectContaining({
+				id: HYPE,
+				available: "0.009587",
+				sellable: "0",
+				sellIssue: { code: "BELOW_SIZE_STEP" },
+			}),
+		);
+		expect(await call("get_status")).toMatchObject({ data: { buying: "stopped", unresolved: [] } });
+		expect(world.hyperliquid.orders).toHaveLength(2);
+		expect(await second.end("SIGINT")).toBe(0);
+	});
+
+	it("refuse a new buy after the exchange drops the approval, even with the local permit intact", async () => {
+		const world = await createWorld();
+		await authorize(world);
+		world.hyperliquid.agents.clear();
+		const executor = await startExecutor(world);
+		const { call } = await connectClient(world.directory);
+		expect(existsSync(directoryPaths(world.directory).permit)).toBe(true);
+		expect(await call("get_status")).toMatchObject({ data: { buying: "approval-gone" } });
+		expect(await call("place_order", BUY)).toMatchObject({
+			isError: true,
+			data: { code: "NOT_AUTHORIZED", detail: { reason: "approval-gone" } },
+		});
+		expect(world.hyperliquid.orders).toHaveLength(0);
+		expect(await executor.end("SIGINT")).toBe(0);
+	});
+
 	it("leave an order open that the exchange turned down as a whole, and say how a person settles it", async () => {
 		const world = await createWorld();
 		const { directory, hyperliquid } = world;
