@@ -223,7 +223,7 @@ export function VaultDetailView({
 			) : null}
 
 			<div className="grid grid-cols-1 gap-6 px-4 pb-5 min-[1001px]:gap-10 min-[1001px]:grid-cols-[minmax(0,1.5fr)_minmax(var(--vault-detail-sidebar-min),1fr)] min-[1001px]:px-5">
-				<section className="overflow-hidden" aria-label={t`Vault performance`}>
+				<section className="min-w-0" aria-label={t`Vault performance`}>
 					<div className="flex flex-wrap items-center justify-between gap-2 py-2">
 						<fieldset className="flex gap-1">
 							<legend className="sr-only">{t`Vault chart metric`}</legend>

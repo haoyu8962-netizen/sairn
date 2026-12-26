@@ -424,7 +424,7 @@ function TraderLink({ href, address, displayName }: TraderLinkProps) {
 			rel="noopener"
 			title={visibleName ? undefined : address}
 			className={cn(
-				"inline-flex min-w-0 items-center gap-2 rounded-8 font-semibold text-fg hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus",
+				"inline-flex min-w-0 items-center gap-2 rounded-8 min-h-6 font-semibold text-fg hover:text-signal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-focus",
 				TOUCH_PRESS_FADE_CLASS,
 			)}
 		>

@@ -94,6 +94,7 @@ export function ReferralCodeCard({
 					return (
 						<li
 							key={label}
+							aria-current={active ? "step" : undefined}
 							className={
 								active
 									? "flex min-w-0 items-center gap-1.5 overflow-hidden rounded-16 bg-fill-weaker px-1.5 py-2 min-[1001px]:px-2"

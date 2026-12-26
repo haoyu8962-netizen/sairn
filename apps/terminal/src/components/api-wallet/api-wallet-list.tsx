@@ -231,9 +231,9 @@ function MobileAgentCards({ agents, listState, canRemove, onRemove, onRetry }: P
 	}
 
 	return (
-		<div className="flex flex-col divide-y divide-api-wallet-stroke-card border-t border-api-wallet-stroke-card px-4 pb-4">
+		<div className="flex flex-col divide-y divide-api-wallet-stroke-card border-t border-api-wallet-stroke-card pb-1">
 			{agents.map((agent) => (
-				<article key={agent.id} className="flex flex-col gap-2.5 py-3">
+				<article key={agent.id} className="flex flex-col gap-2.5 px-4 py-3">
 					<div className="flex min-w-0 flex-wrap items-center gap-2">
 						<h3 className="min-w-0 break-words text-sm font-bold text-api-wallet-fg">{agent.name}</h3>
 						<AgentStatus agent={agent} />

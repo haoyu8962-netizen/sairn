@@ -73,6 +73,7 @@ describe("referral UI governance contract", () => {
 		expect(summary).toContain("min-[1001px]:text-lg");
 		expect(code).toContain('role="progressbar"');
 		expect(code).toContain("aria-valuenow={activationProgress ?? 0}");
+		expect(code).toContain('aria-current={active ? "step" : undefined}');
 	});
 
 	it("does not reintroduce arbitrary pixel type or radius values", () => {

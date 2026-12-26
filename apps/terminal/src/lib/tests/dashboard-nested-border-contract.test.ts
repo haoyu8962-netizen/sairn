@@ -20,7 +20,15 @@ const DASHBOARD_DIRS = [
 	"agents",
 ] as const;
 
-const NEUTRAL_OUTLINE = /^border-(?:stroke-(?:weak|strong)|api-wallet-stroke-(?:card|input))$/;
+const SEMANTIC_OUTLINE =
+	/^!?border-(?:stroke-)?(?:info|success|warning|error|signal|brand|selected|focus|transparent|market-(?:up|down))/;
+
+function isNeutralOutlinedCard(classes: string): boolean {
+	const tokens = classes.split(/\s+/);
+	return (
+		tokens.includes("border") && tokens.includes("rounded-16") && !tokens.some((token) => SEMANTIC_OUTLINE.test(token))
+	);
+}
 
 const ALLOWED = [
 	{
@@ -37,20 +45,14 @@ const ALLOWED = [
 
 function findOutlinedCards() {
 	return DASHBOARD_DIRS.flatMap((dir) =>
-		readdirSync(resolve(COMPONENTS_DIR, dir))
-			.filter((file) => file.endsWith(".tsx") && !/modal|dialog/.test(file))
+		readdirSync(resolve(COMPONENTS_DIR, dir), { recursive: true, encoding: "utf8" })
+			.filter((file) => file.endsWith(".tsx") && !/modal|dialog|__tests__/.test(file))
+			.sort()
 			.flatMap((file) => {
 				const source = readFileSync(resolve(COMPONENTS_DIR, dir, file), "utf8");
 				return [...source.matchAll(/"([^"\n]*)"/g)]
 					.map((match) => match[1])
-					.filter((classes) => {
-						const tokens = classes.split(/\s+/);
-						return (
-							tokens.includes("border") &&
-							tokens.includes("rounded-16") &&
-							tokens.some((token) => NEUTRAL_OUTLINE.test(token))
-						);
-					})
+					.filter(isNeutralOutlinedCard)
 					.map((classes) => ({ file: `${dir}/${file}`, classes }));
 			}),
 	);
@@ -59,6 +61,14 @@ function findOutlinedCards() {
 describe("dashboard nested border contract", () => {
 	it("outlines no card inside a raised dashboard surface", () => {
 		expect(findOutlinedCards()).toEqual(ALLOWED.map(({ file, classes }) => ({ file, classes })));
+	});
+
+	it("recognizes a neutral outline with or without a border colour and leaves semantic notices alone", () => {
+		expect(isNeutralOutlinedCard("rounded-16 border border-stroke-weak p-3")).toBe(true);
+		expect(isNeutralOutlinedCard("rounded-16 border p-3")).toBe(true);
+		expect(isNeutralOutlinedCard("rounded-16 border border-stroke-weak/60 p-3")).toBe(true);
+		expect(isNeutralOutlinedCard("rounded-16 border border-stroke-warning-weak p-3")).toBe(false);
+		expect(isNeutralOutlinedCard("rounded-16 border-b p-3")).toBe(false);
 	});
 
 	it("gives the shared Alert no coloured side bar", () => {
