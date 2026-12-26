@@ -38,12 +38,12 @@ jobs:
     runs-on: ubuntu-24.04
     # Before the brand surface and connected header suites a shard took about 13.5 minutes; with them it
     # outran 15 minutes (run 36889833960 was cancelled in the notification step, before the last two).
-    # Four jobs since 2026-12-10: with the UI audit suites two jobs read about 34 and 38 minutes on macOS. Four
-    # read 31.8, 21.1, 22.3 and 31.5 minutes, the first and last carrying the four 999-order account-control cases,
-    # so that suite moved to the account-control-stability job below. Without it the four read 13.8, 13.6, 12.9 and
-    # 16.5 minutes on macOS (tests only, no install). On Linux, shards 2 and 4 each hit 25 minutes
-    # twice in run 48969922667 while the last suite was still making progress. Allow time for that
-    # suite without changing individual Playwright timeouts or shard membership.
+    # Four jobs since 2026-12-10; the account control stability suite moved to its own job the same day.
+    # On Linux the fourth shard then outran 35 minutes in seven of its fifteen attempts over ten runs, 2026-12-19 to 26 (it takes
+    # the slow cases of the order-entry, low-risk, market selector and connection dialog suites), so the last two
+    # suites moved to the selector-connection-layout job below. Without them the same runs read 21.2, 19.1, 13.8
+    # and 21.3 minutes on average and 24.4, 22.7, 16.4 and 24.9 at most (setup included, calculated from the step
+    # times, not yet measured). A suite that adds minutes to one shard belongs in another job, not in a higher limit.
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -156,19 +156,58 @@ jobs:
           --config tests/browser/low-risk-layout.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/4
 
+  selector-connection-layout:
+    # The phone market selector and connection dialog suites, moved out of the browser job on 2026-12-26 because
+    # they took about 10.5 of the fourth shard's 32 minutes. Same trigger, runner and setup as the browser job; both
+    # configs use Chromium only. The halves are the old shards 1+2 and 3+4 (34 and 112 tests each). From the step
+    # times of the same ten runs they take about 11.5 and 17.5 minutes, and about 13.5 and 20 on a slow runner
+    # (calculated, not yet measured).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    name: Market selector and connection dialog regressions (${{ matrix.shard }}/2)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.15.0
+          cache: pnpm
+
+      - name: Check out the private chart library
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: ${{ github.repository_owner }}/gatu-chart-library
+          token: ${{ secrets.CHART_LIBRARY_TOKEN }}
+          path: .chart-library-src
+          persist-credentials: false
+
+      - name: Install and verify the chart library
+        run: node scripts/fetch-chart-library.mjs --from .chart-library-src
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm --dir apps/terminal exec playwright install --with-deps chromium
+
       # The real phone market selector sheet with the landscape safe area, the phone market bar trigger
       # and the phone market list columns (docs/layout-integrity.md).
       - name: Run mobile market selector layout regression
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/market-selector-layout.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/4
+          --fully-parallel --shard=${{ matrix.shard }}/2
 
       - name: Run connection dialog shift regression
         run: >-
           pnpm --dir apps/terminal exec playwright test
           --config tests/browser/connection-dialog-shift.playwright.config.ts
-          --fully-parallel --shard=${{ matrix.shard }}/4
+          --fully-parallel --shard=${{ matrix.shard }}/2
 
   account-control-stability:
     # The account control stability suite (docs/layout-integrity.md, 账户面板与账户页签的控件位置) runs in its
