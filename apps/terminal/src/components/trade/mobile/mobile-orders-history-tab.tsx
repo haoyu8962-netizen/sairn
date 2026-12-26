@@ -33,6 +33,7 @@ import {
 } from "@/lib/trade/order-history";
 import { ORDER_HISTORY_API_LIMIT as ORDER_HISTORY_API_LIMIT_COUNT } from "@/lib/trade/order-history-page";
 import { HistoricalOrderPrice } from "../components/historical-order-price";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import { MobileBulkDisclosureActions } from "./mobile-bulk-disclosure-actions";
 import { MobileDisclosureHeader } from "./mobile-disclosure-header";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
@@ -395,11 +396,7 @@ function MobileOrdersHistoryTabContent({
 								}
 
 								return (
-									<article
-										key={cardKey}
-										data-account-card
-										className="overflow-hidden rounded-[14px] border border-market-close-stroke-card bg-surface"
-									>
+									<article key={cardKey} data-account-card className={cn("overflow-hidden", MOBILE_ACCOUNT_CARD_CLASS)}>
 										<MobileDisclosureHeader
 											expanded={isExpanded}
 											label={
