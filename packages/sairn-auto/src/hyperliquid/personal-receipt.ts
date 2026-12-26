@@ -1,6 +1,7 @@
 import Big from "big.js";
 import type { Plan } from "../personal/plan.ts";
 import { readInteger, readList, readObject, readText } from "./fields.ts";
+import { refusedBeforehand } from "./order-answers.ts";
 import { readable, unsigned } from "./personal-snapshots.ts";
 
 export interface Receipt {
@@ -21,7 +22,7 @@ export interface Receipt {
 	averagePrice?: string;
 	/** What remains unfilled, independent of whether it is still resting. */
 	unfilled?: string;
-	protection?: "verified" | "unverified";
+	protection?: "verified" | "other_stop" | "flat" | "unverified";
 }
 export function pending(receipt: Receipt) {
 	return receipt.state === "unknown";
@@ -33,7 +34,10 @@ function matches(oid: unknown, cloid: unknown, plan: Extract<Plan, { type: "orde
 /** Unknown is the safe default for duplicate nonces, unexpected text and interrupted replies. */
 export function readReceipt(value: unknown, plan: Plan): Receipt {
 	const outer = readObject(value);
-	if (outer.status !== "ok") return { state: "unknown" };
+	if (outer.status !== "ok") {
+		const rejected = outer.status === "err" && typeof outer.response === "string" && refusedBeforehand(outer.response);
+		return { state: rejected ? "rejected" : "unknown" };
+	}
 	const response = readObject(outer.response);
 	if (plan.type === "updateLeverage") {
 		readable(response.type === "default");
@@ -95,7 +99,13 @@ export function readStatus(
 	const unfilled = unsigned(order.sz),
 		filled = Big(plan.size).minus(unfilled);
 	readable(filled.gte(0));
-	const facts = { oid, filledSize: filled.toFixed(), unfilled };
+	const sameFill = previous.oid === oid && previous.filledSize !== undefined && filled.eq(previous.filledSize);
+	const facts = {
+		oid,
+		filledSize: filled.toFixed(),
+		unfilled,
+		...(sameFill && previous.averagePrice ? { averagePrice: previous.averagePrice } : {}),
+	};
 	if (status === "open") return { state: "open", ...facts };
 	if (status === "filled" && filled.eq(plan.size)) return { state: "filled", ...facts };
 	if (status === "triggered") return { state: "triggered", oid };

@@ -5,7 +5,7 @@ import { pending, type Receipt } from "../hyperliquid/personal-receipt.ts";
 import { checkPrivateFile, createMark, isSameFile, prepareDirectory, syncParents } from "../journal/directory.ts";
 import { acquireInstanceLock, type InstanceLock } from "../journal/instance-lock.ts";
 import { type JournalEntry, JournalWriter } from "../journal/journal-file.ts";
-import { USAGE_WINDOW_MS } from "../limits.ts";
+import { ACTION_SETTLE_MARGIN_MS, USAGE_WINDOW_MS } from "../limits.ts";
 import { ensure, isRequestId, readIntent, validInput } from "./contract.ts";
 import { increasesRisk, type Plan } from "./plan.ts";
 import { type ActiveProfile, type Profile, readProfile } from "./profile.ts";
@@ -119,7 +119,13 @@ export class PersonalBook {
 			if (pending(attempt.receipt)) {
 				const same = attempt.plan.intent.market === plan.intent.market;
 				ensure(
-					!risk && (!same || plan.type === "cancel"),
+					!risk &&
+						(!same ||
+							plan.type === "cancel" ||
+							(plan.type === "order" &&
+								plan.reduceOnly &&
+								"limit" in plan.orderType &&
+								now > attempt.expiresAfter + ACTION_SETTLE_MARGIN_MS)),
 					"UNRESOLVED",
 					"有结果不明的操作，请先按原编号查单并在 Sairn 核对。",
 				);

@@ -7,7 +7,7 @@ import { PersonalVenue } from "../hyperliquid/personal-venue.ts";
 import { createAgentKey, readAgentKey } from "../keys/agent-key.ts";
 import { PersonalBook } from "../personal/book.ts";
 import { type Access, MARKETS, type Message, type Method } from "../personal/contract.ts";
-import type { Policy, Profile } from "../personal/profile.ts";
+import type { Mode, Policy, Profile } from "../personal/profile.ts";
 import { TradingService } from "../personal/service.ts";
 import { temporaryDirectory } from "./harness.ts";
 
@@ -74,6 +74,7 @@ export class Fixture {
 	budget = 3000;
 	longMax = "0.0004";
 	shortMax = "0.0004";
+	mark = "100000";
 	bid = "99999";
 	ask = "100000";
 	quoteDelay = 0;
@@ -97,8 +98,9 @@ export class Fixture {
 	promptTexts: string[] = [];
 	confirm?: (description: string, signal: AbortSignal) => Promise<boolean>;
 	calls = 0;
-	constructor(network: DraftNetwork = "mainnet", bound = true, policy: Policy = POLICY) {
+	constructor(network: DraftNetwork = "mainnet", bound = true, policy: Policy = POLICY, mode: Mode = "disabled") {
 		this.network = network;
+		this.mode = mode;
 		this.book = PersonalBook.open(this.directory, network);
 		this.venue = new PersonalVenue(
 			network,
@@ -114,7 +116,7 @@ export class Fixture {
 				owner: this.owner,
 				agent: this.agent,
 				issuedAt: this.now,
-				mode: "disabled",
+				mode,
 				policy,
 			};
 			this.book.save({ type: "pending", data: p });
@@ -177,6 +179,7 @@ export class Fixture {
 			orderType: "Limit",
 			reduceOnly: false,
 			isTrigger: false,
+			isPositionTpsl: false,
 			triggerPx: "0",
 			children: [],
 			...props,
@@ -266,11 +269,11 @@ export class Fixture {
 			case "activeAssetData":
 				return {
 					user: this.owner,
-					coin: "BTC",
+					coin: q.coin,
 					leverage: lev,
 					maxTradeSzs: [this.longMax, this.shortMax],
 					availableToTrade: [this.perp, this.perp],
-					markPx: "100000",
+					markPx: this.mark,
 				};
 			case "clearinghouseState":
 				return {

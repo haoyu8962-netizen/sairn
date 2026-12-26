@@ -169,6 +169,19 @@ describe("personal trading with the real signer and a synthetic exchange", () =>
 	});
 });
 describe("before signing and recovery", () => {
+	it("treats sleep as elapsed time while a local action or a private disclosure awaits approval", async () => {
+		const f = new Fixture();
+		f.confirm = async () => {
+			f.now += 31_000;
+			return true;
+		};
+		const params = await f.preview(SPOT);
+		expect((await f.send("place_order", params)).data.code).toBe("DECLINED");
+		const previous = f.reads.length;
+		expect((await f.send("get_account", {}, "preview")).data.code).toBe("DECLINED");
+		expect(f.reads).toHaveLength(previous);
+		expect(f.calls).toBe(0);
+	});
 	it.each([
 		[
 			"APPROVAL",

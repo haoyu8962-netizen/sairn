@@ -14,6 +14,10 @@ const REFUSED_BEFOREHAND = [
 	/^(L1 error: )?Must deposit before performing actions\. User: 0x[0-9a-f]{40}\.?$/i,
 ];
 
+export function refusedBeforehand(text: string): boolean {
+	return REFUSED_BEFOREHAND.some((pattern) => pattern.test(text));
+}
+
 /** The exchange's own words without the account's address, which would otherwise end up in the journal and in chats. */
 function withoutAddresses(text: string): string {
 	return text.replace(ADDRESS, "0x…");
@@ -32,7 +36,7 @@ export function readPlaceAnswer(value: unknown, cloid: string): PlaceAnswer {
 	const { status, response } = readObject(value);
 	if (status === "err") {
 		const text = readText(response);
-		const kind = REFUSED_BEFOREHAND.some((pattern) => pattern.test(text)) ? "rejected" : "unknown";
+		const kind = refusedBeforehand(text) ? "rejected" : "unknown";
 		return { kind, reason: withoutAddresses(text) };
 	}
 	const { type, data } = readObject(response);

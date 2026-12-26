@@ -41,6 +41,8 @@ export interface OpenOrder {
 	oid: number;
 	buy: boolean;
 	size: string;
+	originalSize: string;
+	isPositionTpsl: boolean;
 	limitPrice: string;
 	triggerPrice?: string;
 	reduceOnly: boolean;
@@ -169,6 +171,8 @@ export function readOrders(value: unknown): OpenOrder[] {
 			oid,
 			buy: o.side === "B",
 			size: unsigned(o.sz),
+			originalSize: unsigned(o.origSz),
+			isPositionTpsl: readFlag(o.isPositionTpsl),
 			limitPrice: unsigned(o.limitPx),
 			...(readFlag(o.isTrigger) ? { triggerPrice: unsigned(o.triggerPx, true) } : {}),
 			reduceOnly: readFlag(o.reduceOnly),
@@ -213,7 +217,7 @@ export function readSnapshot(perp: unknown, spot: unknown, orders: unknown): Sna
 }
 
 /** Only known market names and numeric fields may reach the client. Never echo an arbitrary coin or an account. */
-export function accountReport(snapshot: Snapshot, directory: Map<Market, Instrument>) {
+export function accountReport(snapshot: Snapshot, directory: Map<Market, Instrument>, sharedBalance: boolean) {
 	const names = new Map([...directory.values()].map((m) => [m.coin, m.id]));
 	const tokens = new Map<number, string>([[0, "USDC"]]);
 	for (const m of directory.values()) if (m.token !== undefined) tokens.set(m.token, m.base);
@@ -225,8 +229,9 @@ export function accountReport(snapshot: Snapshot, directory: Map<Market, Instrum
 		names.has(coin) ? [{ market: names.get(coin), ...rest }] : [],
 	);
 	return {
-		perpAccountValue,
-		perpWithdrawable,
+		// Unified accounts collateralize both markets from a single spot balance.
+		sharedBalance,
+		...(sharedBalance ? {} : { perpAccountValue, perpWithdrawable }),
 		balances: [...tokens].map(([token, asset]) => ({
 			asset,
 			...(balances.get(token) ?? { total: "0", hold: "0", available: "0" }),

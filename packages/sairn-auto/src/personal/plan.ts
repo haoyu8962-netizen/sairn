@@ -126,7 +126,8 @@ export function isProtected(account: Snapshot, coin: string, expected?: string):
 			o.buy === size.lt(0) &&
 			o.triggerPrice !== undefined &&
 			(!expected || Big(o.triggerPrice).eq(expected)) &&
-			Big(o.size).gte(size.abs()) &&
+			// Position TP/SL uses zero original size to follow the entire position.
+			((o.isPositionTpsl && Big(o.originalSize).eq(0)) || Big(o.size).gte(size.abs())) &&
 			(!pos.liquidationPrice ||
 				(size.lt(0) ? Big(o.triggerPrice).lt(pos.liquidationPrice) : Big(o.triggerPrice).gt(pos.liquidationPrice))),
 	);
@@ -246,6 +247,9 @@ export function decide(p: ActiveProfile, intent: Intent, inputs: Inputs, approve
 		);
 	}
 	const costPrice = maximum(q.mark, limitPrice);
+	// Reserve 0.5% for a rising mark on quote-sized shorts. Keep the exact quantity
+	// through confirmation and enforce the original notional and all caps again.
+	const sizingPrice = action === "open_short" && intent.notional ? Big(costPrice).times("1.005").toFixed() : costPrice;
 	const size = checkedSize(
 		m,
 		intent.size ??
@@ -253,7 +257,7 @@ export function decide(p: ActiveProfile, intent: Intent, inputs: Inputs, approve
 				? signed.abs().toFixed()
 				: approved?.type === "order"
 					? approved.size
-					: convertQuoteToSize(intent.notional as string, costPrice, m.szDecimals)),
+					: convertQuoteToSize(intent.notional as string, sizingPrice, m.szDecimals)),
 	);
 	const amount = Big(size),
 		estimate = amount.times(costPrice);
@@ -374,6 +378,8 @@ export function describePlan(decision: Decision) {
 				lines.push(`附只减仓市价止损，标记价 ${plan.stop.trigger} 触发。部分成交可能没有保护，务必查回执。`);
 		}
 		lines.push(`估算名义金额 ${estimate} USDC，未含费用。`);
+		if (plan.intent.action === "open_short" && plan.intent.notional)
+			lines.push(`按标记价预留 0.5% 后取整，复核估算金额仍不得超过 ${plan.intent.notional} USDC。`);
 	}
 	return lines.join("\n");
 }

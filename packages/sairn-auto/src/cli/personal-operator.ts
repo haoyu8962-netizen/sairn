@@ -4,6 +4,7 @@ import { readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import type { PersonalVenue } from "../hyperliquid/personal-venue.ts";
 import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../keys/agent-key.ts";
+import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
 import { ensure, isRequestId, MARKETS } from "../personal/contract.ts";
 import { checkAddress, readPolicy, usableUntil } from "../personal/profile.ts";
@@ -138,9 +139,10 @@ export async function reviewUnknown({ book, venue: v, prompt, write }: Operator,
 	const a = book.find(requestId);
 	ensure(a && a.receipt.state === "unknown", "NO_UNKNOWN", "没有该编号的未明操作。");
 	const now = await prompt.during(v.refresh());
-	ensure(now > a.expiresAfter + 5_000, "WAIT", "上一笔仍可能到达交易所。请稍后再查。");
-	const receipt = await prompt.during(v.lookup(a.owner, a.plan, a.receipt));
-	if (receipt.state !== "unknown") {
+	ensure(now > a.expiresAfter + ACTION_SETTLE_MARGIN_MS, "WAIT", "上一笔仍可能到达交易所。请稍后再查。");
+	const result = await prompt.during(v.lookup(a.owner, a.plan, a.receipt));
+	if (result.state !== "unknown") {
+		const receipt = await prompt.during(v.coverage(a.owner, a.plan, result));
 		book.save({ type: "receipt", data: { requestId, receipt } });
 		write(JSON.stringify(receipt));
 		return;
@@ -190,13 +192,20 @@ export async function runPersonal(
 	);
 	prompt.ended.addEventListener("abort", () => service.stop(), { once: true });
 	const listener = await listenOnSocket(directory, (input, signal) => service.answer(input, signal));
-	let review: Promise<void> | undefined;
+	let foreground: Promise<void> | undefined;
+	const display = (answer: ReturnType<TradingService["answer"]>) => {
+		foreground = answer
+			.then((r) => write(`${r.text}\n${JSON.stringify(r.data)}`))
+			.finally(() => {
+				foreground = undefined;
+			});
+	};
 	try {
 		write(`已启动 ${p.network} · ${dialog ? "macOS 逐笔弹窗" : "本终端逐笔确认"}。不要关闭此窗口。`);
 		write(
 			"输入 claude、desktop、codex、stdio" +
 				(allowPreview ? "、chatgpt 或 review 八位编号" : "") +
-				"。输入 stop 或按 Ctrl-C 停止。",
+				"。status 查状态，lookup 请求编号 查单。输入 stop 或按 Ctrl-C 停止。",
 		);
 		while (!prompt.ended.aborted) {
 			const line = await prompt.ask("Sairn > ");
@@ -212,20 +221,32 @@ export async function runPersonal(
 				write(connection(p, line));
 				continue;
 			}
-			if (allowPreview && /^review [0-9a-f]{8}$/.test(line) && !review) {
-				review = service
-					.review(line.slice(7))
-					.then((r) => write(`${r.text}\n${JSON.stringify(r.data)}`))
-					.finally(() => {
-						review = undefined;
-					});
+			if (!foreground && allowPreview && /^review [0-9a-f]{8}$/.test(line)) {
+				display(service.review(line.slice(7)));
+				continue;
+			}
+			const requestId = line.startsWith("lookup ") ? line.slice(7) : "";
+			if (!foreground && (line === "status" || isRequestId(requestId))) {
+				display(
+					service.answer(
+						{
+							network: p.network,
+							profileId: p.profileId,
+							access: "local",
+							askedAt: venue.clock.wallNow(),
+							method: requestId ? "get_order" : "get_status",
+							args: requestId ? { requestId } : {},
+						},
+						prompt.ended,
+					),
+				);
 				continue;
 			}
 			write("未知命令或正在确认。输入 stop 可随时停止。");
 		}
 	} finally {
 		service.stop();
-		await Promise.all([listener.close(), review]);
+		await Promise.all([listener.close(), foreground]);
 		write(`已停止新签名。已提交订单请在 Sairn 核对。撤销 API 钱包请打开 ${PAGE[p.network]}`);
 	}
 }

@@ -25,6 +25,9 @@ import {
 } from "./personal-snapshots.ts";
 import { weightOf } from "./request-weight.ts";
 
+const CATALOG_MS = 300_000;
+const WINDOW_WEIGHT = 1_100;
+const EXIT_RESERVE = 300;
 const ENDPOINTS = {
 	mainnet: { exchange: "https://api.hyperliquid.xyz", region: "https://app.sairn.ai/api/geo" },
 	testnet: { exchange: TESTNET_ORIGIN, region: "https://testnet.sairn.ai/api/geo" },
@@ -66,7 +69,7 @@ export class PersonalVenue {
 		ensure(time !== null, "CLOCK", "无法可靠核对交易所时间，请校准系统时钟。");
 		return time;
 	}
-	#limit(weight: number, ceiling = 1100) {
+	#limit(weight: number, ceiling = WINDOW_WEIGHT) {
 		this.#usage = this.#usage.filter((v) => ageOf(v.at, this.clock) < 60_000);
 		ensure(
 			this.#usage.reduce((sum, v) => sum + v.weight, 0) + weight <= ceiling,
@@ -129,7 +132,7 @@ export class PersonalVenue {
 	async #agents(user: string, signal: AbortSignal) {
 		return readAgents(await this.#info("extraAgents", { user }, signal));
 	}
-	async #authorization(p: Profile, signal: AbortSignal, verifyOwner: boolean) {
+	async #authorization(p: Profile, signal: AbortSignal, verifyOwner: boolean, exclusive = false) {
 		ensure(p.network === this.network, "WRONG_NETWORK", "网络不匹配。");
 		const [agents, owner, mode] = await Promise.all([
 			this.#agents(p.owner, signal),
@@ -137,24 +140,31 @@ export class PersonalVenue {
 			this.#mode(p.owner, signal),
 		]);
 		ensure(mode === p.mode, "MODE_CHANGED", "账户模式已变化，请本人核对。");
-		const listed = agents[0];
+		// Other named wallets must never mask a replacement or duplicate of this binding.
+		const matches = agents.filter((a) => a.name.toLowerCase() === EXECUTOR_AGENT_NAME || a.address === p.agent);
+		const listed = matches[0];
 		ensure(
 			owner === p.owner &&
-				agents.length === 1 &&
+				matches.length === 1 &&
 				listed.address === p.agent &&
 				listed.name === EXECUTOR_AGENT_NAME &&
 				listed.validUntil !== null,
 			"APPROVAL",
 			"未能确认该账户的唯一 sairn-ai 授权和归属，请在 Sairn 核对，避免重复签名。",
 		);
+		ensure(
+			!exclusive || agents.length === 1,
+			"OTHER_APPROVAL",
+			"有其他具名授权。请在 Sairn 核对，当前仅允许查询和降低风险。",
+		);
 		return listed.validUntil;
 	}
-	async verify(p: Profile, opening = true, signal = AbortSignal.timeout(READ_TIMEOUT_MS)) {
+	async verify(p: Profile, trade = true, signal = AbortSignal.timeout(READ_TIMEOUT_MS)) {
 		const [until] = await Promise.all([
-			this.#authorization(p, signal, true),
+			this.#authorization(p, signal, true, trade),
 			this.refresh(signal),
 			this.#legal(p.owner, signal),
-			opening ? this.#regionCheck(signal) : undefined,
+			trade ? this.#regionCheck(signal) : undefined,
 		]);
 		const now = this.now();
 		ensure(
@@ -180,7 +190,7 @@ export class PersonalVenue {
 		);
 	}
 	async #directory(signal: AbortSignal) {
-		if (this.#catalog && ageOf(this.#catalog.at, this.clock) < 300_000) return this.#catalog.value;
+		if (this.#catalog && ageOf(this.#catalog.at, this.clock) < CATALOG_MS) return this.#catalog.value;
 		const at = momentOf(this.clock);
 		const [perp, spot] = await Promise.all([this.#info("meta", {}, signal), this.#info("spotMeta", {}, signal)]);
 		const value = instruments(this.network, perp, spot);
@@ -206,7 +216,7 @@ export class PersonalVenue {
 		]);
 		ensure(until === p.approvedUntil && usableUntil(p) > this.now(), "EXPIRED", "授权已失效。");
 		return {
-			...accountReport(data, directory),
+			...accountReport(data, directory, p.mode === "unifiedAccount"),
 			mode: p.mode,
 			scope: "主交易所及支持的四个现货交易对，不含子账户、其他交易所和 TWAP。",
 		};
@@ -251,11 +261,18 @@ export class PersonalVenue {
 	async inputs(p: ActiveProfile, intent: Intent, approved?: Plan): Promise<Inputs> {
 		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
 		const opening = increasesRisk(intent);
-		// Leave this process enough IP weight for a reduce-only preview and submission.
-		if (opening) this.#limit(0, approved ? 530 : 400);
+		// A spot sale is a trade under Sairn's regional rules. Only explicit
+		// perpetual exits, TP/SL and cancels may use the exit path.
+		const trade = opening || intent.action === "sell_spot";
+		// Keep 300 of 1100 for a reduce-only preview and send (259 + 40 on a cold
+		// directory). Each new exposure costs at most 88 + 217, plus one cold read.
+		if (opening) {
+			const cold = !this.#catalog || ageOf(this.#catalog.at, this.clock) >= CATALOG_MS - READ_TIMEOUT_MS;
+			this.#limit(0, WINDOW_WEIGHT - EXIT_RESERVE - 217 - (approved ? 0 : 88) - (cold ? 40 : 0));
+		}
 		if (approved) {
 			const [, budget, lookup, child] = await Promise.all([
-				this.verify(p, opening, signal),
+				this.verify(p, trade, signal),
 				opening ? this.#info("userRateLimit", { user: p.owner }, signal) : undefined,
 				approved.type === "order" ? this.#lookup(p.owner, approved.cloid, signal) : undefined,
 				approved.type === "order" && approved.stop ? this.#lookup(p.owner, approved.stop.cloid, signal) : undefined,
@@ -269,7 +286,7 @@ export class PersonalVenue {
 			if (approved.type === "order" && approved.stop)
 				ensure(isAbsent(child), "DUPLICATE", "交易所已知该保护单编号，请先查单。");
 		} else {
-			const [until] = await Promise.all([this.#authorization(p, signal, false), this.refresh(signal)]);
+			const [until] = await Promise.all([this.#authorization(p, signal, false, trade), this.refresh(signal)]);
 			ensure(until === p.approvedUntil && usableUntil(p) > this.now(), "EXPIRED", "授权已失效。");
 		}
 		ensure(
@@ -290,7 +307,10 @@ export class PersonalVenue {
 		if (plan.type !== "order" || !plan.stop || ["rejected", "not_sent"].includes(receipt.state)) return receipt;
 		try {
 			const snapshot = await this.#account(owner, AbortSignal.timeout(3_000));
+			const current = snapshot.positions.find((pos) => pos.coin === plan.coin);
+			if (!current || current.size === "0") return { ...receipt, protection: "flat" };
 			if (isProtected(snapshot, plan.coin, plan.stop.trigger)) return { ...receipt, protection: "verified" };
+			if (isProtected(snapshot, plan.coin)) return { ...receipt, protection: "other_stop" };
 		} catch {}
 		return { ...receipt, protection: "unverified" };
 	}

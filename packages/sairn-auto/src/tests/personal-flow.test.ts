@@ -1,0 +1,141 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { runPersonal } from "../cli/personal-operator.ts";
+import type { Prompt } from "../cli/prompt.ts";
+import { requestPersonal } from "../mcp/personal-server.ts";
+import type { Method } from "../personal/contract.ts";
+import { socketPath } from "../socket/path.ts";
+import { Fixture, SPOT } from "./personal-fixture.ts";
+
+function deferredLine() {
+	let finish!: (text: string) => void;
+	const line = new Promise<string>((resolve) => {
+		finish = resolve;
+	});
+	return { line, finish };
+}
+class Operator implements Prompt {
+	readonly controller = new AbortController();
+	readonly ended = this.controller.signal;
+	readonly lines: string[] = [];
+	#pending = deferredLine();
+	#changed = deferredLine();
+	async ask(text: string) {
+		if (text.includes("START mainnet")) return "START mainnet";
+		const result = await this.#pending.line;
+		this.#pending = deferredLine();
+		return result;
+	}
+	during<T>(work: Promise<T>) {
+		return work;
+	}
+	close() {
+		this.controller.abort();
+		this.enter("stop");
+	}
+	enter(line: string) {
+		this.#pending.finish(line);
+	}
+	write = (text: string) => {
+		this.lines.push(text);
+		this.#changed.finish(text);
+		this.#changed = deferredLine();
+	};
+	async lineWith(needle: string) {
+		while (!this.lines.some((t) => t.includes(needle))) await this.#changed.line;
+		return this.lines.find((t) => t.includes(needle)) as string;
+	}
+}
+
+describe("the foreground delivery path", () => {
+	it("uses an independent input at the foreground terminal, then refuses the next order on stop", async () => {
+		const f = new Fixture(),
+			panel = new Operator();
+		const running = runPersonal(
+			{ directory: f.directory, prompt: panel, book: f.book, venue: f.venue, write: panel.write },
+			true,
+			false,
+		);
+		const invoke = (method: Method, args: Record<string, unknown> = {}) =>
+			requestPersonal(socketPath(f.directory), f.message(method, args));
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			const ready = await invoke("preview_order", SPOT);
+			expect(ready.data.state).toBe("not_submitted");
+			const submission = invoke("place_order", { requestId: SPOT.requestId, previewId: ready.data.previewId });
+			const local = await panel.lineWith("yes ");
+			const accept = local.match(/yes [0-9a-f]{8}/)?.[0];
+			expect(accept).toBeTruthy();
+			expect(JSON.stringify(ready)).not.toContain(accept as string);
+			expect(f.submitted).toHaveLength(0);
+			panel.enter(accept as string);
+			expect((await submission).data.state).toBe("filled");
+			panel.enter("status");
+			expect(await panel.lineWith('"unresolved"')).toContain('"network":"mainnet"');
+			await Promise.resolve();
+			panel.enter(`lookup ${SPOT.requestId}`);
+			expect(await panel.lineWith('"averagePrice"')).toContain('"state":"filled"');
+			f.now += 6000;
+			const next = await invoke("preview_order", { ...SPOT, requestId: "stop-during-confirmation" });
+			expect(next.data).toMatchObject({ state: "not_submitted" });
+			const aborted = invoke("place_order", { requestId: next.data.requestId, previewId: next.data.previewId });
+			await panel.lineWith("stop-during-confirmation");
+			panel.enter("stop");
+			expect((await aborted).isError).toBe(true);
+			await running;
+			expect(f.submitted).toHaveLength(1);
+			expect((await invoke("get_status")).data.code).toBe("EXECUTOR_NOT_RUNNING");
+		} finally {
+			panel.close();
+			await running;
+		}
+	});
+	it("requires a local data decision and a separate local transaction decision for a private draft", async () => {
+		const f = new Fixture(),
+			panel = new Operator();
+		const running = runPersonal(
+			{ directory: f.directory, prompt: panel, book: f.book, venue: f.venue, write: panel.write },
+			true,
+			true,
+		);
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			const draft = requestPersonal(socketPath(f.directory), f.message("preview_order", SPOT, "preview"));
+			const dataPrompt = await panel.lineWith("私有 MCP");
+			const approveData = dataPrompt.match(/yes [0-9a-f]{8}/)?.[0];
+			expect(approveData).toBeTruthy();
+			panel.enter(approveData as string);
+			const answer = await draft;
+			expect(answer.data.previewId).toBeUndefined();
+			expect(answer.data.state).toBe("not_submitted");
+			const promote = answer.text.match(/review [0-9a-f]{8}/)?.[0];
+			expect(promote).toBeTruthy();
+			panel.enter(promote as string);
+			const localPrompt = await panel.lineWith("主网 · 真实资金");
+			const approveTrade = localPrompt.match(/yes [0-9a-f]{8}/)?.[0];
+			expect(approveTrade).toBeTruthy();
+			expect(answer.text).not.toContain(approveTrade as string);
+			expect(f.submitted).toHaveLength(0);
+			panel.enter(approveTrade as string);
+			expect(await panel.lineWith('"averagePrice"')).toContain('"state":"filled"');
+			expect(f.submitted).toHaveLength(1);
+		} finally {
+			panel.close();
+			await running;
+		}
+	});
+	it("cannot start a copied journal with no matching key", async () => {
+		const f = new Fixture(),
+			prompt = new Operator();
+		const directory = mkdtempSync("/tmp/sairn-nokey-");
+		try {
+			await expect(
+				runPersonal({ directory, prompt, book: f.book, venue: f.venue, write: prompt.write }, true, false),
+			).rejects.toMatchObject({ code: "KEY" });
+			expect(f.submitted).toHaveLength(0);
+			expect(f.reads).toHaveLength(0);
+		} finally {
+			rmSync(directory, { recursive: true, force: true });
+		}
+	});
+});

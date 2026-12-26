@@ -54,12 +54,17 @@ const RESULTS: Record<Receipt["state"], string> = {
 };
 function report(attempt: Attempt) {
 	const { plan, receipt } = attempt;
-	const warning =
-		receipt.protection === "unverified" ? " 未核实止损覆盖。请立即在 Sairn 核对仓位，必要时补挂止损或只减仓平仓。" : "";
+	const coverage = {
+		verified: " 当前仓位有匹配触发价的市价止损。",
+		other_stop: " 当前仓位有其他触发价的市价止损覆盖，请核对新的保护条件。",
+		flat: " 当前快照未见该市场仓位，请结合回执核对成交和剩余委托。",
+		unverified: " 未核实止损覆盖。请立即在 Sairn 核对仓位，必要时补挂止损或只减仓平仓。",
+	};
+	const note = receipt.protection ? coverage[receipt.protection] : "";
 	return reply(
-		RESULTS[receipt.state] + warning,
+		RESULTS[receipt.state] + note,
 		{ requestId: plan.intent.requestId, market: plan.intent.market, action: plan.intent.action, ...receipt },
-		Boolean(warning) || ["unknown", "not_sent", "rejected"].includes(receipt.state),
+		receipt.protection === "unverified" || ["unknown", "not_sent", "rejected"].includes(receipt.state),
 	);
 }
 function readMessage(input: unknown, p: ActiveProfile, now: number) {
@@ -72,7 +77,7 @@ function readMessage(input: unknown, p: ActiveProfile, now: number) {
 	ensure(
 		m.network === p.network && m.profileId === p.profileId,
 		"SESSION_CHANGED",
-		"网络或绑定已改变。请本人重新连接 Claude。",
+		"网络或绑定已改变。请本人重新连接智能体。",
 	);
 	validInput(
 		METHODS.includes(m.method) &&
@@ -128,16 +133,15 @@ export class TradingService {
 				ensure(!this.#busy, "BUSY", "请等待当前请求结束。");
 				ownsSlot = true;
 				this.#busy = true;
-				const approval = AbortSignal.any([disconnected, AbortSignal.timeout(HUMAN_MS), this.#stop.signal]);
-				const ok = await this.#confirm(
+				const ok = await this.#askPerson(
 					"私有 MCP · " +
 						p.network +
 						" · " +
 						method +
 						"\n仅允许本次查询或生成草稿，账户数据将交给正在连接的客户端。未亲自发起请拒绝。不会签名。",
-					approval,
+					disconnected,
 				);
-				ensure(ok && !approval.aborted, "DECLINED", "本机未同意这次数据请求。");
+				ensure(ok, "DECLINED", "本机未同意这次数据请求。");
 			}
 			if (method === "stop_trading") {
 				exactKeys(args, []);
@@ -152,7 +156,7 @@ export class TradingService {
 					policy: p.policy,
 					expiresAt: usableUntil(p),
 					stopped: this.#stop.signal.aborted,
-					busy: this.#busy,
+					busy: this.#busy && !ownsSlot,
 					unresolved: this.#book.unresolved.map((a) => a.plan.intent.requestId),
 				});
 			}
@@ -161,7 +165,10 @@ export class TradingService {
 			this.#busy = true;
 			if (method === "get_account") {
 				exactKeys(args, []);
-				return reply("绑定账户的当前快照。统一账户的资金不可重复相加。", await v.account(p));
+				return reply(
+					p.mode === "disabled" ? "手动模式（disabled），现货和永续分开计入资金。" : "统一账户的资金不可重复相加。",
+					await v.account(p),
+				);
 			}
 			if (method === "get_quote") {
 				exactKeys(args, ["market"]);
@@ -243,6 +250,15 @@ export class TradingService {
 		ensure(!signal.aborted, "STOPPED", "执行器已停止或连接已断开。不会再签名。");
 		this.#book.check();
 	}
+	/** Timers can pause while a laptop sleeps. Check both clocks after the actual decision. */
+	async #askPerson(description: string, signal: AbortSignal) {
+		const clock = this.#venue.clock;
+		const started = momentOf(clock);
+		const approval = AbortSignal.any([signal, AbortSignal.timeout(HUMAN_MS), this.#stop.signal]);
+		if (approval.aborted) return false;
+		const ok = await this.#confirm(description, approval);
+		return ok && !approval.aborted && ageOf(started, clock) < HUMAN_MS;
+	}
 	async #submit(preview: Preview, signal: AbortSignal) {
 		const p = this.#profile,
 			book = this.#book,
@@ -254,15 +270,17 @@ export class TradingService {
 			ensure(ageOf(preview.at, v.clock) < PREVIEW_MS, "STALE_PREVIEW", "预览已过期，请重新核对。");
 		};
 		checkPreview();
-		const human = AbortSignal.any([signal, AbortSignal.timeout(HUMAN_MS)]);
 		const prompt = [
 			p.network === "mainnet" ? "主网 · 真实资金" : "测试网 · 测试币",
 			`账户 ${p.owner}`,
+			...(book.unresolved.some((a) => a.plan.intent.market === plan.intent.market)
+				? ["本市场仍有未明操作，请先核对最新仓位和委托。此次为独立操作，不会解除原记录。"]
+				: []),
 			describePlan(preview.decision),
 			`编号 ${requestId}`,
 		].join("\n");
-		const accepted = await this.#confirm(prompt, human);
-		ensure(accepted && !human.aborted, "DECLINED", "本人未确认或确认超时，未签名。");
+		const accepted = await this.#askPerson(prompt, signal);
+		ensure(accepted, "DECLINED", "本人未确认或确认超时，未签名。");
 		checkPreview();
 		const start = momentOf(v.clock);
 		const fresh = decide(p, plan.intent, await v.inputs(p, plan.intent, plan), plan);
