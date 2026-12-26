@@ -89,7 +89,7 @@ const CONTROL_EXCEPTIONS = [
 	},
 	{
 		file: "components/leaderboard/leaderboard-view.tsx",
-		contains: "overflow-x-auto rounded-8 border border-stroke-weak bg-sunken p-1",
+		contains: "overflow-x-auto rounded-8 bg-sunken p-1",
 		count: 1,
 		reason: "segmented filter",
 	},
@@ -182,12 +182,6 @@ const CONTROL_EXCEPTIONS = [
 		contains: "shrink-0 rounded-20 active:scale-100",
 		count: 1,
 		reason: "remove button",
-	},
-	{
-		file: "components/api-wallet/api-wallet-view.tsx",
-		contains: "gap-2 rounded-20 border border-api-wallet-stroke-input px-3 py-2",
-		count: 1,
-		reason: "search field",
 	},
 ] as const;
 

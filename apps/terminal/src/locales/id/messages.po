@@ -410,8 +410,8 @@ msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "Akun {user} tidak memiliki saldo di Hyperliquid. Lakukan deposit terlebih dahulu."
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Account / API Wallet"
-msgstr "Akun / Dompet API"
+#~ msgid "Account / API Wallet"
+#~ msgstr "Akun / Dompet API"
 
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
@@ -496,8 +496,8 @@ msgid "Action"
 msgstr "Tindakan"
 
 #: src/components/staking/staking-view.tsx
-msgid "Action history is scoped to the verified owner."
-msgstr "Riwayat tindakan terbatas pada pemilik terverifikasi."
+#~ msgid "Action history is scoped to the verified owner."
+#~ msgstr "Riwayat tindakan terbatas pada pemilik terverifikasi."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -923,8 +923,8 @@ msgid "Approving {symbol}..."
 msgstr "Menyetujui {symbol}..."
 
 #: src/components/staking/staking-view.tsx
-msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-msgstr "Perkiraan: SDK mengurai total mentah sebagai angka JavaScript."
+#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
+#~ msgstr "Perkiraan: SDK mengurai total mentah sebagai angka JavaScript."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1939,12 +1939,12 @@ msgid "Compare both full addresses with your executor. This key can trade the en
 msgstr "Cocokkan kedua alamat secara lengkap dengan yang ada di eksekutor. Kunci ini bisa memperdagangkan seluruh saldo."
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Compare public account performance across the time window you choose."
-msgstr "Bandingkan performa akun publik dalam rentang waktu yang Anda pilih."
+#~ msgid "Compare public account performance across the time window you choose."
+#~ msgstr "Bandingkan performa akun publik dalam rentang waktu yang Anda pilih."
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-msgstr "Selesaikan tahapan protokol, lalu bagikan tautan referral resmi Hyperliquid Anda."
+#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
+#~ msgstr "Selesaikan tahapan protokol, lalu bagikan tautan referral resmi Hyperliquid Anda."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2511,8 +2511,8 @@ msgid "Delegate HYPE to validators to support consensus and earn rewards. Undele
 msgstr "Delegasikan HYPE ke validator untuk mendukung konsensus dan memperoleh imbalan. Membatalkan delegasi mengembalikan HYPE ke saldo staking tersedia; hanya transfer terpisah ke Spot yang memulai antrean Testnet, yang memakan waktu sekitar lima menit."
 
 #: src/components/staking/staking-view.tsx
-msgid "Delegated"
-msgstr "Didelegasikan"
+#~ msgid "Delegated"
+#~ msgstr "Didelegasikan"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2672,8 +2672,8 @@ msgid "Depositors"
 msgstr "Depositor"
 
 #: src/components/vaults/vault-detail-view.tsx
-msgid "Depositors shown"
-msgstr "Depositor yang ditampilkan"
+#~ msgid "Depositors shown"
+#~ msgstr "Depositor yang ditampilkan"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3671,8 +3671,8 @@ msgid "Funding Rate"
 msgstr "Tingkat pendanaan"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
-msgid "Funding rate differences across exchanges."
-msgstr "Perbedaan tingkat pendanaan antar bursa."
+#~ msgid "Funding rate differences across exchanges."
+#~ msgstr "Perbedaan tingkat pendanaan antar bursa."
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -4779,8 +4779,8 @@ msgid "Markets"
 msgstr "Pasar"
 
 #: src/components/leaderboard/leaderboard-view.tsx
-msgid "Markets / Leaderboard"
-msgstr "Pasar / Peringkat"
+#~ msgid "Markets / Leaderboard"
+#~ msgstr "Pasar / Peringkat"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5374,20 +5374,20 @@ msgid "No reward assets are currently reported for this account."
 msgstr "Saat ini tidak ada aset imbalan yang dilaporkan untuk akun ini."
 
 #: src/components/staking/staking-view.tsx
-msgid "No reward records were returned for this account."
-msgstr "Tidak ada catatan imbalan yang dikembalikan untuk akun ini."
+#~ msgid "No reward records were returned for this account."
+#~ msgstr "Tidak ada catatan imbalan yang dikembalikan untuk akun ini."
 
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "Tidak ada rute yang tersedia. Coba jumlah atau aset lain."
 
 #: src/components/staking/staking-view.tsx
-msgid "No separate staking account is linked."
-msgstr "Tidak ada akun staking terpisah yang tertaut."
+#~ msgid "No separate staking account is linked."
+#~ msgstr "Tidak ada akun staking terpisah yang tertaut."
 
 #: src/components/staking/staking-view.tsx
-msgid "No staking action records were returned for this account."
-msgstr "Tidak ada catatan tindakan staking yang dikembalikan untuk akun ini."
+#~ msgid "No staking action records were returned for this account."
+#~ msgstr "Tidak ada catatan tindakan staking yang dikembalikan untuk akun ini."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5924,8 +5924,8 @@ msgid "Pending operation needs verification"
 msgstr "Operasi tertunda memerlukan verifikasi"
 
 #: src/components/staking/staking-view.tsx
-msgid "Pending Spot transfer"
-msgstr "Transfer Spot tertunda"
+#~ msgid "Pending Spot transfer"
+#~ msgstr "Transfer Spot tertunda"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6407,8 +6407,8 @@ msgid "Protection price"
 msgstr "Harga proteksi"
 
 #: src/components/staking/staking-view.tsx
-msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-msgstr "Data validator publik tetap terlihat. Saldo akun dan tindakan memerlukan pemilik yang terverifikasi."
+#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
+#~ msgstr "Data validator publik tetap terlihat. Saldo akun dan tindakan memerlukan pemilik yang terverifikasi."
 
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -6440,8 +6440,8 @@ msgid "Quote updated. Review the new amount before confirming."
 msgstr "Kuotasi diperbarui. Tinjau jumlah baru sebelum mengonfirmasi."
 
 #: src/components/referrals/referral-rewards-card.tsx
-msgid "Quote-asset rewards are shown separately and are never added together as USD."
-msgstr "Imbalan aset kuotasi ditampilkan secara terpisah dan tidak pernah dijumlahkan sebagai USD."
+#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
+#~ msgstr "Imbalan aset kuotasi ditampilkan secara terpisah dan tidak pernah dijumlahkan sebagai USD."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6481,8 +6481,8 @@ msgid "Read official referral rules"
 msgstr "Baca aturan referral resmi"
 
 #: src/components/staking/staking-view.tsx
-msgid "Read only"
-msgstr "Hanya baca"
+#~ msgid "Read only"
+#~ msgstr "Hanya baca"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6645,8 +6645,8 @@ msgid "Referral request is no longer active."
 msgstr "Permintaan referral sudah tidak aktif."
 
 #: src/components/referrals/referral-dashboard.tsx
-msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-msgstr "Tahapan referral, imbalan, diskon, dan riwayat klaim hanya berlaku untuk akun Hyperliquid Anda."
+#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
+#~ msgstr "Tahapan referral, imbalan, diskon, dan riwayat klaim hanya berlaku untuk akun Hyperliquid Anda."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7090,8 +7090,8 @@ msgid "Reward assets"
 msgstr "Aset imbalan"
 
 #: src/components/staking/staking-view.tsx
-msgid "Reward history is scoped to the verified owner."
-msgstr "Riwayat imbalan hanya mencakup pemilik yang terverifikasi."
+#~ msgid "Reward history is scoped to the verified owner."
+#~ msgstr "Riwayat imbalan hanya mencakup pemilik yang terverifikasi."
 
 #: src/components/staking/staking-view.tsx
 msgid "Reward source"
@@ -7119,8 +7119,8 @@ msgid "Rewards claimed"
 msgstr "Imbalan diklaim"
 
 #: src/components/staking/staking-view.tsx
-msgid "Rewards compound automatically"
-msgstr "Imbalan otomatis didelegasikan ulang"
+#~ msgid "Rewards compound automatically"
+#~ msgstr "Imbalan otomatis didelegasikan ulang"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7585,8 +7585,8 @@ msgid "Signing account"
 msgstr "Akun penanda tangan"
 
 #: src/components/staking/staking-view.tsx
-msgid "Signing ready"
-msgstr "Siap menandatangani"
+#~ msgid "Signing ready"
+#~ msgstr "Siap menandatangani"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8045,8 +8045,8 @@ msgid "Stays on this phone until {0} unless you revoke it from the master wallet
 msgstr "Tetap tersimpan di ponsel ini hingga {0} kecuali Anda mencabutnya dari dompet utama di desktop."
 
 #: src/components/referrals/referral-code-card.tsx
-msgid "Step {currentStep} of 3"
-msgstr "Langkah {currentStep} dari 3"
+#~ msgid "Step {currentStep} of 3"
+#~ msgstr "Langkah {currentStep} dari 3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8766,8 +8766,8 @@ msgid "The page loads one recent-fill snapshot. Export CSV to request a broader 
 msgstr "Halaman ini memuat satu snapshot eksekusi terbaru. Ekspor CSV untuk meminta riwayat yang dapat diakses lebih luas."
 
 #: src/components/pages/not-found-page.tsx
-msgid "The page you are looking for does not exist."
-msgstr "Halaman yang Anda cari tidak ada."
+#~ msgid "The page you are looking for does not exist."
+#~ msgstr "Halaman yang Anda cari tidak ada."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -10158,8 +10158,8 @@ msgid "Underlying asset"
 msgstr "Aset dasar"
 
 #: src/components/api-wallet/api-wallet-view.tsx
-msgid "Understand the approval boundary"
-msgstr "Pahami batasan persetujuan"
+#~ msgid "Understand the approval boundary"
+#~ msgstr "Pahami batasan persetujuan"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"

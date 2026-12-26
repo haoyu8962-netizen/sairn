@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowClockwiseIcon, ArrowRightIcon, LinkIcon, LockKeyIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, ArrowRightIcon } from "@phosphor-icons/react";
 import {
 	Alert,
 	Badge,
@@ -223,9 +223,9 @@ export function StakingView(props: StakingViewProps) {
 				</div>
 			</section>
 
-			<div className="grid grid-cols-1 gap-3 min-[1001px]:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-				<section className="rounded-24 bg-surface p-4 shadow-raised" aria-label={t`Staking overview`}>
-					<div className="grid grid-cols-2 gap-2">
+			<div className="grid grid-cols-1 gap-6 rounded-24 bg-surface p-4 shadow-raised min-[1001px]:grid-cols-2 min-[1001px]:gap-10 min-[1001px]:p-5">
+				<div className="space-y-4">
+					<section className="grid grid-cols-2 gap-2" aria-label={t`Staking overview`}>
 						<MetricCard
 							label={<Trans>Network stake</Trans>}
 							value={
@@ -233,7 +233,6 @@ export function StakingView(props: StakingViewProps) {
 									? UNKNOWN_VALUE
 									: `≈ ${formatStakingAmount(props.networkStakeApproximate, numberFormat, 0)} HYPE`
 							}
-							description={<Trans>Approximate: the SDK parses the raw total as a JavaScript number.</Trans>}
 						/>
 						<MetricCard
 							label={<Trans>Your delegated stake</Trans>}
@@ -245,8 +244,14 @@ export function StakingView(props: StakingViewProps) {
 								</Trans>
 							}
 						/>
-					</div>
-					<div className="mt-3 divide-y divide-stroke-weak">
+					</section>
+					<section className="space-y-4" aria-label={t`Account staking status`}>
+						<AccountStatePanel {...props} masterWalletReasonId={masterWalletReasonId} />
+						{account?.stakingLink ? <StakingLinkNote link={account.stakingLink} /> : null}
+					</section>
+				</div>
+				<div>
+					<div className="divide-y divide-stroke-weak">
 						<BalanceRow
 							label={<Trans>Available in Spot</Trans>}
 							value={account ? `${formatStakingAmount(account.spotHypeAvailable, numberFormat)} HYPE` : UNKNOWN_VALUE}
@@ -256,57 +261,31 @@ export function StakingView(props: StakingViewProps) {
 							value={account ? `${formatStakingAmount(account.summary.undelegated, numberFormat)} HYPE` : UNKNOWN_VALUE}
 						/>
 						<BalanceRow
-							label={<Trans>Delegated</Trans>}
-							value={account ? `${formatStakingAmount(account.summary.delegated, numberFormat)} HYPE` : UNKNOWN_VALUE}
-						/>
-						<BalanceRow
 							label={<Trans>Pending transfer to Spot</Trans>}
 							value={
 								account
 									? `${formatStakingAmount(account.summary.totalPendingWithdrawal, numberFormat)} HYPE`
 									: UNKNOWN_VALUE
 							}
+							detail={account?.summary.nPendingWithdrawals ? `${account.summary.nPendingWithdrawals}/5` : undefined}
 						/>
 					</div>
-				</section>
-
-				<section className="rounded-24 bg-surface p-4 shadow-raised" aria-label={t`Account staking status`}>
-					<AccountStatePanel {...props} masterWalletReasonId={masterWalletReasonId} />
-					{account ? (
-						<>
-							<div className="mt-3 rounded-16 border border-stroke-warning-weak bg-warning-soft p-3">
-								<div className="flex items-center justify-between gap-3">
-									<div className="flex items-center gap-2">
-										<LockKeyIcon aria-hidden="true" className="size-4 text-icon-warning" />
-										<h2 className="text-xs font-semibold text-fg">
-											<Trans>Pending Spot transfer</Trans>
-										</h2>
-									</div>
-									<span className="text-xs font-semibold text-warning tabular-nums">
-										<bdi dir="ltr">
-											{formatStakingAmount(account.summary.totalPendingWithdrawal, numberFormat)} HYPE ·{" "}
-											{account.summary.nPendingWithdrawals}/5
-										</bdi>
-									</span>
-								</div>
-								<p className="mt-2 text-2xs leading-4 text-fg-muted">
-									{props.env === "Testnet" ? (
-										<Trans>
-											Transfers to Spot use an approximately five-minute queue on Testnet. Hyperliquid exposes only the
-											aggregate amount and count, so no individual unlock time or progress is inferred here.
-										</Trans>
-									) : (
-										<Trans>
-											Transfers to Spot use a seven-day queue. Hyperliquid exposes only the aggregate amount and count,
-											so no individual unlock time or progress is inferred here.
-										</Trans>
-									)}
-								</p>
-							</div>
-							<StakingLinkCard link={account.stakingLink} />
-						</>
+					{account?.summary.nPendingWithdrawals ? (
+						<p className="text-2xs leading-4 text-fg-muted">
+							{props.env === "Testnet" ? (
+								<Trans>
+									Transfers to Spot use an approximately five-minute queue on Testnet. Hyperliquid exposes only the
+									aggregate amount and count, so no individual unlock time or progress is inferred here.
+								</Trans>
+							) : (
+								<Trans>
+									Transfers to Spot use a seven-day queue. Hyperliquid exposes only the aggregate amount and count, so
+									no individual unlock time or progress is inferred here.
+								</Trans>
+							)}
+						</p>
 					) : null}
-				</section>
+				</div>
 			</div>
 
 			<section className="overflow-hidden rounded-24 bg-surface shadow-raised" aria-label={t`Staking details`}>
@@ -358,6 +337,9 @@ export function StakingView(props: StakingViewProps) {
 						/>
 					</TabsContent>
 					<TabsContent value="rewards" className="pt-0">
+						<p className="px-4 py-3 text-xs leading-5 text-fg-muted">
+							{t`Staking rewards accrue every minute, are distributed daily, and are automatically redelegated. There is no separate staking reward collection action.`}
+						</p>
 						<RewardsContent accountState={props.accountState} rewards={account?.rewards} onRetry={props.retryAccount} />
 					</TabsContent>
 					<TabsContent value="actions" className="pt-0">
@@ -371,13 +353,6 @@ export function StakingView(props: StakingViewProps) {
 					</TabsContent>
 				</Tabs>
 			</section>
-
-			<Alert
-				tone="information"
-				size="xs"
-				title={t`Rewards compound automatically`}
-				description={t`Staking rewards accrue every minute, are distributed daily, and are automatically redelegated. There is no separate staking reward collection action.`}
-			/>
 
 			{activeAction && props.ownerAddress && props.onActionSubmit ? (
 				<StakingActionModal
@@ -425,13 +400,10 @@ function AccountStatePanel(props: StakingViewProps & { masterWalletReasonId: str
 	const masterWalletRequiredMessage = useMasterWalletRequiredMessage();
 	if (props.accountState === "disconnected" && !props.agentOnlySession) {
 		return (
-			<div className="py-3 text-center">
+			<div>
 				<h2 className="text-sm font-semibold text-fg">
 					<Trans>Connect your master wallet</Trans>
 				</h2>
-				<p className="mx-auto mt-1 max-w-md text-xs leading-5 text-fg-muted">
-					<Trans>Public validator data remains visible. Account balances and actions require a verified owner.</Trans>
-				</p>
 				<Button className="mt-3" onClick={props.connectMasterWallet} disabled={props.isReconnecting}>
 					<Trans>Connect wallet</Trans>
 				</Button>
@@ -448,7 +420,7 @@ function AccountStatePanel(props: StakingViewProps & { masterWalletReasonId: str
 	}
 	if (props.accountState === "failed") {
 		return (
-			<div className="py-3 text-center">
+			<div>
 				<RetryButton onRetry={props.retryAccount} />
 			</div>
 		);
@@ -472,18 +444,13 @@ function AccountStatePanel(props: StakingViewProps & { masterWalletReasonId: str
 		);
 	}
 	return (
-		<div className="flex items-center justify-between gap-3 rounded-16 border border-stroke-success-weak bg-success-soft p-3">
-			<div>
-				<h2 className="text-xs font-semibold text-fg">
-					<Trans>Master wallet verified</Trans>
-				</h2>
-				<p className="mt-1 text-2xs text-fg-muted">
-					<bdi dir="ltr">{shortenAddress(props.ownerAddress ?? "", 6, 6)}</bdi>
-				</p>
-			</div>
-			<Badge tone="success" size="xs" dot>
-				<Trans>Signing ready</Trans>
-			</Badge>
+		<div>
+			<h2 className="text-xs font-semibold text-fg">
+				<Trans>Master wallet verified</Trans>
+			</h2>
+			<p className="mt-1 text-2xs text-fg-muted">
+				<bdi dir="ltr">{shortenAddress(props.ownerAddress ?? "", 6, 6)}</bdi>
+			</p>
 		</div>
 	);
 }
@@ -660,23 +627,13 @@ function RewardsContent({
 	const locale = i18n.locale;
 	const numberFormat = useNumberFormat();
 	if (accountState === "disconnected") {
-		return (
-			<EmptyState
-				title={<Trans>Connect to view rewards</Trans>}
-				description={<Trans>Reward history is scoped to the verified owner.</Trans>}
-			/>
-		);
+		return <EmptyState title={<Trans>Connect to view rewards</Trans>} />;
 	}
 	if (accountState === "loading") return <TableSkeleton />;
 	if (accountState === "failed" || !rewards) return <PassiveRetry onRetry={onRetry} />;
 	if (rewards.length === 0) {
 		if (accountState !== "ready") return <PassiveRetry onRetry={onRetry} />;
-		return (
-			<EmptyState
-				title={<Trans>No staking rewards</Trans>}
-				description={<Trans>No reward records were returned for this account.</Trans>}
-			/>
-		);
+		return <EmptyState title={<Trans>No staking rewards</Trans>} />;
 	}
 	return (
 		<Table scrollableRegionLabel={t`Staking rewards table`} className="min-w-[var(--staking-rewards-table-min)]">
@@ -729,23 +686,13 @@ function HistoryContent({
 	const locale = i18n.locale;
 	const numberFormat = useNumberFormat();
 	if (accountState === "disconnected") {
-		return (
-			<EmptyState
-				title={<Trans>Connect to view staking actions</Trans>}
-				description={<Trans>Action history is scoped to the verified owner.</Trans>}
-			/>
-		);
+		return <EmptyState title={<Trans>Connect to view staking actions</Trans>} />;
 	}
 	if (accountState === "loading") return <TableSkeleton />;
 	if (accountState === "failed" || !history) return <PassiveRetry onRetry={onRetry} />;
 	if (history.length === 0) {
 		if (accountState !== "ready") return <PassiveRetry onRetry={onRetry} />;
-		return (
-			<EmptyState
-				title={<Trans>No staking actions</Trans>}
-				description={<Trans>No staking action records were returned for this account.</Trans>}
-			/>
-		);
+		return <EmptyState title={<Trans>No staking actions</Trans>} />;
 	}
 	return (
 		<Table scrollableRegionLabel={t`Staking action history table`} className="min-w-[var(--staking-history-table-min)]">
@@ -815,19 +762,13 @@ function getHistoryActionLabel(action: StakingHistoryAction, validatorNames: Rea
 	);
 }
 
-function StakingLinkCard({ link }: { link: StakingLink }) {
+function StakingLinkNote({ link }: { link: NonNullable<StakingLink> }) {
 	return (
-		<div className="mt-3 rounded-16 border border-stroke-weak p-3">
-			<div className="flex items-center gap-2">
-				<LinkIcon aria-hidden="true" className="size-4 text-icon" />
-				<h2 className="text-xs font-semibold text-fg">
-					<Trans>Permanent staking link</Trans>
-				</h2>
-				<Badge tone="neutral" size="xxs">
-					<Trans>Read only</Trans>
-				</Badge>
-			</div>
-			<p className="mt-2 text-xs text-fg">{getStakingLinkLabel(link)}</p>
+		<div>
+			<h2 className="text-xs font-semibold text-fg">
+				<Trans>Permanent staking link</Trans>
+			</h2>
+			<p className="mt-1 text-xs text-fg">{getStakingLinkLabel(link)}</p>
 			<p className="mt-1 text-2xs leading-4 text-fg-muted">
 				<Trans>
 					A staking link cannot be removed. The staking account gains full control of the trading account's funds, so
@@ -838,8 +779,7 @@ function StakingLinkCard({ link }: { link: StakingLink }) {
 	);
 }
 
-function getStakingLinkLabel(link: StakingLink) {
-	if (!link) return <Trans>No separate staking account is linked.</Trans>;
+function getStakingLinkLabel(link: NonNullable<StakingLink>) {
 	if (link.type === "requested")
 		return (
 			<Trans>
@@ -863,51 +803,56 @@ function ValidatorStatusBadge({ status }: { status: StakingValidatorStatus }) {
 	const { t } = useLingui();
 	if (status === "active")
 		return (
-			<Badge tone="success" size="xs" dot>
+			<span className="text-fg-muted">
 				<Trans>Active</Trans>
-			</Badge>
+			</span>
 		);
 	if (status === "jailed")
 		return (
-			<Badge tone="error" size="xs" dot title={t`Jailed validators produce no blocks or rewards`}>
+			<Badge tone="error" size="xs" title={t`Jailed validators produce no blocks or rewards`}>
 				<Trans>Jailed</Trans>
 			</Badge>
 		);
 	return (
-		<Badge tone="warning" size="xs" dot>
+		<Badge tone="warning" size="xs">
 			<Trans>Inactive</Trans>
 		</Badge>
 	);
 }
 
-function MetricCard({ label, value, description }: { label: ReactNode; value: string; description: ReactNode }) {
+function MetricCard({ label, value, description }: { label: ReactNode; value: string; description?: ReactNode }) {
 	return (
-		<div className="py-3">
+		<div>
 			<p className="text-2xs text-fg-muted">{label}</p>
 			<p className="mt-1 text-base font-bold text-fg tabular-nums">
 				<bdi dir="ltr">{value}</bdi>
 			</p>
-			<p className="mt-1 text-2xs leading-4 text-fg-muted">{description}</p>
+			{description ? <p className="mt-1 text-2xs leading-4 text-fg-muted">{description}</p> : null}
 		</div>
 	);
 }
 
-function BalanceRow({ label, value }: { label: ReactNode; value: string }) {
+function BalanceRow({ label, value, detail }: { label: ReactNode; value: string; detail?: string }) {
 	return (
-		<div className="flex items-center justify-between gap-3 py-2 text-xs">
+		<div className="flex items-center justify-between gap-3 py-2 text-xs min-[1001px]:first:pt-0">
 			<span className="text-fg-muted">{label}</span>
-			<span className="font-semibold text-fg tabular-nums">
+			<span className="flex gap-x-2 font-semibold text-fg tabular-nums">
 				<bdi dir="ltr">{value}</bdi>
+				{detail ? (
+					<bdi dir="ltr" className="font-normal text-fg-muted">
+						{detail}
+					</bdi>
+				) : null}
 			</span>
 		</div>
 	);
 }
 
-function EmptyState({ title, description }: { title: ReactNode; description: ReactNode }) {
+function EmptyState({ title, description }: { title: ReactNode; description?: ReactNode }) {
 	return (
 		<div className="px-4 py-12 text-center">
-			<h3 className="mt-2 text-sm font-semibold text-fg">{title}</h3>
-			<p className="mt-1 text-xs text-fg-muted">{description}</p>
+			<h3 className="text-sm font-semibold text-fg">{title}</h3>
+			{description ? <p className="mt-1 text-xs text-fg-muted">{description}</p> : null}
 		</div>
 	);
 }

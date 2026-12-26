@@ -8,8 +8,6 @@ import {
 	CaretRightIcon,
 	InfoIcon,
 	MagnifyingGlassIcon,
-	TrophyIcon,
-	UserCircleIcon,
 	WarningCircleIcon,
 } from "@phosphor-icons/react";
 import {
@@ -74,15 +72,9 @@ export function LeaderboardView(props: LeaderboardViewProps) {
 				)}
 			>
 				<div>
-					<p className="text-2xs text-fg-muted">
-						<Trans>Markets / Leaderboard</Trans>
-					</p>
-					<h1 className="mt-1 text-xl font-bold tracking-heading-1">
+					<h1 className="text-xl font-bold tracking-heading-1">
 						<Trans>Leaderboard</Trans>
 					</h1>
-					<p className="mt-1 text-xs text-fg-muted">
-						<Trans>Compare public account performance across the time window you choose.</Trans>
-					</p>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
 					<PeriodSelector period={props.period} onChange={props.onPeriodChange} />
@@ -184,7 +176,7 @@ function PeriodSelector({ period, onChange }: PeriodSelectorProps) {
 	const { t } = useLingui();
 	return (
 		<fieldset
-			className="flex max-w-full gap-1 overflow-x-auto rounded-8 border border-stroke-weak bg-sunken p-1"
+			className="flex max-w-full gap-1 overflow-x-auto rounded-8 bg-sunken p-1"
 			aria-label={t`Leaderboard period`}
 		>
 			<PeriodButton active={period === "day"} onClick={() => onChange("day")}>
@@ -370,10 +362,10 @@ function MobileLeaderboard(props: CommonLeaderboardProps) {
 				</div>
 			</div>
 			{showRows ? (
-				<div className="space-y-2.5">
+				<div className="divide-y divide-stroke-weak border-t border-stroke-weak">
 					{props.rows.map((row) => (
-						<article key={row.address} className="rounded-16 border border-stroke-weak bg-fill-weaker p-3">
-							<div className="mb-3 flex items-center justify-between gap-3 border-b border-stroke-weak pb-3">
+						<article key={row.address} className="py-3">
+							<div className="mb-1.5 flex items-center justify-between gap-3">
 								<TraderLink href={row.href} address={row.address} displayName={row.displayName} />
 								<Rank rank={row.rank} />
 							</div>
@@ -436,9 +428,6 @@ function TraderLink({ href, address, displayName }: TraderLinkProps) {
 				TOUCH_PRESS_FADE_CLASS,
 			)}
 		>
-			<span className="grid size-6 shrink-0 place-items-center rounded-full bg-fill-weak text-icon">
-				{visibleName ? <UserCircleIcon className="size-4" /> : <TrophyIcon className="size-4" />}
-			</span>
 			<span className="min-w-0 break-words">{visibleName ?? <bdi dir="ltr">{shortenAddress(address, 6, 4)}</bdi>}</span>
 			<ArrowSquareOutIcon className="size-3.5 shrink-0" />
 		</a>

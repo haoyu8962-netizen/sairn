@@ -18,8 +18,8 @@ export function ReferralClaimHistory({ rows }: Props) {
 						<p className="text-xs font-medium text-fg min-[1001px]:text-2sm">
 							<Trans>Rewards claimed</Trans>
 						</p>
-						<p className="mt-0.5 text-2xs text-fg-muted">
-							<bdi dir="ltr">{formatDateTime(row.time, { locale })}</bdi> ·{" "}
+						<p className="mt-0.5 flex flex-wrap gap-x-3 text-2xs text-fg-muted">
+							<bdi dir="ltr">{formatDateTime(row.time, { locale })}</bdi>
 							<bdi dir="ltr">{shortenAddress(row.hash, 6, 6)}</bdi>
 						</p>
 					</div>

@@ -78,9 +78,9 @@
 
 - 路由：`apps/terminal/src/routes/fundingComparison.tsx`（`beforeLoad: () => bootDashboardRoute()`、`ssr: false`、`buildPageHead`）；页面框架预设为 `DASHBOARD_FRAMES["/funding-comparison"]`，与排行榜相同；页头、页脚与全局弹窗使用 `components/dashboard/dashboard-chrome.tsx` 的共享实例（`DashboardHeader`、`FooterBar`、`GlobalModals`），与合入 `dev` 的仪表盘页一致，由 `bootDashboardRoute` 在揭示前预加载。`routeTree.gen.ts` 由 TanStack 路由生成器生成。
 - 结构：`funding-comparison-page.tsx`（框架与真实页头、页脚、全局弹窗）→ `use-funding-comparison-controller.ts`（数据、状态与界面状态）→ `funding-comparison-view.tsx`（纯展示，只使用 `useLingui`、`useIsMobile`、`useNumberFormat`）。
-- 页头：标题「Funding Comparison」、副标题「Funding rate differences across exchanges.」；工具栏为搜索框（占位「Search by market」）与周期下拉（无障碍名称「Funding period」）。
+- 页头：标题「Funding Comparison」（2026-12-26 起不再有副标题）；工具栏为搜索框（占位「Search by market」）与周期下拉（无障碍名称「Funding period」）。
 - 桌面（1001px 及以上）：七列可排序表格（Market、Hyperliquid OI、Hyperliquid、Binance、Binance-HL Arb、Bybit、Bybit-HL Arb），表头按钮带 `aria-sort`，表格带 `scrollableRegionLabel` 与屏幕阅读器标题；Market 列的资产徽标调用 `useMarketNavigation()` 打开对应交易页。
-- 手机（1000px 及以下）：排序下拉与方向按钮，每个资产一张卡片；卡片头是整行按钮（`TOUCH_PRESS_CLASS`、`cursor-pointer`），点击打开交易页；卡片列出 OI、三个费率和两个差值。
+- 手机（1000px 及以下）：排序下拉与方向按钮，每个资产一行，行间只有分隔线、没有卡片边框（2026-12-26 起）；行头是整行按钮（`TOUCH_PRESS_CLASS`、`cursor-pointer`），点击打开交易页；每行列出 OI、三个费率和两个差值。
 - 分页：每页行数下拉、`起–止 / 总数`、上一页 / 下一页按钮（到边界时禁用，箭头 `rtl:rotate-180`）。
 - 页脚说明：预测的是下一次资金费、已换算到所选周期、只含 Hyperliquid 主永续市场、差值不含交易手续费和结算时间差。
 - 入口：桌面「更多」菜单第一项（顺序为 Funding Comparison、Statistics、API Wallet；窄屏折叠时排在折叠的次级入口之后）；手机抽屉「More」区第一项，顺序相同。两处在 `/fundingComparison` 上都标记为当前页。
@@ -93,7 +93,7 @@
 | `error` | 目录 `error`；目录 ready 但主 dex 永续为空且 `allPerpMetas` 已结束；没有可用快照且最近一次请求失败或响应格式不符（包括快照超过 120 秒时刷新仍在失败）；有可用快照、过滤后为 0 行且最近一次请求失败 | 空白区域中只有中性的「Retry」按钮（outline / neutral），重试进行中禁用但名称不变；没有图标、错误文字或 `role="alert"` | 后台刷新失败：空容器；允许中性重试 |
 | `empty` | 快照解析成功且在新鲜度上限内、查询未暂停、目录就绪、最近一次请求成功、过滤后为 0 行 | 「No funding comparison data」 | 完整、当前、成功的空快照 |
 | `noResults` | 有行，但搜索没有匹配 | 「No markets match your search」 | 用户主动搜索的结果，不是数据状态 |
-| `normal` | 其余情况 | 表格或卡片 | — |
+| `normal` | 其余情况 | 表格或分隔行 | — |
 
 - 「可用快照」指解析成功、自本地接收起按单调时钟与墙钟都不到 120 秒、墙钟年龄不为负、且查询不处于 `paused` 的快照。
 - 已有可用的非空快照时刷新失败：在新鲜度上限内继续显示这份快照，不提示；满 120 秒仍没有成功的刷新时，数据区换成中性「Retry」（最近一次请求失败）或骨架（刷新进行中、未失败），不再显示旧数值。
@@ -119,7 +119,7 @@
 | 数据刷新 | 进入时请求一次；失败时表格静默为空 | 可见时每 60 秒刷新；首份失败显示中性重试；快照最多使用 120 秒，离线暂停时不显示 |
 | 收藏、颜色图例 | 收藏置顶；信息按钮打开颜色图例 | 都不做；页脚一句说明 |
 | 周期记忆 | 全局保存 | 仅当次访问 |
-| 行点击 | 整行打开 `/trade/<coin>` | 资产徽标（桌面）或卡片头（手机）打开交易页 |
+| 行点击 | 整行打开 `/trade/<coin>` | 资产徽标（桌面）或行头（手机）打开交易页 |
 | 每页行数 | 默认 25（其他选项未核实） | 10 / 25 / 50，默认 25 |
 | 菜单位置 | 更多菜单中排行榜之后 | 更多菜单第一项 |
 

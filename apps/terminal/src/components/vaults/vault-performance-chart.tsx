@@ -94,7 +94,7 @@ export function VaultPerformanceChart({
 			aria-labelledby={accessibleNameId}
 			aria-describedby={accessibleDescriptionId}
 		>
-			<figcaption className="px-3 pt-3">
+			<figcaption className="pt-3">
 				<span id={accessibleNameId} className="sr-only">
 					{label} {periodLabel}
 				</span>

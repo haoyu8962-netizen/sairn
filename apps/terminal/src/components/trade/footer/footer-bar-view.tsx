@@ -43,7 +43,7 @@ export function FooterBarView({
 		<footer
 			className={cn(
 				APP_FOOTER_HEIGHT_CLASS,
-				"fixed bottom-0 left-0 right-0 z-40 border-t border-stroke-weak px-4 text-3xs font-medium uppercase tracking-wide leading-none flex items-center justify-between bg-background",
+				"fixed bottom-0 left-0 right-0 z-40 border-t border-stroke-weak px-4 text-3xs font-medium leading-none flex items-center justify-between bg-background",
 			)}
 		>
 			<div className="flex min-w-0 items-center gap-2">

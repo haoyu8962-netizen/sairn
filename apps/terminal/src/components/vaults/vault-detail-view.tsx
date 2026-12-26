@@ -182,10 +182,7 @@ export function VaultDetailView({
 			</div>
 
 			{owner.status === "ready" && getVaultValueTone(owner.equity) !== "neutral" ? (
-				<section
-					className="mx-4 mb-3 rounded-16 border border-stroke-weak p-3 min-[1001px]:mx-5"
-					aria-label={t`Vault lock status`}
-				>
+				<section className="mx-4 mb-5 min-[1001px]:mx-5" aria-label={t`Vault lock status`}>
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div className="flex items-start gap-2">
 							<LockKeyIcon
@@ -225,9 +222,9 @@ export function VaultDetailView({
 				</section>
 			) : null}
 
-			<div className="grid grid-cols-1 gap-3 px-4 pb-4 min-[1001px]:grid-cols-[minmax(0,1.5fr)_minmax(var(--vault-detail-sidebar-min),1fr)] min-[1001px]:px-5">
-				<section className="overflow-hidden rounded-16 border border-stroke-weak" aria-label={t`Vault performance`}>
-					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-stroke-weak px-3 py-2">
+			<div className="grid grid-cols-1 gap-6 px-4 pb-5 min-[1001px]:gap-10 min-[1001px]:grid-cols-[minmax(0,1.5fr)_minmax(var(--vault-detail-sidebar-min),1fr)] min-[1001px]:px-5">
+				<section className="overflow-hidden" aria-label={t`Vault performance`}>
+					<div className="flex flex-wrap items-center justify-between gap-2 py-2">
 						<fieldset className="flex gap-1">
 							<legend className="sr-only">{t`Vault chart metric`}</legend>
 							<ChartButton active={chartKind === "accountValue"} onClick={() => setChartKind("accountValue")}>
@@ -247,7 +244,7 @@ export function VaultDetailView({
 						</fieldset>
 					</div>
 					<VaultPerformanceChart snapshot={snapshot} kind={chartKind} period={period} snapshotCurrent={detailCurrent} />
-					<div className="flex items-center justify-between border-t border-stroke-weak px-3 py-2 text-xs">
+					<div className="flex items-center justify-between py-2 text-xs">
 						<span className="text-fg-muted">
 							<Trans>Selected-period PNL</Trans>
 						</span>
@@ -262,7 +259,7 @@ export function VaultDetailView({
 					</div>
 				</section>
 
-				<aside className="rounded-16 border border-stroke-weak p-4">
+				<aside className="py-2">
 					<h2 className="text-sm font-bold text-fg">
 						<Trans>About this Vault</Trans>
 					</h2>
@@ -281,7 +278,7 @@ export function VaultDetailView({
 					<p className="mt-3 break-words text-xs leading-5 text-fg-muted">
 						{detail.description || <Trans>No description was provided by the Vault.</Trans>}
 					</p>
-					<dl className="mt-4 divide-y divide-stroke-weak border-t border-stroke-weak text-xs">
+					<dl className="mt-3 divide-y divide-stroke-weak text-xs">
 						<AboutRow
 							label={<Trans>Leader commission</Trans>}
 							value={formatVaultRatio(detail.leaderCommission, numberFormat)}
@@ -294,7 +291,6 @@ export function VaultDetailView({
 							label={<Trans>Withdrawal policy</Trans>}
 							value={detail.alwaysCloseOnWithdraw ? t`Proportional position close` : t`As-needed position close`}
 						/>
-						<AboutRow label={<Trans>Depositors shown</Trans>} value={`${detail.followers.length}`} />
 					</dl>
 				</aside>
 			</div>
@@ -491,7 +487,7 @@ function SummaryMetric({
 	tone?: "positive" | "negative" | "neutral";
 }) {
 	return (
-		<div className="px-3 py-2.5 min-[1001px]:py-3">
+		<div className="py-2.5 min-[1001px]:py-3">
 			<p className="text-2xs text-fg-muted min-[1001px]:text-xs">{label}</p>
 			<p className={cn("mt-1 break-words text-base font-bold tabular-nums min-[1001px]:text-xl", toneClass(tone))}>
 				<bdi dir="ltr">{value}</bdi>

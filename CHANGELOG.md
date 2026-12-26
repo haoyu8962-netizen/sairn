@@ -195,6 +195,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Dashboard pages (Staking, Vaults, Leaderboard, Funding Comparison, API Wallet, Referrals, Earn and AI Trading) are
+  calmer: boxes inside a page surface no longer have their own outline, phone lists use divided rows instead of
+  outlined cards, and subtitles, breadcrumbs, badges and icons that repeated what the page already showed are gone.
+  On Staking the bottom notice is now part of the Staking rewards tab. Risk, lock-up and private-key notices are
+  unchanged, as are all actions and amounts.
+
 - AI tools: prices are kept for five seconds and every answer with prices says when they were read, and looking at an
   account no longer reads its open orders unless they are asked for (the answer says that they were not read). The
   remote address can serve more people at once this way. Operator tooling for a larger limit and for alarms sent to
