@@ -174,7 +174,7 @@ export function MobileBalancesTab() {
 											onPointerDown={canTransfer ? TransferModal.preload : undefined}
 											onFocus={canTransfer ? TransferModal.preload : undefined}
 											onClick={canTransfer ? () => handleTransfer(row.type) : undefined}
-											className="min-h-11 shrink-0 rounded-[6px] border-market-close-stroke-input px-2.5 text-xs font-semibold text-market-close-fg shadow-none active:scale-100"
+											className="min-h-11 shrink-0 rounded-[6px] border-transparent bg-fill-weak px-2.5 text-xs font-semibold text-market-close-fg shadow-none hover:bg-fill-press data-disabled:border-transparent active:scale-100"
 										>
 											{t`Transfer`}
 										</Button>
@@ -221,7 +221,7 @@ function MobileBalancesState({
 					onClick={onAction}
 					{...(onAction ? depositModalIntentProps : undefined)}
 					disabled={actionDisabled}
-					className="min-h-11 rounded-[8px] border-market-close-stroke-control px-4 text-xs font-semibold text-market-close-fg"
+					className="min-h-11 rounded-[8px] border-transparent bg-fill-weak px-4 text-xs font-semibold text-market-close-fg shadow-none hover:bg-fill-press data-disabled:border-transparent"
 				>
 					{actionLabel}
 				</Button>

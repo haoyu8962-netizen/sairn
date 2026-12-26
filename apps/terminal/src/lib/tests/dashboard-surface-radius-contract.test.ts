@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "@/components/trade/mobile/mobile-account-card";
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const TERMINAL_SRC = resolve(TEST_DIR, "../..");
@@ -286,9 +287,10 @@ describe("dashboard surface radius contract", () => {
 		expect(readSource("components/portfolio/portfolio-page.tsx")).toContain(
 			'className="min-h-80 py-1 [&_[data-account-card]]:rounded-16"',
 		);
+		expect(MOBILE_ACCOUNT_CARD_CLASS.split(" ")).toContain("rounded-[14px]");
 		for (const file of ACCOUNT_CARD_SOURCES) {
 			const source = readSource(file);
-			const cards = source.match(/rounded-\[14px\] border border-market-close-stroke-card/g) ?? [];
+			const cards = source.match(/className=\{cn\("[^"]*", MOBILE_ACCOUNT_CARD_CLASS\)\}/g) ?? [];
 			expect(cards.length, file).toBeGreaterThan(0);
 			expect(source.match(/\bdata-account-card\b/g)?.length ?? 0, file).toBe(cards.length);
 		}

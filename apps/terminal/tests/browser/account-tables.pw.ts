@@ -254,6 +254,14 @@ async function openView(page: Page, width: number, view: View) {
 			const details = await disclosure.getAttribute("aria-controls");
 			await expect(page.locator(`[id=${JSON.stringify(details ?? "")}]`)).toBeVisible();
 		}
+		// The arrow turns for 200ms, and a turning square's bounding box is up to 3.3px wider on each side than at rest.
+		await expect
+			.poll(() =>
+				panel
+					.locator(`${PHONE_CARD} > div > svg[aria-hidden]`)
+					.evaluateAll((arrows) => arrows.filter((arrow) => arrow.getAnimations().length > 0).length),
+			)
+			.toBe(0);
 	}
 	await settle(page, root);
 	return root;
@@ -472,12 +480,12 @@ async function attachReport(testInfo: TestInfo, width: number, report: Record<st
  * and the Portfolio page, whose cards are one `px-4` narrower: two rows at 320px, one row at 375 and 390px, and
  * one row at the threshold itself (`PHONE_PNL_THRESHOLD_WIDTH`).
  *
- * In either layout every segment stays unbroken (the amount, the return in brackets, the Size number and unit, the
+ * In either layout every segment stays unbroken (the amount, the return, the Size number and unit, the
  * market name, the DEX tag, the side and leverage), inside the card and every clipping ancestor, and the amount and
  * the return each sit in exactly one left-to-right isolate. On two rows the amount and the return share one line;
- * on one row the return either shares that line or starts the next one at the amount's inline start. The three
+ * on one row the return starts the next line at the amount's inline start. The three
  * columns and the disclosure arrow do not overlap, the share button's visible icon covers no text, its hit area
- * (the button's `::after`) is at least 44×44px and does not reach the market name button. Lines are told apart by
+ * (the button's `::after`) is at least 44×44px and reaches neither the market name button nor the arrow. Lines are told apart by
  * the text boxes' tops (2px tolerance), because the layout-integrity probe does not see a value that wraps inside
  * its own box. Every card must carry exactly one of each marker, and the ETH card must show the fixture's longest
  * pair. Readings come from Chromium only.
@@ -488,7 +496,7 @@ type PhonePnlLayout = "one" | "two";
 const PHONE_PNL_LAYOUT: Record<(typeof PHONE_PNL_WIDTHS)[number], PhonePnlLayout> = { 320: "two", 375: "one", 390: "one" };
 /** Trade-page viewport whose cards are exactly `--container-position-card-one-row` (310px) wide inside their border. */
 const PHONE_PNL_THRESHOLD_WIDTH = 340;
-const LONGEST_PNL = { market: "ETH", amount: "+$1,371,742.43", ratio: "(+1,894.7%)" };
+const LONGEST_PNL = { market: "ETH", amount: "+$1,371,742.43", ratio: "+1,894.7%" };
 
 interface PhonePnlInput {
 	cards: number;
@@ -511,7 +519,7 @@ function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInp
 		const boxes: DOMRect[] = [];
 		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			if (!node.textContent?.trim()) continue;
+			if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only")) continue;
 			const range = document.createRange();
 			range.selectNodeContents(node);
 			boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
@@ -598,13 +606,13 @@ function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInp
 		const hitWidth = Number.parseFloat(hit.width);
 		const hitHeight = Number.parseFloat(hit.height);
 		if (!(hitWidth >= 44 && hitHeight >= 44)) problems.push(`card ${index}: share hit area ${hit.width}×${hit.height}`);
-		const centerX = share.left + share.width / 2;
 		const centerY = share.top + share.height / 2;
-		const hitBox = new DOMRect(centerX - hitWidth / 2, centerY - hitHeight / 2, hitWidth, hitHeight);
+		const hitBox = new DOMRect(share.left + Number.parseFloat(hit.left), centerY - hitHeight / 2, hitWidth, hitHeight);
 		const marketButton = marketColumn.querySelector("button");
 		if (marketButton && overlaps(hitBox, marketButton.getBoundingClientRect())) {
 			problems.push(`card ${index}: share hit area covers the market name button`);
 		}
+		if (arrow && overlaps(hitBox, arrow.getBoundingClientRect())) problems.push(`card ${index}: share hit area covers the arrow`);
 		const headerText = [marketColumn, sizeColumn, pnlColumn].flatMap((column) => textBoxes(column));
 		if (headerText.some((box) => overlaps(box, share))) problems.push(`card ${index}: share icon covers text`);
 		const marketName = card.querySelector("[data-position-market-segment]");
@@ -652,6 +660,7 @@ function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInp
 		if (lines.length === 2) {
 			const sameLine = Math.abs(lines[0].top - lines[1].top) <= 2;
 			if (layout === "two" && !sameLine) problems.push(`card ${index}: amount and return on different lines`);
+			if (layout === "one" && sameLine) problems.push(`card ${index}: amount and return share a line on a one-row card`);
 			if (layout !== "two" && !sameLine) {
 				const lineHeight = Number.parseFloat(getComputedStyle(amount).lineHeight) || 17;
 				const below = lines[1].top - lines[0].top;
@@ -671,9 +680,8 @@ function phonePnlProblems({ cards: expectedCards, longest, layout }: PhonePnlInp
  * the widest market names and a non-USDC collateral (`?positions=long`). Whatever layout the header takes, no card
  * scrolls or overflows sideways, every header text box stays inside its card, the share button is inside the card
  * and on top at nine points of its box, and the disclosure arrow is inside the card with its centre reaching the
- * card's disclosure button (the arrow takes no pointer). The share button's 44px hit area may reach the arrow's
- * inline-start edge on a one-row card (the spec lets it cover the disclosure button, not the market name), so an
- * arrow point may reach the share button; it may reach nothing else.
+ * card's disclosure button (the arrow takes no pointer), as do the other eight points of its box: the share
+ * button's 44px hit area extends over the amounts, never over the arrow.
  */
 const LONG_POSITION_CARDS = 4;
 const LONG_POSITION_VIEW: View = { name: "positions-long", tab: "positions", items: LONG_POSITION_CARDS, disclosures: true };
@@ -693,7 +701,7 @@ function phoneCardContainmentProblems() {
 		const boxes: DOMRect[] = [];
 		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-			if (!node.textContent?.trim()) continue;
+			if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only")) continue;
 			const range = document.createRange();
 			range.selectNodeContents(node);
 			boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0));
@@ -739,10 +747,10 @@ function phoneCardContainmentProblems() {
 		const arrowCentre = document.elementFromPoint(arrowBox.left + arrowBox.width / 2, arrowBox.top + arrowBox.height / 2);
 		const arrowCovered = ninePoints(arrowBox).filter(([x, y]) => {
 			const hit = document.elementFromPoint(x, y);
-			return hit !== disclosure && !(hit === share || share.contains(hit as Node));
+			return hit !== disclosure;
 		}).length;
 		if (arrowCentre !== disclosure) problems.push(`card ${index}: the arrow's centre does not reach its disclosure`);
-		if (arrowCovered > 0) problems.push(`card ${index}: ${arrowCovered}/9 arrow points reach neither the disclosure nor the share button`);
+		if (arrowCovered > 0) problems.push(`card ${index}: ${arrowCovered}/9 arrow points do not reach the disclosure`);
 	});
 	return problems;
 }
@@ -2547,21 +2555,21 @@ for (const viewport of LONG_POSITION_VIEWPORTS) {
 							await page.evaluate(() => {
 								const card = document.querySelector('[data-panel="mobileAccount"] [data-account-card]');
 								const probe = document.createElement("div");
-								probe.className = "bg-surface";
+								probe.className = "bg-fill-weak";
 								document.body.append(probe);
-								const surfaceColour = getComputedStyle(probe).backgroundColor;
+								const cardFill = getComputedStyle(probe).backgroundColor;
 								probe.remove();
 								return {
 									dark: document.documentElement.classList.contains("dark"),
 									light: document.documentElement.classList.contains("light"),
-									cardIsSurface: card ? getComputedStyle(card).backgroundColor === surfaceColour : false,
-									surfaceColour,
+									cardHasFill: card ? getComputedStyle(card).backgroundColor === cardFill : false,
+									cardFill,
 								};
 							}),
 							`${label} theme`,
 						)
 						.toEqual(
-							expect.objectContaining({ dark: theme === "dark", light: theme === "light", cardIsSurface: true }),
+							expect.objectContaining({ dark: theme === "dark", light: theme === "light", cardHasFill: true }),
 						);
 					expect
 						.soft(
