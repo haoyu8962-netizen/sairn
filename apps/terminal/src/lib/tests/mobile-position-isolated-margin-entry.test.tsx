@@ -518,7 +518,7 @@ describe("MobilePositionCard isolated margin entry", () => {
 		expect(sizeUnit?.textContent).toBe("BRENTOIL");
 		expect(sizeNumber?.className).toContain("whitespace-nowrap");
 		expect(sizeUnit?.className).toContain("whitespace-nowrap");
-		expect(sizeUnit?.className).toContain("text-2xs");
+		expect(sizeUnit?.className).toContain("text-3xs");
 		expect(sizeUnit?.previousElementSibling?.tagName).toBe("BR");
 		expect(sizeUnit?.className).toContain("text-market-close-subtle");
 

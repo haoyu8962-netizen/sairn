@@ -45,6 +45,7 @@
 - 终端单测全量：14906 条通过、8 条失败、2 条跳过，另有 `chart-library-loader-handshake.test.ts` 整个文件无法加载。7 条失败与该文件的原因是本工作树没有安装私有图表库；另 1 条 `status-motion-surface-contract` 在与两套浏览器测试并行时超过 5 秒时限，单独重跑 17 条全部通过。类型检查的 113 处错误都在图表相关文件。
 - 看过的画面：交易页夹具 390px 深浅色英文、390px 阿拉伯文、375px 俄文、320px 与 595px 英文，以及 390px 下 Orders、TWAP 当前列表、Trade History、Order History。资产组合页、Funding Payments 与两种 TWAP 历史看了 390px 浅色与深色英文、浅色阿拉伯文。市场名、DEX 标签与方向放不下两行时卡片为 72px：俄文 375px 与资产组合页英文 390px 的 SMALL2000。
 - 触摸点按（Playwright 协议，资产组合页 390px 上述三种组合）：在第 1、2、6 张卡的箭头靠分享一侧边缘内 1px 点按都展开卡片、没有打开弹窗；点分享图标打开分享弹窗。
+- PR 的首次 CI（Linux，提交 `bfc54d6c7`）失败 1 条：340px 阈值处 SMALL2000 卡片在 14 种语言里都折成两行，macOS 上通过。macOS 实测该卡一行可用 242px，三列最小宽度合计 240.6px，只剩 1.4px；原因是单位从 `text-3xs` 改成了 `text-2xs`（60.5px，比数量本身还宽）。单位恢复为 `text-3xs` 后余量 4.3px；浏览器测试未改，单测里随上次改动写成 `text-2xs` 的断言恢复为 `main` 的 `text-3xs`。Linux 上的宽度没有直接测量，以修复后的 CI 结果为准。
 - 没有看过：真机、WebKit、Firefox、真实账户页面。
 
 ## 后续与替代关系

@@ -428,7 +428,7 @@ export function MobilePositionCard({
 									<br />
 									<span
 										data-position-size-unit
-										className="whitespace-nowrap text-2xs font-medium text-market-close-subtle"
+										className="whitespace-nowrap text-3xs font-medium text-market-close-subtle"
 									>
 										{sizeParts.unit}
 									</span>
