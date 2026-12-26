@@ -876,7 +876,6 @@ msgid "API wallet action progress"
 msgstr "Tiến trình thao tác ví API"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -894,10 +893,6 @@ msgstr "Dữ liệu ví API đã thay đổi trước khi ký. Hãy đóng yêu 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "API wallet removed"
 msgstr "Đã xóa ví API"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "API wallets, also called agents, can sign delegated actions for your Hyperliquid account. Information requests still use the account's public address."
-msgstr "Ví API, còn gọi là Agent, có thể ký các thao tác được ủy quyền cho tài khoản Hyperliquid của bạn. Các yêu cầu truy vấn thông tin vẫn sử dụng địa chỉ công khai của tài khoản."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Approval"
@@ -1118,6 +1113,7 @@ msgstr "Giá TB"
 msgid "Avg. {price}"
 msgstr "Giá TB {price}"
 
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1517,9 +1513,17 @@ msgstr "Yêu cầu lịch sử biểu đồ đã hết thời gian chờ"
 msgid "Chart views"
 msgstr "Chế độ xem biểu đồ"
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check code"
+msgstr "Mã đối chiếu"
+
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "Kiểm tra Lịch sử thao tác Earn trước khi thử lại."
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
+msgstr "Hãy kiểm tra yêu cầu, mã, tài khoản, mạng và giờ trên cả hai thiết bị. Yêu cầu hết hạn sau 10 phút."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Check the wallet address or display name, or the account may not meet the current criteria."
@@ -1676,7 +1680,6 @@ msgstr "Nhấp để tìm hiểu thêm về tài sản này."
 msgid "Click to submit · Filled trades cannot be reversed"
 msgstr "Nhấp để gửi · Lệnh đã khớp không thể hoàn tác"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1872,6 +1875,10 @@ msgstr "Đóng sau {remainingSeconds}s"
 msgid "Closing cost"
 msgstr "Chi phí đóng vị thế"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Closing discards your local key."
+msgstr "Đóng cửa sổ sẽ xóa khóa riêng trên thiết bị."
+
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Closing this dialog will not cancel it."
 msgstr "Đóng hộp thoại này sẽ không hủy thao tác này."
@@ -1926,6 +1933,10 @@ msgstr "Hoa hồng"
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Commodities"
 msgstr "Hàng hóa"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Compare both full addresses with your executor. This key can trade the entire balance."
+msgstr "Đối chiếu toàn bộ hai địa chỉ với trình thực thi. Khóa này có thể giao dịch toàn bộ số dư."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Compare public account performance across the time window you choose."
@@ -2052,6 +2063,10 @@ msgstr "Kết nối ví trên điện thoại này hoặc quét khóa giao dịc
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "Kết nối tài khoản khi bộ nhớ trình duyệt khả dụng để quản lý tùy chọn này."
+
+#: src/components/api-wallet/api-wallet-view.tsx
+msgid "Connect local executor"
+msgstr "Kết nối trình thực thi cục bộ"
 
 #: src/components/vaults/vaults-list.tsx
 msgid "Connect or restore the verified owner account to use account-specific Vault filters."
@@ -2204,6 +2219,15 @@ msgstr "Địa chỉ kết nối"
 #: src/components/trade/layout/terminal-boot-error.tsx
 msgid "Connection could not be established."
 msgstr "Không thể thiết lập kết nối."
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Connection request"
+msgstr "Yêu cầu kết nối"
+
+#: src/components/api-wallet/use-api-wallet-controller.ts
+#: src/hooks/wallet/use-explicit-agent-approval.ts
+msgid "Connection request expired. Start again on your executor."
+msgstr "Yêu cầu kết nối đã hết hạn. Hãy bắt đầu lại trên trình thực thi."
 
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
@@ -3571,10 +3595,6 @@ msgstr "Không thể xác minh dữ liệu ví API mới nhất trước khi ký
 msgid "Fresh eligibility or account data could not be verified. Review and try again."
 msgstr "Không thể xác minh dữ liệu điều kiện hoặc tài khoản mới nhất. Hãy kiểm tra và thử lại."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Fresh extraAgents data is being checked before the result is accepted."
-msgstr "Đang kiểm tra dữ liệu extraAgents mới nhất trước khi chấp nhận kết quả."
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Fresh Vault balances and limits could not be verified."
 msgstr "Không thể xác minh số dư và giới hạn Vault mới nhất."
@@ -3840,11 +3860,6 @@ msgstr "Giờ"
 msgid "HYPE is the native token of Hyperliquid."
 msgstr "HYPE là token gốc của Hyperliquid."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid account"
-msgstr "Tài khoản Hyperliquid"
-
 #: src/components/agents/agents-view.tsx
 msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
 msgstr "Số dư, vị thế và giao dịch trên Hyperliquid đều công khai. Kết nối không cần tài khoản. Hãy kiểm tra cả quyền của ứng dụng AI."
@@ -3901,10 +3916,6 @@ msgstr "Hyperliquid yêu cầu phần thưởng đủ điều kiện phải lớ
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Hyperliquid returns at most the most recent {ORDER_HISTORY_API_LIMIT} ordinary orders. TWAP history is separate and is not included."
 msgstr "Hyperliquid trả về tối đa {ORDER_HISTORY_API_LIMIT} lệnh thông thường gần nhất. Lịch sử TWAP tách riêng và không bao gồm ở đây."
-
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid testnet account"
-msgstr "Tài khoản Testnet Hyperliquid"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Hyperliquid verifies the listed unclaimed rewards and credits eligible rewards to your Spot balance."
@@ -4134,6 +4145,10 @@ msgstr "Tiếp tục giữ trong {remainingSeconds} giây"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
 msgstr "Giữ cửa sổ này mở và xác nhận hoặc từ chối yêu cầu trong ví của bạn. Không gửi thêm lệnh nạp khác."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Keep this window open."
+msgstr "Giữ cửa sổ này mở."
 
 #: src/components/trade/header/desktop-utilities-menu.tsx
 #: src/components/trade/header/language-switcher.tsx
@@ -4551,6 +4566,8 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -4988,7 +5005,6 @@ msgid "N/A"
 msgstr "N/A"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Name"
@@ -5007,14 +5023,11 @@ msgstr "Gần mức thanh lý"
 msgid "Negative PNL"
 msgstr "PNL âm"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Neither the exact name nor the old public address appears in fresh extraAgents data."
-msgstr "Cả tên chính xác lẫn địa chỉ công khai cũ đều không xuất hiện trong dữ liệu extraAgents mới nhất."
-
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Net received"
 msgstr "Thực nhận"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/trade/components/global-settings-modal.tsx
@@ -5447,7 +5460,6 @@ msgid "Not connected"
 msgstr "Chưa kết nối"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
@@ -5530,8 +5542,8 @@ msgid "Only the matching master wallet can approve or remove API wallets. Switch
 msgstr "Chỉ ví chính tương ứng mới có thể phê duyệt hoặc xóa ví API. Vui lòng chuyển ví để tiếp tục."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Only the public address is submitted for approval. After fresh extraAgents data confirms the approval, the private key is shown once for download and secure storage."
-msgstr "Chỉ địa chỉ công khai được gửi để phê duyệt. Sau khi dữ liệu extraAgents mới xác nhận phê duyệt thành công, khóa riêng tư sẽ hiển thị một lần để bạn tải xuống và lưu trữ an toàn."
+msgid "Only the public address is submitted. Download the key after verification."
+msgstr "Chỉ địa chỉ công khai được gửi. Tải khóa xuống sau khi xác minh."
 
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Only this requested time window is shown. Older payments have not been loaded and are not included in this count."
@@ -5819,6 +5831,8 @@ msgstr "Khác"
 msgid "Other Ledger Update"
 msgstr "Cập nhật sổ cái khác"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/vaults/vault-action-modal.tsx
@@ -6470,10 +6484,6 @@ msgstr "Đọc quy tắc giới thiệu chính thức"
 msgid "Read only"
 msgstr "Chỉ đọc"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "Read the official agent wallet documentation"
-msgstr "Đọc tài liệu chính thức về ví Agent"
-
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "PNL đã thực hiện"
@@ -6819,10 +6829,6 @@ msgstr "Giảm ký quỹ"
 msgid "Removing margin increases liquidation risk. Hyperliquid will reject amounts that breach margin requirements."
 msgstr "Việc giảm ký quỹ làm tăng rủi ro thanh lý. Hyperliquid sẽ từ chối các mức vi phạm yêu cầu ký quỹ."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Removing this approval immediately stops programs using this exact API wallet. Restoring access requires a new approval."
-msgstr "Việc gỡ bỏ phê duyệt này sẽ ngay lập tức dừng các chương trình đang sử dụng đúng ví API này. Để khôi phục quyền truy cập, bạn cần phê duyệt lại."
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid {quantity}"
 msgstr "Đã trả nợ {quantity}"
@@ -6902,6 +6908,10 @@ msgid "Restore"
 msgstr "Khôi phục"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Restoring access requires a new approval."
+msgstr "Cần phê duyệt lại để khôi phục quyền truy cập."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Result not yet confirmed"
 msgstr "Kết quả chưa được xác nhận"
 
@@ -6967,6 +6977,10 @@ msgstr "Thử lại"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "Tỷ suất lợi nhuận (ROE)"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Return to your executor and press Enter to verify."
+msgstr "Quay lại trình thực thi và nhấn Enter để xác minh."
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Returns delegated HYPE immediately to your available staking balance."
@@ -7038,6 +7052,7 @@ msgid "Review positions"
 msgstr "Kiểm tra vị thế"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Review request"
 msgstr "Xem lại yêu cầu"
 
@@ -8452,6 +8467,8 @@ msgstr "Điều khoản sử dụng, Chính sách quyền riêng tư và Chính 
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -8594,10 +8611,6 @@ msgstr "Khóa được phê duyệt trên máy tính đã hết hạn hoặc b�
 #: src/components/trade/positions/send-modal.tsx
 msgid "The destination address has never sent a transaction on Hyperliquid. Do not use Send to transfer to an exchange or another platform that does not support the Hyperliquid blockchain, or your funds will be lost. To move USDC to Arbitrum, use Withdraw instead."
 msgstr "Địa chỉ đích chưa từng gửi giao dịch nào trên Hyperliquid. Không dùng tính năng Gửi để chuyển đến sàn giao dịch hoặc nền tảng khác không hỗ trợ blockchain Hyperliquid, nếu không bạn sẽ mất tiền. Để chuyển USDC sang Arbitrum, hãy dùng Rút."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The exact name and public address are now present in fresh extraAgents data."
-msgstr "Tên chính xác và địa chỉ công khai hiện đã có trong dữ liệu extraAgents mới nhất."
 
 #: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The exchange did not accept every order."
@@ -8781,10 +8794,6 @@ msgstr "Ví trước đó đã ngắt kết nối, nhưng không thể xóa khó
 msgid "The prior request may have reached Hyperliquid. Do not submit it again. Open the related page to continue read-only reconciliation."
 msgstr "Yêu cầu trước đó có thể đã đến Hyperliquid. Không gửi lại yêu cầu này. Hãy mở trang liên quan để tiếp tục đối chiếu chỉ đọc."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "The private key is created in this browser and is never uploaded or stored by {BRAND_NAME}."
-msgstr "Khóa riêng tư được tạo trên trình duyệt này và không bao giờ được tải lên hoặc lưu trữ bởi {BRAND_NAME}."
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR can trade but not withdraw. Approving replaces the mobile key of a phone that is already linked, including one linked in the Hyperliquid app. Do not share it, screenshot it or show it while sharing your screen."
 msgstr "Mã QR này có thể giao dịch nhưng không thể rút tài sản. Việc phê duyệt sẽ thay thế khóa di động của điện thoại đã liên kết trước đó, bao gồm cả thiết bị liên kết trên ứng dụng Hyperliquid. Không chia sẻ, chụp màn hình hoặc để lộ mã khi đang chia sẻ màn hình."
@@ -8826,6 +8835,10 @@ msgstr "Không thể chuẩn bị yêu cầu. Hãy làm mới trang và thử l�
 #: src/lib/errors/exchange-error-text.ts
 msgid "The request expired before the exchange processed it. Try again."
 msgstr "Yêu cầu đã hết hạn trước khi sàn giao dịch kịp xử lý. Vui lòng thử lại."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "The request may have succeeded. Verify again. Do not submit another request."
+msgstr "Yêu cầu có thể đã thành công. Xác minh lại. Không gửi lại yêu cầu."
 
 #: src/lib/errors/action-error.ts
 msgid "The request status could not be confirmed. Review your account before retrying."
@@ -8873,14 +8886,6 @@ msgstr "Máy chủ đã từ chối yêu cầu. Vui lòng thử lại sau."
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
 msgstr "Yêu cầu nạp đã ký chỉ được gửi đi một lần và sẽ không tự động thử lại."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request has been submitted. Keep this window open."
-msgstr "Yêu cầu đã ký đã được gửi. Vui lòng giữ cửa sổ này mở."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request may have succeeded, but reconciliation timed out. Do not submit it again; verify against fresh extraAgents data. Closing before verification discards the local key."
-msgstr "Yêu cầu đã ký có thể đã thành công, nhưng quá trình đối chiếu đã hết thời gian chờ. Không gửi lại; hãy xác minh với dữ liệu extraAgents mới nhất. Đóng cửa sổ trước khi xác minh sẽ hủy bỏ khóa cục bộ."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed withdrawal request is dispatched once and will not be retried automatically."
@@ -9378,10 +9383,6 @@ msgstr "Đây là thử nghiệm sandbox: thẻ không bị trừ tiền và s�
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "This will close the current position and open an equal position in the opposite direction at market price."
 msgstr "Thao tác này sẽ đóng vị thế hiện tại và mở một vị thế tương đương theo chiều ngược lại ở giá thị trường."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "This window stays locked until the request reaches a verifiable result."
-msgstr "Cửa sổ này sẽ giữ khóa cho đến khi yêu cầu đạt được kết quả có thể xác minh."
 
 #: src/components/trade/tradebox/trade-form-tif.tsx
 #: src/components/trade/tradebox/trade-form-tif.tsx
@@ -10319,6 +10320,10 @@ msgstr "Dùng {priceText} làm giá giới hạn"
 msgid "Use 2–16 letters, numbers, underscores, or hyphens."
 msgstr "Dùng 2–16 chữ cái, chữ số, dấu gạch dưới hoặc dấu gạch ngang."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use a dedicated account with no other named API wallets. Check the list below."
+msgstr "Dùng tài khoản riêng không có ví API có tên nào khác. Kiểm tra danh sách bên dưới."
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Use a valid HYPE amount with no more than eight decimal places."
 msgstr "Nhập số lượng HYPE hợp lệ với tối đa 8 chữ số thập phân."
@@ -10339,6 +10344,10 @@ msgstr "Dùng số lượng giảm vị thế tối đa"
 #: src/components/trade/tradebox/scale-mid-button.tsx
 msgid "Use mid price"
 msgstr "Dùng giá giữa"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use only the request and code from your own executor on another device. Never enter a private key."
+msgstr "Chỉ dùng yêu cầu và mã từ trình thực thi của chính bạn trên thiết bị khác. Không bao giờ nhập khóa riêng."
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Use referral code {code} when joining Hyperliquid."

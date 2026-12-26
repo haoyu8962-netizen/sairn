@@ -92,6 +92,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- When the local executor feature is enabled, API Wallet can approve a local executor from a time-limited request without moving its private key. Review and remove it on the same Sairn network. The public executor still trades on testnet only.
+
 - Website articles about a coin or another spot topic can carry the front matter field `riskSentence: spot`. Their
   risk disclosure then says that crypto prices are volatile and the money put in can be lost, in every site language,
   instead of the perpetuals sentence about leverage and margin. Articles without the field, glossary terms and market

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
+import { createExecutorPairing } from "@sairn/hl-core/executor-pairing";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ExecutorForm } from "@/components/api-wallet/api-wallet-executor-form";
 import { ApiWalletForm } from "@/components/api-wallet/api-wallet-form";
 import { CopyValueButton } from "@/components/ui/copy-value-button";
 import { createI18nRoot } from "./harness/react";
@@ -25,6 +28,54 @@ describe("API wallet form accessibility", () => {
 	afterEach(() => {
 		act(() => root.unmount());
 		container.remove();
+	});
+
+	it("only reviews manually supplied executor data and preserves both fields across a language change", () => {
+		const owner = `0x${"a".repeat(40)}`;
+		const agent = `0x${"b".repeat(40)}`;
+		const input = createExecutorPairing("mainnet", owner, agent, Date.now());
+		const onReview = vi.fn().mockReturnValue(false);
+		const executor = { open: true, disabled: false, onReview, onToggle: vi.fn() };
+		const previousUrl = window.location.href;
+		const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+		function enter(field: HTMLInputElement, value: string) {
+			act(() => {
+				setValue?.call(field, value);
+				field.dispatchEvent(new Event("input", { bubbles: true }));
+			});
+		}
+		try {
+			window.history.replaceState(null, "", `/api-wallet?request=${input.request}#${input.check}`);
+			act(() => root.render(<ExecutorForm executor={executor} hasAgents={false} />));
+			const [request, check] = Array.from(container.querySelectorAll("input"));
+			const button = container.querySelector("button");
+			if (!request || !check || !button) throw new Error("Missing executor form controls");
+			expect(request.value).toBe("");
+			expect(check.value).toBe("");
+			expect(button.disabled).toBe(true);
+			enter(request, agent);
+			expect(request.value).toBe("");
+			expect(container.querySelector('[role="alert"]')).not.toBeNull();
+			enter(request, input.request);
+			enter(check, input.check);
+			act(() => i18n.loadAndActivate({ locale: "zh", messages: {} }));
+			expect(request.value).toBe(input.request);
+			expect(check.value).toBe(input.check);
+			expect(onReview).not.toHaveBeenCalled();
+			act(() => button.click());
+			expect(onReview).toHaveBeenCalledExactlyOnceWith(input);
+			expect(container.querySelector('[role="alert"]')).not.toBeNull();
+			enter(request, input.request.slice(0, -1));
+			expect(check.value).toBe("");
+			expect(button.disabled).toBe(true);
+			act(() => root.render(<ExecutorForm executor={executor} hasAgents />));
+			expect(request.disabled).toBe(true);
+			expect(button.disabled).toBe(true);
+			expect(container.textContent).toContain("dedicated account");
+		} finally {
+			window.history.replaceState(null, "", previousUrl);
+			act(() => i18n.loadAndActivate({ locale: "en", messages: {} }));
+		}
 	});
 
 	it("exposes mobile validity as a labelled single-selection radio group", () => {

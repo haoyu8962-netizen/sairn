@@ -1211,7 +1211,7 @@ export const RELEASE_GATES = Object.freeze([
 	{
 		id: "ai-auto-trading",
 		option: "--allow-ai-auto-trading",
-		label: "automatic AI Trading",
+		label: "local executor approval on mainnet and testnet",
 		read: (buildMeta) => readAgentsGate(buildMeta, "autoEnabled"),
 	},
 ]);

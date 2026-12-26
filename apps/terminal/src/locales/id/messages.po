@@ -876,7 +876,6 @@ msgid "API wallet action progress"
 msgstr "Progres tindakan dompet API"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -894,10 +893,6 @@ msgstr "Data dompet API berubah sebelum penandatanganan. Tutup permintaan ini da
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "API wallet removed"
 msgstr "Dompet API dihapus"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "API wallets, also called agents, can sign delegated actions for your Hyperliquid account. Information requests still use the account's public address."
-msgstr "Dompet API, yang juga disebut Agent, dapat menandatangani tindakan yang didelegasikan untuk akun Hyperliquid Anda. Permintaan informasi tetap menggunakan alamat publik akun."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Approval"
@@ -1118,6 +1113,7 @@ msgstr "Harga rata-rata"
 msgid "Avg. {price}"
 msgstr "Rata-rata {price}"
 
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1517,9 +1513,17 @@ msgstr "Waktu permintaan riwayat grafik habis"
 msgid "Chart views"
 msgstr "Tampilan grafik"
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check code"
+msgstr "Kode pemeriksaan"
+
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "Periksa riwayat tindakan Earn sebelum mencoba lagi."
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
+msgstr "Periksa permintaan, kode, akun, jaringan, dan waktu di kedua perangkat. Permintaan kedaluwarsa dalam 10 menit."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Check the wallet address or display name, or the account may not meet the current criteria."
@@ -1676,7 +1680,6 @@ msgstr "Klik untuk mempelajari lebih lanjut tentang aset ini."
 msgid "Click to submit · Filled trades cannot be reversed"
 msgstr "Klik untuk mengirim · Perdagangan yang terisi tidak dapat dibatalkan"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1872,6 +1875,10 @@ msgstr "Ditutup dalam {remainingSeconds} dtk"
 msgid "Closing cost"
 msgstr "Biaya penutupan"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Closing discards your local key."
+msgstr "Menutup jendela akan membuang kunci privat lokal."
+
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Closing this dialog will not cancel it."
 msgstr "Menutup dialog ini tidak akan membatalkannya."
@@ -1926,6 +1933,10 @@ msgstr "Komisi"
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Commodities"
 msgstr "Komoditas"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Compare both full addresses with your executor. This key can trade the entire balance."
+msgstr "Cocokkan kedua alamat secara lengkap dengan yang ada di eksekutor. Kunci ini bisa memperdagangkan seluruh saldo."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Compare public account performance across the time window you choose."
@@ -2052,6 +2063,10 @@ msgstr "Hubungkan dompet di ponsel ini, atau pindai kunci trading yang disetujui
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "Hubungkan akun dengan penyimpanan browser yang tersedia untuk mengelola preferensi ini."
+
+#: src/components/api-wallet/api-wallet-view.tsx
+msgid "Connect local executor"
+msgstr "Hubungkan eksekutor lokal"
 
 #: src/components/vaults/vaults-list.tsx
 msgid "Connect or restore the verified owner account to use account-specific Vault filters."
@@ -2204,6 +2219,15 @@ msgstr "Alamat koneksi"
 #: src/components/trade/layout/terminal-boot-error.tsx
 msgid "Connection could not be established."
 msgstr "Koneksi tidak dapat dibuat."
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Connection request"
+msgstr "Permintaan koneksi"
+
+#: src/components/api-wallet/use-api-wallet-controller.ts
+#: src/hooks/wallet/use-explicit-agent-approval.ts
+msgid "Connection request expired. Start again on your executor."
+msgstr "Permintaan koneksi kedaluwarsa. Mulai lagi di eksekutor."
 
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
@@ -3571,10 +3595,6 @@ msgstr "Data dompet API terbaru tidak dapat diverifikasi sebelum penandatanganan
 msgid "Fresh eligibility or account data could not be verified. Review and try again."
 msgstr "Data kelayakan atau akun terbaru tidak dapat diverifikasi. Tinjau dan coba lagi."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Fresh extraAgents data is being checked before the result is accepted."
-msgstr "Data extraAgents terbaru sedang diperiksa sebelum hasilnya diterima."
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Fresh Vault balances and limits could not be verified."
 msgstr "Saldo dan batas Vault terbaru tidak dapat diverifikasi."
@@ -3840,11 +3860,6 @@ msgstr "Jam"
 msgid "HYPE is the native token of Hyperliquid."
 msgstr "HYPE adalah token asli Hyperliquid."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid account"
-msgstr "Akun Hyperliquid"
-
 #: src/components/agents/agents-view.tsx
 msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
 msgstr "Saldo, posisi, dan transaksi di Hyperliquid bersifat publik. Tidak perlu akun untuk terhubung. Periksa juga izin aplikasi AI Anda."
@@ -3901,10 +3916,6 @@ msgstr "Hyperliquid mensyaratkan imbalan yang memenuhi syarat lebih dari $1 sebe
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Hyperliquid returns at most the most recent {ORDER_HISTORY_API_LIMIT} ordinary orders. TWAP history is separate and is not included."
 msgstr "Hyperliquid menampilkan maksimal {ORDER_HISTORY_API_LIMIT} order biasa terbaru. Riwayat TWAP terpisah dan tidak disertakan."
-
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid testnet account"
-msgstr "Akun Testnet Hyperliquid"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Hyperliquid verifies the listed unclaimed rewards and credits eligible rewards to your Spot balance."
@@ -4134,6 +4145,10 @@ msgstr "Terus tahan selama {remainingSeconds} detik"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
 msgstr "Biarkan jendela ini tetap terbuka dan konfirmasi atau tolak permintaan di dompet Anda. Jangan ajukan deposit lain."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Keep this window open."
+msgstr "Biarkan jendela ini terbuka."
 
 #: src/components/trade/header/desktop-utilities-menu.tsx
 #: src/components/trade/header/language-switcher.tsx
@@ -4551,6 +4566,8 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -4988,7 +5005,6 @@ msgid "N/A"
 msgstr "N/A"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Name"
@@ -5007,14 +5023,11 @@ msgstr "Mendekati likuidasi"
 msgid "Negative PNL"
 msgstr "PNL negatif"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Neither the exact name nor the old public address appears in fresh extraAgents data."
-msgstr "Baik nama persis maupun alamat publik lama tidak muncul dalam data extraAgents terbaru."
-
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Net received"
 msgstr "Diterima bersih"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/trade/components/global-settings-modal.tsx
@@ -5447,7 +5460,6 @@ msgid "Not connected"
 msgstr "Tidak terhubung"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
@@ -5530,8 +5542,8 @@ msgid "Only the matching master wallet can approve or remove API wallets. Switch
 msgstr "Hanya dompet utama yang sesuai yang dapat menyetujui atau menghapus dompet API. Ganti dompet untuk melanjutkan."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Only the public address is submitted for approval. After fresh extraAgents data confirms the approval, the private key is shown once for download and secure storage."
-msgstr "Hanya alamat publik yang dikirimkan untuk persetujuan. Setelah data extraAgents terbaru mengonfirmasi persetujuan, kunci privat ditampilkan satu kali untuk diunduh dan disimpan dengan aman."
+msgid "Only the public address is submitted. Download the key after verification."
+msgstr "Hanya alamat publik yang dikirim. Unduh kunci setelah verifikasi."
 
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Only this requested time window is shown. Older payments have not been loaded and are not included in this count."
@@ -5819,6 +5831,8 @@ msgstr "Lainnya"
 msgid "Other Ledger Update"
 msgstr "Pembaruan buku besar lainnya"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/vaults/vault-action-modal.tsx
@@ -6470,10 +6484,6 @@ msgstr "Baca aturan referral resmi"
 msgid "Read only"
 msgstr "Hanya baca"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "Read the official agent wallet documentation"
-msgstr "Baca dokumentasi resmi dompet Agent"
-
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "PNL terealisasi"
@@ -6819,10 +6829,6 @@ msgstr "Kurangi margin"
 msgid "Removing margin increases liquidation risk. Hyperliquid will reject amounts that breach margin requirements."
 msgstr "Mengurangi margin meningkatkan risiko likuidasi. Hyperliquid akan menolak jumlah yang melanggar persyaratan margin."
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Removing this approval immediately stops programs using this exact API wallet. Restoring access requires a new approval."
-msgstr "Menghapus persetujuan ini segera menghentikan program yang menggunakan dompet API ini. Untuk memulihkan akses, diperlukan persetujuan baru."
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid {quantity}"
 msgstr "{quantity} telah dibayar kembali"
@@ -6902,6 +6908,10 @@ msgid "Restore"
 msgstr "Pulihkan"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Restoring access requires a new approval."
+msgstr "Pemulihan akses memerlukan persetujuan baru."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Result not yet confirmed"
 msgstr "Hasil belum dikonfirmasi"
 
@@ -6967,6 +6977,10 @@ msgstr "Coba lagi"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "Imbal hasil ekuitas (ROE)"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Return to your executor and press Enter to verify."
+msgstr "Kembali ke eksekutor dan tekan Enter untuk memverifikasi."
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Returns delegated HYPE immediately to your available staking balance."
@@ -7038,6 +7052,7 @@ msgid "Review positions"
 msgstr "Tinjau posisi"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Review request"
 msgstr "Tinjau permintaan"
 
@@ -8452,6 +8467,8 @@ msgstr "Ketentuan Penggunaan, Kebijakan Privasi, dan Kebijakan Cookie"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -8594,10 +8611,6 @@ msgstr "Kunci yang disetujui desktop telah kedaluwarsa atau diganti dari desktop
 #: src/components/trade/positions/send-modal.tsx
 msgid "The destination address has never sent a transaction on Hyperliquid. Do not use Send to transfer to an exchange or another platform that does not support the Hyperliquid blockchain, or your funds will be lost. To move USDC to Arbitrum, use Withdraw instead."
 msgstr "Alamat tujuan belum pernah mengirim transaksi di Hyperliquid. Jangan gunakan Kirim untuk mentransfer ke bursa atau platform lain yang tidak mendukung blockchain Hyperliquid, atau dana Anda akan hilang. Untuk memindahkan USDC ke Arbitrum, gunakan Tarik."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The exact name and public address are now present in fresh extraAgents data."
-msgstr "Nama persis dan alamat publik kini terdapat dalam data extraAgents terbaru."
 
 #: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The exchange did not accept every order."
@@ -8781,10 +8794,6 @@ msgstr "Dompet sebelumnya terputus, tetapi kunci trading lokalnya tidak dapat di
 msgid "The prior request may have reached Hyperliquid. Do not submit it again. Open the related page to continue read-only reconciliation."
 msgstr "Permintaan sebelumnya mungkin telah mencapai Hyperliquid. Jangan kirim lagi. Buka halaman terkait untuk melanjutkan rekonsiliasi hanya baca."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "The private key is created in this browser and is never uploaded or stored by {BRAND_NAME}."
-msgstr "Kunci privat dibuat di browser ini dan tidak pernah diunggah atau disimpan oleh {BRAND_NAME}."
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR can trade but not withdraw. Approving replaces the mobile key of a phone that is already linked, including one linked in the Hyperliquid app. Do not share it, screenshot it or show it while sharing your screen."
 msgstr "QR ini dapat digunakan untuk trading, tetapi tidak untuk menarik dana. Menyetujui akan mengganti kunci seluler ponsel yang sudah ditautkan, termasuk yang ditautkan di aplikasi Hyperliquid. Jangan bagikan, ambil tangkapan layar, atau tampilkan saat berbagi layar."
@@ -8826,6 +8835,10 @@ msgstr "Permintaan tidak dapat disiapkan. Muat ulang halaman dan coba lagi."
 #: src/lib/errors/exchange-error-text.ts
 msgid "The request expired before the exchange processed it. Try again."
 msgstr "Permintaan kedaluwarsa sebelum diproses bursa. Coba lagi."
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "The request may have succeeded. Verify again. Do not submit another request."
+msgstr "Permintaan mungkin sudah berhasil. Verifikasi lagi. Jangan kirim ulang permintaan."
 
 #: src/lib/errors/action-error.ts
 msgid "The request status could not be confirmed. Review your account before retrying."
@@ -8873,14 +8886,6 @@ msgstr "Server menolak permintaan. Coba lagi nanti."
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
 msgstr "Permintaan deposit yang ditandatangani dikirim satu kali dan tidak akan dicoba ulang secara otomatis."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request has been submitted. Keep this window open."
-msgstr "Permintaan yang ditandatangani telah dikirim. Biarkan jendela ini tetap terbuka."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request may have succeeded, but reconciliation timed out. Do not submit it again; verify against fresh extraAgents data. Closing before verification discards the local key."
-msgstr "Permintaan yang ditandatangani mungkin berhasil, tetapi rekonsiliasi habis waktu. Jangan kirim lagi; verifikasi terhadap data extraAgents terbaru. Menutup sebelum verifikasi akan membuang kunci lokal."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed withdrawal request is dispatched once and will not be retried automatically."
@@ -9378,10 +9383,6 @@ msgstr "Ini adalah uji coba sandbox: kartu tidak ditagih dan tidak ada USDC yang
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "This will close the current position and open an equal position in the opposite direction at market price."
 msgstr "Ini akan menutup posisi saat ini dan membuka posisi setara pada arah berlawanan dengan harga market."
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "This window stays locked until the request reaches a verifiable result."
-msgstr "Jendela ini tetap terkunci hingga permintaan mencapai hasil yang dapat diverifikasi."
 
 #: src/components/trade/tradebox/trade-form-tif.tsx
 #: src/components/trade/tradebox/trade-form-tif.tsx
@@ -10319,6 +10320,10 @@ msgstr "Gunakan {priceText} sebagai harga limit"
 msgid "Use 2–16 letters, numbers, underscores, or hyphens."
 msgstr "Gunakan 2–16 huruf, angka, garis bawah, atau tanda hubung."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use a dedicated account with no other named API wallets. Check the list below."
+msgstr "Gunakan akun khusus tanpa dompet API bernama lain. Periksa daftar di bawah."
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Use a valid HYPE amount with no more than eight decimal places."
 msgstr "Gunakan jumlah HYPE yang valid dengan maksimal delapan angka desimal."
@@ -10339,6 +10344,10 @@ msgstr "Gunakan ukuran maksimal yang dapat dikurangi"
 #: src/components/trade/tradebox/scale-mid-button.tsx
 msgid "Use mid price"
 msgstr "Gunakan harga tengah"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use only the request and code from your own executor on another device. Never enter a private key."
+msgstr "Hanya gunakan permintaan dan kode dari eksekutor Anda sendiri di perangkat lain. Jangan pernah memasukkan kunci privat."
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Use referral code {code} when joining Hyperliquid."

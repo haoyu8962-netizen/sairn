@@ -9,5 +9,3 @@ export function openTestnetPort(directory: string): TestnetPort {
 		findWallet: (agent) => readAgentKey(directory, agent),
 	});
 }
-
-export const AGENT_NAME = "sairn-ai";

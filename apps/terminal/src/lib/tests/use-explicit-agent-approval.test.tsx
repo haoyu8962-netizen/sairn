@@ -253,6 +253,41 @@ describe("useExplicitAgentApproval", () => {
 		);
 	}
 
+	it.each(["embedded", "external"] as const)(
+		"stops an expired executor request before an %s signer or dispatch",
+		async (intent) => {
+			testState.walletIntent = intent;
+			const hook = await renderApprovalHook();
+			const params = { agentAddress: AGENT, agentName: "sairn-ai" };
+			await act(async () => {
+				await expect(hook.mutateAsync(params, { requestExpiresAt: Date.now() - 1 })).rejects.toThrow(
+					"Connection request expired",
+				);
+			});
+			expect(testState.createPrivyAgentSigner).not.toHaveBeenCalled();
+			expect(testState.createExternalAgentSigner).not.toHaveBeenCalled();
+			const now = vi.spyOn(Date, "now");
+			const until = Date.now() + 10_000;
+			mockSubmittingClient();
+			testState.enforceLegalActions = true;
+			testState.verifyLegalActionAllowed.mockResolvedValueOnce({}).mockImplementationOnce(async () => {
+				now.mockReturnValue(until);
+				return {};
+			});
+			try {
+				const refreshed = await renderApprovalHook();
+				await act(async () => {
+					await expect(refreshed.mutateAsync(params, { requestExpiresAt: until })).rejects.toThrow(
+						"Connection request expired",
+					);
+				});
+				expect(testState.transportRequest).not.toHaveBeenCalled();
+			} finally {
+				now.mockRestore();
+			}
+		},
+	);
+
 	describe("trading region", () => {
 		it.each([
 			{ region: "restricted", wallet: "embedded", message: REGION_RESTRICTED },

@@ -876,7 +876,6 @@ msgid "API wallet action progress"
 msgstr "API 錢包操作進度"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-credential-box.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -894,10 +893,6 @@ msgstr "簽署前 API 錢包資料已變更。請關閉此請求並檢視重新�
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "API wallet removed"
 msgstr "API 錢包已移除"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "API wallets, also called agents, can sign delegated actions for your Hyperliquid account. Information requests still use the account's public address."
-msgstr "API 錢包（亦稱為 Agent）可為您的 Hyperliquid 帳戶簽署委派操作。資訊查詢仍會使用帳戶的公開地址。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Approval"
@@ -1118,6 +1113,7 @@ msgstr "均價"
 msgid "Avg. {price}"
 msgstr "均價 {price}"
 
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1517,9 +1513,17 @@ msgstr "圖表歷史資料請求逾時"
 msgid "Chart views"
 msgstr "圖表檢視"
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check code"
+msgstr "核對碼"
+
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "重試前請先確認 Earn 操作紀錄。"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
+msgstr "請核對請求、驗證碼、帳戶、網路和兩台裝置的時間。請求會在 10 分鐘後過期。"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Check the wallet address or display name, or the account may not meet the current criteria."
@@ -1676,7 +1680,6 @@ msgstr "點擊以了解更多此資產的資訊。"
 msgid "Click to submit · Filled trades cannot be reversed"
 msgstr "點擊送出 · 已成交交易無法撤銷"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -1872,6 +1875,10 @@ msgstr "{remainingSeconds} 秒後關閉"
 msgid "Closing cost"
 msgstr "平倉成本"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Closing discards your local key."
+msgstr "關閉視窗會捨棄本機私鑰。"
+
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Closing this dialog will not cancel it."
 msgstr "關閉此視窗不會將其取消。"
@@ -1926,6 +1933,10 @@ msgstr "佣金率"
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Commodities"
 msgstr "大宗商品"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Compare both full addresses with your executor. This key can trade the entire balance."
+msgstr "請與執行器逐字核對兩個完整地址。這把金鑰可動用全部餘額交易。"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Compare public account performance across the time window you choose."
@@ -2052,6 +2063,10 @@ msgstr "請在此手機上連結錢包，或掃描桌面版已核准的交易金
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "請在瀏覽器儲存空間可用的情況下連結帳戶，以管理此偏好設定。"
+
+#: src/components/api-wallet/api-wallet-view.tsx
+msgid "Connect local executor"
+msgstr "連接本機執行器"
 
 #: src/components/vaults/vaults-list.tsx
 msgid "Connect or restore the verified owner account to use account-specific Vault filters."
@@ -2204,6 +2219,15 @@ msgstr "連線地址"
 #: src/components/trade/layout/terminal-boot-error.tsx
 msgid "Connection could not be established."
 msgstr "無法建立連線。"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Connection request"
+msgstr "連線請求"
+
+#: src/components/api-wallet/use-api-wallet-controller.ts
+#: src/hooks/wallet/use-explicit-agent-approval.ts
+msgid "Connection request expired. Start again on your executor."
+msgstr "連線請求已過期。請在執行器上重新開始。"
 
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
@@ -3571,10 +3595,6 @@ msgstr "簽署前無法驗證最新的 API 錢包資料。"
 msgid "Fresh eligibility or account data could not be verified. Review and try again."
 msgstr "無法驗證最新的資格或帳戶資料。請檢視後再試一次。"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Fresh extraAgents data is being checked before the result is accepted."
-msgstr "正在檢查最新的 extraAgents 資料，確認後才會接受操作結果。"
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Fresh Vault balances and limits could not be verified."
 msgstr "無法驗證最新的金庫餘額與限額。"
@@ -3840,11 +3860,6 @@ msgstr "時"
 msgid "HYPE is the native token of Hyperliquid."
 msgstr "HYPE 是 Hyperliquid 的原生代幣。"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid account"
-msgstr "Hyperliquid 帳戶"
-
 #: src/components/agents/agents-view.tsx
 msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
 msgstr "Hyperliquid 的餘額、持倉和成交紀錄都是公開的。連線無需帳戶，也請檢查 AI 應用程式的權限。"
@@ -3901,10 +3916,6 @@ msgstr "Hyperliquid 要求符合資格的獎勵超過 $1 才能領取。最終�
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Hyperliquid returns at most the most recent {ORDER_HISTORY_API_LIMIT} ordinary orders. TWAP history is separate and is not included."
 msgstr "Hyperliquid 最多回傳最近 {ORDER_HISTORY_API_LIMIT} 筆一般委託。TWAP 紀錄分開提供，不包含在內。"
-
-#: src/components/api-wallet/use-api-wallet-controller.ts
-msgid "Hyperliquid testnet account"
-msgstr "Hyperliquid 測試網帳戶"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Hyperliquid verifies the listed unclaimed rewards and credits eligible rewards to your Spot balance."
@@ -4134,6 +4145,10 @@ msgstr "繼續按住 {remainingSeconds} 秒"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
 msgstr "請保持此視窗開啟，並在錢包中確認或拒絕請求。請勿再次送出存入。"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Keep this window open."
+msgstr "請保持此視窗開啟。"
 
 #: src/components/trade/header/desktop-utilities-menu.tsx
 #: src/components/trade/header/language-switcher.tsx
@@ -4551,6 +4566,8 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -4988,7 +5005,6 @@ msgid "N/A"
 msgstr "不適用"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-form.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Name"
@@ -5007,14 +5023,11 @@ msgstr "接近強平"
 msgid "Negative PNL"
 msgstr "損益為負"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Neither the exact name nor the old public address appears in fresh extraAgents data."
-msgstr "最新的 extraAgents 資料中，既未出現完全相符的名稱，也未出現舊公開地址。"
-
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Net received"
 msgstr "實收金額"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/trade/components/global-settings-modal.tsx
@@ -5447,7 +5460,6 @@ msgid "Not connected"
 msgstr "未連線"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-#: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Not reported"
@@ -5530,8 +5542,8 @@ msgid "Only the matching master wallet can approve or remove API wallets. Switch
 msgstr "僅相符的主錢包可授權或移除 API 錢包。請切換錢包以繼續。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Only the public address is submitted for approval. After fresh extraAgents data confirms the approval, the private key is shown once for download and secure storage."
-msgstr "僅會送出公開地址以供授權。待最新的 extraAgents 資料確認授權後，私鑰將僅顯示一次，供您下載並妥善儲存。"
+msgid "Only the public address is submitted. Download the key after verification."
+msgstr "僅提交公開地址。驗證通過後請下載私鑰。"
 
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Only this requested time window is shown. Older payments have not been loaded and are not included in this count."
@@ -5819,6 +5831,8 @@ msgstr "其他"
 msgid "Other Ledger Update"
 msgstr "其他帳本更新"
 
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/vaults/vault-action-modal.tsx
@@ -6470,10 +6484,6 @@ msgstr "閱讀官方推薦規則"
 msgid "Read only"
 msgstr "唯讀"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "Read the official agent wallet documentation"
-msgstr "閱讀官方 Agent 錢包說明文件"
-
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "已實現損益"
@@ -6819,10 +6829,6 @@ msgstr "移除保證金"
 msgid "Removing margin increases liquidation risk. Hyperliquid will reject amounts that breach margin requirements."
 msgstr "移除保證金會增加強平風險。若金額不符合保證金要求，Hyperliquid 將予以拒絕。"
 
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "Removing this approval immediately stops programs using this exact API wallet. Restoring access requires a new approval."
-msgstr "移除此授權將立即停止使用此 API 錢包的程式。若要恢復存取權限，須重新授權。"
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid {quantity}"
 msgstr "已償還 {quantity}"
@@ -6902,6 +6908,10 @@ msgid "Restore"
 msgstr "還原"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Restoring access requires a new approval."
+msgstr "恢復存取權需要重新授權。"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Result not yet confirmed"
 msgstr "結果尚未確認"
 
@@ -6967,6 +6977,10 @@ msgstr "重試"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "淨值報酬率（ROE）"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "Return to your executor and press Enter to verify."
+msgstr "請回到執行器視窗，按 Enter 鍵核對。"
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Returns delegated HYPE immediately to your available staking balance."
@@ -7038,6 +7052,7 @@ msgid "Review positions"
 msgstr "請核對部位"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Review request"
 msgstr "檢視請求"
 
@@ -8452,6 +8467,8 @@ msgstr "使用條款、隱私權政策與 Cookie 政策"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+#: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/trade/components/global-settings-modal.tsx
 #: src/components/trade/positions/position-pnl-share-modal.tsx
@@ -8594,10 +8611,6 @@ msgstr "桌面版授權的金鑰已過期，或已在桌面版被取代。請從
 #: src/components/trade/positions/send-modal.tsx
 msgid "The destination address has never sent a transaction on Hyperliquid. Do not use Send to transfer to an exchange or another platform that does not support the Hyperliquid blockchain, or your funds will be lost. To move USDC to Arbitrum, use Withdraw instead."
 msgstr "目標地址從未在 Hyperliquid 上發送過交易。請勿使用「發送」將資產轉至交易所或其他不支援 Hyperliquid 區塊鏈的平台，否則您的資金將會遺失。若要將 USDC 移至 Arbitrum，請改用「提領」。"
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The exact name and public address are now present in fresh extraAgents data."
-msgstr "最新的 extraAgents 資料中已包含完全相符的名稱與公開地址。"
 
 #: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The exchange did not accept every order."
@@ -8781,10 +8794,6 @@ msgstr "上一個錢包已中斷連結，但無法移除其本機交易金鑰。
 msgid "The prior request may have reached Hyperliquid. Do not submit it again. Open the related page to continue read-only reconciliation."
 msgstr "先前的請求可能已送達 Hyperliquid。請勿再次送出。請開啟相關頁面以繼續唯讀核對。"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-msgid "The private key is created in this browser and is never uploaded or stored by {BRAND_NAME}."
-msgstr "私鑰在此瀏覽器中建立，絕不會上傳或由 {BRAND_NAME} 儲存。"
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR can trade but not withdraw. Approving replaces the mobile key of a phone that is already linked, including one linked in the Hyperliquid app. Do not share it, screenshot it or show it while sharing your screen."
 msgstr "此 QR Code 可用於交易，但無法提領。授權後會取代已連結手機上的行動金鑰，包括在 Hyperliquid 應用程式中連結的手機。請勿分享、截圖，或在分享螢幕畫面時展示。"
@@ -8826,6 +8835,10 @@ msgstr "無法準備請求。請重新整理頁面後再試。"
 #: src/lib/errors/exchange-error-text.ts
 msgid "The request expired before the exchange processed it. Try again."
 msgstr "請求在交易所處理前已過期，請重試。"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "The request may have succeeded. Verify again. Do not submit another request."
+msgstr "請求可能已成功。請再次驗證，切勿重複提交。"
 
 #: src/lib/errors/action-error.ts
 msgid "The request status could not be confirmed. Review your account before retrying."
@@ -8873,14 +8886,6 @@ msgstr "伺服器拒絕了該請求，請稍後再試。"
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
 msgstr "已簽署的存入請求僅會送出一次，不會自動重試。"
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request has been submitted. Keep this window open."
-msgstr "已簽署的請求已送出。請保持此視窗開啟。"
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "The signed request may have succeeded, but reconciliation timed out. Do not submit it again; verify against fresh extraAgents data. Closing before verification discards the local key."
-msgstr "已簽署的請求可能已成功，但核對已逾時。請勿再次送出；請依最新的 extraAgents 資料進行驗證。在驗證完成前關閉視窗將會捨棄本機金鑰。"
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed withdrawal request is dispatched once and will not be retried automatically."
@@ -9378,10 +9383,6 @@ msgstr "這是一次沙盒測試：不會向您的卡片扣款，也不會有 US
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "This will close the current position and open an equal position in the opposite direction at market price."
 msgstr "這將以市價平倉目前部位，並在反方向開啟等量部位。"
-
-#: src/components/api-wallet/api-wallet-action-modal.tsx
-msgid "This window stays locked until the request reaches a verifiable result."
-msgstr "在請求取得可驗證的結果前，此視窗將保持鎖定。"
 
 #: src/components/trade/tradebox/trade-form-tif.tsx
 #: src/components/trade/tradebox/trade-form-tif.tsx
@@ -10319,6 +10320,10 @@ msgstr "使用 {priceText} 作為限價"
 msgid "Use 2–16 letters, numbers, underscores, or hyphens."
 msgstr "請使用 2–16 個英文字母、數字、底線或連字號。"
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use a dedicated account with no other named API wallets. Check the list below."
+msgstr "請使用沒有其他具名 API 錢包的專用帳戶。請核對下方清單。"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Use a valid HYPE amount with no more than eight decimal places."
 msgstr "請輸入有效的 HYPE 數量，最多保留 8 位小數。"
@@ -10339,6 +10344,10 @@ msgstr "使用最大可減倉數量"
 #: src/components/trade/tradebox/scale-mid-button.tsx
 msgid "Use mid price"
 msgstr "使用中間價"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Use only the request and code from your own executor on another device. Never enter a private key."
+msgstr "僅輸入您在另一台裝置的執行器上自行產生的請求與核對碼。切勿輸入私鑰。"
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Use referral code {code} when joining Hyperliquid."
