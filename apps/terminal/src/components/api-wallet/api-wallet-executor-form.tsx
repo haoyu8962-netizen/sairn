@@ -2,17 +2,20 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { EXECUTOR_AGENT_NAME, type ExecutorPairingInput } from "@sairn/hl-core/executor-pairing";
 import { Button, TextInput } from "@sairn/ui";
 import { useState } from "react";
+import { useCopyToClipboard } from "@/hooks/ui/use-copy-to-clipboard";
 
 export interface ExecutorEntry {
 	open: boolean;
 	disabled: boolean;
 	onToggle: () => void;
 	onReview: (input: ExecutorPairingInput) => boolean;
+	accountCode?: () => string | null;
 }
 
 /** Entered here only. Do not hydrate from URLs, storage or the clipboard. */
 export function ExecutorForm({ executor, hasAgents }: { executor: ExecutorEntry; hasAgents: boolean }) {
 	const { t } = useLingui();
+	const { copy } = useCopyToClipboard();
 	const [request, setRequest] = useState("");
 	const [check, setCheck] = useState("");
 	const [invalid, setInvalid] = useState(false);
@@ -20,6 +23,28 @@ export function ExecutorForm({ executor, hasAgents }: { executor: ExecutorEntry;
 
 	return (
 		<div className="space-y-3 border-b border-api-wallet-stroke-card px-4 pb-4 min-[1001px]:px-5">
+			{executor.accountCode && !hasAgents && (
+				<div className="flex flex-wrap items-center gap-2">
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						disabled={disabled}
+						onClick={() => {
+							const code = executor.accountCode?.();
+							if (code) void copy(code);
+						}}
+					>
+						<Trans>Copy account code</Trans>
+					</Button>
+					<p className="min-w-0 flex-1 basis-56 text-xs leading-5 text-api-wallet-muted">
+						<Trans>
+							Contains your public address. Paste only into your own executor within 10 minutes. Do not send it to an
+							AI.
+						</Trans>
+					</p>
+				</div>
+			)}
 			<p className="text-xs leading-5 text-api-wallet-muted">
 				{hasAgents ? (
 					<Trans>Use a dedicated account with no other named API wallets. Check the list below.</Trans>

@@ -2229,6 +2229,10 @@ msgstr "Bağlantı isteği"
 msgid "Connection request expired. Start again on your executor."
 msgstr "Bağlantı isteğinin süresi doldu. Yürütücünüzde yeniden başlayın."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Contains your public address. Paste only into your own executor within 10 minutes. Do not send it to an AI."
+msgstr "Herkese açık adresinizi içerir. 10 dakika içinde yalnızca kendi yürütücünüze yapıştırın. Yapay zekâya göndermeyin."
+
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
 msgstr "Devam et"
@@ -2271,6 +2275,10 @@ msgstr "Kopyala"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Copy a link that opens the {0} market"
 msgstr "{0} piyasasını açan bağlantıyı kopyala"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Copy account code"
+msgstr "Hesap kodunu kopyala"
 
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy address"

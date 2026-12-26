@@ -2486,6 +2486,10 @@ msgstr "कनेक्शन अनुरोध"
 msgid "Connection request expired. Start again on your executor."
 msgstr "कनेक्शन अनुरोध समाप्त हो गया। एक्ज़ीक्यूटर पर फिर से शुरू करें।"
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Contains your public address. Paste only into your own executor within 10 minutes. Do not send it to an AI."
+msgstr "इसमें आपका सार्वजनिक पता है। इसे 10 मिनट के अंदर केवल अपने एक्ज़ीक्यूटर में पेस्ट करें। इसे AI को न भेजें।"
+
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
 msgstr "जारी रखें"
@@ -2532,6 +2536,10 @@ msgstr "कॉपी करें"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Copy a link that opens the {0} market"
 msgstr "ऐसा लिंक कॉपी करें जो {0} मार्केट खोलता है"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Copy account code"
+msgstr "खाते का कोड कॉपी करें"
 
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy address"

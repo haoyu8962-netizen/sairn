@@ -30,6 +30,33 @@ describe("API wallet form accessibility", () => {
 		container.remove();
 	});
 
+	it("copies only on request without invoking review or reading the clipboard", async () => {
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		const readText = vi.fn();
+		const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText, readText } });
+		const accountCode = vi.fn().mockReturnValue("sairn-account:synthetic");
+		const onReview = vi.fn();
+		const executor = { open: true, disabled: false, onReview, onToggle: vi.fn(), accountCode };
+		try {
+			act(() => root.render(<ExecutorForm executor={executor} hasAgents={false} />));
+			expect(accountCode).not.toHaveBeenCalled();
+			const button = Array.from(container.querySelectorAll("button")).find(
+				(b) => b.textContent === "Copy account code",
+			);
+			expect(button).toBeTruthy();
+			await act(async () => button?.click());
+			expect(writeText).toHaveBeenCalledWith("sairn-account:synthetic");
+			expect(readText).not.toHaveBeenCalled();
+			expect(onReview).not.toHaveBeenCalled();
+			act(() => root.render(<ExecutorForm executor={executor} hasAgents />));
+			expect(container.textContent).not.toContain("Copy account code");
+		} finally {
+			if (original) Object.defineProperty(navigator, "clipboard", original);
+			else Reflect.deleteProperty(navigator, "clipboard");
+		}
+	});
+
 	it("only reviews manually supplied executor data and preserves both fields across a language change", () => {
 		const owner = `0x${"a".repeat(40)}`;
 		const agent = `0x${"b".repeat(40)}`;

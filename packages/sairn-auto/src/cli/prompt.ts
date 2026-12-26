@@ -34,8 +34,8 @@ export function openPrompt(): Prompt {
 		new Promise<Result>((resolve, reject) => {
 			const onEnd = () => reject(ended.reason);
 			if (ended.aborted) onEnd();
-			ended.addEventListener("abort", onEnd, { once: true });
-			work.then(resolve, reject);
+			else ended.addEventListener("abort", onEnd, { once: true });
+			work.then(resolve, reject).finally(() => ended.removeEventListener("abort", onEnd));
 		});
 	return {
 		ask: (question) => during(new Promise((resolve) => lines.question(question, (answer) => resolve(answer.trim())))),

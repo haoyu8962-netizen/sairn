@@ -1,0 +1,361 @@
+import { randomUUID } from "node:crypto";
+import { appendFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { directoryPaths } from "../journal/directory.ts";
+import { PersonalBook } from "../personal/book.ts";
+import { CANCEL, Fixture, LONG, noAbort, OWNER, POLICY, SET, SPOT } from "./personal-fixture.ts";
+
+describe("personal trading with the real signer and a synthetic exchange", () => {
+	it.each(["mainnet", "testnet"] as const)("uses available spot while perps have money on %s", async (network) => {
+		const f = new Fixture(network);
+		const account = await f.send("get_account");
+		expect(account.data).toMatchObject({
+			perpAccountValue: "25",
+			balances: [
+				{ asset: "USDC", available: "20" },
+				{ asset: "BTC", available: "0.0005" },
+			],
+		});
+		expect(JSON.stringify(account)).not.toContain(OWNER);
+		const params = await f.preview(SPOT);
+		expect(f.submitted).toEqual([]);
+		const result = await f.send("place_order", params);
+		expect(result.data).toMatchObject({ state: "filled", filledSize: "0.00015", averagePrice: "100000" });
+		expect(f.submitted[0]).toMatchObject({
+			action: {
+				type: "order",
+				orders: [
+					{
+						a: network === "mainnet" ? 10142 : 11054,
+						b: true,
+						r: false,
+						s: "0.00015",
+						p: "100500",
+						t: { limit: { tif: "Ioc" } },
+					},
+				],
+				grouping: "na",
+			},
+			nonce: f.now,
+			expiresAfter: f.now + 15000,
+		});
+		expect(Object.keys(f.submitted[0])).toEqual(["action", "nonce", "signature", "expiresAfter"]);
+		expect((await f.send("place_order", params)).data.state).toBe("filled");
+		expect(f.submitted).toHaveLength(1);
+		expect(f.promptTexts).toHaveLength(1);
+		expect(f.promptTexts[0]).toContain("0.00015");
+		f.restart();
+		expect((await f.send("preview_order", { ...SPOT, notional: "20" })).data.code).toBe("DUPLICATE");
+		expect((await f.send("get_order", { requestId: SPOT.requestId })).data.state).toBe("filled");
+	});
+	it("does not spend frozen USDC, perps or margin on spot", async () => {
+		const f = new Fixture();
+		f.hold = "16";
+		expect((await f.send("preview_order", SPOT)).data.code).toBe("SPOT_FUNDS");
+		f.spot = "0";
+		f.hold = "0";
+		expect((await f.send("preview_order", LONG)).data.state).toBe("not_submitted");
+		f.perp = "0";
+		expect((await f.send("preview_order", LONG)).data.code).toBe("PERP_FUNDS");
+		expect(f.calls).toBe(0);
+	});
+	it("sells only held spot and uses the sell-side bound", async () => {
+		const f = new Fixture();
+		const sell = { market: SPOT.market, requestId: "sell", action: "sell_spot", size: "0.00015", limitPrice: "99999" };
+		expect((await f.send("preview_order", { ...sell, size: "0.00051" })).data.code).toBe("ORDER_LIMIT");
+		expect((await f.place(sell)).data.state).toBe("filled");
+		expect(f.submitted[0].action.orders?.[0]).toMatchObject({ b: false, r: false, p: "99999" });
+	});
+	it.each([true, false])("opens with a linked stop, then checks coverage. Long=%s", async (buy) => {
+		const f = new Fixture();
+		const result = await f.place({
+			...LONG,
+			action: buy ? "open_long" : "open_short",
+			stopLoss: buy ? "96000" : "104000",
+		});
+		expect(result.data).toMatchObject({ state: "filled", protection: "verified" });
+		const { orders, grouping } = f.submitted[0].action;
+		expect(grouping).toBe("normalTpsl");
+		expect(orders).toMatchObject([
+			{ a: 0, b: buy, s: LONG.size, r: false, t: { limit: { tif: "Ioc" } } },
+			{
+				a: 0,
+				b: !buy,
+				s: LONG.size,
+				r: true,
+				t: { trigger: { isMarket: true, tpsl: "sl", triggerPx: buy ? "96000" : "104000" } },
+			},
+		]);
+		expect(orders?.[0].c).not.toBe(orders?.[1].c);
+		expect(f.reads.filter((x) => x === "orderStatus")).toHaveLength(2);
+	});
+	it("never calls a partial fill protected merely because the stop was sent", async () => {
+		const f = new Fixture();
+		f.incomplete = true;
+		f.stopExists = false;
+		const result = await f.place(LONG);
+		expect(result).toMatchObject({
+			isError: true,
+			data: { state: "partial", filledSize: "0.0001", protection: "unverified" },
+		});
+		expect(f.submitted).toHaveLength(1);
+		f.orders = [f.protectedOrder()];
+		expect((await f.send("get_order", { requestId: LONG.requestId })).data.protection).toBe("verified");
+	});
+	it("checks side-specific capacity, isolated settings and existing exposure", async () => {
+		const f = new Fixture();
+		f.longMax = "0.0001";
+		expect((await f.send("preview_order", LONG)).data.code).toBe("PERP_FUNDS");
+		f.longMax = "0.001";
+		f.isolated = false;
+		expect((await f.send("preview_order", LONG)).data.code).toBe("LEVERAGE_LIMIT");
+		f.isolated = true;
+		f.leverage = 4;
+		expect((await f.send("preview_order", LONG)).data.code).toBe("LEVERAGE_LIMIT");
+		f.leverage = 1;
+		f.position = "-0.00012";
+		expect((await f.send("preview_order", LONG)).data.code).toBe("NO_REVERSAL");
+		expect(f.calls).toBe(0);
+	});
+	it.each(["close_long", "close_short", "take_profit", "stop_loss"])(
+		"sets exchange reduce-only for %s",
+		async (action) => {
+			const f = new Fixture();
+			f.position = action === "close_short" ? "-0.00015" : "0.00015";
+			const price = action === "take_profit" ? "106000" : action === "stop_loss" ? "95000" : null;
+			const intent = {
+				action,
+				requestId: "reduce",
+				market: "perp:BTC",
+				...(price ? { triggerPrice: price } : { size: "0.00015" }),
+			};
+			expect((await f.place(intent)).data.state).toBe(price ? "open" : "filled");
+			expect(f.submitted[0].action.orders?.[0]).toMatchObject({ r: true, b: action === "close_short", s: "0.00015" });
+		},
+	);
+	it("refuses reversal, an unsafe stop, a missing stop and a second wider stop", async () => {
+		const f = new Fixture();
+		expect((await f.send("preview_order", { ...LONG, stopLoss: "70000" })).data.code).toBe("STOP_DISTANCE");
+		expect((await f.send("preview_order", { ...LONG, stopLoss: "104000" })).data.code).toBe("TRIGGER_SIDE");
+		expect((await f.send("preview_order", { ...LONG, stopLoss: "86000" })).data.code).toBe("STOP_MIN");
+		f.position = "0.00015";
+		f.orders = [f.protectedOrder()];
+		const close = { action: "close_long", requestId: "close", market: LONG.market, size: "0.00016" };
+		expect((await f.send("preview_order", close)).data.code).toBe("OVERCLOSE");
+		expect((await f.send("preview_order", { ...close, action: "stop_loss", triggerPrice: "95000" })).data.code).toBe(
+			"STOP_UNSAFE",
+		);
+		expect(f.submitted).toEqual([]);
+	});
+	it("configures leverage only when flat and only by explicit action", async () => {
+		const f = new Fixture();
+		expect((await f.send("preview_order", { ...SET, leverage: 4 })).data.code).toBe("LEVERAGE_LIMIT");
+		f.orders = [f.order()];
+		expect((await f.send("preview_order", SET)).data.code).toBe("POSITION_EXISTS");
+		f.orders = [];
+		expect((await f.place(SET)).data.state).toBe("updated");
+		expect(f.submitted[0].action).toEqual({ type: "updateLeverage", asset: 0, isCross: false, leverage: 3 });
+	});
+	it("revalidates an exact non-trigger order and sends only a fast cancel", async () => {
+		const f = new Fixture();
+		f.orders = [f.protectedOrder()];
+		expect((await f.send("preview_order", CANCEL)).data.code).toBe("ORDER_MISMATCH");
+		f.orders = [f.order()];
+		const ready = await f.preview(CANCEL);
+		f.orders = [f.order({ sz: "0.0001" })];
+		expect((await f.send("place_order", ready)).data.code).toBe("CHANGED");
+		expect((await f.place(CANCEL)).data.state).toBe("canceled");
+		expect(f.submitted[0].action).toEqual({ type: "cancel", cancels: [{ a: 0, o: 501 }], f: true });
+	});
+});
+describe("before signing and recovery", () => {
+	it("treats sleep as elapsed time while a local action or a private disclosure awaits approval", async () => {
+		const f = new Fixture();
+		f.confirm = async () => {
+			f.now += 31_000;
+			return true;
+		};
+		const params = await f.preview(SPOT);
+		expect((await f.send("place_order", params)).data.code).toBe("DECLINED");
+		const previous = f.reads.length;
+		expect((await f.send("get_account", {}, "preview")).data.code).toBe("DECLINED");
+		expect(f.reads).toHaveLength(previous);
+		expect(f.calls).toBe(0);
+	});
+	it.each([
+		[
+			"APPROVAL",
+			(f: Fixture) => {
+				f.approved = false;
+			},
+		],
+		[
+			"APPROVAL",
+			(f: Fixture) => {
+				f.roleOwner = `0x${"e".repeat(40)}`;
+			},
+		],
+		[
+			"APPROVAL_CHANGED",
+			(f: Fixture) => {
+				f.until -= 60_000;
+			},
+		],
+		[
+			"LEGAL",
+			(f: Fixture) => {
+				f.allowed = false;
+			},
+		],
+		[
+			"REGION",
+			(f: Fixture) => {
+				f.region = false;
+			},
+		],
+		[
+			"MODE_CHANGED",
+			(f: Fixture) => {
+				f.mode = "unifiedAccount";
+			},
+		],
+		[
+			"REQUEST_BUDGET",
+			(f: Fixture) => {
+				f.budget = 999;
+			},
+		],
+		[
+			"SPOT_FUNDS",
+			(f: Fixture) => {
+				f.spot = "0";
+			},
+		],
+		[
+			"NOT_MARKETABLE",
+			(f: Fixture) => {
+				f.ask = "100700";
+			},
+		],
+		[
+			"STALE_BOOK",
+			(f: Fixture) => {
+				f.quoteDelay = 6000;
+			},
+		],
+		[
+			"DUPLICATE",
+			(f: Fixture) => {
+				f.status = { status: "order" };
+			},
+		],
+		[
+			"STALE_PREVIEW",
+			(f: Fixture) => {
+				f.now += 121000;
+			},
+		],
+	] as const)("vetoes changed evidence %s", async (code, change) => {
+		const f = new Fixture();
+		const params = await f.preview(SPOT);
+		change(f);
+		expect((await f.send("place_order", params)).data.code).toBe(code);
+		expect(f.calls).toBe(0);
+		expect(f.submitted).toHaveLength(0);
+	});
+	it.each([
+		{ owner: OWNER },
+		{ vaultAddress: OWNER },
+		{ leverage: 10 },
+		{ size: "1e3000" },
+		{ market: "spot:FAKE/USDC" },
+		{ timeInForce: "Gtc" },
+		{ requestId: "../../" },
+		{ action: "withdraw" },
+		{ r: false },
+	])("rejects a parameter outside the contract", async (extra) => {
+		const f = new Fixture();
+		expect((await f.send("preview_order", { ...SPOT, ...extra })).data.code).toBe("INVALID_INPUT");
+		expect(f.reads).toEqual([]);
+	});
+	it("rejects a foreign profile, stale network and stale send before reading", async () => {
+		const f = new Fixture();
+		for (const changes of [{ profileId: randomUUID() }, { network: "testnet" }, { askedAt: 0 }]) {
+			const result = await f.service.answer({ ...f.message("get_account"), ...changes }, noAbort());
+			expect(result.isError).toBe(true);
+		}
+		expect(f.reads).toHaveLength(0);
+	});
+	it("honours independent rejection, replay resistance, and stop even during confirmation", async () => {
+		const f = new Fixture();
+		const params = await f.preview(SPOT);
+		f.accepted = false;
+		expect((await f.send("place_order", params)).data.code).toBe("DECLINED");
+		expect((await f.send("place_order", params)).data.code).toBe("NEED_PREVIEW");
+		const next = await f.preview(SPOT);
+		let release: ((yes: boolean) => void) | undefined;
+		f.confirm = () =>
+			new Promise((resolve) => {
+				release = resolve;
+			});
+		const pending = f.send("place_order", next);
+		expect((await f.send("place_order", next)).data.code).toBe("BUSY");
+		await f.send("stop_trading");
+		release?.(true);
+		expect((await pending).isError).toBe(true);
+		expect(f.calls).toBe(0);
+		expect(f.submitted).toEqual([]);
+	});
+	it("aborts on lost client, lock replacement, or failure to sync before signing", async () => {
+		const f = new Fixture();
+		const params = await f.preview(SPOT);
+		const control = new AbortController();
+		f.confirm = async () => {
+			control.abort();
+			return true;
+		};
+		expect((await f.service.answer(f.message("place_order", params), control.signal)).isError).toBe(true);
+		f.confirm = undefined;
+		expect(() => PersonalBook.open(f.directory, f.network)).toThrow();
+		const save = vi.spyOn(f.book, "save").mockImplementation(() => {
+			throw new Error("disk full");
+		});
+		expect((await f.place(SPOT)).isError).toBe(true);
+		save.mockRestore();
+		expect(f.submitted).toHaveLength(0);
+	});
+	it("charges rolling notional across restarts", async () => {
+		const f = new Fixture("mainnet", true, { ...POLICY, maxDaily: "25" });
+		await f.place(SPOT);
+		f.now += 6000;
+		f.restart();
+		expect((await f.send("preview_order", { ...SPOT, requestId: "two" })).data.code).toBe("DAILY_LIMIT");
+		f.now += 86_400_000;
+		expect((await f.send("preview_order", { ...SPOT, requestId: "three" })).data.state).toBe("not_submitted");
+	});
+	it("keeps a lost reply unknown through a torn tail and only resolves by matching live evidence", async () => {
+		const f = new Fixture();
+		f.ack = false;
+		const params = await f.preview(SPOT);
+		expect((await f.send("place_order", params)).data.state).toBe("unknown");
+		appendFileSync(directoryPaths(f.directory).journal, '{"hash":"ab');
+		f.restart();
+		f.now += 6000;
+		expect(f.book.unresolved).toHaveLength(1);
+		expect((await f.send("place_order", params)).data.state).toBe("unknown");
+		expect((await f.send("preview_order", LONG)).data.code).toBe("UNRESOLVED");
+		expect((await f.send("get_order", { requestId: SPOT.requestId })).data.state).toBe("unknown");
+		const first = f.submitted[0].action.orders?.[0];
+		const order = f.order({ coin: "@142", side: "B", origSz: first?.s, sz: "0", cloid: first?.c, limitPx: first?.p });
+		f.status = { status: "order", order: { order, status: "filled" } };
+		expect((await f.send("get_order", { requestId: SPOT.requestId })).data.state).toBe("filled");
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("does not leak raw exchange refusals", async () => {
+		const f = new Fixture();
+		f.rejection = true;
+		const result = await f.place(SPOT);
+		expect(result.data.state).toBe("rejected");
+		expect(JSON.stringify(result)).not.toContain(OWNER);
+	});
+});
