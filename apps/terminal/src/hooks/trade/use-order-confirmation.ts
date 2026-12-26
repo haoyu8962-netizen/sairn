@@ -38,6 +38,7 @@ export interface UseOrderConfirmationOptions<T> {
 export interface UseOrderConfirmationResult<T> {
 	pending: PendingOrderConfirmation<T> | null;
 	isConfirming: boolean;
+	isConfirmingAgentDraft: boolean;
 	dontShowAgain: boolean;
 	setDontShowAgain: (next: boolean) => void;
 	requestSubmit: (input: T, draft: OrderConfirmationDraft, options?: OrderSubmitRequestOptions) => Promise<void>;
@@ -72,7 +73,8 @@ export function useOrderConfirmation<T>({
 	const { setSkipOrderConfirmation } = useGlobalSettingsActions();
 	const [pending, setPending] = useState<PendingOrderConfirmation<T> | null>(null);
 	const [dontShowAgain, setDontShowAgain] = useState(false);
-	const [isConfirming, setIsConfirming] = useState(false);
+	const [confirming, setConfirming] = useState<ForcedOrderReview["source"] | "manual" | null>(null);
+	const isConfirming = confirming !== null;
 	const confirmingRef = useRef(false);
 	const onSettledRef = useRef<OrderSubmitRequestOptions["onSettled"]>(undefined);
 	const pendingRef = useRef<PendingOrderConfirmation<T> | null>(null);
@@ -140,13 +142,13 @@ export function useOrderConfirmation<T>({
 		}
 		if (dontShowAgain && !forcedReview) setSkipOrderConfirmation(true);
 		confirmingRef.current = true;
-		setIsConfirming(true);
+		setConfirming(forcedReview?.source ?? "manual");
 		clearPending();
 		try {
 			await run(input, onSettled);
 		} finally {
 			confirmingRef.current = false;
-			setIsConfirming(false);
+			setConfirming(null);
 		}
 	}
 
@@ -171,6 +173,7 @@ export function useOrderConfirmation<T>({
 	return {
 		pending,
 		isConfirming,
+		isConfirmingAgentDraft: confirming === "ai-draft",
 		dontShowAgain,
 		setDontShowAgain,
 		requestSubmit,

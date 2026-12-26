@@ -141,6 +141,7 @@ describe("order submission wiring", () => {
 			);
 			expect(source).toContain("...(reviewedMarginSettings && { reviewedMarginSettings }),");
 			expect(source).toContain("onTradingReady={confirmation.restartActivationLock}");
+			expect(source).toContain("isSubmitting: isSubmitting || confirmation.isConfirmingAgentDraft");
 		}
 
 		const confirmationHook = readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-order-confirmation.ts"), "utf8");
@@ -153,8 +154,9 @@ describe("order submission wiring", () => {
 		expect(confirmationHook).toMatch(/function rejectChangedOrder\(\) \{\s*clearPending\(\);/);
 		expect(confirmationHook).toMatch(/function clearPending\(\) \{[\s\S]*?setPending\(null\);/);
 		expect(confirmationHook).toMatch(
-			/if \(dontShowAgain && !forcedReview\) setSkipOrderConfirmation\(true\);\s*confirmingRef\.current = true;\s*setIsConfirming\(true\);/,
+			/if \(dontShowAgain && !forcedReview\) setSkipOrderConfirmation\(true\);\s*confirmingRef\.current = true;\s*setConfirming\(forcedReview\?\.source \?\? "manual"\);/,
 		);
+		expect(confirmationHook).toMatch(/finally \{\s*confirmingRef\.current = false;\s*setConfirming\(null\);/);
 		expect(confirmationHook).toMatch(/clearPending\(\);\s*try \{\s*await run\(input, onSettled\);/);
 		expect(confirmationHook).toMatch(/const result = await execute\(input\);/);
 		expect(confirmationHook).toMatch(

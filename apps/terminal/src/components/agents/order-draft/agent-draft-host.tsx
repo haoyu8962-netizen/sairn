@@ -174,12 +174,12 @@ export function AgentDraftHost({ orderEntryDraftReady }: Props) {
 	function usedNotice(): string {
 		const answer = readDraftIdAnswer(orderStatus.data, draftId ?? "");
 		if (answer.kind !== "used") {
-			return t`This AI draft was already submitted from this browser. Ask your AI to draft a new order.`;
+			return t`This AI draft was already submitted from this browser. Check your orders first.`;
 		}
 		if (!isLabelledHistoricalOrderStatus(answer.status)) {
-			return t`This AI draft was already submitted. Ask your AI to draft a new order.`;
+			return t`This AI draft was already submitted. Check your orders first.`;
 		}
-		return t`This AI draft was already submitted (${getHistoricalOrderStatusLabel(answer.status)}). Ask your AI to draft a new order.`;
+		return t`This AI draft was already submitted (${getHistoricalOrderStatusLabel(answer.status)}). Check your orders first.`;
 	}
 
 	function claimedNotice(): string {

@@ -249,6 +249,7 @@ describe("order confirmation gate", () => {
 
 		expect(currentHook().pending).toBeNull();
 		expect(currentHook().isConfirming).toBe(true);
+		expect(currentHook().isConfirmingAgentDraft).toBe(false);
 		expect(executed).toEqual(["order-1"]);
 
 		await act(async () => {

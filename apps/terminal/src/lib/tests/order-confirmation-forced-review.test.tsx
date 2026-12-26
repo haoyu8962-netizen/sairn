@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+
 import { i18n } from "@lingui/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Big from "big.js";
+import { IDBFactory } from "fake-indexeddb";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -411,6 +413,7 @@ describe("forced order review through the real dialog and submit path", () => {
 
 	beforeEach(() => {
 		i18n.loadAndActivate({ locale: "en", messages: {} });
+		vi.stubGlobal("indexedDB", new IDBFactory());
 		localStorage.clear();
 		sessionStorage.clear();
 		mocks.owner = OWNER;
@@ -533,6 +536,17 @@ describe("forced order review through the real dialog and submit path", () => {
 		await openForced();
 		await pressAfterLock();
 		expect(getSkipOrderConfirmation()).toBe(false);
+	});
+
+	it("asks for a single device only when confirming an AI draft", async () => {
+		const warning = "Confirm on one device only to avoid duplicate orders.";
+		await openForced();
+		expect(document.body.textContent).toContain(warning);
+		await pressAfterLock();
+		const { input } = buildRequest();
+		await act(async () => confirmation.requestSubmit(input, { ...BASE_DRAFT }));
+		expect(document.body.textContent).toContain("Review the order before it is sent to the exchange.");
+		expect(document.body.textContent).not.toContain(warning);
 	});
 
 	it("puts market, action, size, order value, price and account first and lists every added row", async () => {

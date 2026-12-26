@@ -884,10 +884,6 @@ msgstr "An account is excluded only when both its account value is below ${accou
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
@@ -1321,10 +1317,6 @@ msgstr "Balances"
 #: src/components/staking/staking-view.tsx
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "Balances remain unknown and every staking action is disabled until fresh data is verified."
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -2206,6 +2198,10 @@ msgstr "Confirm clear unreadable record"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "Confirm in wallet"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "Confirm on one device only to avoid duplicate orders."
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -4346,6 +4342,10 @@ msgstr "Hyperliquid account"
 #~ msgid "Hyperliquid approval could not be checked. Check your connection and retry."
 #~ msgstr "Hyperliquid approval could not be checked. Check your connection and retry."
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "Hyperliquid calculates and adds the margin required to reach the target leverage."
@@ -6125,8 +6125,8 @@ msgid "Not reported"
 msgstr "Not reported"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -7637,6 +7637,10 @@ msgstr "Reload recovery could not be saved. Keep this tab open until the bridge 
 msgid "Reload terminal"
 msgstr "Reload terminal"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "Reload your AI app's MCP servers or start a new session to refresh its tools."
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "Remaining"
@@ -8480,6 +8484,10 @@ msgstr "Share PNL is unavailable until the live mark price arrives."
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "Share PNL is unavailable until this market has loaded."
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8942,10 +8950,6 @@ msgstr "Staking withdrawal"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "Start a new chat and ask for the BTC price to check the connection."
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -10241,34 +10245,34 @@ msgstr "This AI draft is more than 12 hours past its expiry, so it no longer app
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "This AI draft was already submitted ({0}). Check your orders first."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "This AI draft was already submitted from this browser. Check your orders first."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "This AI draft was already submitted. Ask your AI to draft a new order."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "This AI draft was already submitted. Check your orders first."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
 
 #: src/lib/trade/order-submission-feedback.ts
 #~ msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Clear the form and place the order yourself."
@@ -11703,6 +11707,10 @@ msgstr "USDC deposit confirmed on Arbitrum"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"

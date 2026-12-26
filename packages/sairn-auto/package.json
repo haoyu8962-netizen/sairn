@@ -1,0 +1,26 @@
+{
+	"name": "@sairn/auto",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"scripts": {
+		"cli": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli/main.ts",
+		"typecheck": "tsc --noEmit --pretty false",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/server": "2.5.0",
+		"@nktkas/hyperliquid": "0.33.3",
+		"@sairn/hl-core": "workspace:*",
+		"big.js": "7.0.1",
+		"viem": "2.42.1"
+	},
+	"devDependencies": {
+		"@modelcontextprotocol/client": "2.5.0",
+		"@types/big.js": "6.2.2",
+		"@types/node": "22.19.3",
+		"typescript": "5.7.2",
+		"vitest": "4.0.16"
+	}
+}

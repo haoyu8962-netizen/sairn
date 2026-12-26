@@ -1,9 +1,10 @@
 import { STORAGE_KEYS } from "@/config/app";
+import { updateClaimJournal } from "./draft-claim-journal";
 
 /**
  * Same-browser record of AI draft IDs, so a link opened in two tabs (or a duplicated tab, which copies
  * `sessionStorage`) is submitted at most once from this browser. A submission claims the ID right before the
- * SDK call, inside an exclusive Web Lock that reads, decides, writes and reads back; the claim belongs to that
+ * SDK call, inside a Web Lock and an IndexedDB transaction; the claim belongs to that
  * submission's token and only that token settles it: `submitted` once the order was handed off, released only
  * when it definitely was not. An unsettled claim (a page that closed or crashed mid-submission) keeps blocking:
  * its outcome is unknown. Records live until the draft's expiry plus `CLAIM_RETENTION_MS`, longer than a draft
@@ -117,8 +118,9 @@ interface ParsedRecords {
 }
 
 /** The kept records; `null` when the stored value cannot be read, which callers treat as unavailable. */
-function parseRecords(raw: string | null | undefined, now: number): ParsedRecords | null {
-	if (!raw) return { records: {}, pruned: false };
+function parseRecords(raw: unknown, now: number): ParsedRecords | null {
+	if (raw === null || raw === undefined) return { records: {}, pruned: false };
+	if (typeof raw !== "string") return null;
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(raw);
@@ -148,23 +150,13 @@ function readRecords(storage: Storage, now: number): Record<string, DraftClaimRe
 	return readParsed(storage, now)?.records ?? null;
 }
 
-function writeRecords(storage: Storage, records: Record<string, DraftClaimRecord>): boolean {
-	try {
-		if (Object.keys(records).length === 0) storage.removeItem(STORAGE_KEYS.AGENT_DRAFT_CLAIMS);
-		else storage.setItem(STORAGE_KEYS.AGENT_DRAFT_CLAIMS, JSON.stringify(records));
-		return true;
-	} catch {
-		return false;
-	}
-}
-
 /**
  * Whether this browser can claim draft IDs at all: Web Locks, storage and a claim record it can read. A record it
  * cannot read is never reset here, since it may hold the claim of a submission whose outcome is unknown.
  */
 export function canClaimDraftIds(env: DraftClaimEnvironment = DEFAULT_ENVIRONMENT): boolean {
 	const storage = env.storage();
-	return env.locks() !== null && storage !== null && readParsed(storage, env.now()) !== null;
+	return hasJournal() && env.locks() !== null && storage !== null && readParsed(storage, env.now()) !== null;
 }
 
 type ClaimLockResult<T> = { granted: true; value: T } | { granted: false; refused: boolean };
@@ -174,18 +166,47 @@ function isLockRefusal(error: unknown): boolean {
 	return error instanceof DOMException && (error.name === "SecurityError" || error.name === "NotSupportedError");
 }
 
+type ClaimRecords = Record<string, DraftClaimRecord>;
+
+function hasJournal(): boolean {
+	try {
+		return typeof indexedDB !== "undefined" && typeof indexedDB.open === "function";
+	} catch {
+		return false;
+	}
+}
+
+function serialize(records: ClaimRecords): string | null {
+	return Object.keys(records).length ? JSON.stringify(records) : null;
+}
+
 async function withClaimLock<T>(
 	env: DraftClaimEnvironment,
-	task: (storage: Storage) => T,
+	task: (copies: ClaimRecords[], now: number) => T,
 ): Promise<ClaimLockResult<T>> {
 	const locks = env.locks();
 	const storage = env.storage();
-	if (!locks || !storage) return { granted: false, refused: true };
+	if (!locks || !storage || !hasJournal()) return { granted: false, refused: true };
 	try {
-		const value = await locks.request(
-			LOCK_NAME,
-			{ mode: "exclusive", signal: AbortSignal.timeout(LOCK_TIMEOUT_MS) },
-			() => task(storage),
+		const signal = AbortSignal.timeout(LOCK_TIMEOUT_MS);
+		const value = await locks.request(LOCK_NAME, { mode: "exclusive", signal }, () =>
+			updateClaimJournal(signal, (raw) => {
+				const now = env.now();
+				const previous = storage.getItem(STORAGE_KEYS.AGENT_DRAFT_CLAIMS);
+				const local = parseRecords(previous, now);
+				const journal = parseRecords(raw, now);
+				if (!local || !journal) throw new Error("Unreadable draft claims");
+				// Never replace a record for another token. A stale snapshot must not erase the journal.
+				const result = task([local.records, journal.records], now);
+				const next = serialize(local.records);
+				if (previous !== next) {
+					if (next === null) storage.removeItem(STORAGE_KEYS.AGENT_DRAFT_CLAIMS);
+					else storage.setItem(STORAGE_KEYS.AGENT_DRAFT_CLAIMS, next);
+					if (storage.getItem(STORAGE_KEYS.AGENT_DRAFT_CLAIMS) !== next)
+						throw new DOMException("Draft claim not saved", "AbortError");
+				}
+				return { next: serialize(journal.records), value: result };
+			}),
 		);
 		return { granted: true, value };
 	} catch (error) {
@@ -196,7 +217,7 @@ async function withClaimLock<T>(
 /**
  * What this browser knows about a draft ID: `pending` while a submission holds it (or ended without settling),
  * `submitted` once one was handed off, `none` otherwise; `unavailable` when the record cannot be read.
- * A plain read without the lock: it can only see more claims than the lock would, never fewer.
+ * This synchronous view is advisory. Only the locked transaction can grant a claim.
  */
 export function readDraftClaimState(
 	account: string,
@@ -213,10 +234,7 @@ export function readDraftClaimState(
 
 /** Removes records past their retention, under the lock. */
 export async function pruneDraftClaims(env: DraftClaimEnvironment = DEFAULT_ENVIRONMENT): Promise<void> {
-	await withClaimLock(env, (storage) => {
-		const parsed = readParsed(storage, env.now());
-		if (parsed?.pruned) writeRecords(storage, parsed.records);
-	});
+	await withClaimLock(env, () => undefined);
 }
 
 /**
@@ -235,14 +253,11 @@ export async function claimDraftId(
 	if (!env.locks() || !env.storage()) return { ok: false, reason: "unsupported" };
 	const key = claimKey(account, id);
 	const token = env.createToken();
-	const outcome = await withClaimLock(env, (storage): DraftClaimFailure | "claimed" => {
-		const now = env.now();
+	const outcome = await withClaimLock(env, (copies, now): DraftClaimFailure | "claimed" => {
 		if (now > expiresAt + CLAIM_WINDOW_MS) return "too-old";
-		const records = readRecords(storage, now);
-		if (!records) return "unsupported";
-		if (records[key]) return "taken";
-		if (!writeRecords(storage, { ...records, [key]: { token, state: "pending", expiresAt } })) return "unsupported";
-		return readRecords(storage, now)?.[key]?.token === token ? "claimed" : "unavailable";
+		if (copies.some((records) => records[key])) return "taken";
+		for (const records of copies) records[key] = { token, state: "pending", expiresAt };
+		return "claimed";
 	});
 	if (!outcome.granted) return { ok: false, reason: outcome.refused ? "unsupported" : "unavailable" };
 	if (outcome.value !== "claimed") return { ok: false, reason: outcome.value };
@@ -255,21 +270,13 @@ export async function claimDraftId(
 				if (settled) return;
 				settled = true;
 				heldHere.delete(key);
-				await withClaimLock(env, (storage) => {
-					const records = readRecords(storage, env.now());
-					if (!records) return;
-					const current = records[key];
-					if (!current) {
-						if (handedOff) writeRecords(storage, { ...records, [key]: { token, state: "submitted", expiresAt } });
-						return;
+				await withClaimLock(env, (copies) => {
+					for (const records of copies) {
+						const current = records[key];
+						if (current && (current.token !== token || current.state !== "pending")) continue;
+						if (handedOff) records[key] = { token, state: "submitted", expiresAt };
+						else delete records[key];
 					}
-					if (current.token !== token || current.state !== "pending") return;
-					if (handedOff) {
-						writeRecords(storage, { ...records, [key]: { ...current, state: "submitted" } });
-						return;
-					}
-					const { [key]: _released, ...rest } = records;
-					writeRecords(storage, rest);
 				});
 			},
 			isHeld() {

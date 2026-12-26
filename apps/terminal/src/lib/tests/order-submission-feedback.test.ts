@@ -35,6 +35,18 @@ describe("order submission feedback", () => {
 		expect(getOrderSubmissionFeedback(error)).toEqual({ kind: "order-submission", code });
 	});
 
+	it.each(["ai-draft-unavailable", "ai-draft-used"] as const)(
+		"asks the user to check existing orders before acting on %s",
+		(code) => {
+			const feedback = orderSubmissionFeedback(code);
+			const message = formatOrderSubmissionFeedback(feedback, (descriptor) => i18n._(descriptor));
+			expect(getDefaultOrderSubmissionFeedbackMessage(feedback)).toBe(message);
+			expect(message).toContain("Nothing was sent this time. Check your orders first.");
+			expect(message).not.toContain("Ask your AI");
+			expect(message.includes("may already")).toBe(code === "ai-draft-unavailable");
+		},
+	);
+
 	it("translates the open-interest cap rejection at render time with the validator copy", () => {
 		const feedback = orderSubmissionFeedback("open-interest-capped");
 		const descriptors: unknown[] = [];

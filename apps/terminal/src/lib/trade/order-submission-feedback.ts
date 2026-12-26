@@ -56,10 +56,10 @@ export interface OrderSubmissionFeedback {
 }
 
 const messages: Record<OrderSubmissionFeedbackCode, MessageDescriptor> = {
-	"ai-draft-unavailable": msg`This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again.`,
+	"ai-draft-unavailable": msg`This AI draft may already have been submitted. Nothing was sent this time. Check your orders first.`,
 	"ai-draft-unchecked": msg`Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again.`,
 	"ai-draft-unsupported": msg`This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for ${BRAND_NAME}.`,
-	"ai-draft-used": msg`This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order.`,
+	"ai-draft-used": msg`This AI draft was already submitted. Nothing was sent this time. Check your orders first.`,
 	"reduce-only-position-changed": msg`Position changed before submission. Review the Reduce Only quantity and direction.`,
 	"balance-changed": msg`Balance changed before submission. Review the updated balance and try again.`,
 	"blocked-order": msg`Another order for this market is still being confirmed.`,
@@ -207,13 +207,13 @@ export function getDefaultOrderSubmissionFeedbackMessage(feedback: OrderSubmissi
 		case "coordination-unavailable":
 			return "Safe order coordination across tabs is unavailable in this browser.";
 		case "ai-draft-unavailable":
-			return "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again.";
+			return "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first.";
 		case "ai-draft-unchecked":
 			return "Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again.";
 		case "ai-draft-unsupported":
 			return `This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for ${BRAND_NAME}.`;
 		case "ai-draft-used":
-			return "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order.";
+			return "This AI draft was already submitted. Nothing was sent this time. Check your orders first.";
 		case "exchange-order-rejected":
 			return "The exchange did not accept the order.";
 		case "live-position-unavailable":

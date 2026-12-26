@@ -28,6 +28,7 @@ const LAZY_AGENT_MODULES = [
 	"components/agents/agents-order-view.tsx",
 	"domain/agents/order-draft.ts",
 	"lib/agents/agent-draft-submit.ts",
+	"lib/agents/draft-claim-journal.ts",
 	"lib/agents/draft-claims.ts",
 	"lib/agents/order-link-network.ts",
 	"stores/use-agent-draft-store.ts",

@@ -1,3 +1,4 @@
+import Big from "big.js";
 import { describe, expect, it } from "vitest";
 import { readBoundedDecimal } from "../decimal.ts";
 import {
@@ -5,6 +6,7 @@ import {
 	type DraftCheckInput,
 	getDraftLimitPriceMaxDeviation,
 	resolveDraftSize,
+	resolveDraftSizing,
 } from "../draft-check.ts";
 import { buildMarketDirectory, type MarketEntry } from "../market-ids.ts";
 import { MAINNET_PERP_META, MAINNET_SPOT_META } from "./fixtures.ts";
@@ -186,6 +188,19 @@ describe("checkOrderDraft", () => {
 });
 
 describe("resolveDraftSize", () => {
+	it("reports exactly the price used to convert a quote amount and none for an explicit size", () => {
+		expect(resolveDraftSizing(draft())).toEqual({ size: "0.001", conversion: null });
+		const quote = { size: undefined, notional: "100", reference: { mark: "130000", mid: "73500" } };
+		expect(resolveDraftSizing(draft({ ...quote, type: "market", limitPrice: undefined }))).toEqual({
+			size: "0.00076",
+			conversion: { price: Big("130000"), basis: "mark" },
+		});
+		expect(resolveDraftSizing(draft({ ...quote, limitPrice: "50000" }))).toEqual({
+			size: "0.002",
+			conversion: { price: Big("50000"), basis: "limit" },
+		});
+	});
+
 	it("keeps a size, and floors a notional at the limit price or the mark", () => {
 		expect(resolveDraftSize(draft())).toBe("0.001");
 		expect(resolveDraftSize(draft({ size: undefined, notional: "100", limitPrice: "30000" }))).toBe("0.00333");

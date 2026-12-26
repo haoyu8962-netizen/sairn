@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { decodeOrderFragment, matchDraftMarket, type OrderLinkDecodeResult } from "@sairn/hl-core/order-link";
-import { Button } from "@sairn/ui";
+import { Button, buttonVariants } from "@sairn/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PassiveDataPlaceholder } from "@/components/trade/positions/passive-data-placeholder";
@@ -27,6 +27,7 @@ import {
 	updateStoredOrderDraft,
 } from "@/lib/agents/order-draft-session";
 import { switchToOrderLinkNetwork } from "@/lib/agents/order-link-network";
+import { cn } from "@/lib/cn";
 import { useMarketsInfo } from "@/lib/hyperliquid";
 import { getTradePathForMarket } from "@/lib/hyperliquid/market-route";
 import { useMarkets } from "@/lib/hyperliquid/markets";
@@ -42,6 +43,7 @@ interface OpenedLink {
 }
 
 const SECTION_CLASS = "rounded-24 bg-surface p-4 shadow-raised min-[1001px]:p-5";
+const TRADING_LINK_CLASS = cn(buttonVariants({ variant: "outline", intent: "neutral" }));
 
 function openStoredLink(): OpenedLink | null {
 	const record = readStoredOrderDraft();
@@ -152,9 +154,9 @@ function OpenedOrderLink({ network }: Props) {
 				</h1>
 				<p className="mt-2 text-sm text-fg-muted">{describeProblem(problem)}</p>
 				<div className="mt-4">
-					<Button render={<Link to="/" />} variant="outline" intent="neutral">
+					<Link to="/" className={TRADING_LINK_CLASS}>
 						<Trans>Go to trading</Trans>
-					</Button>
+					</Link>
 				</div>
 			</section>
 		);
@@ -192,14 +194,9 @@ function OpenedOrderLink({ network }: Props) {
 					<Button onClick={() => handleSwitchNetwork(draft.network)}>
 						<Trans>Switch to {linkNetwork}</Trans>
 					</Button>
-					<Button
-						render={<Link to="/" />}
-						variant="outline"
-						intent="neutral"
-						onClick={() => forgetOpenedLink(opened?.record.instance)}
-					>
+					<Link to="/" className={TRADING_LINK_CLASS} onClick={() => forgetOpenedLink(opened?.record.instance)}>
 						<Trans>Stay on {currentNetwork}</Trans>
-					</Button>
+					</Link>
 				</div>
 			</section>
 		);

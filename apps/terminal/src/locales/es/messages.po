@@ -884,10 +884,6 @@ msgstr "Una cuenta solo se excluye si tanto el valor de su cuenta es inferior a 
 #~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 #~ msgstr "Una cuenta solo se excluye si tanto el valor de su cuenta es inferior a $100,000 como su volumen histórico es inferior a $10,000,000. El ROI es el valor informado por la fuente de datos actual de la aplicación oficial. Las cuentas de bóvedas se excluyen mediante el conjunto de datos correspondiente a la red. No se dispone de una política revisada de direcciones de protocolo y tesorería, por lo que esta clasificación no afirma tener una paridad exacta con la clasificación oficial de Hyperliquid."
 
-#: src/components/agents/agents-view.tsx
-msgid "An address's balances, positions and history are public on chain anyway. But once you tell your AI, that AI company knows the address is yours. {BRAND_NAME} never shares your address for you."
-msgstr "El saldo, las posiciones y el historial de una dirección ya son públicos en la cadena. Pero cuando se la das a tu IA, esa empresa de IA sabe que la dirección es tuya. {BRAND_NAME} nunca comparte tu dirección por ti."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Un borrador de IA no se puede enviar como orden TWAP o Escala. Vuelve a su tipo de orden o borra el formulario para colocar esta orden tú mismo."
@@ -1321,10 +1317,6 @@ msgstr "Saldos"
 #: src/components/staking/staking-view.tsx
 #~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
 #~ msgstr "Los saldos no están disponibles y todas las acciones de staking permanecen deshabilitadas hasta que se verifiquen datos actualizados."
-
-#: src/components/agents/agents-view.tsx
-msgid "Balances, positions and trades of every Hyperliquid address are public. The connection address needs no account. What your AI can see also depends on the permissions and settings you give it."
-msgstr "El saldo, las posiciones y las operaciones de cualquier dirección de Hyperliquid son públicos. La dirección de conexión no requiere cuenta. Lo que tu IA puede ver depende también de los permisos y ajustes que le des."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -2206,6 +2198,10 @@ msgstr "Confirmar el borrado del registro ilegible"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Confirm in wallet"
 msgstr "Confirmar en el monedero"
+
+#: src/components/trade/tradebox/order-confirmation-modal.tsx
+msgid "Confirm on one device only to avoid duplicate orders."
+msgstr "Confirma en un solo dispositivo para evitar órdenes duplicadas."
 
 #: src/components/trade/tradebox/order-confirmation-modal.tsx
 msgid "Confirm Order"
@@ -4346,6 +4342,10 @@ msgstr "Cuenta de Hyperliquid"
 #~ msgid "Hyperliquid approval could not be checked. Check your connection and retry."
 #~ msgstr "No se pudo comprobar la aprobación de Hyperliquid. Verifica tu conexión e inténtalo de nuevo."
 
+#: src/components/agents/agents-view.tsx
+msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
+msgstr "Los saldos, posiciones y operaciones de Hyperliquid son públicos. No necesitas cuenta para conectarte. Revisa también los permisos de tu aplicación de IA."
+
 #: src/components/trade/positions/position-isolated-margin-modal.tsx
 msgid "Hyperliquid calculates and adds the margin required to reach the target leverage."
 msgstr "Hyperliquid calcula y añade el margen necesario para alcanzar el apalancamiento objetivo."
@@ -6125,8 +6125,8 @@ msgid "Not reported"
 msgstr "No reportado"
 
 #: src/components/agents/agents-view.tsx
-msgid "Not through this connection: it can only draft orders, not submit them. An order is sent only after it's confirmed on the {BRAND_NAME} website. But {BRAND_NAME} can't tell whether you or a program controlling your browser clicked Confirm, so if your AI can control your browser, confirm orders on your phone."
-msgstr "No a través de esta conexión: solo puede preparar borradores de órdenes, no enviarlas. Una orden solo se envía después de confirmarla en la web de {BRAND_NAME}. Pero {BRAND_NAME} no puede distinguir si pulsaste Confirmar tú o un programa que controla tu navegador, así que si tu IA puede controlar tu navegador, confirma las órdenes en tu teléfono."
+msgid "Not through this connection. {BRAND_NAME} sends AI-drafted orders only after confirmation but can't tell who clicked Confirm. If AI controls your browser, confirm on your phone."
+msgstr "Con esta conexión no. {BRAND_NAME} solo envía las órdenes preparadas por IA tras la confirmación y no sabe quién pulsó Confirmar. Si la IA controla el navegador, confirma en el móvil."
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Notification details"
@@ -7637,6 +7637,10 @@ msgstr "No se pudo guardar la recuperación tras recargar. Mantén esta pestaña
 msgid "Reload terminal"
 msgstr "Recargar terminal"
 
+#: src/components/agents/agents-view.tsx
+msgid "Reload your AI app's MCP servers or start a new session to refresh its tools."
+msgstr "Recarga los servidores MCP en tu app de IA o inicia otra sesión para actualizar las herramientas."
+
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 msgid "Remaining"
 msgstr "Restante"
@@ -8480,6 +8484,10 @@ msgstr "Compartir PNL no está disponible hasta que llegue el precio de marca en
 msgid "Share PNL is unavailable until this market has loaded."
 msgstr "Compartir PNL no está disponible hasta que se haya cargado este mercado."
 
+#: src/components/agents/agents-view.tsx
+msgid "Sharing your address tells the AI provider it's yours. {BRAND_NAME} never shares it for you."
+msgstr "Si compartes tu dirección, el proveedor de IA sabrá que es tuya. {BRAND_NAME} nunca la comparte por ti."
+
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/trade/chart/use-tradingview-overlay-lines.ts
 #: src/components/trade/mobile/mobile-funding-tab.tsx
@@ -8942,10 +8950,6 @@ msgstr "Retiro de staking"
 #: src/config/agents.ts
 msgid "Start a new chat and ask for the BTC price to check the connection."
 msgstr "Abre un chat nuevo y pregunta el precio de BTC para comprobar la conexión."
-
-#: src/components/agents/agents-view.tsx
-msgid "Start a new session or reload the MCP servers in your AI app. Some apps load their tool list only when a session starts."
-msgstr "Abre una sesión nueva o recarga los servidores MCP en tu app de IA. Algunas apps solo cargan la lista de herramientas al iniciar una sesión."
 
 #: src/config/agents.ts
 msgid "Start a new session so your AI loads the new tools."
@@ -10241,34 +10245,34 @@ msgstr "Este borrador de IA venció hace más de 12 horas, así que ya no sirve.
 msgid "This AI draft is more than 12 hours past its expiry, so it was not filled in. Ask your AI to draft the order again."
 msgstr "Este borrador de IA venció hace más de 12 horas, así que no se rellenó. Pide a tu IA que vuelva a preparar la orden."
 
+#: src/lib/trade/order-submission-feedback.ts
+msgid "This AI draft may already have been submitted. Nothing was sent this time. Check your orders first."
+msgstr "Es posible que este borrador de IA ya se haya enviado. Esta vez no se envió nada. Revisa primero tus órdenes."
+
 #. placeholder {0}: getHistoricalOrderStatusLabel(answer.status)
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted ({0}). Ask your AI to draft a new order."
-msgstr "Este borrador de IA ya se envió ({0}). Pide a tu IA que redacte una orden nueva."
+msgid "This AI draft was already submitted ({0}). Check your orders first."
+msgstr "Este borrador de IA ya se envió ({0}). Revisa primero tus órdenes."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 #~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
 #~ msgstr "Este borrador de IA ya se envió desde este navegador, así que ya no sirve. Borra el formulario antes de colocar una orden."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted from this browser. Ask your AI to draft a new order."
-msgstr "Este borrador de IA ya se envió desde este navegador. Pide a tu IA que redacte una orden nueva."
+msgid "This AI draft was already submitted from this browser. Check your orders first."
+msgstr "Este borrador de IA ya se envió desde este navegador. Revisa primero tus órdenes."
 
 #: src/lib/agents/agent-draft-end-reason.ts
 msgid "This AI draft was already submitted, so it no longer applies. Clear the form before you place an order."
 msgstr "Este borrador de IA ya se envió, así que ya no sirve. Borra el formulario antes de colocar una orden."
 
-#: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft was already submitted, so nothing was sent. Ask your AI to draft a new order."
-msgstr "Este borrador de IA ya se envió, así que no se envió nada. Pide a tu IA que redacte una orden nueva."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
-msgid "This AI draft was already submitted. Ask your AI to draft a new order."
-msgstr "Este borrador de IA ya se envió. Pide a tu IA que redacte una orden nueva."
+msgid "This AI draft was already submitted. Check your orders first."
+msgstr "Este borrador de IA ya se envió. Revisa primero tus órdenes."
 
 #: src/lib/trade/order-submission-feedback.ts
-msgid "This AI draft wasn't sent: it may already have been submitted, or this browser can't check. Ask your AI to draft the order again."
-msgstr "Este borrador de la IA no se envió: puede que ya se haya enviado o que este navegador no pueda comprobarlo. Pide a tu IA que vuelva a redactar la orden."
+msgid "This AI draft was already submitted. Nothing was sent this time. Check your orders first."
+msgstr "Este borrador de IA ya se envió. Esta vez no se envió nada. Revisa primero tus órdenes."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
@@ -11691,6 +11695,10 @@ msgstr "Depósito de USDC confirmado en Arbitrum"
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
 msgstr "Los USDC van de camino a tu billetera en Arbitrum. Abre Depositar cuando lleguen."
+
+#: src/components/agents/agents-view.tsx
+msgid "USDC market orders use the mark price for size (rounded down) and Order Value. AI estimates use the mid price when available. The fill value may exceed your USDC amount."
+msgstr "En órdenes de mercado en USDC, el precio Mark determina la cantidad (redondeada hacia abajo) y el valor de la orden. La IA usa el precio medio si lo hay. El importe ejecutado puede superar el indicado."
 
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"
