@@ -70,8 +70,7 @@ async function main() {
 			}
 			case "setup":
 			case "start":
-				if (command === "setup" && !book.active) await bindAccount(operator);
-				await runPersonal(operator, values.terminal === true, values["allow-preview"] === true);
+				await runPersonal(operator, values.terminal === true, values["allow-preview"] === true, command);
 				break;
 			case "disconnect":
 				await removeAccount(operator);

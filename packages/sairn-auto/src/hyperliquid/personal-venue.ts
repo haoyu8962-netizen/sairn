@@ -1,4 +1,3 @@
-import { setTimeout as wait } from "node:timers/promises";
 import type { AbstractWallet } from "@nktkas/hyperliquid/signing";
 import { EXECUTOR_AGENT_NAME } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
@@ -332,7 +331,8 @@ export class PersonalVenue {
 			let snapshot = await this.#account(owner, signal);
 			const open = () => snapshot.positions.some((pos) => pos.coin === plan.coin && pos.size !== "0");
 			if (phase === "submitted" && hasFill && (snapshot.time < earliest || !open())) {
-				await wait(150, undefined, { signal });
+				await new Promise<void>((resolve) => setTimeout(resolve, 150));
+				signal.throwIfAborted();
 				snapshot = await this.#account(owner, signal);
 			}
 			this.#fresh(snapshot.time);

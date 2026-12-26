@@ -2,10 +2,11 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { runPersonal } from "../cli/personal-operator.ts";
 import type { Prompt } from "../cli/prompt.ts";
+import { listAgents } from "../keys/agent-key.ts";
 import { requestPersonal } from "../mcp/personal-server.ts";
 import type { Method } from "../personal/contract.ts";
 import { socketPath } from "../socket/path.ts";
-import { Fixture, SPOT } from "./personal-fixture.ts";
+import { Fixture, LONG, OWNER, SPOT } from "./personal-fixture.ts";
 
 function deferredLine() {
 	let finish!: (text: string) => void;
@@ -48,6 +49,51 @@ class Operator implements Prompt {
 }
 
 describe("the foreground delivery path", () => {
+	it("binds, reads account and quote, then confirms without consuming exit capacity on a duplicate startup check", async () => {
+		const f = new Fixture("mainnet", false),
+			panel = new Operator();
+		f.approved = false;
+		vi.spyOn(panel, "ask")
+			.mockResolvedValueOnce(OWNER)
+			.mockResolvedValueOnce("1 5")
+			.mockResolvedValueOnce("25 75 60 3")
+			.mockResolvedValueOnce("BIND mainnet")
+			.mockImplementationOnce(async () => {
+				f.agent = listAgents(f.directory)[0];
+				f.approved = true;
+				return "";
+			});
+		const operator = { directory: f.directory, book: f.book, venue: f.venue, prompt: panel, write: panel.write };
+		const running = runPersonal(operator, true, false, "setup");
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			const active = f.book.active;
+			if (!active) throw new Error("test profile missing");
+			const invoke = (method: Method, args: Record<string, unknown> = {}) =>
+				requestPersonal(socketPath(f.directory), { ...f.message(method, args), profileId: active.profileId });
+			expect(f.reads.filter((t) => t === "userRole")).toHaveLength(2);
+			expect((await invoke("get_account")).isError).toBe(false);
+			expect((await invoke("get_quote", { market: LONG.market })).isError).toBe(false);
+			const ready = await invoke("preview_order", LONG);
+			expect(ready.data).toMatchObject({ state: "not_submitted" });
+			const submission = invoke("place_order", { requestId: LONG.requestId, previewId: ready.data.previewId });
+			const question = await panel.lineWith("yes ");
+			panel.enter(question.match(/yes [0-9a-f]{8}/)?.[0] ?? "");
+			expect((await submission).data).toMatchObject({ state: "filled", protection: "verified" });
+			expect(f.reads.filter((t) => t === "userRole")).toHaveLength(3);
+			expect((await invoke("get_order", { requestId: LONG.requestId })).data.protection).toBe("verified");
+		} finally {
+			panel.close();
+			await running;
+		}
+		// Calling setup on an existing binding is an ordinary restart. It must
+		// check revocation even though it has a complete local journal.
+		f.approved = false;
+		await expect(runPersonal({ ...operator, prompt: new Operator() }, true, false, "setup")).rejects.toMatchObject({
+			code: "APPROVAL",
+		});
+		expect(f.submitted).toHaveLength(1);
+	});
 	it("uses an independent input at the foreground terminal, then refuses the next order on stop", async () => {
 		const f = new Fixture(),
 			panel = new Operator();

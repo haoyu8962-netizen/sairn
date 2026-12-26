@@ -157,14 +157,20 @@ export async function reviewUnknown({ book, venue: v, prompt, write }: Operator,
 }
 
 export async function runPersonal(
-	{ book, venue, directory, prompt, write }: Operator,
+	operator: Operator,
 	terminal: boolean,
 	allowPreview: boolean,
+	command: "setup" | "start" = "start",
 ) {
+	const { book, venue, directory, prompt, write } = operator;
+	const firstSetup = command === "setup" && !book.active;
+	if (firstSetup) await bindAccount(operator);
 	const p = book.active;
 	ensure(p, "NO_PROFILE", "请先在本机运行 bind 完成账户授权。");
 	wallet(directory, p.agent);
-	await prompt.during(venue.verify(p, false));
+	// bindAccount just verified this exact grant before saving it. There is
+	// no intervening user wait. Every later start and every send verifies anew.
+	if (!firstSetup) await prompt.during(venue.verify(p, false));
 	write(
 		"Sairn · " +
 			p.network +

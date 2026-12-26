@@ -18,7 +18,12 @@ export class ExecutorNotRunningError extends Error {
 export function askExecutor(path: string, request: unknown, timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
 	return new Promise((resolve, reject) => {
 		signal?.throwIfAborted();
-		const socket = connect({ path, signal });
+		const socket = connect(path);
+		if (signal) {
+			const cancel = () => socket.destroy(new Error("request cancelled"));
+			signal.addEventListener("abort", cancel, { once: true });
+			socket.once("close", () => signal.removeEventListener("abort", cancel));
+		}
 		let isConnected = false;
 		socket.once("connect", () => {
 			isConnected = true;
