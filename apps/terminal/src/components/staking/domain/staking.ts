@@ -234,6 +234,7 @@ export function parseStakingLink(value: unknown): StakingLink | undefined {
 	return undefined;
 }
 
+/** HYPE that can move from Spot to staking: total minus `spotHold`, or minus `hold` without it, as the official form does. */
 export function parseSpotHypeAvailable(value: unknown): string | null {
 	if (!isRecord(value) || !Array.isArray(value.balances)) return null;
 	const hypeBalances = value.balances.filter(
@@ -247,21 +248,8 @@ export function parseSpotHypeAvailable(value: unknown): string | null {
 	if ("token" in hype && !isNonNegativeSafeInteger(hype.token)) return null;
 	if (hype.spotHold !== undefined && !isUnsignedDecimal(hype.spotHold)) return null;
 
-	if (value.tokenToAvailableAfterMaintenance !== undefined) {
-		if (!Array.isArray(value.tokenToAvailableAfterMaintenance) || !isNonNegativeSafeInteger(hype.token)) return null;
-		const matches = value.tokenToAvailableAfterMaintenance.filter(
-			(candidate): candidate is [number, string] =>
-				Array.isArray(candidate) &&
-				candidate.length === 2 &&
-				candidate[0] === hype.token &&
-				isUnsignedDecimal(candidate[1]),
-		);
-		if (matches.length > 1) return null;
-		if (matches.length === 1) return normalizeDecimal(matches[0]?.[1] ?? "0");
-	}
-
 	const available = Big(hype.total).minus(Big(typeof hype.spotHold === "string" ? hype.spotHold : hype.hold));
-	return available.gte(0) ? toPlainDecimal(available) : null;
+	return available.gt(0) ? toPlainDecimal(available) : "0";
 }
 
 export function createValidatorViews(
