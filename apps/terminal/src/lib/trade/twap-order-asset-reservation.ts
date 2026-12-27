@@ -5,6 +5,7 @@ import {
 } from "@/domain/trade/twap";
 import {
 	clearOrderAssetReservations,
+	listOrderAssetReservations,
 	type OrderAssetLockIdentity,
 	type OrderAssetLockLease,
 	type OrderAssetReservationIntent,
@@ -93,6 +94,28 @@ export async function releaseActiveTwapOrderAssetReservation(
 	twapId: number,
 ): Promise<boolean> {
 	return releaseOrderAssetReservations(identity, getActiveTwapReservationId(twapId));
+}
+
+export function listActiveTwapReservations(
+	identity: Omit<OrderAssetLockIdentity, "assetIds">,
+): { assetId: number; twapId: number; intentKey: string; createdAt: number }[] {
+	const prefix = `${ACTIVE_TWAP_RESERVATION_PREFIX}:`;
+	return listOrderAssetReservations(identity)
+		.filter(({ submissionId }) => submissionId.startsWith(prefix))
+		.map(({ assetId, submissionId, intentKey, createdAt }) => ({
+			assetId,
+			twapId: Number(submissionId.slice(prefix.length)),
+			intentKey,
+			createdAt,
+		}));
+}
+
+/** A running TWAP blocks any order that adds risk, and a risk-reducing one only when it repeats the same request. */
+export function isReservedByActiveTwap(identity: OrderAssetLockIdentity, reducingIntentKey?: string): boolean {
+	return listActiveTwapReservations(identity).some(
+		({ assetId, intentKey }) =>
+			identity.assetIds.includes(assetId) && (reducingIntentKey === undefined || intentKey === reducingIntentKey),
+	);
 }
 
 export function getActiveTwapReservationExpiry(startedAt: number, minutes: number, now: number): number {

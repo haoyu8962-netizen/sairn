@@ -435,18 +435,9 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 		}
 
 		const live = liveModifyContextRef.current;
-		const currentOrders: Pick<OpenOrder, "coin" | "oid">[] = [];
-		for (const target of execution.orders) {
-			const matches = live.orders.filter((order) => order.coin === target.coin && order.oid === target.oid);
-			if (matches.length !== 1) {
-				throw createValidationErrorCause({ kind: "cancel-block", reason: "orders-changed" });
-			}
-			const currentOrder = matches[0];
-			if (!currentOrder) {
-				throw createValidationErrorCause({ kind: "cancel-block", reason: "orders-changed" });
-			}
-			currentOrders.push(currentOrder);
-		}
+		const currentOrders = live.orders.filter((order) =>
+			execution.orders.some((target) => target.coin === order.coin && target.oid === order.oid),
+		);
 
 		const reason = validateCancelAllConfirmationSnapshot(execution.confirmation, {
 			owner: live.clientKey,
@@ -890,10 +881,6 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 
 		const fresh = ordersToCancel.filter((order) => !sharedCancellingOids.has(order.oid));
 		if (fresh.length === 0) return false;
-		if (nextScope === "all" && fresh.length !== ordersToCancel.length) {
-			reportCancelFeedback({ kind: "cancel-block", reason: "orders-changed" });
-			return false;
-		}
 
 		const cancels = buildOpenOrderCancelActions(fresh, markets.getAssetId);
 		if (!cancels) {
@@ -1081,12 +1068,17 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 			return;
 		}
 		cancelAllSubmittingRef.current = true;
-		const started = handleCancel([...cancelAllSnapshot.orders], "all", {
+		const started = handleCancel([...openOrders], "all", {
 			onSettled: () => {
 				cancelAllSubmittingRef.current = false;
 			},
 		});
-		if (!started) cancelAllSubmittingRef.current = false;
+		if (started) return;
+		cancelAllSubmittingRef.current = false;
+		const isOnlyPendingOrders =
+			openOrders.length < cancelAllSnapshot.orders.length &&
+			openOrders.every((order) => sharedCancellingOids.has(order.oid));
+		if (isOnlyPendingOrders) reportCancelFeedback({ kind: "cancel-block", reason: "orders-changed" });
 	}
 
 	function handleCancelAllOpenChange(open: boolean) {

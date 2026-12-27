@@ -11,6 +11,7 @@ import { ORDER_RECONCILIATION_CONFIRMATION_WINDOW_MS, type TrackedOrderParams } 
 import { useOrderSubmit } from "@/hooks/trade/use-order-submit";
 import { useTrackedOrder } from "@/hooks/trade/use-tracked-order";
 import { reserveOrderAssets, runWithOrderAssetLocks } from "@/lib/trade/order-asset-lock";
+import { getActiveTwapReservationId } from "@/lib/trade/twap-order-asset-reservation";
 import {
 	addOrderQueueItem,
 	getOrderQueueItem,
@@ -335,6 +336,79 @@ describe("useTrackedOrder", () => {
 		});
 
 		expect(result?.state).toBe("blocked");
+		expect(mutateAsync).not.toHaveBeenCalled();
+	});
+
+	describe("while a TWAP runs on the market", () => {
+		beforeEach(async () => {
+			await runWithOrderAssetLocks(
+				{ env: "Mainnet", owner: exchangeSession.clientKey, assetIds: [22] },
+				async (lease) =>
+					reserveOrderAssets(lease, {
+						submissionId: getActiveTwapReservationId(9),
+						intentKey: "running-twap",
+						exclusiveAssetLock: false,
+						isRiskReducing: false,
+						createdAt: Date.now(),
+					}),
+			);
+		});
+
+		it.each([
+			["an entry order", createParams(22), CROSS_PERP_SUBMIT_OPTIONS],
+			["an exclusive close", createParams(22, 1, true), EXCLUSIVE_FILLED_SUBMIT_OPTIONS],
+		] as const)("names the TWAP as the reason it refuses %s", async (_label, params, options) => {
+			await act(async () => {
+				await expect(hookValue?.submitOrder(params, options)).rejects.toThrow(
+					"A TWAP is active for one of these markets.",
+				);
+			});
+
+			expect(mutateAsync).not.toHaveBeenCalled();
+		});
+
+		it("still sends an ordinary reduce-only order", async () => {
+			mutateAsync.mockResolvedValueOnce({
+				status: "ok",
+				response: { type: "order", data: { statuses: [{ resting: { oid: 3 } }] } },
+			});
+
+			await act(async () => {
+				await expect(
+					hookValue?.submitOrder(createParams(22, 1, true), CROSS_PERP_SUBMIT_OPTIONS),
+				).resolves.toMatchObject({ state: "confirmed" });
+			});
+
+			expect(mutateAsync).toHaveBeenCalledOnce();
+		});
+	});
+
+	it("does not blame a running TWAP for a reduce-only order that an exclusive close blocks", async () => {
+		await runWithOrderAssetLocks(
+			{ env: "Mainnet", owner: exchangeSession.clientKey, assetIds: [22] },
+			async (lease) => {
+				const reservation = { isRiskReducing: true, createdAt: Date.now() };
+				reserveOrderAssets(lease, {
+					...reservation,
+					submissionId: getActiveTwapReservationId(9),
+					intentKey: "running-twap",
+					exclusiveAssetLock: false,
+				});
+				reserveOrderAssets(lease, {
+					...reservation,
+					submissionId: "other-tab-submission",
+					intentKey: "other-tab-intent",
+					exclusiveAssetLock: true,
+				});
+			},
+		);
+
+		await act(async () => {
+			await expect(hookValue?.submitOrder(createParams(22, 1, true), CROSS_PERP_SUBMIT_OPTIONS)).resolves.toMatchObject(
+				{ state: "blocked" },
+			);
+		});
+
 		expect(mutateAsync).not.toHaveBeenCalled();
 	});
 

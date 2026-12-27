@@ -588,6 +588,46 @@ describe("useTrackedTwapOrder", () => {
 		expect(mocks.mutateAsync).not.toHaveBeenCalled();
 	});
 
+	it("names the running TWAP that blocks another TWAP and still sends a reduce-only one", async () => {
+		await runWithOrderAssetLocks({ env: "Mainnet", owner: USER, assetIds: [17] }, async (lease) => {
+			expect(
+				reserveOrderAssets(lease, {
+					submissionId: getActiveTwapReservationId(9),
+					intentKey: "running-twap",
+					exclusiveAssetLock: false,
+					isRiskReducing: false,
+					createdAt: Date.now(),
+				}),
+			).toBe(true);
+		});
+		const options = { coin: "BTC", riskContext: CROSS_PERP_RISK_CONTEXT };
+		mocks.mutateAsync.mockResolvedValueOnce({
+			status: "ok",
+			response: { type: "twapOrder", data: { status: { running: { twapId: 10 } } } },
+		});
+
+		await act(async () => {
+			await expect(hookValue?.submitTwap(createParams(17), options)).rejects.toThrow(
+				"A TWAP is active for one of these markets.",
+			);
+		});
+		expect(mocks.mutateAsync).not.toHaveBeenCalled();
+
+		await act(async () => {
+			await expect(hookValue?.submitTwap(createParams(17, true), options)).resolves.toMatchObject({
+				state: "confirmed",
+			});
+		});
+		expect(mocks.mutateAsync).toHaveBeenCalledOnce();
+
+		await act(async () => {
+			await expect(hookValue?.submitTwap(createParams(17, true), options)).rejects.toThrow(
+				"A TWAP is active for one of these markets.",
+			);
+		});
+		expect(mocks.mutateAsync).toHaveBeenCalledOnce();
+	});
+
 	it("keeps a confirmed running TWAP reserved for an exclusive market close", async () => {
 		mocks.mutateAsync.mockResolvedValueOnce({
 			status: "ok",
