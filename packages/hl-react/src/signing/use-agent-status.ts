@@ -425,6 +425,17 @@ export function useAgentStatus(options: { enableAgent?: boolean } = {}): UseAgen
 		});
 	}, [address, enableAgent, env, hasInvalidStorageRecord, localAgent, staleMobileReason]);
 
+	// A key that stops being readable takes its cached answer with it. Another tab's submitted approval hides this tab's
+	// key and usually replaces it on the exchange, so the key needs a new answer when it is readable again.
+	useEffect(() => {
+		if (!address || defaultAgentKey === undefined) return;
+		const { queryKey } = infoQueryOptions(info, "userRole", agentKeyRoleParams(defaultAgentKey), env);
+		return () => {
+			if (sameAddress(readAgentFromStorage(env, address)?.publicKey, defaultAgentKey)) return;
+			queryClient.removeQueries({ queryKey, exact: true });
+		};
+	}, [address, defaultAgentKey, env, info, queryClient]);
+
 	const nowMs = Date.now();
 	const evidence: AgentApprovalEvidence = {
 		owner: address,

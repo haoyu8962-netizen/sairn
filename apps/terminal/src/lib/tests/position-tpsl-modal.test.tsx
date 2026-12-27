@@ -18,8 +18,9 @@ import { formatActionFailure } from "@/lib/errors/action-error";
 import { getNumberFormatters } from "@/lib/format";
 import type { Position } from "@/lib/hyperliquid";
 import type { OpenOrder } from "@/lib/trade/open-orders";
-import { getOrderAssetLockName } from "@/lib/trade/order-asset-lock";
+import { getOrderAssetLockName, reserveOrderAssets, runWithOrderAssetLocks } from "@/lib/trade/order-asset-lock";
 import { formatPositionSubmitFeedback } from "@/lib/trade/position-submit-feedback";
+import { getActiveTwapReservationId } from "@/lib/trade/twap-order-asset-reservation";
 import * as queueStore from "@/stores/use-order-queue-store";
 import { createExchangeHarness } from "./harness/hyperliquid-exchange";
 import { createI18nRoot } from "./harness/react";
@@ -1345,6 +1346,29 @@ describe("PositionTpSlModal live data", () => {
 		expectDismissedWith("failed", "Another order for this market is still being confirmed.");
 	});
 
+	it("names a running TWAP as the reason the TP/SL is not changed", async () => {
+		await runWithOrderAssetLocks(
+			{ env: positionRef.env, owner: positionRef.owner, assetIds: [positionRef.assetId] },
+			async (lease) =>
+				reserveOrderAssets(lease, {
+					submissionId: getActiveTwapReservationId(9),
+					intentKey: "running-twap",
+					exclusiveAssetLock: false,
+					isRiskReducing: false,
+					createdAt: Date.now(),
+				}),
+		);
+		testState.orders = [openOrder()];
+		renderModal();
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+
+		await act(async () => getButton(container, "Confirm").click());
+
+		expect(testState.cancelOrders).not.toHaveBeenCalled();
+		expect(testState.placeOrder).not.toHaveBeenCalled();
+		expectDismissedWith("failed", "A TWAP is active for one of these markets.");
+	});
+
 	it("does not place a replacement and blocks retries when the cancel response is lost", async () => {
 		testState.orders = [openOrder()];
 		testState.cancelOrders.mockRejectedValueOnce(new HttpRequestError({ detail: "Request timed out" }));
@@ -2116,6 +2140,48 @@ describe("PositionTpSlModal live data", () => {
 		expect(testState.cancelOrders).toHaveBeenCalledWith({ cancels: [{ a: positionRef.assetId, o: 7 }] });
 		expect(testState.placeOrder).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		{
+			leg: "take profit",
+			field: "Take Profit",
+			existing: openOrder(),
+			trigger: "27500",
+			crossedMark: "27000",
+		},
+		{
+			leg: "stop loss",
+			field: "Stop Loss",
+			existing: openOrder({
+				oid: 8,
+				orderType: "Stop Market",
+				triggerCondition: "Price above 31000",
+				triggerPx: "31000",
+			}),
+			trigger: "30000",
+			crossedMark: "30500",
+		},
+	])(
+		"keeps the existing $leg when the mark crosses the new trigger before the cancel is sent",
+		async ({ field, existing, trigger, crossedMark }) => {
+			testState.orders = [existing];
+			testState.frontendOpenOrders.mockImplementation(async () => {
+				testState.markPx = crossedMark;
+				act(() => root.render(modalElement({ ...positionRef })));
+				return testState.orders;
+			});
+			renderModal();
+			act(() => setInputValue(getInput(container, field), trigger));
+
+			await act(async () => getButton(container, "Confirm").click());
+
+			expect(testState.frontendOpenOrders).toHaveBeenCalled();
+			expect(testState.cancelOrders).not.toHaveBeenCalled();
+			expect(testState.placeOrder).not.toHaveBeenCalled();
+			expectDismissedWith("failed", "Trading data changed while this dialog was open.");
+			expect(lastQueueItem()?.message).toBeUndefined();
+		},
+	);
 
 	it("continues a cancel-then-create workflow only after strict cancel success", async () => {
 		testState.orders = [

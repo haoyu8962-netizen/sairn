@@ -288,9 +288,18 @@ export class CctpAuthorizationConsumerNotFoundError extends ArbitrumCctpSourceRe
 // The authorization is used, so it can no longer execute again, but which transaction used it and
 // how far Circle got are unknown. Recovery stops and reports the deposit as status unknown.
 export class CctpDepositOutcomeUnknownError extends Error {
-	constructor() {
-		super("The deposit authorization was used, but its transaction could not be found on Arbitrum.");
+	constructor(message = "The deposit authorization was used, but its transaction could not be found on Arbitrum.") {
+		super(message);
 		this.name = "CctpDepositOutcomeUnknownError";
+	}
+}
+
+// Circle marks the destination transaction as failed. The burn is final and anyone can still submit the
+// attested message, so this is an unknown outcome, never a deposit failure.
+export class CctpForwardFailedError extends CctpDepositOutcomeUnknownError {
+	constructor() {
+		super("Circle reports that forwarding this deposit failed.");
+		this.name = "CctpForwardFailedError";
 	}
 }
 
@@ -760,6 +769,7 @@ export function parseCircleCctpMessagesResponse(
 		if (message.forwardState !== undefined && typeof message.forwardState !== "string") {
 			throw new CircleCctpDepositTrackingError("Circle CCTP response is malformed: forwarding state is invalid.");
 		}
+		if (message.forwardState === "FAILED") throw new CctpForwardFailedError();
 		if (message.forwardTxHash !== undefined) {
 			forwardTxHashes.add(normalizeHash(message.forwardTxHash, "Circle CCTP forward transaction hash"));
 		}

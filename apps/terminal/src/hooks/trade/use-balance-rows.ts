@@ -46,7 +46,6 @@ export function useBalanceRows(): BalanceRowsState {
 		marginSummary,
 		perpSummary,
 		spotBalances,
-		spotAvailableAfterMaintenance,
 		accountAbstraction,
 		withdrawable,
 		spotStateStatus,
@@ -79,7 +78,7 @@ export function useBalanceRows(): BalanceRowsState {
 
 	const perpBalances = useMemo(
 		() =>
-			getPerpBalanceRows(perpSummary, spotBalances, spotAvailableAfterMaintenance, accountAbstraction, withdrawable, {
+			getPerpBalanceRows(perpSummary, spotBalances, accountAbstraction, withdrawable, {
 				marginSummary,
 				quoteToken: perpQuoteToken,
 				tokenUsdPrices,
@@ -93,30 +92,14 @@ export function useBalanceRows(): BalanceRowsState {
 			tokenUsdPricesReady,
 			perpSummary,
 			perpQuoteToken,
-			spotAvailableAfterMaintenance,
 			spotBalances,
 			tradeAvailable,
 			withdrawable,
 		],
 	);
 	const spotBalanceRows = useMemo(
-		() =>
-			getSpotBalanceRows(
-				spotBalances,
-				spotAvailableAfterMaintenance,
-				accountAbstraction,
-				tokenUsdPrices,
-				perpQuoteToken,
-				tokenUsdPricesReady,
-			),
-		[
-			accountAbstraction,
-			perpQuoteToken,
-			spotAvailableAfterMaintenance,
-			spotBalances,
-			tokenUsdPrices,
-			tokenUsdPricesReady,
-		],
+		() => getSpotBalanceRows(spotBalances, accountAbstraction, tokenUsdPrices, perpQuoteToken, tokenUsdPricesReady),
+		[accountAbstraction, perpQuoteToken, spotBalances, tokenUsdPrices, tokenUsdPricesReady],
 	);
 	const balances = useMemo(() => [...perpBalances, ...spotBalanceRows], [perpBalances, spotBalanceRows]);
 

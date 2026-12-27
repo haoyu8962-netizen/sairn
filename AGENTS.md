@@ -107,7 +107,8 @@ This file contains durable project instructions for coding agents. Read `agent.m
 
 - These documents own the exact values; keep this section to invariants and do not restate or contradict them. `docs/orderbook-layout.md` owns ladder geometry, row heights, edge coverage and depth-bar proportion. `docs/orderbook-hover.md` owns the shared cumulative tooltip and its selection model. `docs/orderbook-new-level-animation.md` owns new-level pulses, quantity feedback and the order-book palette. `docs/adr/0003-orderbook-transport-isolation.md` owns transport isolation, feed selection and snapshot caching.
 - Public `l2Book` transports must isolate network, grouping and fast/full identities before events reach the shared store. Frames do not identify their grouping; UI keys, generation counters and unsubscribe acknowledgements cannot prove their origin. Use the bounded shared transport pool, preserve same-identity sharing and SDK failure cleanup, and route reconnect attempts through its connection budget. `docs/terminal-review-remediation.md` holds the dated protocol evidence.
-- Compact books keep the feature-gated twenty-level incremental `l2` feed primary, with the public five-level `l2Book + fast` stream as automatic fallback; full books use the default `l2Book`. After a fallback the primary is retried after a backoff (60 s doubling to 10 min, paused while hidden, offline or not shown), replaces the fallback only once its first complete snapshot arrives, and resets the backoff only after ten minutes of stable delivery (ADR 0003). Filter same-coin fast/full cross-talk before writing subscription state, because the pinned SDK does not distinguish those callbacks itself.
+- Every displayed book, desktop and phone, reads the twenty-level incremental `l2` feed on the shared socket, with the public five-level `l2Book + fast` stream as automatic fallback; the plain `l2Book` stream is never displayed, because its snapshots can be further apart than its staleness limit. `VITE_COMPACT_ORDERBOOK_L2_ENABLED=false` puts every book on five levels and is an emergency rollback only. After a fallback the primary is retried after a backoff (60 s doubling to 10 min, paused while hidden, offline or not shown), replaces the fallback only once its first complete snapshot arrives, and resets the backoff only after ten minutes of stable delivery (ADR 0003). Filter same-coin fast/full cross-talk before writing subscription state, because the pinned SDK does not distinguish those callbacks itself.
+- `l2` is silent while the book does not change, so a quiet book stays current only through a heartbeat answer on its socket, never through a longer threshold. A diff the snapshot already holds (no later than the snapshot while no diff has been applied) is skipped and a diff before any snapshot is ignored; nothing is subscribed before the shared socket is open, because the SDK sends a request queued earlier even after its book has given up; every other out-of-order or invalid diff ends the feed. One grouping per coin can hold `l2` on the shared socket, so a phone book that leaves the screen releases it at once (the desktop Trades tab keeps its single subscription), and a surface that needs another grouping (Swap) polls the REST book instead of subscribing (ADR 0003, 2026-12-27).
 - Error, stale, cached, market/grouping-mismatched and unmeasured rows must never be interactive. Cache identity includes the actual feed source, and cache expiry uses local monotonic receipt time rather than comparing the user's wall clock with exchange timestamps.
 - Keep order-book color changes scoped to the `--orderbook-*` tokens, never global market colors. Numeric text, headers and size-change colors must retain at least 4.5:1 contrast through every depth, hover and pulse combination in both themes.
 - Level pulses and quantity feedback are one-shot and purely presentational. Initial snapshots, empty-side recovery, cache, stale/error recovery, visibility and view changes stay quiet; the shared persisted `animateOrderbook` setting and system reduced motion may only suppress feedback, never geometry, row keys or subscriptions.
@@ -264,10 +265,12 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/hl-react-wallet.test.ts \
   src/lib/tests/privy-legal-signer.test.ts \
   src/lib/tests/geo-api-upstream-budget.test.ts \
+  src/lib/tests/use-geo-restriction-recovery.test.tsx \
   src/lib/tests/agent-verification-status.test.ts \
   src/lib/tests/use-agent-status-verification.test.tsx \
   src/lib/tests/use-agent-status-mobile-cleanup.test.tsx \
   src/lib/tests/use-agent-registration-race.test.tsx \
+  src/lib/tests/rejected-enable-keeps-funds-actions.test.tsx \
   src/lib/tests/owner-trading-status.test.tsx \
   src/lib/tests/trading-authorization.test.tsx \
   src/lib/tests/use-agent-status-cache.test.tsx \
@@ -390,6 +393,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/loading-placeholder-contract.test.ts \
   src/lib/tests/funds-modal-scroll-contract.test.ts \
   src/lib/tests/global-modals-hip3-disclaimer.test.tsx \
+  src/lib/tests/global-modals-load-failure.test.tsx \
   src/lib/tests/deposit-modal-warm.test.ts \
   src/lib/tests/third-party-css-layer-contract.test.ts \
   src/lib/tests/trading-cta-disabled-contrast-contract.test.ts \
@@ -419,6 +423,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/l2-book-transport-pool.test.ts \
   src/lib/tests/mobile-orderbook-subscription.test.tsx \
   src/lib/tests/use-l2-book-subscription.test.tsx \
+  src/lib/tests/l2-codec.test.ts \
+  src/lib/tests/use-swap-orderbook.test.tsx \
   src/lib/tests/orderbook-panel-safety.test.tsx \
   src/lib/tests/orderbook-price-selection.test.tsx \
   src/lib/tests/mobile-orderbook-mode.test.tsx \
@@ -449,8 +455,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/use-markets-info-subscriptions.test.tsx \
   src/lib/tests/fast-asset-ctxs-decode-failures.test.ts \
   src/lib/tests/markets-info-fast-price-fallback.test.tsx \
-  src/lib/tests/market-ctxs-fallback.test.ts \
-  src/lib/tests/orderbook-boot.test.ts
+  src/lib/tests/market-ctxs-fallback.test.ts
 
 # Recent trades
 pnpm --dir apps/terminal exec vitest run \
@@ -548,6 +553,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/position-market-close-modal.test.tsx \
   src/lib/tests/position-market-close-action.test.tsx \
   src/lib/tests/position-market-close-submit-host.test.tsx \
+  src/lib/tests/position-market-close-submit-host-gate.test.tsx \
   src/lib/tests/position-market-close-submit-lifecycle.test.tsx \
   src/lib/tests/global-modals-market-close-legal.test.tsx \
   src/lib/tests/position-market-close.test.ts \
@@ -718,7 +724,6 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/market-catalog-query-policy.test.tsx \
   src/lib/tests/market-route.test.ts \
   src/lib/tests/market-route-canonical.test.ts \
-  src/lib/tests/orderbook-boot.test.ts \
   src/lib/tests/trade-terminal-page-boot.test.tsx \
   src/lib/tests/asset-display-token-name.test.tsx \
   src/components/leaderboard/__tests__/leaderboard-trader-link.test.tsx \

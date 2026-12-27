@@ -953,6 +953,116 @@ describe("MobileOrdersTab disclosure card", () => {
 		expect(document.body.textContent).toContain("Open orders changed. Reopen the confirmation and try again.");
 	});
 
+	describe("cancel all when the open orders change while the dialog is open", () => {
+		const ordersChanged = "Open orders changed. Reopen the confirmation and try again.";
+		const outcomeCancel = { a: 100_000_010, o: 43 };
+
+		function openDialogWith(orders: OpenOrder[]) {
+			mocks.orders = orders;
+			renderOrders({ expandFirst: false });
+			act(() => {
+				[...container.querySelectorAll<HTMLButtonElement>("button")]
+					.find((button) => button.textContent?.trim() === "Cancel all")
+					?.click();
+			});
+			expect(document.body.textContent).toContain("Cancel All Orders");
+		}
+
+		function receiveOrders(orders: OpenOrder[]) {
+			mocks.orders = orders;
+			renderOrders({ expandFirst: false });
+		}
+
+		function confirm() {
+			const button = [...document.body.querySelectorAll<HTMLButtonElement>("button")].find(
+				(candidate) => candidate.textContent?.trim() === "Cancel All",
+			);
+			if (!button) throw new Error("Expected the Cancel All confirm control");
+			act(() => button.click());
+			expect(document.body.textContent).not.toContain("Cancel All Orders");
+		}
+
+		function claimCancellation(oid: number) {
+			act(() => {
+				getPendingTradingActionActions().claimOrderCancellation({
+					env: mocks.env,
+					owner: mocks.clientKey,
+					oids: [oid],
+				});
+			});
+		}
+
+		it("cancels the orders that are left after one filled", () => {
+			openDialogWith([order, outcomeOrder]);
+			receiveOrders([outcomeOrder]);
+			confirm();
+
+			expect(mocks.cancelOrders).toHaveBeenCalledOnce();
+			expect(mocks.cancelOrders.mock.calls[0][0]).toEqual({ cancels: [outcomeCancel] });
+			expect(mocks.toastWarning).not.toHaveBeenCalled();
+		});
+
+		it("sends nothing and says so when every order is gone", () => {
+			openDialogWith([order, outcomeOrder]);
+			receiveOrders([]);
+			confirm();
+
+			expect(mocks.cancelOrders).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).toHaveBeenCalledExactlyOnceWith(ordersChanged);
+		});
+
+		it("still refuses when one order filled and another one appeared", () => {
+			openDialogWith([order, outcomeOrder]);
+			receiveOrders([outcomeOrder, { ...order, oid: 44 } as OpenOrder]);
+			confirm();
+
+			expect(mocks.cancelOrders).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).toHaveBeenCalledExactlyOnceWith(ordersChanged);
+		});
+
+		it("leaves out an order that is already being cancelled", () => {
+			openDialogWith([order, outcomeOrder]);
+			claimCancellation(42);
+			confirm();
+
+			expect(mocks.cancelOrders).toHaveBeenCalledOnce();
+			expect(mocks.cancelOrders.mock.calls[0][0]).toEqual({ cancels: [outcomeCancel] });
+			expect(mocks.toastWarning).not.toHaveBeenCalled();
+		});
+
+		it("says the orders changed when only orders already being cancelled are left", () => {
+			openDialogWith([order, outcomeOrder]);
+			claimCancellation(42);
+			receiveOrders([order]);
+			confirm();
+
+			expect(mocks.cancelOrders).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).toHaveBeenCalledExactlyOnceWith(ordersChanged);
+		});
+
+		it("stays silent when no order left the list and all of them are already being cancelled", () => {
+			openDialogWith([order]);
+			claimCancellation(42);
+			confirm();
+
+			expect(mocks.cancelOrders).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).not.toHaveBeenCalled();
+		});
+
+		it("sends a queued cancellation after one of its orders filled, and stops it once none is left", () => {
+			openDialogWith([order, outcomeOrder]);
+			confirm();
+			const params = mocks.cancelOrders.mock.calls[0]?.[0];
+			expect(params).toEqual({ cancels: [{ a: 120_001, o: 42 }, outcomeCancel] });
+
+			receiveOrders([outcomeOrder]);
+			expect(() => mocks.cancelGuard?.(params)).not.toThrow();
+
+			receiveOrders([]);
+			expect(() => mocks.cancelGuard?.(params)).toThrow(ordersChanged);
+		});
+	});
+
 	it("fails closed when an order market cannot be mapped", () => {
 		mocks.assetId = undefined;
 		renderOrders();

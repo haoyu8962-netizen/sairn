@@ -1,4 +1,5 @@
 import type { OrderParameters } from "@nktkas/hyperliquid";
+import { getReceiptAgeMs } from "@sairn/hl-react/internal/websocket/staleness";
 import Big from "big.js";
 
 export const SWAP_ORDERBOOK_MAX_AGE_MS = 15_000;
@@ -40,18 +41,30 @@ export interface SpotSwapExecutionState {
 	bookStatus: "idle" | "subscribing" | "active" | "error";
 	bookIsStale: boolean;
 	bookReceivedAt: number | undefined;
+	bookMonotonicReceivedAt: number | undefined;
 	balanceReceivedAt: number | undefined;
 	currentBalance: string;
 	requiredInput: string;
 	expectedOrder: OrderParameters["orders"][number] | undefined;
 }
 
+/** The older of the two clock readings counts, so a system clock set back cannot keep an old quote usable. */
+export function isSwapOrderbookFresh(
+	receivedAt: number | undefined,
+	monotonicReceivedAt: number | undefined,
+	now = Date.now(),
+	monotonicNow = performance.now(),
+): boolean {
+	if (receivedAt === undefined || monotonicReceivedAt === undefined || now < receivedAt) return false;
+	return getReceiptAgeMs(receivedAt, monotonicReceivedAt, now, monotonicNow) <= SWAP_ORDERBOOK_MAX_AGE_MS;
+}
+
 export function assertSpotSwapExecutionAllowed(
 	params: OrderParameters,
 	state: SpotSwapExecutionState,
 	now = Date.now(),
+	monotonicNow = performance.now(),
 ): void {
-	const bookAge = state.bookReceivedAt === undefined ? Number.POSITIVE_INFINITY : now - state.bookReceivedAt;
 	const balanceAge = state.balanceReceivedAt === undefined ? Number.POSITIVE_INFINITY : now - state.balanceReceivedAt;
 	if (state.tradeRestricted) throw new SpotSwapExecutionError("region-restricted");
 	if (state.tradingActionsBlocked) throw new SpotSwapExecutionError("region-unverified");
@@ -63,8 +76,7 @@ export function assertSpotSwapExecutionAllowed(
 		state.bookCoin !== state.marketName ||
 		state.bookStatus !== "active" ||
 		state.bookIsStale ||
-		bookAge < 0 ||
-		bookAge > SWAP_ORDERBOOK_MAX_AGE_MS ||
+		!isSwapOrderbookFresh(state.bookReceivedAt, state.bookMonotonicReceivedAt, now, monotonicNow) ||
 		balanceAge < 0 ||
 		balanceAge > SWAP_BALANCE_MAX_AGE_MS ||
 		!state.expectedOrder ||

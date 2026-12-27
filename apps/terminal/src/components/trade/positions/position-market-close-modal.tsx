@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { WarningIcon } from "@phosphor-icons/react";
 import { Checkbox, ModalDescription, ModalTitle } from "@sairn/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	estimatePositionMarketClosePnl,
 	hasPositionMarketCloseSizeChanged,
@@ -27,6 +27,7 @@ import {
 	usePositionMarketCloseActions,
 	usePositionMarketCloseSession,
 } from "@/stores/use-global-modal-store";
+import { warmPositionMarketCloseSubmitHost } from "../components/position-market-close-submit-host-loader";
 import { TradingActionButton } from "../components/trading-action-button";
 import { PositionCloseDialogContent } from "./position-close-dialog-content";
 import { PositionCloseDialogFooter } from "./position-close-dialog-footer";
@@ -34,6 +35,8 @@ import { PositionCloseDialogHeader } from "./position-close-dialog-header";
 import { PositionCloseDialogShell } from "./position-close-dialog-shell";
 import { PositionCloseSizingControls } from "./position-close-sizing-controls";
 import { PositionCloseSummary, type PositionCloseSummaryItem } from "./position-close-summary";
+
+export { PositionMarketCloseSubmitHost } from "../components/position-market-close-submit-host";
 
 interface Props {
 	showPnl?: boolean;
@@ -56,6 +59,8 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 	const positionCoin = session?.position.coin ?? "";
 	const positionDex = session?.position.dex;
 	const livePosition = session ? userPositions.getPosition(positionCoin, positionDex) : null;
+
+	useEffect(() => warmPositionMarketCloseSubmitHost(), []);
 
 	if (!session) return null;
 

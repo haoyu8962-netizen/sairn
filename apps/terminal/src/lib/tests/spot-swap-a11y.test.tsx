@@ -63,20 +63,30 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 		walletAddress: "0x1111111111111111111111111111111111111111",
 	}),
 }));
-vi.mock("@/lib/hyperliquid", () => ({
-	useHyperliquid: () => ({
-		builderConfig: null,
-		clientKey: "0x1111111111111111111111111111111111111111",
-		env: "Mainnet",
-		sessionMode: "wallet",
-	}),
-	useSubscription: () => ({
-		data: { coin: "@107", levels: [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]] },
-		status: "active",
-		isStale: false,
-		lastMessageAt: Date.now(),
-	}),
-}));
+vi.mock("@/lib/hyperliquid", async () => {
+	const { useEffect, useState } = await import("react");
+	return {
+		useHyperliquid: () => ({
+			builderConfig: null,
+			clientKey: "0x1111111111111111111111111111111111111111",
+			env: "Mainnet",
+			sessionMode: "wallet",
+		}),
+		useInfo: () => {
+			const [receivedAt, setReceivedAt] = useState(0);
+			useEffect(() => setReceivedAt(Date.now()), []);
+			return {
+				data:
+					receivedAt === 0
+						? undefined
+						: { coin: "@107", levels: [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]] },
+				dataUpdatedAt: receivedAt,
+				fetchStatus: "idle",
+				isError: false,
+			};
+		},
+	};
+});
 vi.mock("@/lib/hyperliquid/hooks/useMarketsInfo", () => ({
 	useMarketsInfo: () => ({
 		spotMarkets: [

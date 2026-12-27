@@ -1,23 +1,22 @@
 import { useEffect } from "react";
-import { createLazyComponent, preloadLazyComponents } from "@/lib/lazy";
+import { createRetryableLazyComponent, preloadLazyComponents } from "@/lib/lazy";
 import { registerDepositModalWarmUp } from "./deposit-modal-intent";
 
-function importDepositModal() {
-	return import("../tradebox/deposit-modal");
-}
-
-export const DepositModal = createLazyComponent(importDepositModal, "DepositModal");
-export const GlobalSettingsModal = createLazyComponent(() => import("./global-settings-modal"), "GlobalSettingsModal");
-export const SpotSwapModal = createLazyComponent(() => import("./spot-swap-modal"), "SpotSwapModal");
-export const CommandMenu = createLazyComponent(() => import("./command-menu"), "CommandMenu");
-export const TransferModal = createLazyComponent(() => import("../positions/transfer-modal"), "TransferModal");
-export const SendModal = createLazyComponent(() => import("../positions/send-modal"), "SendModal");
-export const PositionMarketCloseModal = createLazyComponent(
+export const DepositModal = createRetryableLazyComponent(() => import("../tradebox/deposit-modal"), "DepositModal");
+export const GlobalSettingsModal = createRetryableLazyComponent(
+	() => import("./global-settings-modal"),
+	"GlobalSettingsModal",
+);
+export const SpotSwapModal = createRetryableLazyComponent(() => import("./spot-swap-modal"), "SpotSwapModal");
+export const CommandMenu = createRetryableLazyComponent(() => import("./command-menu"), "CommandMenu");
+export const TransferModal = createRetryableLazyComponent(() => import("../positions/transfer-modal"), "TransferModal");
+export const SendModal = createRetryableLazyComponent(() => import("../positions/send-modal"), "SendModal");
+export const PositionMarketCloseModal = createRetryableLazyComponent(
 	() => import("../positions/position-market-close-modal"),
 	"PositionMarketCloseModal",
 );
 
-export const PositionDialogHost = createLazyComponent(
+export const PositionDialogHost = createRetryableLazyComponent(
 	() => import("../positions/position-dialog-host"),
 	"PositionDialogHost",
 );
@@ -25,35 +24,22 @@ export const PositionDialogHost = createLazyComponent(
 export type PreloadableGlobalModal = "deposit" | "settings";
 
 const preloaders: Record<PreloadableGlobalModal, () => Promise<unknown>> = {
-	deposit: () => Promise.resolve(DepositModal.preload?.()),
-	settings: () => Promise.resolve(GlobalSettingsModal.preload?.()),
+	deposit: () => DepositModal.preload(),
+	settings: () => GlobalSettingsModal.preload(),
 };
 
 export async function preloadGlobalModal(modal: PreloadableGlobalModal): Promise<void> {
 	await preloaders[modal]();
 }
 
-let depositModalWarmed = false;
-
 /**
  * The deposit dialog is the largest global modal chunk, so it is not downloaded on a timer. It is
  * warmed on intent instead, when the pointer, a press or focus first reaches a control that opens it,
- * so the click normally mounts the dialog directly and the chunk fallback stays a rare case.
- *
- * The warm-up imports the module itself and hands it to the lazy component only once it has loaded.
- * `createLazyComponent` keeps a failed load and answers the next render with an error or a page
- * reload, so a failed warm-up must not reach it: it is forgotten, the next intent tries again, and a
- * click behaves as if nothing had been warmed.
+ * so the click normally mounts the dialog directly and the chunk fallback stays a rare case. A failed
+ * warm-up is forgotten, so the next intent tries again.
  */
 export function warmDepositModal(): void {
-	if (depositModalWarmed) return;
-	depositModalWarmed = true;
-	void importDepositModal().then(
-		() => DepositModal.preload?.(),
-		() => {
-			depositModalWarmed = false;
-		},
-	);
+	void DepositModal.preload();
 }
 
 registerDepositModalWarmUp(warmDepositModal);

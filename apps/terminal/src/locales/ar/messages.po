@@ -388,6 +388,7 @@ msgstr "من A إلى Z"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "يجري حاليًا إنشاء اتصال تداول في علامة تبويب أخرى. أكمله أو ألغِه هناك قبل إعادة المحاولة."
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "يوجد أمر TWAP نشط لأحد هذه الأسواق."
@@ -1785,6 +1786,11 @@ msgstr "تغيرت رسوم Circle قبل الإرسال. راجع الرسوم 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "تغيرت رسوم Circle. راجع الرسوم المحدّثة، ثم أرسل مرة أخرى."
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "لم تُكمل Circle هذا التحويل. لم تُضَف عملات USDC الخاصة بك إلى Hyperliquid بعد. افحص المعاملة قبل أن تودع مرة أخرى."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -4454,6 +4460,10 @@ msgstr "أفهم أن {BRAND_NAME} تستخدم ملفات تعريف الارت
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "حقبة الهوية"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "إذا أرسل إليك شخص ما هذا الطلب، فتوقف. فقد يخسر رصيدك بالكامل في التداول."
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "If you did not import this yourself, revoke phone access from the master wallet on desktop now."

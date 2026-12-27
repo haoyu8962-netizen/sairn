@@ -105,6 +105,12 @@ export interface AgentRegistrationShutdownOptions {
 	restoreOnFailure?: boolean;
 }
 
+export interface AgentRegistrationCancelOptions {
+	preserveIfSubmissionStarted?: boolean;
+	/** The owner is still connected: after the verified removal the session continues under a new epoch. */
+	reopen?: boolean;
+}
+
 export type AgentRegistrationCleanupTarget =
 	| { kind: "public-key"; publicKey: Address }
 	| { kind: "invalid-record" }
@@ -336,6 +342,15 @@ function matchesExecutionLease(lease: AgentRegistrationExecutionLease): boolean 
 	const current = readSessionRecord(lease.epoch.env, lease.epoch.owner);
 	if (current.status !== "read" || !matchesEpoch(current.record, lease.epoch)) return false;
 	if (!lease.agentPublicKey) return true;
+
+	// Another key's submitted approval replaces this one on the exchange, even before this tab hears about it.
+	const { registrationPublicKey, registrationSubmissionStartedAtMs } = current.record ?? {};
+	if (
+		registrationSubmissionStartedAtMs !== undefined &&
+		registrationPublicKey?.toLowerCase() !== lease.agentPublicKey.toLowerCase()
+	) {
+		return false;
+	}
 
 	const inspection = inspectAgentStorageRecord(lease.epoch.env, lease.epoch.owner);
 	return (
@@ -864,7 +879,7 @@ export async function persistAgentForRegistration(
 export async function cancelAgentRegistrationEpochAndRemove(
 	epoch: AgentRegistrationEpoch,
 	expectedPublicKey?: Address,
-	options: { preserveIfSubmissionStarted?: boolean } = {},
+	options: AgentRegistrationCancelOptions = {},
 ): Promise<AgentRegistrationVerificationResult> {
 	const result = await withSessionLock<AgentRegistrationVerificationResult>(epoch.env, epoch.owner, async () => {
 		const current = readSessionRecord(epoch.env, epoch.owner);
@@ -913,7 +928,7 @@ export async function cancelAgentRegistrationEpochAndRemove(
 			const closed = writeSessionRecord(epoch.env, epoch.owner, {
 				version: SESSION_RECORD_VERSION,
 				epoch: closing.epoch,
-				state: "closed",
+				state: options.reopen && ownerCleaned ? "active" : "closed",
 			});
 			if (closed.status === "failed") return closed;
 			return ownerCleaned ? { status: "cancelled" } : { status: "failed", reason: "owner_cleanup_failed" };
@@ -930,7 +945,7 @@ export async function cancelAgentRegistrationEpochAndRemove(
 		const closed = writeSessionRecord(epoch.env, epoch.owner, {
 			version: SESSION_RECORD_VERSION,
 			epoch: closing.epoch,
-			state: "closed",
+			state: options.reopen && ownerCleaned ? "active" : "closed",
 		});
 		if (closed.status === "failed") return closed;
 		return ownerCleaned ? { status: "cancelled" } : { status: "failed", reason: "owner_cleanup_failed" };
@@ -1099,7 +1114,7 @@ export async function cleanupAgentRegistrationIfMatches(
 		const closed = writeSessionRecord(env, owner, {
 			version: SESSION_RECORD_VERSION,
 			epoch: closing.epoch,
-			state: "closed",
+			state: current.record?.state === "active" && !activeOwnerCleanupIncomplete ? "active" : "closed",
 		});
 		if (closed.status === "failed") return closed;
 

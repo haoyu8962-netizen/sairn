@@ -67,7 +67,11 @@ import {
 	reserveOrderAssets,
 	runWithAvailableOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
-import { getOrderSubmissionFeedback, type OrderSubmissionFeedback } from "@/lib/trade/order-submission-feedback";
+import {
+	getOrderSubmissionFeedback,
+	type OrderSubmissionFeedback,
+	orderSubmissionFeedbackCause,
+} from "@/lib/trade/order-submission-feedback";
 import {
 	calculateEstimatedPnlExact,
 	calculateRoeMagnitudeFromPriceExact,
@@ -79,6 +83,7 @@ import {
 	validateTpPrice,
 } from "@/lib/trade/tpsl";
 import { classifyTradingActionError } from "@/lib/trade/trading-action-failure";
+import { isReservedByActiveTwap } from "@/lib/trade/twap-order-asset-reservation";
 import { getValueColorClass } from "@/lib/ui/value-color";
 import { addOrderQueueItem, type OrderQueueItem, updateOrderQueueItem } from "@/stores/use-order-queue-store";
 import type { PositionTpSlSession } from "@/stores/use-position-dialog-store";
@@ -620,6 +625,7 @@ function PositionTpSlForm({
 	const allowedTpSlSnapshotsRef = useRef<Array<TpSlOrderInfo | undefined>>([initialTpSlInfo]);
 	const expectedTpSlSnapshotRef = useRef<TpSlOrderInfo | undefined>(initialTpSlInfo);
 	const workflowSubmittingRef = useRef(false);
+	const replacementOrdersRef = useRef<readonly ExchangeParams<"order">["orders"][number][]>([]);
 	const [isWorkflowSubmitting, setIsWorkflowSubmitting] = useState(false);
 	const amountInteractionSnapshotRef = useRef<{ identity: string; sizeInput: string } | null>(null);
 	const [slippageWarningHeld, setSlippageWarningHeld] = useState<boolean | null>(null);
@@ -836,7 +842,8 @@ function PositionTpSlForm({
 	}
 
 	function assertCancelExecution(params: ExchangeParams<"cancel">): void {
-		assertLiveExecutionContext();
+		if (replacementOrdersRef.current.length > 0) assertOrdersMatchPosition(replacementOrdersRef.current);
+		else assertLiveExecutionContext();
 		if (params.cancels.some((cancel) => cancel.a !== positionRef.assetId)) {
 			throw new PositionTpSlExecutionContextError("trading-data-changed");
 		}
@@ -1200,7 +1207,10 @@ function PositionTpSlForm({
 			const lockResult = await runWithAvailableOrderAssetLocks(lockIdentity, async (lease) => {
 				const reservationState = getOrderAssetReservationState(lease, reservationIntent);
 				if (reservationState === "unavailable") return { state: "coordination-unavailable" } as const;
-				if (reservationState === "conflict") return { state: "blocked" } as const;
+				if (reservationState === "conflict") {
+					if (isReservedByActiveTwap(lease)) throw orderSubmissionFeedbackCause("active-twap");
+					return { state: "blocked" } as const;
+				}
 
 				let mutationStarted = false;
 				let completedMutation = false;
@@ -1226,6 +1236,7 @@ function PositionTpSlForm({
 						mutationStarted = true;
 						activeStep = "cancel";
 						activeExpectedCount = workflowCancels.length;
+						replacementOrdersRef.current = workflowOrders;
 						const result = await cancelOrders({ cancels: workflowCancels });
 						assertCompleteCancelResponse(result, activeExpectedCount);
 						completedMutation = true;

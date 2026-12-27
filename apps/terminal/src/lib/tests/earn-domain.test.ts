@@ -444,6 +444,7 @@ describe("earn liquidity and spendable balance", () => {
 		expect(getEarnSpotAvailable(balance, [[0, "60"]])).toBe("20");
 		expect(getEarnSpotAvailable(balance, [[0, "10"]])).toBe("10");
 		expect(getEarnSpotAvailable({ ...balance, hold: "0" }, [])).toBe("100");
+		expect(getEarnSpotAvailable(balance, [[0, "unreadable"]])).toBe("0");
 	});
 });
 

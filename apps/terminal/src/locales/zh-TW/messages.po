@@ -344,6 +344,7 @@ msgstr "A 到 Z"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "另一個分頁正在建立交易連線。請先在該分頁完成或取消後再試。"
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "其中一個市場有正在執行的 TWAP 委託。"
@@ -1594,6 +1595,11 @@ msgstr "送出前 Circle 手續費已變更。請檢視更新後的手續費並�
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "Circle 手續費已變更。請檢視更新後的手續費，然後再次送出。"
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "Circle 未完成這筆轉帳，您的 USDC 尚未存入 Hyperliquid。再次存入前請先檢查該筆交易。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -3957,6 +3963,10 @@ msgstr "我瞭解 {BRAND_NAME} 會使用必要的 Cookie 與瀏覽器儲存空�
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "身分版本"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "如果這個請求是別人傳給您的，請停止操作。對方可能透過交易虧光您的全部餘額。"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "If you paid, USDC arrives in your wallet on Arbitrum once the provider completes the purchase. Check the payment provider's email before trying again."

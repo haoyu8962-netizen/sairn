@@ -112,8 +112,22 @@ Do not collapse these states into one boolean.
   approves a new Agent, which follows Hyperliquid's advice never to reuse API
   wallet addresses; a same-name approval deregisters the previous one. Ordinary
   email trading keeps no local Agent, so this affects external-wallet and
-  Agent-only sessions. (Decided 2026-10-04: the code is authoritative; this
-  section used to say the opposite.) In an Agent-only session Disconnect
+  Agent-only sessions. The registration session record ends `closed` on a
+  disconnect, an owner or network change and a rolled-back phone import; it
+  stays open under a new epoch, without a key, after a definitively rejected
+  approval, a failure or timeout before the approval was submitted, an
+  automatic stale-key cleanup of an open session and an explicit reset, so the
+  connected owner can still sign (2026-12-27). A key removal that cannot be
+  verified during a cancelled registration, the automatic cleanup or an owner or
+  network change leaves it `closing`, which blocks every signed action; a failed
+  removal on Disconnect or an explicit reset is reported and puts the session
+  back to `active` (`restoreOnFailure`). While one tab
+  registers a new key, a session-scoped key another tab already had approved
+  stays usable until that approval is submitted, then is blocked and needs a
+  new `userRole` answer before it is used again; starting a registration in any
+  tab still drops that owner's requests that have not started, and a new click
+  works (`docs/trading-onboarding.md`). (Decided 2026-10-04: the code is
+  authoritative; this section used to say the opposite.) In an Agent-only session Disconnect
   removes the imported key and owner but does not log out of Privy; an
   env-matching Agent-only owner takes precedence over a wallet session and
   masks its Privy identity ([ADR 0039](adr/0039-link-mobile-device-builder-fee-and-session-priority.md)).
@@ -456,7 +470,11 @@ implementation.
   region verdict is restricted or unverified: before the legal check, again
   before the wallet prompt, after the signature and while the send waits for
   its lock. It reads the shared geo query, so a refresh that failed counts as
-  unverified. Removing a named Agent (zero address) and the unnamed
+  unverified; while that query is in its error state the page asks again by
+  itself, after 5 seconds and then at doubled intervals up to 60 (the interval
+  counts every failure since the page opened, and one recheck sends up to two
+  requests), only while it is visible, and stops at the first answer (`use-geo-restriction.ts`,
+  2026-12-27). Removing a named Agent (zero address) and the unnamed
   trading-connection Agent keep the exit rule above; the order panel already
   refuses to start the latter while trading is blocked. An order edit is
   classified by the order it places, as the exchange classifies a `modify`
@@ -1113,7 +1131,11 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   the context channels is not guaranteed by the exchange; observed frames
   every three to four seconds, throttled to five, keep the receipt age under
   about nine seconds, and whether a phone sees false staleness is not
-  verified. Switching from fast prices to this path at runtime changes the
+  verified. `pac` / `sac` give way to the plain channels for the rest of the
+  page session on a frame that does not decode, on any answer of the server
+  that is not a confirmation and on the store's reconnect cooldown, but not on
+  a request that was lost with its connection or never answered: the store
+  subscribes again (`isCompactMarketCtxsFailure`, 2026-12-27, ADR 0008). Switching from fast prices to this path at runtime changes the
   threshold, which is a dependency of `useSub`'s effect: each context
   subscription is released and subscribed again once, its snapshot is
   dropped, and row prices show placeholders until the new snapshot arrives.
@@ -1138,9 +1160,10 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   waits for the old socket's `close`; without room the shared socket waits for
   the next free slot (repeated recovery requests meanwhile become one open) and
   gets it before a new pooled connection, which fails fast as before. The budget
-  bounds this page only, not other tabs on the same IP. The phone layout does not warm a full-depth
-  order-book connection at startup (`lib/trade/orderbook-boot.ts`), because its
-  trade page reads the compact book. The official terminal tells the user to
+  bounds this page only, not other tabs on the same IP. Every displayed order
+  book reads the incremental `l2` feed on the shared socket, so a page opens a
+  pooled connection only while a book is on its five-level fallback, and no
+  route warms one (ADR 0003, 2026-12-27). The official terminal tells the user to
   close other tabs when the server refuses a connection with a reason starting
   `Cannot open more than`; this terminal does not recognise that reason yet,
   and a notice for it is a new category of passive data notice that

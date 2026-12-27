@@ -248,11 +248,17 @@ vi.mock("@/lib/hyperliquid", async () => ({
 	}),
 }));
 
-vi.mock("@/lib/lazy", () => ({
+const walletDrawer = vi.hoisted(() => ({ importFails: false }));
+
+vi.mock("@/lib/lazy", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/lazy")>()),
 	createLazyComponent: () => () => null,
-	createRetryableLazyComponent: () => () => null,
-	preloadLazyComponents: () => Promise.resolve(),
 }));
+vi.mock("@/lib/error-reporting/client", () => ({ reportClientError: vi.fn() }));
+vi.mock("@/components/trade/components/wallet-modal", () => {
+	if (walletDrawer.importFails) throw new Error("Failed to fetch dynamically imported module: /assets/wallet-modal.js");
+	return { WalletModal: () => <p>Wallet choices</p> };
+});
 
 vi.mock("@/stores/use-global-modal-store", () => ({
 	useDepositModalActions: () => ({ open: testState.openDeposit }),
@@ -363,6 +369,36 @@ describe("desktop TradePanel order button while the wallet session resolves", ()
 		await act(async () => root.unmount());
 		container.remove();
 		vi.clearAllMocks();
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	// Runs first: the drawer's code loads once per module, so a later case would find it already loaded.
+	it("keeps the page and the typed size when the wallet drawer's code does not load, and loads it on retry", async () => {
+		walletDrawer.importFails = true;
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		testState.actions.setSize.mockImplementationOnce((value: string) => {
+			testState.sizeForOrder = value;
+		});
+		vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+		await show("signed-out");
+		const input = sizeInput();
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "12");
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+
+		await act(async () => orderButton().click());
+		await vi.waitFor(() => expect(document.body.textContent).toContain("This panel could not be loaded."), 3_000);
+		expect(Object.keys(window.sessionStorage).filter((key) => key.startsWith("tanstack_router_reload"))).toEqual([]);
+		expect(sizeInput()).toBe(input);
+		expect(input.value).toBe("12");
+
+		walletDrawer.importFails = false;
+		const retry = [...document.querySelectorAll("button")].find((button) => button.textContent === "Try again");
+		await act(async () => retry?.click());
+		await vi.waitFor(() => expect(document.body.textContent).toContain("Wallet choices"), 3_000);
+		expect(input.value).toBe("12");
 	});
 
 	it("checks the disconnected draft's tick and validates its size against the account on connection", async () => {

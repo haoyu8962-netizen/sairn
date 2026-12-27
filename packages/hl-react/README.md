@@ -128,7 +128,7 @@ Key helpers: `infoKey(method, params, env)` (default) and `infoPersistedKey(meth
 
 ### `useSubscription` — WebSocket streams
 
-Wraps `SubscriptionClient` methods. The `registries/subscription.ts` config decides whether a stream accumulates into a ring buffer (e.g. `trades`, `userFills`, `userFundings`, `orderUpdates`) or replaces state (`l2Book`, `allMids`).
+Wraps `SubscriptionClient` methods. The `registries/subscription.ts` config decides whether a stream accumulates into a ring buffer (e.g. `trades`, `userFills`, `userFundings`, `orderUpdates`) or replaces state (`l2Book`, `allMids`). A displayed order book uses `useL2BookSubscription` instead (the incremental `l2` channel): plain `l2Book` has no dependable interval ([ADR 0003](../../docs/adr/0003-orderbook-transport-isolation.md), 2026-12-27).
 
 ```ts
 const { data, status } = useSubscription("trades", { coin: "BTC" });
@@ -221,7 +221,7 @@ Lives in `src/internal/websocket/`:
 | File | Role |
 |---|---|
 | `reliability.ts` | Reconnect: exponential backoff (250 ms → 5 s, ±20% jitter). After 20 failed attempts → 30 s cooldown. Subscription ceiling: 800 keys. |
-| `payload-guard.ts` | Estimates payload size (UTF-16, capped traversal depth 20). Per-method limits: 256 KB default, `l2Book` 1 MB, `allMids`/`assetCtxs` 512 KB, `trades` 384 KB. Oversized payloads emit a warning signal. |
+| `payload-guard.ts` | Estimates payload size (UTF-16, capped traversal depth 20). Per-method limits: 256 KB default, `l2Book`/`spotAssetCtxs` 1 MB, `allMids`/`assetCtxs` 512 KB, `trades` 384 KB. Oversized payloads emit a warning signal. |
 | `batch-updater.ts` | `createBatchedUpdater` flushes via `requestAnimationFrame` (16 ms fallback on Node). `createThrottledUpdater` caps update rate per key. |
 
 The Zustand store (`store.ts`) drives the lifecycle: `acquireSubscription` bumps refcount + schedules subscribe; on failure, attaches a failure listener and schedules reconnect; `releaseSubscription` tears down at refcount 0.

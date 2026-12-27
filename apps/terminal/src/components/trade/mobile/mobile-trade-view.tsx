@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { AgentDraftSlot } from "@/components/agents/order-draft/agent-draft-slot";
 import { ButtonLoading } from "@/components/brand/button-loading";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
+import { LazyDialogErrorBoundary } from "@/components/ui/lazy-dialog-boundary";
 import { LazyDialogHost } from "@/components/ui/lazy-dialog-host";
 import { getFormattedMidPrice } from "@/components/ui/price-input";
 import { AGENTS_FEATURES } from "@/config/agents-features";
@@ -91,7 +92,7 @@ import {
 	useTradingStatus,
 	useUserPositions,
 } from "@/lib/hyperliquid";
-import { createLazyComponent } from "@/lib/lazy";
+import { createRetryableLazyComponent } from "@/lib/lazy";
 import type { MarginMode } from "@/lib/trade/margin-mode";
 import { isPositive, toBig, toNumber, toNumberOrZero } from "@/lib/trade/numbers";
 import { formatOrderSummaryAmount } from "@/lib/trade/order-summary-units";
@@ -167,7 +168,7 @@ import { MobileSlippageRowView, MobileSummaryRowView, MobileTradeSummaryView } f
 
 const ORDER_CONFIRMATION_EXIT_MS = 250;
 
-const WalletModal = createLazyComponent(() => import("../components/wallet-modal"), "WalletModal");
+const WalletModal = createRetryableLazyComponent(() => import("../components/wallet-modal"), "WalletModal");
 
 interface Props {
 	active?: boolean;
@@ -1375,9 +1376,11 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 			)}
 
 			{walletModalOpen && (
-				<Suspense fallback={null}>
-					<WalletModal open onOpenChange={setWalletModalOpen} />
-				</Suspense>
+				<LazyDialogErrorBoundary open onOpenChange={setWalletModalOpen} presentation="drawer">
+					<Suspense fallback={null}>
+						<WalletModal open onOpenChange={setWalletModalOpen} />
+					</Suspense>
+				</LazyDialogErrorBoundary>
 			)}
 		</MobileTradeFrameView>
 	);

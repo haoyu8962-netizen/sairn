@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { OrderbookFeedSource } from "@/lib/trade/orderbook";
 
 export type BrowserOrderbookLevel = { n: number; px: string; sz: string };
 export type BrowserOrderbookEvent = {
@@ -49,7 +50,7 @@ interface BrowserOrderbookSnapshot {
 	error: Error | undefined;
 	isStale: boolean;
 	lastMessageAt: number | undefined;
-	source?: "l2" | "l2Book-fast" | "l2Book-full";
+	source?: OrderbookFeedSource;
 	status: string;
 }
 
@@ -66,7 +67,7 @@ export function setBrowserOrderbookPending() {
 
 export function setBrowserOrderbookEvent(
 	data: BrowserOrderbookEvent,
-	source: "l2" | "l2Book-fast" | "l2Book-full" = "l2Book-fast",
+	source: OrderbookFeedSource = "l2Book-fast",
 ) {
 	orderbookSnapshot = {
 		data,
@@ -119,9 +120,8 @@ export function useSelectedMarketInfo() {
 	);
 }
 
-export function useSubscription(method: string) {
-	const snapshot = useOrderbookFeed();
-	return method === "l2Book" ? snapshot : pendingSubscription;
+export function useSubscription() {
+	return pendingSubscription;
 }
 
 export function useOrderbookMidPrice() {

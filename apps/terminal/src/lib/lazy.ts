@@ -68,7 +68,7 @@ export function createRetryableLazyComponent<T extends Record<string, unknown>, 
 	importer: () => Promise<T>,
 	exportName: K,
 ) {
-	type Props = T[K] extends (props: infer P) => unknown ? (P extends object ? P : never) : never;
+	type Props = T[K] extends (props: infer P) => unknown ? (P extends object ? P : object) : never;
 
 	let loaded: FunctionComponent<Props> | undefined;
 	let pending: Promise<void> | undefined;

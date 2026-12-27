@@ -8,6 +8,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends
+  the stream they used only about every 18 seconds, so prices stood still and the book then went blank for a moment,
+  again and again. Every order book now uses the live stream the phone's compact book already used, with 20 levels per
+  side. A market that does not trade keeps its book on screen, and it is back almost at once when you return to the page.
+- Fixed the phone's compact order book sometimes dropping to five levels for a minute right after it opened or after
+  a grouping change, and a rare mix of two price groupings when the connection took more than five seconds to open.
+- Swap quotes refresh every 3 seconds instead of waiting for that slow stream, and the quote you confirm no longer
+  changes while the order is being sent.
 - Personal trading now warns when the order cap rules out both perpetual directions or the rolling
   daily cap cannot cover one long and one short. Setup, startup and status checks leave limits unchanged.
 - The personal executor now rechecks stop coverage when a client repeats a recorded submission.
@@ -21,6 +29,40 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The Mac personal trading launcher now explains invalid or empty input and keeps the current menu open.
   Choose M for Mainnet (real funds) or T for Testnet, then check the network before choosing an action.
 - Phone position cards: tapping the left part of the expand arrow on 375 to 430px phones no longer opens Share PNL.
+- Rejecting the Enable Trading signature no longer blocks withdrawals, transfers and sends until you reconnect.
+- Enabling trading in a second browser tab no longer disables trading in the first one while its wallet prompt is still
+  open. The first tab stops only when the new approval is submitted, because the exchange then replaces its key.
+- A finished or cancelled TWAP no longer keeps blocking other orders, TP/SL and margin changes in its market for the
+  rest of its planned time. When a running TWAP is the reason, the message now says so.
+- Cancel all no longer fails when one of the orders fills or is cancelled while the confirmation is open: the rest are
+  cancelled. An order you did not see in the confirmation still stops it.
+- A market order is less often refused as changed because a check of your terms status delayed it after you confirmed:
+  that status is now refreshed when the confirmation opens, if it is older than 15 seconds. Orders sent without the
+  confirmation, or confirmed before the refresh returns, can still meet the delay.
+- Replacing a TP or SL checks the new order against the current price and position before it cancels the old one, and
+  keeps the old one if that check fails. If the exchange refuses the new order after the cancel, the position is still
+  left without it, and the notification says so.
+- Spot orders, Swap and the spot tokens in Balances show what you can really spend, the total minus what is on hold, as
+  on the official app. They could offer more than that on unified accounts, which the exchange may refuse. In the
+  order form, portfolio margin accounts can still sell supplied tokens up to about the debt the sale repays. With a
+  perp market selected, the row of its margin token in Balances still shows what is available to trade there.
+- Staking no longer offers more Spot HYPE than you can move when HYPE backs your margin or a loan.
+- The estimated liquidation price in the order form no longer goes blank for some cross positions because of rounding.
+- The Balances tab no longer counts the USDC of a unified account twice.
+- Price updates no longer redraw every row of a long open orders list on desktop.
+- When the region check fails, the page asks again by itself instead of keeping trading blocked until you reload it.
+- Settings, Search, Swap, Transfer, Send, Deposit, the position dialogs and the wallet drawer of the order form show an
+  error you can close or retry when their code could not be downloaded, instead of reloading the page, which cleared
+  an unsent order. A confirmed Market Close no longer waits for a separate download that could fail every time.
+- One lost connection no longer moves the page to the slower market data stream until it is reloaded, and spot markets
+  keep their prices when that stream is used.
+- A deposit that Circle reports as failed to forward now says that it has not been credited, instead of staying in
+  progress without end.
+- Authorizing an executor's API wallet warns you to stop if someone sent you the request. Expired API wallets are no
+  longer crossed out, so their expiry date is readable.
+- Website: the live BTC order book on the home page stays live instead of returning to the recorded picture every few
+  seconds.
+- Crash reports name the release of the page that failed and the file of each position, so a report can be traced.
 - AI Trading now rejects invalid dates, missing time zones, future history start times and order book
   or account timestamps too far ahead of the server. Account estimates identify partial totals when prices are missing.
   Market drafts explain why the AI's mid-price estimate can differ from Order Value at the mark price.

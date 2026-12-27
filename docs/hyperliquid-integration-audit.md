@@ -87,7 +87,7 @@ The main problems are concentrated in:
 | `userFills` | `history-tab.tsx`, `mobile-history-tab.tsx` | Verified | Correct user feed. `aggregateByTime` usage is supported. |
 | `userFundings` | `funding-tab.tsx`, `mobile-funding-tab.tsx` | Verified | Correct user feed. |
 | `userHistoricalOrders` | `orders-history-tab.tsx`, `mobile-orders-history-tab.tsx` | Verified | Correct user feed. |
-| `l2Book` | `orderbook-panel.tsx`, `mobile-book-view.tsx` | Verified | Correct feed and optional `nSigFigs` / `mantissa` usage. |
+| `l2Book` | `orderbook-panel.tsx`, `mobile-book-view.tsx` | Verified | Correct feed and optional `nSigFigs` / `mantissa` usage. Superseded 2026-12-27: both books now read `l2`, with `l2Book` + `fast` as fallback ([ADR 0003](adr/0003-orderbook-transport-isolation.md)). |
 | `trades` | `orderbook/trades-panel.tsx` | Verified | Correct per-coin trade feed. |
 | `candle` | `chart/kline-chart.tsx` | Verified | Correct per-coin candle stream. |
 

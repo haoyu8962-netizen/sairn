@@ -2,8 +2,9 @@
 // lazy module. It is imported only when a visitor selects the Live market tab, and draws resting BTC orders
 // over time (brighter = more size), trades as dots (size = value) and the mid price on a canvas.
 //
-// Data: one WebSocket to the public Hyperliquid API with l2Book, bbo and trades for one coin; no REST
-// request, so it adds nothing to the info-endpoint weight the price strip uses. The socket is open only
+// Data: one WebSocket to the public Hyperliquid API with l2Book, bbo and trades for one coin. The l2Book push
+// can be slower than the view's freshness limit, so the view also asks for the book over the same socket when
+// the last one is 4 s old: at most 15 requests a minute, of info weight 2 each. The socket is open only
 // while the tab is selected, the panel is on screen, the document is visible, updates are not paused and
 // this browser tab holds the `sairn-site-book` Web Lock. Every frame is validated fail-closed; a channel
 // with three invalid frames in a row, or 20 s without valid data, drops the live view back to the recorded
@@ -21,6 +22,11 @@ export const N_SIG_FIGS = 5;
 const LIVE_HANDOFF_MS = 15_000;
 const SILENT_LIMIT_MS = 20_000;
 const BOOK_FRESH_MS = 12_000;
+/**
+ * Age at which the view asks for the book itself. Measured 2026-12-27: the l2Book push for BTC comes about every 18 s,
+ * later than BOOK_FRESH_MS. The clock runs once a second, so this leaves two answers' time inside BOOK_FRESH_MS.
+ */
+const BOOK_REQUEST_MS = 4_000;
 const LOCK_WAIT_NOTE_MS = 2_000;
 const IDLE_DISCONNECT_MS = 30_000;
 const INVALID_FRAME_LIMIT = 3;
@@ -75,6 +81,11 @@ export function readBook(data: unknown, coin: string): { t: number; bids: { px: 
 	if (!isLevelList(bids, true) || !isLevelList(asks, false)) return null;
 	if (!new Big(bids[0].px).lt(asks[0].px)) return null;
 	return { t: frame.time, bids, asks };
+}
+
+/** The l2Book frame inside the answer to a `post` info request; undefined for an error answer, which readBook refuses. */
+export function readBookAnswer(data: unknown): unknown {
+	return (data as { response?: { payload?: { data?: unknown } } } | null)?.response?.payload?.data;
 }
 
 /**
@@ -259,6 +270,8 @@ export function startOpenBook(root: HTMLElement): void {
 	let lastValidAt = 0;
 	let lastBookAt = 0;
 	let lastBookT = Number.NEGATIVE_INFINITY;
+	let bookRequestedAt = 0;
+	let bookRequests = 0;
 	let invalid = { l2Book: 0, bbo: 0 };
 	let columns: Column[] = [];
 	let trades: Trade[] = [];
@@ -408,8 +421,8 @@ export function startOpenBook(root: HTMLElement): void {
 			return;
 		}
 		const now = performance.now();
-		if (message.channel === "l2Book") {
-			const book = readBook(message.data, coin);
+		if (message.channel === "l2Book" || message.channel === "post") {
+			const book = readBook(message.channel === "post" ? readBookAnswer(message.data) : message.data, coin);
 			if (!book) return rejectFrame("l2Book");
 			invalid.l2Book = 0;
 			if (book.t > lastBookT) {
@@ -630,6 +643,16 @@ export function startOpenBook(root: HTMLElement): void {
 		return now - lastValidAt > SILENT_LIMIT_MS || now - lastBookAt > BOOK_FRESH_MS * 2;
 	}
 
+	/** Asks for one book over the open socket when neither a push nor an earlier answer brought a recent one. */
+	function requestBook(now: number) {
+		if (!socket || !subscribed || socket.readyState !== WebSocket.OPEN) return;
+		if (now - Math.max(lastBookAt, bookRequestedAt, socketOpenedAt) < BOOK_REQUEST_MS) return;
+		bookRequestedAt = now;
+		bookRequests += 1;
+		const request = { type: "info", payload: { type: "l2Book", coin, nSigFigs: N_SIG_FIGS } };
+		socket.send(JSON.stringify({ method: "post", id: bookRequests, request }));
+	}
+
 	function tick() {
 		const now = performance.now();
 		if (connectionState === "lock_queued" && lockQueuedAt > 0 && now - lockQueuedAt >= LOCK_WAIT_NOTE_MS) {
@@ -639,6 +662,7 @@ export function startOpenBook(root: HTMLElement): void {
 		if ((phase === "live" || (phase === "recorded" && socket && (subscribed || wanted()))) && isFeedStale(now)) {
 			dropToRecorded(wanted());
 		}
+		requestBook(now);
 		renderNumbers();
 		if (phase === "live") renderNote();
 	}

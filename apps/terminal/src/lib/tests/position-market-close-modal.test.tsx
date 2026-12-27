@@ -225,8 +225,12 @@ vi.mock("@/stores/use-global-modal-store", () => ({
 	}),
 }));
 
+import { getLoadedPositionMarketCloseSubmitHost } from "@/components/trade/components/position-market-close-submit-host-loader";
 import { PositionCloseDialogShell } from "@/components/trade/positions/position-close-dialog-shell";
-import { PositionMarketCloseModal } from "@/components/trade/positions/position-market-close-modal";
+import {
+	PositionMarketCloseModal,
+	PositionMarketCloseSubmitHost,
+} from "@/components/trade/positions/position-market-close-modal";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -331,6 +335,11 @@ describe("PositionMarketCloseModal", () => {
 
 		expect(testState.adaptiveProps).toMatchObject({ presentation: "drawer", ...expected });
 		expect(testState.adaptiveProps?.className).toContain("max-[1000px]:[&>button]:top-6");
+	});
+
+	it("asks for the submit host when it mounts, so a visible confirm button never waits for a second download", async () => {
+		render();
+		await vi.waitFor(() => expect(getLoadedPositionMarketCloseSubmitHost()).toBe(PositionMarketCloseSubmitHost));
 	});
 
 	it("uses the 440px desktop modal and scales the four-line summary PnL", () => {

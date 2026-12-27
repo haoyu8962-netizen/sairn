@@ -1,7 +1,8 @@
 import Big from "big.js";
 import { DEFAULT_QUOTE_TOKEN, FILLED_AMOUNT_MIN_DECIMALS } from "@/config/app";
-import { getSpotAvailableValue, getSpotTransferableValue } from "@/domain/trade/balances";
-import { formatDecimalFloor, toBig } from "@/lib/trade/numbers";
+import { getSpotTransferableValue } from "@/domain/trade/balances";
+import type { SpotAvailableAfterMaintenance } from "@/hooks/trade/use-account-balances";
+import { formatDecimalFloor, toBig, toSafeBig } from "@/lib/trade/numbers";
 
 export type EarnOperation = "supply" | "withdraw" | "borrow" | "repay";
 
@@ -496,10 +497,12 @@ export function parseEarnInterest(data: unknown): EarnInterestEntry[] | null {
 
 export function getEarnSpotAvailable(
 	balance: Parameters<typeof getSpotTransferableValue>[0],
-	availableAfterMaintenance: Parameters<typeof getSpotAvailableValue>[1],
+	availableAfterMaintenance: SpotAvailableAfterMaintenance | null | undefined,
 ): string {
 	const transferable = Big(getSpotTransferableValue(balance));
-	const afterMaintenance = Big(getSpotAvailableValue(balance, availableAfterMaintenance));
-	const available = transferable.lt(afterMaintenance) ? transferable : afterMaintenance;
+	const token = balance && "token" in balance ? balance.token : undefined;
+	const entry = availableAfterMaintenance?.find(([entryToken]) => String(entryToken) === String(token));
+	const afterMaintenance = entry ? toSafeBig(entry[1]) : transferable;
+	const available = afterMaintenance.lt(transferable) ? afterMaintenance : transferable;
 	return available.gt(0) ? available.toFixed() : "0";
 }

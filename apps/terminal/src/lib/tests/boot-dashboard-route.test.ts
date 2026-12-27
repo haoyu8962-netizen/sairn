@@ -8,7 +8,6 @@ const preload = vi.hoisted(() => ({ chrome: vi.fn<() => Promise<void>>() }));
 vi.mock("@/components/dashboard/dashboard-chrome", () => ({ preloadDashboardChrome: preload.chrome }));
 vi.mock("@/components/app-runtime-overlays", () => ({ preloadAppRuntimeOverlays: () => Promise.resolve() }));
 vi.mock("@/lib/hyperliquid/markets/market-catalog-bootstrap", () => ({ startMarketCatalogBootstrap: () => {} }));
-vi.mock("@/lib/trade/orderbook-boot", () => ({ bootOrderbook: () => {} }));
 
 const DASHBOARD_ROUTES = [
 	"agents.index.tsx",

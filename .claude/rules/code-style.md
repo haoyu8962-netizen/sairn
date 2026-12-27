@@ -35,12 +35,13 @@ Only create helpers when logic is reused, complex, or significantly improves rea
 - **React 19 Compiler**: Project uses React 19 with the compiler enabled. Don't add manual `useMemo`/`useCallback` for performance - the compiler handles memoization automatically (one documented exception under useMemo below).
 - **useEffect**: Only for side effects (subscriptions, DOM, external APIs). Never for derived state.
 - **useMemo**: Only for semantic purposes (e.g., referential equality for context values). Not needed for performance. The one documented exception is the `useMemo` around `buildChart` in `PortfolioPerformanceChart`: without it the compiled output stops caching the chart model (cache slots 118 → 43) and every pointer move rebuilds it (`docs/i18n-presentation.md`). Add another exception only with the same compiled-output evidence.
+- **memo**: Not needed for performance either, with one measured exception: `OrderRow` in `positions/orders-tab.tsx`, whose handlers come from one stable object that reads the latest closures through a ref. Without it every price update redraws all rows of a long open orders list (script measurement of 2026-12-27: 1,000 orders 154 ms → 11 ms per update, 100 orders 15.8 ms → 2.2 ms). Add another only with such a measurement.
 - **useState**: Prefer primitives/indices over complex objects.
 - **useCallback**: Only when semantically required. Not needed for performance.
 
 ## hl-react Subscriptions
 
-- Use `useSubscription(method, params)` for real-time data (the order book goes through the app's feed hook and the shared `l2Book` transport pool)
+- Use `useSubscription(method, params)` for real-time data (the order book goes through the app's `useOrderbookFeed`: the `l2` feed, with the pooled `l2Book` + `fast` stream as fallback)
 - Use `useInfo(method, params)` for one-time fetches
 - Use `useExchange(method, options)` for signed mutations
 - Process data in `lib/`, not components

@@ -1,5 +1,4 @@
 export const L2_BOOK_MAX_LEVELS = 20;
-export const L2_BOOK_MIN_RENDERABLE_LEVELS = 6;
 
 export const L2_CODEC_LIMITS = {
 	maximumBase64Characters: 256 * 1024,
@@ -49,6 +48,8 @@ export type L2BookUpsert = {
 export type L2BookDelta = {
 	c: string;
 	t: number;
+	/** The current ungrouped spread; the exchange sends it only for grouped books. */
+	s?: string;
 	l: [bids: L2BookUpsert[], asks: L2BookUpsert[]];
 	r: [bids: number[], asks: number[]];
 };
@@ -70,7 +71,6 @@ export const L2_BOOK_STREAM_ERROR_CODES = [
 	"invalid_level_count",
 	"invalid_sort_order",
 	"invalid_removal_index",
-	"missing_snapshot",
 	"non_monotonic_time",
 ] as const;
 
@@ -237,6 +237,8 @@ export function createL2BookProcessor({
 	let failed = false;
 	let epoch = 0;
 	let snapshot: L2BookSnapshot | undefined;
+	// The book exactly as the last snapshot frame sent it; no diff has been applied while `snapshot` is this object.
+	let baseSnapshot: L2BookSnapshot | undefined;
 	let chain = Promise.resolve();
 
 	function fail(error: unknown, expectedEpoch = epoch) {
@@ -273,6 +275,7 @@ export function createL2BookProcessor({
 		epoch += 1;
 		failed = false;
 		snapshot = next;
+		baseSnapshot = next;
 		chain = Promise.resolve();
 		onSnapshot(next);
 	}
@@ -285,12 +288,17 @@ export function createL2BookProcessor({
 			if (!active || failed || expectedEpoch !== epoch || delta.c !== coin) return;
 
 			const previous = snapshot;
-			if (!previous) throw new L2BookStreamError("missing_snapshot");
+			// Around a subscription the exchange can send a diff the snapshot already holds: before it, from this
+			// grouping or the one just left, or right after it with the same time. Its removal indexes count in
+			// the book before the snapshot, so applying it would remove the wrong levels. A snapshot that never
+			// arrives is the caller's deadline to report.
+			if (!previous || (previous === baseSnapshot && delta.t <= previous.time)) return;
 			if (delta.t < previous.time) throw new L2BookStreamError("non_monotonic_time");
 
 			const next: L2BookSnapshot = {
 				coin,
 				time: delta.t,
+				...(delta.s === undefined ? {} : { spread: delta.s }),
 				levels: [
 					mergeL2BookSide({
 						levels: previous.levels[0],
@@ -376,9 +384,11 @@ function parseSnapshot(value: unknown): L2BookSnapshot {
 		throw new L2BookStreamError("invalid_frame");
 	}
 
+	const spread = parseSpread(value.spread);
 	return {
 		coin: value.coin,
 		time: value.time,
+		...(spread === undefined ? {} : { spread }),
 		levels: [parseLevels(value.levels[0], "bids"), parseLevels(value.levels[1], "asks")],
 	};
 }
@@ -389,12 +399,20 @@ function parseDelta(value: unknown): L2BookDelta {
 	}
 	if (!isPair(value.l) || !isPair(value.r)) throw new L2BookStreamError("invalid_frame");
 
+	const spread = parseSpread(value.s);
 	return {
 		c: value.c,
 		t: value.t,
+		...(spread === undefined ? {} : { s: spread }),
 		l: [parseUpserts(value.l[0]), parseUpserts(value.l[1])],
 		r: [parseRemovalIndexes(value.r[0]), parseRemovalIndexes(value.r[1])],
 	};
+}
+
+// The spread only decorates the book, so an unreadable one is left out instead of failing the stream;
+// the panel then derives it from the visible levels.
+function parseSpread(value: unknown): string | undefined {
+	return typeof value === "string" && DECIMAL_PATTERN.test(value) ? value : undefined;
 }
 
 function parseLevels(value: unknown, side: L2BookSide): L2BookLevel[] {
@@ -470,11 +488,6 @@ function validateSide(levels: readonly L2BookLevel[], side: L2BookSide) {
 function validateBook(levels: L2BookLevels) {
 	validateSide(levels[0], "bids");
 	validateSide(levels[1], "asks");
-	for (const side of levels) {
-		if (side.length > 0 && side.length < L2_BOOK_MIN_RENDERABLE_LEVELS) {
-			throw new L2BookStreamError("invalid_level_count");
-		}
-	}
 	const bestBid = levels[0][0];
 	const bestAsk = levels[1][0];
 	if (bestBid && bestAsk && Number(bestBid.px) > Number(bestAsk.px)) {

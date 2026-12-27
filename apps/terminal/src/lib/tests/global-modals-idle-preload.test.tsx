@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/lazy", () => ({
-	createLazyComponent: (_importer: unknown, exportName: string) => ({ exportName }),
+	createRetryableLazyComponent: (_importer: unknown, exportName: string) => ({ exportName }),
 	preloadLazyComponents: mocks.preloadLazyComponents,
 }));
 

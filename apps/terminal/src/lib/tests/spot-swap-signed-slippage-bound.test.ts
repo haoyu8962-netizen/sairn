@@ -45,6 +45,7 @@ function state(order: OrderParameters["orders"][number], overrides: Partial<Spot
 		bookStatus: "active",
 		bookIsStale: false,
 		bookReceivedAt: 1_000,
+		bookMonotonicReceivedAt: performance.now(),
 		balanceReceivedAt: 1_000,
 		currentBalance: "1000",
 		requiredInput: "51",

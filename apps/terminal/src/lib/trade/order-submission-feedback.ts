@@ -14,6 +14,7 @@ import { SpotSwapExecutionError } from "@/domain/trade/spot-swap-execution-guard
 import { TwapOrderDetailsError } from "@/domain/trade/twap-details";
 
 export type OrderSubmissionFeedbackCode =
+	| "active-twap"
 	| "blocked-order"
 	| "blocked-twap"
 	| "ai-draft-unavailable"
@@ -56,6 +57,7 @@ export interface OrderSubmissionFeedback {
 }
 
 const messages: Record<OrderSubmissionFeedbackCode, MessageDescriptor> = {
+	"active-twap": msg`A TWAP is active for one of these markets.`,
 	"ai-draft-unavailable": msg`This AI draft may already have been submitted. Nothing was sent this time. Check your orders first.`,
 	"ai-draft-unchecked": msg`Couldn't check with the exchange whether this AI draft was already submitted, so nothing was sent. Try again.`,
 	"ai-draft-unsupported": msg`This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for ${BRAND_NAME}.`,
@@ -198,6 +200,8 @@ export function formatOrderSubmissionFeedback(
 
 export function getDefaultOrderSubmissionFeedbackMessage(feedback: OrderSubmissionFeedback): string {
 	switch (feedback.code) {
+		case "active-twap":
+			return "A TWAP is active for one of these markets.";
 		case "balance-changed":
 			return "Balance changed before submission. Review the updated balance and try again.";
 		case "blocked-order":

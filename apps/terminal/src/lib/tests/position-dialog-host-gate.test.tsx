@@ -5,16 +5,21 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PositionReverseTarget } from "@/hooks/trade/use-position-reverse-submit";
 
-const hosted = vi.hoisted(() => ({ renders: 0 }));
+const hosted = vi.hoisted(() => ({ renders: 0, loadError: null as Error | null }));
 
 vi.mock("@/components/trade/components/lazy-global-modals", () => ({
 	PositionDialogHost: () => {
+		if (hosted.loadError) throw hosted.loadError;
 		hosted.renders += 1;
 		return null;
 	},
 }));
 
+vi.mock("@/lib/error-reporting/client", () => ({ reportClientError: vi.fn() }));
+
 import { PositionDialogHostGate } from "@/components/trade/components/position-dialog-host-gate";
+import { LazyComponentLoadError } from "@/lib/lazy";
+import { createI18nRoot } from "@/lib/tests/harness/react";
 import {
 	type PositionLimitCloseSession,
 	type PositionReverseSession,
@@ -132,5 +137,28 @@ describe("PositionDialogHostGate ends the sessions it hosts when the page leaves
 
 		act(() => actions.endReverse(sessionId));
 		expect(getPositionDialogSessionsForTest().reverse).toBeNull();
+	});
+
+	it("shows a dismissible error when the dialogs could not load, ends the session on close and tries again on the next open", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+		const container = document.createElement("div");
+		document.body.appendChild(container);
+		containers.push(container);
+		const root = createI18nRoot(container);
+		roots.push(root);
+		hosted.loadError = new LazyComponentLoadError(new Error("chunk"), () => {
+			hosted.loadError = null;
+		});
+
+		act(() => root.render(createElement(PositionDialogHostGate)));
+		act(() => actions.openReverse(reverseTarget()));
+		expect(document.body.textContent).toContain("This panel could not be loaded.");
+
+		act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click());
+		expect(getPositionDialogSessionsForTest().reverse).toBeNull();
+
+		act(() => actions.openReverse(reverseTarget()));
+		expect(hosted.renders).toBeGreaterThan(0);
 	});
 });

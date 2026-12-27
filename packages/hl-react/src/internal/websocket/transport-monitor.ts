@@ -32,14 +32,17 @@ function isPongFrame(data: unknown): boolean {
  * when a heartbeat answer (`{"channel":"pong"}`, answering this request or the SDK's) arrives within
  * `timeoutMs`, dead otherwise. Other frames do not count: a phone that was suspended can deliver frames
  * the kernel buffered before the connection died, and those prove nothing about the connection now.
- * Returns a function that abandons the probe without settling it.
+ * `silent` tells the caller that no frame at all arrived meanwhile. Returns a function that abandons the
+ * probe without settling it.
  */
 export function probeLiveness(
 	socket: ProbedWebSocket,
 	timeoutMs: number,
-	onSettle: (alive: boolean) => void,
+	onSettle: (alive: boolean, silent: boolean) => void,
 ): () => void {
+	let silent = true;
 	const handleMessage = (event: Event) => {
+		silent = false;
 		if (isPongFrame((event as MessageEvent).data)) settle(true);
 	};
 	const timer = setTimeout(settle, timeoutMs, false);
@@ -49,7 +52,7 @@ export function probeLiveness(
 	}
 	function settle(alive: boolean) {
 		stop();
-		onSettle(alive);
+		onSettle(alive, silent);
 	}
 	socket.addEventListener("message", handleMessage);
 	try {

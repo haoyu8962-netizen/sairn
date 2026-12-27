@@ -42,7 +42,7 @@
 
 ### 数据身份
 
-比较上下文由 `network + coin + grouping + actualFeedSource` 组成。来源必须区分 `l2`、`l2Book-fast` 和 `l2Book-full`，不得复用缺少网络、来源维度的桌面 `flashResetKey`。
+比较上下文由 `network + coin + grouping + actualFeedSource` 组成。来源必须区分 `l2` 与 `l2Book-fast`（2026-12-27 起不再有 `l2Book-full`，见 [ADR 0003](adr/0003-orderbook-transport-isolation.md) 补记），不得复用缺少网络、来源维度的桌面 `flashResetKey`。
 
 输入只接受经过现有身份、新鲜度及状态检查的实时快照。移动端使用 `currentLiveBook`，不使用合并缓存回退后的 `book`。`l2` 已提供重建后的完整档位快照，无需另行解码增量或新增订阅。
 

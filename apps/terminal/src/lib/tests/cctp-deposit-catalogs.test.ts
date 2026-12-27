@@ -16,6 +16,7 @@ const cctpMessages = [
 	"Unable to verify the current Circle CCTP fee and Fast Transfer capacity.",
 	"Up to {cctpFee} USDC in fees will be deducted from your deposit.",
 	"USDC on HyperCore",
+	"Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again.",
 ] as const;
 
 function escapePoMessage(message: string): string {

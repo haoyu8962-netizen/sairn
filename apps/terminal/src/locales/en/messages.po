@@ -388,6 +388,7 @@ msgstr "A to Z"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "A TWAP is active for one of these markets."
@@ -1785,6 +1786,11 @@ msgstr "Circle fees changed before submission. Review the updated fee and retry.
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "Circle fees changed. Review the updated fee, then submit again."
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -4454,6 +4460,10 @@ msgstr "I understand that {BRAND_NAME} uses essential cookies and browser storag
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "Identity epoch"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "If someone sent you this request, stop. They could lose your whole balance by trading."
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "If you did not import this yourself, revoke phone access from the master wallet on desktop now."

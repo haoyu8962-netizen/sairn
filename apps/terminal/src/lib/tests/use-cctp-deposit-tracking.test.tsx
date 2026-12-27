@@ -14,6 +14,7 @@ import {
 	ArbitrumCctpSourceReceiptError,
 	CctpAuthorizationConsumerNotFoundError,
 	CctpDepositOutcomeUnknownError,
+	CctpForwardFailedError,
 	fetchArbitrumCctpSourceReceiptStatus,
 	getCctpDepositTrackingRecordStorageKey,
 	readCctpDepositAuthorizationConsumer,
@@ -191,6 +192,40 @@ describe("useCctpDepositTracking cross-tab reactivity", () => {
 		expect(recoveryHash).toBe(SOURCE_HASH);
 		expect(fetch).toHaveBeenCalledTimes(3);
 		expect(vi.mocked(fetch).mock.calls[2]?.[0].toString()).toContain("iris-api.circle.com/v2/messages/3");
+	});
+
+	it("settles a deposit whose forward Circle marks as failed: polling stops and the record is released", async () => {
+		saveRecoveryRecord();
+		const chain = createRecoveryFetch();
+		vi.mocked(fetch).mockImplementation(async (input, init) =>
+			String(input).includes("arb1.arbitrum.io")
+				? chain(input, init)
+				: new Response(
+						JSON.stringify({
+							sourceTxHash: SOURCE_HASH,
+							messages: [
+								{ message: createCircleCctpMessage(), status: "complete", forwardState: "FAILED", forwardTxHash: null },
+							],
+						}),
+						{ status: 200 },
+					),
+		);
+
+		act(() => {
+			root.render(createElement(QueryClientProvider, { client: queryClient }, createElement(Probe)));
+		});
+		await act(async () => {
+			await vi.waitFor(() => expect(unacknowledgedOutcomes).toEqual([SOURCE_HASH]));
+		});
+
+		expect(trackingError).toBeInstanceOf(CctpForwardFailedError);
+		expect(recoveryHash).toBeNull();
+		expect(readCctpDepositTrackingRecords("Mainnet", OWNER)).toEqual([]);
+
+		await act(async () => {
+			await queryClient.refetchQueries({ type: "active" });
+		});
+		expect(fetch).toHaveBeenCalledTimes(3);
 	});
 
 	it("removes a completed automatic-deposit record without reopening the deposit modal", async () => {

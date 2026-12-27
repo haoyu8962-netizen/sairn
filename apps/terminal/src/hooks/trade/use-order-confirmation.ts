@@ -1,4 +1,7 @@
 import { t } from "@lingui/core/macro";
+import { LEGAL_STATUS_STALE_TIME_MS } from "@sairn/hl-react/legal";
+import { infoKey } from "@sairn/hl-react/query/info";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -60,6 +63,8 @@ export interface UseOrderConfirmationResult<T> {
  * price at confirm time so the exchange guard still compares two prices from the same instant.
  * Confirming closes the review first and executes in the background: the submitter reports the
  * outcome through its notifications, and a second request is ignored until it settles.
+ * Opening a review re-reads a legal answer older than half its lifetime, so an ordinary reading time
+ * does not outlast it; the answer at confirm time still decides.
  * A forced review (an order the user did not type) always opens, never offers or stores the
  * preference, ignores presses for its first second (and again for a second after trading becomes
  * ready), accepts only the press that belongs to the review still open, and fails closed when the
@@ -70,6 +75,7 @@ export function useOrderConfirmation<T>({
 	canExecute,
 	getReviewIdentity,
 }: UseOrderConfirmationOptions<T>): UseOrderConfirmationResult<T> {
+	const queryClient = useQueryClient();
 	const { setSkipOrderConfirmation } = useGlobalSettingsActions();
 	const [pending, setPending] = useState<PendingOrderConfirmation<T> | null>(null);
 	const [dontShowAgain, setDontShowAgain] = useState(false);
@@ -118,6 +124,24 @@ export function useOrderConfirmation<T>({
 		pendingRef.current = next;
 		activationLockStartedAtRef.current = forcedReview ? Date.now() : null;
 		setPending(next);
+		refreshLegalStatus();
+	}
+
+	function refreshLegalStatus() {
+		const identity = getReviewIdentity?.();
+		if (!identity) return;
+		void queryClient.refetchQueries(
+			{
+				queryKey: infoKey(
+					"legalCheck",
+					{ user: identity.accountAddress.toLowerCase() as `0x${string}` },
+					identity.network,
+				),
+				type: "active",
+				predicate: (query) => query.isStaleByTime(LEGAL_STATUS_STALE_TIME_MS / 2),
+			},
+			{ cancelRefetch: false },
+		);
 	}
 
 	function isActivationLocked() {

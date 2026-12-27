@@ -181,9 +181,17 @@ function renderReview(action: ApiWalletActionView) {
 			</div>
 
 			{executor ? (
-				<p className="text-xs leading-5 text-api-wallet-fg">
-					<Trans>Compare both full addresses with your executor. This key can trade the entire balance.</Trans>
-				</p>
+				<div
+					role="alert"
+					className="space-y-1 rounded-16 border border-stroke-warning-weak bg-warning-soft px-3 py-2 text-xs leading-5 text-api-wallet-fg"
+				>
+					<p>
+						<Trans>Compare both full addresses with your executor. This key can trade the entire balance.</Trans>
+					</p>
+					<p className="font-semibold">
+						<Trans>If someone sent you this request, stop. They could lose your whole balance by trading.</Trans>
+					</p>
+				</div>
 			) : isRemove ? (
 				<p role="alert" className="text-xs leading-5 text-error">
 					<Trans>Restoring access requires a new approval.</Trans>

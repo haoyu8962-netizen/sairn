@@ -18,7 +18,7 @@ interface Props {
 }
 
 function getStatusTone(status: ApiWalletAgentStatus): "warning" | "neutral" {
-	if (status === "expiring" || status === "today") return "warning";
+	if (status === "expiring" || status === "today" || status === "expired") return "warning";
 	return "neutral";
 }
 
@@ -195,13 +195,7 @@ function DesktopAgentTable({
 							<TableCell size="dense">
 								<AgentStatus agent={agent} />
 							</TableCell>
-							<TableCell
-								size="dense"
-								className={cn(
-									"text-right text-xs font-semibold tabular-nums text-api-wallet-fg",
-									agent.status === "expired" && "text-api-wallet-subtle line-through",
-								)}
-							>
+							<TableCell size="dense" className="text-right text-xs font-semibold tabular-nums text-api-wallet-fg">
 								{agent.expiresAt ? <time dateTime={agent.expiresAt}>{agent.expiryLabel}</time> : agent.expiryLabel}
 							</TableCell>
 							<TableCell size="dense" className="pe-5 text-right">
@@ -252,12 +246,7 @@ function MobileAgentCards({ agents, listState, canRemove, onRemove, onRetry }: P
 							<p className="text-3xs text-api-wallet-subtle">
 								<Trans>Valid until</Trans>
 							</p>
-							<p
-								className={cn(
-									"break-words text-2sm font-semibold tabular-nums text-api-wallet-fg",
-									agent.status === "expired" && "text-api-wallet-subtle line-through",
-								)}
-							>
+							<p className="break-words text-2sm font-semibold tabular-nums text-api-wallet-fg">
 								{agent.expiresAt ? <time dateTime={agent.expiresAt}>{agent.expiryLabel}</time> : agent.expiryLabel}
 							</p>
 						</div>

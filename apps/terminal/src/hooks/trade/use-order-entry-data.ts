@@ -2,7 +2,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useRef } from "react";
 import { SIDE_LABELS } from "@/config/trade-panel-labels";
 import type { SideLabels } from "@/config/ui-text";
-import { getSpotAvailableValue, getSpotBalance, hasAccountFunds } from "@/domain/trade/balances";
+import {
+	getSpotBalance,
+	getSpotSellAvailableValue,
+	getSpotTransferableValue,
+	hasAccountFunds,
+} from "@/domain/trade/balances";
 import type { LiveMarginSettings } from "@/domain/trade/forced-order-review";
 import { getMarketOpenInterestCapStatus } from "@/domain/trade/open-interest-cap";
 import {
@@ -134,7 +139,6 @@ export function useOrderEntryData({
 		allDexClearinghouseStates,
 		perpStateStatus: allDexsPerpStateStatus,
 		spotBalances,
-		spotAvailableAfterMaintenance,
 		spotStateStatus,
 		spotStateReceivedAt,
 		perpsAtOpenInterestCap,
@@ -199,8 +203,13 @@ export function useOrderEntryData({
 	const executionAvailability: EntryOrderExecutionAvailability = isSpotMarket
 		? {
 				kind: "spot",
-				baseAvailable: getSpotAvailableValue(baseSpotBalance, spotAvailableAfterMaintenance),
-				quoteAvailable: getSpotAvailableValue(quoteSpotBalance, spotAvailableAfterMaintenance),
+				baseAvailable: getSpotSellAvailableValue({
+					accountAbstraction,
+					baseBalance: baseSpotBalance,
+					quoteBalance: quoteSpotBalance,
+					price: market?.markPriceStatus === "success" ? markPx : undefined,
+				}),
+				quoteAvailable: getSpotTransferableValue(quoteSpotBalance),
 			}
 		: {
 				kind: "perp",
@@ -249,7 +258,7 @@ export function useOrderEntryData({
 		sizeMode,
 		sizeInput,
 		spotBalances,
-		spotAvailableAfterMaintenance,
+		accountAbstraction,
 		maxTradeSzs,
 		availableToTrade,
 		marketOrderSizing,

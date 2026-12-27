@@ -2,6 +2,7 @@
 
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -286,6 +287,8 @@ import { TradePanel } from "@/components/trade/tradebox/trade-panel";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+const queryClient = new QueryClient();
+
 describe.each(["desktop", "mobile"] as const)("TWAP trigger direction display-to-commit on %s", (surface) => {
 	let container: HTMLDivElement;
 	let root: Root;
@@ -293,9 +296,11 @@ describe.each(["desktop", "mobile"] as const)("TWAP trigger direction display-to
 	function renderSurface() {
 		act(() => {
 			root.render(
-				<I18nProvider i18n={i18n}>
-					{surface === "desktop" ? <TradePanel /> : <MobileTradeView sizeMode="base" onSizeModeChange={() => {}} />}
-				</I18nProvider>,
+				<QueryClientProvider client={queryClient}>
+					<I18nProvider i18n={i18n}>
+						{surface === "desktop" ? <TradePanel /> : <MobileTradeView sizeMode="base" onSizeModeChange={() => {}} />}
+					</I18nProvider>
+				</QueryClientProvider>,
 			);
 		});
 	}

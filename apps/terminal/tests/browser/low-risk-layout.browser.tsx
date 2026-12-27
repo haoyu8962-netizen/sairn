@@ -99,6 +99,10 @@ export function getPositionMarketCloseActions() {
 	return unavailable("getPositionMarketCloseActions");
 }
 
+export function discardPositionMarketCloseModal() {
+	return unavailable("discardPositionMarketCloseModal");
+}
+
 export function getPositionMarketCloseModal() {
 	return unavailable("getPositionMarketCloseModal");
 }

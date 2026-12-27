@@ -63,14 +63,14 @@ import {
 	useOrderbookFeed,
 } from "@/hooks/trade/use-orderbook-feed";
 
-const PARAMS = { coin: "BTC", fast: true as const };
+const PARAMS = { coin: "BTC" };
 const PUBLIC_BOOK = { coin: "BTC", fast: true as const, time: 1 };
 const L2_BOOK = { coin: "BTC", time: 2 };
 
 let latest: OrderbookFeedResult | undefined;
 
 function Probe({ enabled = true, shown = enabled }: { enabled?: boolean; shown?: boolean }) {
-	latest = useOrderbookFeed({ compact: true, enabled, shown, env: "Mainnet", params: PARAMS });
+	latest = useOrderbookFeed({ enabled, shown, env: "Mainnet", params: PARAMS });
 	return null;
 }
 
@@ -133,7 +133,7 @@ function expectWaitThenProbe(waitMs: number) {
 	expectFallbackServing();
 }
 
-describe("compact order book incremental feed retry", () => {
+describe("order book incremental feed retry", () => {
 	let container: HTMLDivElement;
 	let root: Root;
 

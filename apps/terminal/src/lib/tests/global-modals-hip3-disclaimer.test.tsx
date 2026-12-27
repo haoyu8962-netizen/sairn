@@ -126,7 +126,7 @@ vi.mock("@/hooks/trade/use-deposit-availability", () => ({
 }));
 
 vi.mock("@/lib/lazy", () => ({
-	createLazyComponent: (_loader: unknown, exportName: string) =>
+	createRetryableLazyComponent: (_loader: unknown, exportName: string) =>
 		function LazyComponent(props: Record<string, unknown>) {
 			if (testState.suspendedLazyComponent === exportName) throw testState.lazySuspension;
 			return createElement("div", { "data-props": JSON.stringify(props), "data-testid": exportName });

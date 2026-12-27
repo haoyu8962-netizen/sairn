@@ -21,7 +21,6 @@ export {
 	initializeClients,
 	setTransactionDelayProtectionReader,
 	subscribeWsReconnect,
-	warmL2BookSubscription,
 } from "./clients";
 export {
 	assertExchange,

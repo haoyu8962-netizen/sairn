@@ -5,8 +5,9 @@ import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { Spinner } from "@/components/ui/spinner";
 import { PORTFOLIO_TRANSFERS_TAB } from "@/config/account-ledger";
-import { HL_ALL_DEXS } from "@/config/app";
+import { DEFAULT_QUOTE_TOKEN, HL_ALL_DEXS } from "@/config/app";
 import { POSITIONS_TABS } from "@/config/trade";
+import { getSpotBalance, isQuoteBalanceSharedWithPerps } from "@/domain/trade/balances";
 import { getFundsAvailabilityNotice, isFundsActionRestricted } from "@/domain/trade/data-presentation";
 import {
 	ALL_POSITION_MARKETS,
@@ -285,7 +286,10 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 			return null;
 		let count = 0;
 		const perpAccountValue = toNumberOrZero(perpSummary?.accountValue);
-		if (perpAccountValue > 0) count++;
+		const isSharedQuoteCountedAsSpot =
+			isQuoteBalanceSharedWithPerps(accountAbstraction) &&
+			toNumberOrZero(getSpotBalance(spotBalances, DEFAULT_QUOTE_TOKEN)?.total) > 0;
+		if (perpAccountValue > 0 && !isSharedQuoteCountedAsSpot) count++;
 		if (spotBalances.length) {
 			for (const b of spotBalances) {
 				if (toNumberOrZero(b.total) > 0) count++;
@@ -293,6 +297,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 		}
 		return count;
 	}, [
+		accountAbstraction,
 		balancesError,
 		defaultBalances.isDataStale,
 		defaultBalances.perpStateStatus,

@@ -32,7 +32,7 @@ describe("order book retry probe cancellation", () => {
 	let latest: OrderbookFeedResult;
 
 	function Probe() {
-		latest = useOrderbookFeed({ compact: true, enabled: true, shown: true, env: "Mainnet", params: PARAMS });
+		latest = useOrderbookFeed({ enabled: true, shown: true, env: "Mainnet", params: PARAMS });
 		return null;
 	}
 

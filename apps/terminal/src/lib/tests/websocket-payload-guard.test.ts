@@ -49,4 +49,21 @@ describe("websocket payload guard", () => {
 		const key = JSON.stringify(["hl", "subscription", "l2Book", { coin: "BTC" }]);
 		expect(shouldDropOversizedPayloadForSubscriptionKey(key)).toBe(true);
 	});
+
+	it("accepts the all-market spot contexts at the size mainnet sends", () => {
+		const key = JSON.stringify(["hl", "subscription", "spotAssetCtxs", {}]);
+		const frame = Array.from({ length: 1_313 }, (_, index) => ({
+			coin: `@${index}`,
+			prevDayPx: "0.00012345",
+			dayNtlVlm: "1234567.8901234",
+			markPx: "0.00012345",
+			midPx: "0.00012345",
+			circulatingSupply: "99999999999.12345",
+			totalSupply: "99999999999.12345",
+			dayBaseVlm: "12345678901.0",
+		}));
+
+		expect(isPayloadOversized(frame, WS_RELIABILITY_LIMITS.payload.defaultMaxBytes).oversized).toBe(true);
+		expect(isPayloadOversized(frame, getPayloadLimitBytesForSubscriptionKey(key)).oversized).toBe(false);
+	});
 });

@@ -57,11 +57,6 @@ export function validateCancelAllConfirmationSnapshot(
 	const current = createCancelAllConfirmationSnapshot(input);
 	if (current.status === "blocked") return current.reason;
 	if (current.snapshot.owner !== snapshot.owner || current.snapshot.env !== snapshot.env) return "session-changed";
-	if (
-		current.snapshot.orderKeys.length !== snapshot.orderKeys.length ||
-		current.snapshot.orderKeys.some((key, index) => key !== snapshot.orderKeys[index])
-	) {
-		return "orders-changed";
-	}
-	return null;
+	const confirmedKeys = new Set(snapshot.orderKeys);
+	return current.snapshot.orderKeys.some((key) => !confirmedKeys.has(key)) ? "orders-changed" : null;
 }

@@ -414,15 +414,18 @@ function parseActiveAgentRegistrationSession(raw: string | null): ActiveAgentReg
 	}
 }
 
+// While another key is being registered, an approved key stays usable until that approval is submitted: only then does
+// the exchange replace it. A pending key is usable only with its own exact coordination.
 function isAgentRegistrationSessionUsable(raw: string | null, agent?: AgentWallet | null): boolean {
 	const session = parseActiveAgentRegistrationSession(raw);
 	if (session === null) return false;
-	if (session === "legacy" || session.registrationPublicKey === undefined) {
-		return agent?.source !== "local-registration" || agent.approvalPendingAtMs === undefined;
+	const isPendingAgent = agent?.source === "local-registration" && agent.approvalPendingAtMs !== undefined;
+	if (session === "legacy" || session.registrationPublicKey === undefined) return !isPendingAgent;
+	if (session.registrationPublicKey !== agent?.publicKey.toLowerCase()) {
+		return !isPendingAgent && session.registrationSubmissionStartedAtMs === undefined;
 	}
-	if (agent?.source !== "local-registration" || agent.approvalPendingAtMs === undefined) return false;
 	return (
-		session.registrationPublicKey === agent.publicKey.toLowerCase() &&
+		isPendingAgent &&
 		session.registrationPendingAtMs === agent.approvalPendingAtMs &&
 		session.registrationSubmissionStartedAtMs === agent.approvalSubmissionStartedAtMs
 	);

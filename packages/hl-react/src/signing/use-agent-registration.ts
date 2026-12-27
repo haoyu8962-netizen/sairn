@@ -13,6 +13,7 @@ import { type AgentApprovalOptions, useAgentApprovalOverride } from "./agent-app
 import {
 	AGENT_REGISTRATION_COORDINATION_WINDOW_MS,
 	type AgentRegistrationPersistOptions,
+	activateAgentRegistrationSession,
 	cancelAgentRegistrationEpochAndRemove,
 	captureAgentRegistrationEpoch,
 	closeAgentRegistrationSessionAndRemove,
@@ -439,6 +440,7 @@ export function useAgentRegistration(options: { enabled?: boolean } = {}): UseAg
 						approvalController.abort(error);
 						const cancellation = await cancelAgentRegistrationEpochAndRemove(epoch, publicKey, {
 							preserveIfSubmissionStarted: !isDefinitiveAgentApprovalRejection(error),
+							reopen: hasSameIdentity(),
 						});
 						if (cancellation.status === "failed") {
 							throw new Error("Agent registration cleanup could not be verified");
@@ -451,7 +453,7 @@ export function useAgentRegistration(options: { enabled?: boolean } = {}): UseAg
 								})
 								.catch(async (lateError: unknown) => {
 									if (isDefinitiveAgentApprovalRejection(lateError)) {
-										await cancelAgentRegistrationEpochAndRemove(epoch, publicKey);
+										await cancelAgentRegistrationEpochAndRemove(epoch, publicKey, { reopen: hasSameIdentity() });
 									}
 								});
 							await assertRegistrationCurrent(publicKey);
@@ -513,6 +515,9 @@ export function useAgentRegistration(options: { enabled?: boolean } = {}): UseAg
 			identityRef.current.address?.toLowerCase() !== resetIdentity.address.toLowerCase()
 		) {
 			throw new Error("Wallet or network changed while resetting the trading connection");
+		}
+		if (!(await activateAgentRegistrationSession(resetIdentity.env, resetIdentity.address))) {
+			throw new Error("Trading connection reset could not be verified");
 		}
 		reset();
 	}

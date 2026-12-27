@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { APP_RELEASE_ID } from "@/config/app";
 import { CLIENT_ERROR_REPORT_MAX_BYTES, type ClientErrorReport } from "@/lib/error-reporting/report";
 import { createErrorReportRateLimiter, handleClientErrorReport } from "@/lib/error-reporting/server";
 import { createFixedWindowIpLimiter } from "@/lib/server/fixed-window-ip-limiter";
@@ -45,6 +46,18 @@ describe("client error report endpoint", () => {
 			build: expect.any(String),
 			...VALID_REPORT,
 		});
+	});
+
+	it("logs the page's own release beside the server's", async () => {
+		const write = vi.fn();
+		const report = { ...VALID_REPORT, clientRelease: "cloudfront-2026-12-24-p48", frames: ["asset:DRp9MhCU:1:423764"] };
+		const response = await handleClientErrorReport(createReportRequest(JSON.stringify(report)), {
+			rateLimiter: createErrorReportRateLimiter(5, 60_000),
+			write,
+		});
+
+		expect(response.status).toBe(202);
+		expect(write).toHaveBeenCalledWith(expect.objectContaining({ ...report, release: APP_RELEASE_ID }));
 	});
 
 	it("rejects cross-origin and cross-site requests", async () => {

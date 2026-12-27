@@ -344,6 +344,7 @@ msgstr "A đến Z"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "Kết nối giao dịch đang được thiết lập ở một tab khác. Hãy hoàn tất hoặc hủy ở tab đó trước khi thử lại."
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "Một trong các thị trường này đang có lệnh TWAP đang chạy."
@@ -1594,6 +1595,11 @@ msgstr "Phí Circle đã thay đổi trước khi gửi. Hãy kiểm tra mức p
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "Phí Circle đã thay đổi. Hãy kiểm tra mức phí mới rồi gửi lại."
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "Circle chưa hoàn tất lần chuyển này. USDC của bạn chưa được ghi có vào Hyperliquid. Hãy kiểm tra giao dịch trước khi nạp lại."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -3957,6 +3963,10 @@ msgstr "Tôi hiểu rằng {BRAND_NAME} sử dụng cookie thiết yếu và b�
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "Phiên bản danh tính"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "Nếu có người gửi cho bạn yêu cầu này, hãy dừng lại. Người đó có thể giao dịch làm mất toàn bộ số dư của bạn."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "If you paid, USDC arrives in your wallet on Arbitrum once the provider completes the purchase. Check the payment provider's email before trying again."

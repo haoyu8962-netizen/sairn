@@ -7,7 +7,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DefinitiveDepositSourceFailureError } from "@/lib/hyperliquid/deposit-source-error";
 import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
-import { CctpDepositOutcomeUnknownError } from "@/lib/trade/cctp-deposit-tracking";
+import { CctpDepositOutcomeUnknownError, CctpForwardFailedError } from "@/lib/trade/cctp-deposit-tracking";
 import { createI18nRoot } from "./harness/react";
 
 const SOURCE_HASH = `0x${"a".repeat(64)}`;
@@ -225,6 +225,46 @@ describe("CctpDepositTrackingNotifier", () => {
 			"The Arbitrum transaction was submitted, but its final status could not be verified. Check the transaction before retrying.",
 		);
 		act(() => descriptionRoot.unmount());
+	});
+
+	it("tells the user that a failed forward has not been credited, and stays on screen", () => {
+		trackWaitingDeposit();
+		render();
+		settle(new CctpForwardFailedError());
+		render();
+		expect(toastMocks.error).not.toHaveBeenCalled();
+		expect(toastMocks.warning).toHaveBeenCalledExactlyOnceWith(
+			"Deposit status unknown",
+			expect.objectContaining({ closeButton: true, duration: Number.POSITIVE_INFINITY }),
+		);
+		const descriptionContainer = document.createElement("div");
+		const descriptionRoot = createI18nRoot(descriptionContainer);
+		act(() => descriptionRoot.render(toastMocks.warning.mock.calls[0]?.[1]?.description));
+		expect(descriptionContainer.textContent).toContain("has not been credited to Hyperliquid yet");
+		act(() => descriptionRoot.unmount());
+	});
+
+	it("withdraws an outcome notice once the deposit dialog has shown that outcome, and never brings it back", () => {
+		trackWaitingDeposit();
+		render();
+		settle(new CctpForwardFailedError());
+		render();
+		const presentationId = toastMocks.warning.mock.calls[0]?.[1]?.id;
+		toastMocks.dismiss.mockClear();
+
+		testState.depositModalOpen = true;
+		render();
+		expect(toastMocks.dismiss).not.toHaveBeenCalledWith(presentationId);
+		testState.tracking.recoveryRecord = null;
+		testState.tracking.trackedSourceHash = undefined;
+		testState.acknowledgedOutcomes = [SOURCE_HASH];
+		testState.depositModalOpen = false;
+		render();
+		expect(toastMocks.dismiss).toHaveBeenCalledExactlyOnceWith(presentationId);
+
+		act(() => i18n.activate("ar"));
+		act(() => i18n.activate("en"));
+		expect(toastMocks.warning).toHaveBeenCalledOnce();
 	});
 
 	it("leaves the status to the deposit dialog while it is open and resumes after it closes", () => {

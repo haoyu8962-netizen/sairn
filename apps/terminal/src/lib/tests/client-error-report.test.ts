@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { APP_RELEASE_ID } from "@/config/app";
 import {
 	CLIENT_ERROR_KINDS,
 	CLIENT_ERROR_REPORT_ENDPOINT,
@@ -48,6 +49,39 @@ describe("client error report privacy", () => {
 		expect(serialized).not.toContain("token=");
 		expect(serialized).not.toContain("#fragment");
 		expect(serialized).not.toContain("evil.example");
+	});
+
+	it("names the page's release, and the file of each frame by the hash in its name", () => {
+		const error = new Error("safe");
+		error.stack = [
+			"Error: safe",
+			"    at submit (https://sairn.ai/assets/trade-terminal-page-DRp9MhCU.js:1:423764)",
+			"    at other (https://sairn.ai/assets/Screen-FEDd_gmh-CZuKaiB7.js:1:423764)",
+			"    at route (https://sairn.ai/assets/fundingHistory._address-nA6-e3_x.js:2:9)",
+		].join("\n");
+		const report = createClientErrorReport(error, {
+			kind: "window_error",
+			pathname: "/trade",
+			origin: "https://sairn.ai",
+			release: "cloudfront-2026-12-26-p49",
+		});
+
+		expect(report.clientRelease).toBe("cloudfront-2026-12-26-p49");
+		expect(report.frames).toEqual(["asset:DRp9MhCU:1:423764", "asset:CZuKaiB7:1:423764", "asset:nA6-e3_x:2:9"]);
+		expect(parseClientErrorReport(report)).toEqual(report);
+	});
+
+	it("leaves out a release the server would refuse, so the report still arrives", () => {
+		const report = createClientErrorReport(new Error("safe"), {
+			kind: "window_error",
+			pathname: "/trade",
+			origin: "https://sairn.ai",
+			release: "local build_1",
+		});
+
+		expect(report).not.toHaveProperty("clientRelease");
+		expect(parseClientErrorReport(report)).toEqual(report);
+		expect(parseClientErrorReport({ ...report, clientRelease: "local build_1" })).toBeNull();
 	});
 
 	it("rejects unknown fields and unsafe frames at the server validation boundary", () => {
@@ -199,6 +233,7 @@ describe("client error transport", () => {
 		expect(JSON.parse(body)).toMatchObject({
 			kind: "window_error",
 			route: "trade",
+			clientRelease: APP_RELEASE_ID,
 			frames: ["asset:4:2"],
 		});
 		expect(body).not.toContain(PRIVATE_KEY);

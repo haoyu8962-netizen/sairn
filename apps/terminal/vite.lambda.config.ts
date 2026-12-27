@@ -5,7 +5,8 @@ import { buildIdentity } from './vite.config'
 // Bundles the same-origin API handlers (`/api/geo`, `/api/referral-geo`, `/api/client-error-report`,
 // `/api/leaderboard`) into one self-contained Node module for an AWS Lambda function URL, plus the
 // dependency-free CSP report receiver as a second module for its own public function URL. It shares
-// the build identity with the client bundle so `release`/`commit` in error reports match.
+// the build identity with the client bundle so an error report
+// can be compared: `release`/`build` in its log line name the server's build, `clientRelease` the page's.
 export default defineConfig({
   define: {
     'import.meta.env.VITE_SAIRN_APP_VERSION': JSON.stringify(buildIdentity.version),
