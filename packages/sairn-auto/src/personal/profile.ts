@@ -19,6 +19,13 @@ export interface Policy {
 	maxPosition: string;
 	maxLeverage: number;
 }
+export type SessionAmounts = Pick<Policy, "maxOrder" | "maxDaily" | "maxPosition">;
+
+/** A session can replace only the three local USDC amounts. */
+export function sessionPolicy(base: Policy, amounts: SessionAmounts): Policy {
+	const { maxOrder, maxDaily, maxPosition } = amounts;
+	return readPolicy({ ...base, maxOrder, maxDaily, maxPosition });
+}
 export type Mode = "disabled" | "unifiedAccount";
 export interface Profile extends Scope {
 	owner: string;
@@ -33,6 +40,18 @@ export interface ActiveProfile extends Profile {
 export function checkAddress(value: unknown): asserts value is string {
 	validInput(typeof value === "string" && /^0x[0-9a-f]{40}$/.test(value) && !/^0x0+$/.test(value));
 }
+
+export const MIN_ORDER_LIMIT = "10";
+export const MAX_ORDER_LIMIT = "1000";
+export const MAX_TOTAL_LIMIT = "3000";
+
+/** Compare decimal strings exactly, both during local setup and when loading a saved policy. */
+export function fitsPolicyAmount(value: unknown, minimum: string, maximum: string): boolean {
+	if (typeof value !== "string" || !AMOUNT_PATTERN.test(value)) return false;
+	const amount = readBoundedDecimal(value);
+	return amount?.gte(minimum) === true && amount.lte(maximum);
+}
+
 export function readPolicy(input: unknown): Policy {
 	validInput(typeof input === "object" && input !== null);
 	exactKeys(input as Record<string, unknown>, ["markets", "maxOrder", "maxPosition", "maxDaily", "maxLeverage"]);
@@ -40,17 +59,10 @@ export function readPolicy(input: unknown): Policy {
 	validInput(
 		Array.isArray(markets) && markets.length > 0 && markets.every(isMarket) && new Set(markets).size === markets.length,
 	);
-	const fits = (value: unknown, cap: string) =>
-		typeof value === "string" &&
-		AMOUNT_PATTERN.test(value) &&
-		readBoundedDecimal(value)?.gte(10) &&
-		readBoundedDecimal(value)?.lte(cap);
 	ensure(
-		fits(maxOrder, "1000") &&
-			fits(maxDaily, "3000") &&
-			fits(maxPosition, "3000") &&
-			fits(maxOrder, maxDaily) &&
-			fits(maxOrder, maxPosition) &&
+		fitsPolicyAmount(maxOrder, MIN_ORDER_LIMIT, MAX_ORDER_LIMIT) &&
+			fitsPolicyAmount(maxDaily, maxOrder, MAX_TOTAL_LIMIT) &&
+			fitsPolicyAmount(maxPosition, maxOrder, MAX_TOTAL_LIMIT) &&
 			Number.isSafeInteger(maxLeverage) &&
 			maxLeverage >= 1 &&
 			maxLeverage <= 3,

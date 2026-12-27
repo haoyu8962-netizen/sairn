@@ -3,7 +3,7 @@ import { appendFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { directoryPaths } from "../journal/directory.ts";
 import { PersonalBook } from "../personal/book.ts";
-import { CANCEL, Fixture, LONG, noAbort, OWNER, POLICY, SET, SPOT } from "./personal-fixture.ts";
+import { CANCEL, Fixture, LONG, noAbort, OWNER, POLICY, SET, SPOT, solFixture } from "./personal-fixture.ts";
 
 describe("personal trading with the real signer and a synthetic exchange", () => {
 	it.each(["mainnet", "testnet"] as const)("uses available spot while perps have money on %s", async (network) => {
@@ -89,6 +89,48 @@ describe("personal trading with the real signer and a synthetic exchange", () =>
 		expect(orders?.[0].c).not.toBe(orders?.[1].c);
 		expect(f.reads.filter((x) => x === "orderStatus")).toHaveLength(2);
 	});
+	// A fixed public quote, synthetic account and no exchange transport. These boundary values are not order defaults.
+	it.each([
+		{ side: "long", size: "0.22", smaller: "0.21", highestStop: "60.557", stop: "59.091", lowerTick: "59.09" },
+		{ side: "short", size: "0.18", smaller: "0.17", highestStop: "72.307", stop: "72.223", lowerTick: "72.222" },
+	])(
+		"checks both minimums and immediately reduces a filled SOL $side to zero",
+		async ({ side, size, smaller, highestStop, stop, lowerTick }) => {
+			const f = solFixture();
+			f.mark = f.ask = "60.559";
+			f.bid = "60.558";
+			const buy = side === "long";
+			f.fillPrice = buy ? f.ask : f.bid;
+			const entry = { market: "perp:SOL", action: `open_${side}`, requestId: "open", size, stopLoss: stop };
+			// Even the highest permitted trigger cannot protect the next smaller lot.
+			const tooSmall = await f.send("preview_order", { ...entry, size: smaller, stopLoss: highestStop });
+			expect(tooSmall.data.code).toBe("STOP_MIN");
+			expect((await f.send("preview_order", { ...entry, stopLoss: lowerTick })).data.code).toBe("STOP_MIN");
+			expect(f.calls).toBe(0);
+			const opened = await f.place(entry);
+			expect(opened.data).toMatchObject({ state: "filled", filledSize: size, protection: "verified" });
+			expect(f.submitted[0].action.orders?.[1]).toMatchObject({
+				b: !buy,
+				r: true,
+				s: size,
+				t: { trigger: { triggerPx: stop, isMarket: true, tpsl: "sl" } },
+			});
+			// No clock advance, restart, or budget reset between opening and reducing.
+			f.fillPrice = buy ? f.bid : f.ask;
+			const closed = await f.place({
+				market: entry.market,
+				action: `close_${side}`,
+				requestId: "close",
+				size: opened.data.filledSize,
+			});
+			expect(closed.data).toMatchObject({ state: "filled", filledSize: size });
+			expect(f.submitted[1].action.orders).toMatchObject([{ b: !buy, r: true, s: size, t: { limit: { tif: "Ioc" } } }]);
+			expect(f.promptTexts).toHaveLength(2);
+			expect(f.submitted).toHaveLength(2);
+			expect(f.position).toBe("0");
+			expect(f.book.unresolved).toHaveLength(0);
+		},
+	);
 	it("never calls a partial fill protected merely because the stop was sent", async () => {
 		const f = new Fixture();
 		f.incomplete = true;

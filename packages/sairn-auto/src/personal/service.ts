@@ -18,7 +18,7 @@ import {
 	readScope,
 	validInput,
 } from "./contract.ts";
-import { type Decision, decide, describePlan } from "./plan.ts";
+import { type Decision, decide, describePlan, openingLimitWarning } from "./plan.ts";
 import { type ActiveProfile, usableUntil } from "./profile.ts";
 
 type AbstractWallet = Parameters<PersonalVenue["send"]>[0];
@@ -153,10 +153,13 @@ export class TradingService {
 			this.#book.check();
 			if (method === "get_status") {
 				exactKeys(args, []);
+				const warning = openingLimitWarning(p.policy);
 				return reply("本机绑定状态。交易所授权会在实际操作前重查。", {
 					network: p.network,
 					mode: p.mode,
 					policy: p.policy,
+					...(this.#book.hasSessionLimits ? { sessionLimits: true } : {}),
+					...(warning ? { openingLimitWarning: warning } : {}),
 					expiresAt: usableUntil(p),
 					stopped: this.#stop.signal.aborted,
 					busy: this.#busy && !ownsSlot,
@@ -183,13 +186,7 @@ export class TradingService {
 				validInput(isRequestId(args.requestId));
 				const attempt = this.#book.find(args.requestId);
 				ensure(attempt, "UNKNOWN_REQUEST", "本机没有该请求的提交记录。不要据此认定交易所没有订单。");
-				if (["unknown", "open", "partial", "triggered"].includes(attempt.receipt.state) || attempt.receipt.protection) {
-					const current = await v.lookup(p.owner, attempt.plan, attempt.receipt);
-					const next = await v.coverage(p.owner, attempt.plan, current, attempt.nonce, "lookup");
-					if (JSON.stringify(next) !== JSON.stringify(attempt.receipt))
-						this.#book.save({ type: "receipt", data: { requestId: args.requestId, receipt: next } });
-				}
-				return report(attempt);
+				return await this.#lookup(attempt);
 			}
 			const signal = AbortSignal.any([this.#stop.signal, disconnected]);
 			this.#live(signal);
@@ -216,7 +213,20 @@ export class TradingService {
 			exactKeys(args, ["previewId", "requestId"]);
 			validInput(isRequestId(args.requestId) && typeof args.previewId === "string" && ID_PATTERN.test(args.previewId));
 			const prior = this.#book.find(args.requestId);
-			if (prior) return report(prior);
+			if (prior) {
+				// The fill is historical, but protection describes the current position.
+				if (!prior.receipt.protection) return report(prior);
+				try {
+					return await this.#lookup(prior);
+				} catch (error) {
+					const failure = safeError(error);
+					return reply(
+						`本机已有提交记录，本次未重发。请用原编号查单。\n${failure.text}`,
+						{ ...failure.data, requestId: args.requestId },
+						true,
+					);
+				}
+			}
 			const preview = this.#preview;
 			ensure(
 				preview &&
@@ -233,6 +243,16 @@ export class TradingService {
 		} finally {
 			if (ownsSlot) this.#busy = false;
 		}
+	}
+	async #lookup(attempt: Attempt) {
+		const { plan, receipt, nonce, owner } = attempt;
+		if (["unknown", "open", "partial", "triggered"].includes(receipt.state) || receipt.protection) {
+			const current = await this.#venue.lookup(owner, plan, receipt);
+			const next = await this.#venue.coverage(owner, plan, current, nonce, "lookup");
+			if (JSON.stringify(next) !== JSON.stringify(receipt))
+				this.#book.save({ type: "receipt", data: { requestId: plan.intent.requestId, receipt: next } });
+		}
+		return report(attempt);
 	}
 	/** Only the human's foreground terminal can promote a private, draft-only preview. No socket command maps here. */
 	async review(code: string): Promise<ExecutorAnswer> {
@@ -276,6 +296,7 @@ export class TradingService {
 		const prompt = [
 			p.network === "mainnet" ? "主网 · 真实资金" : "测试网 · 测试币",
 			`账户 ${p.owner}`,
+			...(book.hasSessionLimits ? ["本次运行使用临时金额上限。"] : []),
 			...(book.unresolved.some((a) => a.plan.intent.market === plan.intent.market)
 				? ["本市场仍有未明操作，请先核对最新仓位和委托。此次为独立操作，不会解除原记录。"]
 				: []),

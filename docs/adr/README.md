@@ -77,5 +77,7 @@ ADR 记录采用某个方案的理由、备选方案和后果，完整实现契�
 | [0072](0072-production-alerts-to-telegram.md) | 已实施（2026-12-24），经 PR #126 合入 `main`（2026-12-25），未部署 | 生产报警：日志与 AWS 指标 → CloudWatch 告警 → 两个区域各一个 SNS 主题 → 转发函数 → Telegram，邮件作后备；地区检查每 5 分钟主动探测；每日汇总经两条链路各发一条，兼作报警还活着的证明；过滤规则用真实代码写出的日志行核对 |
 
 新 ADR 至少包含：状态与日期、上下文、目标/约束、决策、备选方案及利弊、后果与边界、代码/测试/Reference 证据。验证命令与本次执行结果分别标明。文档维护要求见[文档体系](../documentation-system.md)。
-| [0074](0074-sairn-executor-approval.md) | 2026-12-26 本地实现，未发布 | 本机执行器在 Sairn API 钱包页授权、核对和撤权。密钥留在本机，公开版主网交易仍关闭 |
-| [0075](0075-personal-account-mcp.md) | 2026-12-26 本地实现，未发布 | 独立个人账户入口，短时账户码、多客户端接入、主网逐笔操作及私有起草 |
+| [0074](0074-sairn-executor-approval.md) | 两网连接入口随 [p49](../work-memory/sessions/2026-12-26-cloudfront-release-p49.md) 上线 | 本机执行器在 Sairn API 钱包页授权、核对和撤权。密钥留在本机。原 CLI 仍仅支持测试网 |
+| [0075](0075-personal-account-mcp.md) | PR #135 已合入，网页账户码随 [p50](../work-memory/sessions/2026-12-27-cloudfront-release-p50.md) 上线 | 独立个人账户入口，短时账户码、多客户端接入、主网逐笔操作及私有起草 |
+| [0076](0076-personal-session-limits.md) | 已实现，随个人执行器源码提供 | 个人执行器由本人按本次运行重新确认三项金额上限，保留 API 钱包、绑定和滚动用量 |
+| [0077](0077-personal-agent-proposals.md) | 已实现，见[主网 SOL 逐笔验收](../work-memory/sessions/2026-12-27-personal-sol-mainnet-acceptance.md) | 本人可委托智能体拟定参数，报价可计算附止损的最小永续开仓量，每笔仍在本机确认 |
