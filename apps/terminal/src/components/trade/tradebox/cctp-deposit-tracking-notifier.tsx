@@ -16,7 +16,7 @@ import {
 	takeCctpDepositNoticeHandoff,
 	takeCctpDepositNoticeHandoffs,
 } from "@/lib/trade/cctp-deposit-notice-handoff";
-import { CctpDepositOutcomeUnknownError } from "@/lib/trade/cctp-deposit-tracking";
+import { CctpDepositOutcomeUnknownError, CctpForwardFailedError } from "@/lib/trade/cctp-deposit-tracking";
 import { useDepositModalOpen } from "@/stores/use-global-modal-store";
 import { useIsTestnet } from "@/stores/use-global-settings-store";
 import { DepositExplorerLink } from "./deposit-explorer-link";
@@ -91,7 +91,10 @@ export function CctpDepositTrackingNotifier() {
 				continue;
 			}
 			const followsTracking = notification.phase === "forwarding" || notification.phase === "dialog-unknown";
-			if (followsTracking && (depositModalOpen || id !== notificationKey)) {
+			const followsOutcome = notification.phase === "failed" || notification.phase === "unknown";
+			const isAcknowledged =
+				followsOutcome && !unacknowledgedOutcomes.some((outcome) => outcome.sourceHash === notification.sourceHash);
+			if (isAcknowledged || (followsTracking && (depositModalOpen || id !== notificationKey))) {
 				notification.retired = true;
 				toast.dismiss(notification.presentationId);
 				notifications.delete(id);
@@ -119,13 +122,12 @@ export function CctpDepositTrackingNotifier() {
 				adoptDialogNotice(outcomeKey, outcome.sourceHash);
 				const previous = notifications.get(outcomeKey);
 				if (!previous || previous.phase === "forwarding" || previous.phase === "dialog-unknown") {
-					const failure = isDefinitiveDepositSourceFailure(outcome.error) ? outcome.error : null;
 					const presentationId = previous?.dismissed ? undefined : previous?.presentationId;
 					notifications.set(outcomeKey, {
 						presentationId: presentationId ?? `${outcomeKey}:presentation:${++presentationSequence}`,
 						sourceHash: outcome.sourceHash,
-						phase: failure ? "failed" : "unknown",
-						error: failure,
+						phase: isDefinitiveDepositSourceFailure(outcome.error) ? "failed" : "unknown",
+						error: outcome.error,
 						statusUnavailable: false,
 						locale: "",
 						dismissed: false,
@@ -205,7 +207,9 @@ export function CctpDepositTrackingNotifier() {
 					description: (
 						<span className="flex flex-col gap-1">
 							<span>
-								{t`The Arbitrum transaction was submitted, but its final status could not be verified. Check the transaction before retrying.`}
+								{notification.error instanceof CctpForwardFailedError
+									? t`Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again.`
+									: t`The Arbitrum transaction was submitted, but its final status could not be verified. Check the transaction before retrying.`}
 							</span>
 							{explorerLink}
 						</span>

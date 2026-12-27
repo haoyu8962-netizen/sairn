@@ -35,6 +35,7 @@ import {
 import {
 	AUTH_NONCE,
 	createAuthorizationChainFetch,
+	createCircleCctpMessage,
 	OWNER,
 	SOURCE_BLOCK,
 	SOURCE_HASH,
@@ -4014,6 +4015,26 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			return chain;
 		}
 
+		async function settleAsForwardFailed() {
+			const chain = createAuthorizationChainFetch({ authorizationUsed: true, consumer: SOURCE_HASH });
+			const failedForward = {
+				sourceTxHash: SOURCE_HASH,
+				messages: [{ message: createCircleCctpMessage(), status: "complete", forwardState: "FAILED" }],
+			};
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+					String(input).includes("arb1.arbitrum.io") ? chain.fetch(input, init) : Response.json(failedForward),
+				),
+			);
+			testState.modalOpen = true;
+			await renderDialogAndNotifier();
+			await act(async () => {
+				await vi.waitFor(() => expect(readCctpDepositTrackingRecords("Mainnet", OWNER)).toEqual([]));
+			});
+			await renderDialogAndNotifier();
+		}
+
 		function statusScreen() {
 			return container.querySelector('[data-testid="status-screen"]');
 		}
@@ -4050,6 +4071,21 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			await renderDialogAndNotifier();
 			expect(statusScreen()).toBeNull();
 			expect(getButton("Submit deposit").disabled).toBe(false);
+		});
+
+		it("says that a deposit whose forward Circle marks as failed has not been credited", async () => {
+			await settleAsForwardFailed();
+
+			expect(statusScreen()?.getAttribute("data-icon")).toBe("unknown");
+			expect(container.querySelector('[data-testid="status-heading"]')?.textContent).toBe("Deposit status unknown");
+			expect(container.querySelector('[data-testid="status-description"]')?.textContent).toBe(
+				"Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again.",
+			);
+			expect(statusScreen()?.getAttribute("data-tx-hash")).toBe(SOURCE_HASH);
+
+			await closeDialog();
+			expect(toastMocks.warning).not.toHaveBeenCalled();
+			expect(toastMocks.error).not.toHaveBeenCalled();
 		});
 
 		it.each([

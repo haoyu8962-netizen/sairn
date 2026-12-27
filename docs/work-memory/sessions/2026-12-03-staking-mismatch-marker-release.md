@@ -94,6 +94,12 @@
   - SDK 不是 API 的权威定义，而且和 OpenAPI 示例互相矛盾：SDK 说 `forwardTxHash` 只在 `CONFIRMED` 或 `COMPLETE` 时出现，OpenAPI 的 `PENDING` 示例却带着 `forwardTxHash`。
 - **结论**：按运营方规则，不猜枚举值。`cctp-deposit-tracking.ts` 和 `docs/cctp-deposits.md` 都没有改。
 
+**2026-12-27 更正（上面的原文保留）**：Circle 官方页面现在写明了失败状态，上面「官方概念页和指南」一条不再成立，不修改的理由随之失效。
+
+- Circle 官方的 [post-mint actions 说明](https://developers.circle.com/crosschain-transfers/post-mint-actions/how-it-works.md)写明，目标链执行失败时 `GET /v2/messages` 的 `forwardState` 是 `FAILED`，消息没有铸造，任何人都可以再次提交。官方[示例代码](https://developers.circle.com/cctp/post-mint-actions/deposit-into-vault)也直接比较 `forwardState === "FAILED"`。
+- get-messages-v2 参考页里 `ForwardState` 仍是没有枚举的字符串。上述页面讲的是 post-mint executor 路径，Circle 的 HyperCore 页面没有提到这个值，也没有观察到真实的 `FAILED` 响应。
+- `parseCircleCctpMessagesResponse` 现在只识别 `FAILED` 这一个值：不论有没有 `forwardTxHash`，都按「状态未知」结束跟踪并释放恢复记录，不报充值失败。其余取值的处理不变。当前规则见 [CCTP 充值文档](../../cctp-deposits.md)。下文「后续」中 L4a-01 的「待运营方决定」由此取代，`forwardTxHash` 出现时机的矛盾仍未确认。
+
 ## 验证与限制
 
 工作区基线 `3660f232a`，改动尚未提交时运行。

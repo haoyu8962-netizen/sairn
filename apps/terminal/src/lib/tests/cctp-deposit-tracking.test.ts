@@ -212,6 +212,19 @@ describe("Circle CCTP deposit status", () => {
 		expect(() => parseCircleCctpMessagesResponse(response)).toThrow();
 	});
 
+	it.each([
+		["no forward hash", {}],
+		["a forward hash", { forwardTxHash: FORWARD_HASH }],
+		["a null forward hash", { forwardTxHash: null }],
+	])("reports a forward that Circle marks as failed, with %s", (_name, fields) => {
+		expect(() =>
+			parseCircleCctpMessagesResponse({
+				sourceTxHash: SOURCE_HASH,
+				messages: [{ status: "complete", forwardState: "FAILED", ...fields }],
+			}),
+		).toThrow("Circle reports that forwarding this deposit failed.");
+	});
+
 	it("rejects a source-hash mismatch and ambiguous forwarding results", () => {
 		expect(() => parseCircleCctpMessagesResponse({ sourceTxHash: FORWARD_HASH, messages: [] }, SOURCE_HASH)).toThrow(
 			"does not match",
