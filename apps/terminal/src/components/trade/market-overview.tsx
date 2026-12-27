@@ -52,7 +52,7 @@ function FundingTooltipContent({ rates, remaining }: { rates: FundingPeriodRates
 	return (
 		<div className="min-w-[9rem] space-y-2 font-market-close">
 			<div className="flex items-center justify-between gap-4">
-				<span className="text-2xs uppercase tracking-wide text-fg-muted">{t(MARKET_HEADER_LABELS.resetsIn)}</span>
+				<span className="text-2xs text-fg-muted">{t(MARKET_HEADER_LABELS.resetsIn)}</span>
 				<span className="font-mono text-xs tabular-nums text-fg">{formatClockDuration(remaining)}</span>
 			</div>
 			<div className="border-t border-stroke-weak pt-2 space-y-1.5">

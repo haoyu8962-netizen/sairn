@@ -1,6 +1,6 @@
 # ADR 0065：「AI 交易」入口、确认链接与共享包 `@sairn/hl-core`
 
-- 状态沿革（2026-12-26 核对）。阶段 1 于 2026-12-18 经 #117 合入 `main`（`cacb6b48e`），同日 p46（`8be6c09e5`）经运营方单次批准打开逐笔确认入口。p48（`a728a177e`）继续打开确认入口、关闭自动执行。源码两个开关仍默认关闭。根据 `261ff4214` 的 p46、p48 发布记录，p46 当时尚未完成协议、八条标准及至少三家客户端从添加地址到成交的验收。单次例外不延伸至下一次发布。远程地址首发、终端开关、后续容量改动各自记录，见 [ADR 0068](0068-stateless-remote-mcp.md) 和 [ADR 0071](0071-remote-mcp-capacity.md)。
+- 状态沿革（2026-12-26 核对）。阶段 1 于 2026-12-18 经 #117 合入 `main`（`cacb6b48e`），同日 p46（`8be6c09e5`）经运营方单次批准打开逐笔确认入口。p48（`a728a177e`）继续打开确认入口、关闭自动执行。源码两个开关仍默认关闭。根据 [p46](../work-memory/sessions/2026-12-18-cloudfront-release-p46.md)、[p48](../work-memory/sessions/2026-12-20-cloudfront-release-p48.md) 发布记录，p46 当时尚未完成协议、八条标准及至少三家客户端从添加地址到成交的验收。单次例外不延伸至下一次发布。远程地址首发、终端开关、后续容量改动各自记录，见 [ADR 0068](0068-stateless-remote-mcp.md) 和 [ADR 0071](0071-remote-mcp-capacity.md)。
 - 关联：[ADR 0055](0055-single-main-branch-and-release-tags.md)（`main` 上的提交随下一个发布标签上线，所以新功能必须默认关闭）；[ADR 0056](0056-no-external-requests-from-automation.md)（测试不访问外网）；[ADR 0045](0045-l1-action-expiry.md)、[ADR 0053](0053-exchange-action-start-deadline.md)（确认后的提交走现有时限）；[确认面契约](../confirmation-surfaces.md)；[现货市场名称](../spot-market-names.md)。规划与进度不在仓库里，记在 Sairn for Agents 的开发文档中。
 
 ## 背景

@@ -169,10 +169,7 @@ describe("staking passive data", () => {
 	}
 
 	function expectNoFailureCopy() {
-		const alerts = [...container.querySelectorAll('[role="alert"]')].filter(
-			(alert) => !alert.textContent?.includes("Rewards compound automatically"),
-		);
-		expect(alerts).toEqual([]);
+		expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
 		expect(container.textContent).not.toContain("unavailable");
 		expect(container.textContent).not.toContain("could not be verified");
 		expect(container.textContent).not.toContain("Balances remain unknown");

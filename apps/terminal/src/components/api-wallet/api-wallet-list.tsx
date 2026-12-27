@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDownIcon, ArrowUpIcon, KeyIcon, WalletIcon } from "@phosphor-icons/react";
+import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@sairn/ui";
 import { useId, useState } from "react";
 import { CopyValueButton } from "@/components/ui/copy-value-button";
@@ -17,8 +17,7 @@ interface Props {
 	onRetry: () => void;
 }
 
-function getStatusTone(status: ApiWalletAgentStatus): "success" | "warning" | "neutral" {
-	if (status === "active") return "success";
+function getStatusTone(status: ApiWalletAgentStatus): "warning" | "neutral" {
 	if (status === "expiring" || status === "today") return "warning";
 	return "neutral";
 }
@@ -26,21 +25,25 @@ function getStatusTone(status: ApiWalletAgentStatus): "success" | "warning" | "n
 function AgentStatus({ agent }: { agent: ApiWalletAgentView }) {
 	return (
 		<div className="flex flex-wrap items-center gap-1.5">
-			<Badge tone={getStatusTone(agent.status)} size="xs">
-				{agent.status === "active" ? (
+			{agent.status === "active" ? (
+				<span className="text-xs text-api-wallet-muted">
 					<Trans>Active</Trans>
-				) : agent.status === "expiring" ? (
-					<Trans>Expiring</Trans>
-				) : agent.status === "today" ? (
-					<Trans>Expires today</Trans>
-				) : agent.status === "expired" ? (
-					<Trans>Expired</Trans>
-				) : agent.status === "noExpiry" ? (
-					<Trans>No expiry reported</Trans>
-				) : (
-					<Trans>Not reported</Trans>
-				)}
-			</Badge>
+				</span>
+			) : (
+				<Badge tone={getStatusTone(agent.status)} size="xs">
+					{agent.status === "expiring" ? (
+						<Trans>Expiring</Trans>
+					) : agent.status === "today" ? (
+						<Trans>Expires today</Trans>
+					) : agent.status === "expired" ? (
+						<Trans>Expired</Trans>
+					) : agent.status === "noExpiry" ? (
+						<Trans>No expiry reported</Trans>
+					) : (
+						<Trans>Not reported</Trans>
+					)}
+				</Badge>
+			)}
 			{agent.statusDetail ? (
 				<span
 					className={cn(
@@ -72,11 +75,7 @@ function RetryRow({ onRetry, compact = false }: { onRetry: () => void; compact?:
 	);
 }
 
-function ListMessage({ listState, onRetry, isMobile }: Pick<Props, "listState" | "onRetry"> & { isMobile: boolean }) {
-	const stateIconClass = isMobile
-		? "size-[var(--api-wallet-mobile-state-icon-size)]"
-		: "size-[var(--api-wallet-state-icon-size)]";
-
+function ListMessage({ listState, onRetry }: Pick<Props, "listState" | "onRetry">) {
 	if (listState === "loading") {
 		return (
 			<output aria-busy="true" className="block min-h-40">
@@ -94,14 +93,6 @@ function ListMessage({ listState, onRetry, isMobile }: Pick<Props, "listState" |
 	const disconnected = listState === "disconnected";
 	return (
 		<div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-			<div
-				className={cn(
-					"grid place-items-center rounded-full bg-api-wallet-hover text-api-wallet-subtle",
-					stateIconClass,
-				)}
-			>
-				{disconnected ? <WalletIcon className="size-5" /> : <KeyIcon className="size-5" />}
-			</div>
 			<p className="text-sm font-bold text-api-wallet-fg">
 				{disconnected ? (
 					<Trans>Connect to view authorized API wallets</Trans>
@@ -181,11 +172,7 @@ function DesktopAgentTable({
 				{showMessage ? (
 					<TableRow>
 						<TableCell colSpan={5} className="p-0">
-							<ListMessage
-								listState={listState === "normal" ? "empty" : listState}
-								onRetry={onRetry}
-								isMobile={false}
-							/>
+							<ListMessage listState={listState === "normal" ? "empty" : listState} onRetry={onRetry} />
 						</TableCell>
 					</TableRow>
 				) : (
@@ -240,13 +227,13 @@ function DesktopAgentTable({
 
 function MobileAgentCards({ agents, listState, canRemove, onRemove, onRetry }: Props) {
 	if (listState === "empty" || listState === "disconnected" || agents.length === 0) {
-		return <ListMessage listState={listState === "normal" ? "empty" : listState} onRetry={onRetry} isMobile />;
+		return <ListMessage listState={listState === "normal" ? "empty" : listState} onRetry={onRetry} />;
 	}
 
 	return (
-		<div className="flex flex-col gap-2.5 px-4 pb-4">
+		<div className="flex flex-col divide-y divide-api-wallet-stroke-card border-t border-api-wallet-stroke-card pb-1">
 			{agents.map((agent) => (
-				<article key={agent.id} className="flex flex-col gap-2.5 rounded-16 border border-api-wallet-stroke-card p-3">
+				<article key={agent.id} className="flex flex-col gap-2.5 px-4 py-3">
 					<div className="flex min-w-0 flex-wrap items-center gap-2">
 						<h3 className="min-w-0 break-words text-sm font-bold text-api-wallet-fg">{agent.name}</h3>
 						<AgentStatus agent={agent} />
@@ -307,12 +294,7 @@ export function ApiWalletList({ listState, canRemove, agents, isRefreshing, onRe
 
 	return (
 		<section aria-labelledby={headingId} aria-busy={isLoading || isRefreshing}>
-			<div
-				className={cn(
-					"flex items-baseline justify-between gap-3 border-api-wallet-stroke-card py-2",
-					isMobile ? "border-t px-4" : "px-5",
-				)}
-			>
+			<div className={cn("flex items-baseline justify-between gap-3 py-2", isMobile ? "px-4" : "px-5")}>
 				<h2 id={headingId} className="text-sm font-bold text-api-wallet-fg">
 					<Trans>Authorized API wallets</Trans>
 				</h2>
@@ -322,7 +304,7 @@ export function ApiWalletList({ listState, canRemove, agents, isRefreshing, onRe
 			</div>
 
 			{isLoading || showsRetryOnly ? (
-				<ListMessage listState={isLoading ? "loading" : "error"} onRetry={onRetry} isMobile={isMobile} />
+				<ListMessage listState={isLoading ? "loading" : "error"} onRetry={onRetry} />
 			) : isMobile ? (
 				<MobileAgentCards
 					listState={listState}

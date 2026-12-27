@@ -27,7 +27,7 @@ interface OrderOption {
 const SORT_KEYS: readonly PositionSortKey[] = ["default", "pnl", "roe", "positionValue", "market"];
 
 export const MOBILE_POSITION_SORT_TRIGGER_CLASS = "after:left-1/2 after:w-11 after:-translate-x-1/2";
-export const MOBILE_POSITION_SORT_ACTIVE_CLASS = "border-market-close-control text-market-close-fg";
+export const MOBILE_POSITION_SORT_ACTIVE_CLASS = "bg-fill-press text-market-close-fg";
 
 export function MobilePositionSort({ sort, onSortChange, disabled = false }: Props) {
 	const { t } = useLingui();

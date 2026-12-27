@@ -91,6 +91,7 @@ import {
 	usePendingOrderModifications,
 } from "@/stores/use-pending-trading-action-store";
 import { CancelAllOrdersModal } from "../positions/cancel-all-orders-modal";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import { MobileDisclosureHeader } from "./mobile-disclosure-header";
 import { MobileOrderModificationModal } from "./mobile-order-modification-modal";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
@@ -1442,10 +1443,7 @@ function MobileOrderCard({
 	const isNearMark = isToolbarOrderNearMark(metrics.markDistanceRatio);
 
 	return (
-		<article
-			data-account-card
-			className="overflow-hidden rounded-[14px] border border-market-close-stroke-card bg-surface"
-		>
+		<article data-account-card className={cn("overflow-hidden", MOBILE_ACCOUNT_CARD_CLASS)}>
 			<MobileDisclosureHeader
 				expanded={expanded}
 				label={expanded ? t`Collapse ${marketLabel} order details` : t`Expand ${marketLabel} order details`}

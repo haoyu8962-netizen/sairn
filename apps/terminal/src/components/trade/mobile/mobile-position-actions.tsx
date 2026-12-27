@@ -17,7 +17,7 @@ const toggleClassName =
 	"relative inline-flex size-[27px] shrink-0 cursor-pointer items-center justify-center rounded-12 text-market-close-fg transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled";
 
 const closeAllClassName =
-	"relative inline-flex h-[27px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-12 border border-market-close-danger px-2 text-xs font-medium leading-4 text-market-close-danger transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-0 after:h-11 after:w-full after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:border-market-close-stroke-card disabled:text-fg-disabled";
+	"relative inline-flex h-[27px] shrink-0 cursor-pointer items-center whitespace-nowrap rounded-12 px-1.5 text-xs font-semibold leading-4 text-market-close-danger transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-0 after:h-11 after:w-full after:-translate-y-1/2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled";
 
 export function MobilePositionActions({ positionKeys, disclosure, canCloseAll, onCloseAll, unavailableReason }: Props) {
 	const { t } = useLingui();

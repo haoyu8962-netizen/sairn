@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { MOBILE_ACCOUNT_CARD_CLASS } from "@/components/trade/mobile/mobile-account-card";
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const TERMINAL_SRC = resolve(TEST_DIR, "../..");
@@ -89,7 +90,7 @@ const CONTROL_EXCEPTIONS = [
 	},
 	{
 		file: "components/leaderboard/leaderboard-view.tsx",
-		contains: "overflow-x-auto rounded-8 border border-stroke-weak bg-sunken p-1",
+		contains: "overflow-x-auto rounded-8 bg-sunken p-1",
 		count: 1,
 		reason: "segmented filter",
 	},
@@ -182,12 +183,6 @@ const CONTROL_EXCEPTIONS = [
 		contains: "shrink-0 rounded-20 active:scale-100",
 		count: 1,
 		reason: "remove button",
-	},
-	{
-		file: "components/api-wallet/api-wallet-view.tsx",
-		contains: "gap-2 rounded-20 border border-api-wallet-stroke-input px-3 py-2",
-		count: 1,
-		reason: "search field",
 	},
 ] as const;
 
@@ -292,9 +287,10 @@ describe("dashboard surface radius contract", () => {
 		expect(readSource("components/portfolio/portfolio-page.tsx")).toContain(
 			'className="min-h-80 py-1 [&_[data-account-card]]:rounded-16"',
 		);
+		expect(MOBILE_ACCOUNT_CARD_CLASS.split(" ")).toContain("rounded-[14px]");
 		for (const file of ACCOUNT_CARD_SOURCES) {
 			const source = readSource(file);
-			const cards = source.match(/rounded-\[14px\] border border-market-close-stroke-card/g) ?? [];
+			const cards = source.match(/className=\{cn\("[^"]*", MOBILE_ACCOUNT_CARD_CLASS\)\}/g) ?? [];
 			expect(cards.length, file).toBeGreaterThan(0);
 			expect(source.match(/\bdata-account-card\b/g)?.length ?? 0, file).toBe(cards.length);
 		}

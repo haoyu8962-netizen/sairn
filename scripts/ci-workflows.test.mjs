@@ -16,6 +16,12 @@ const BROWSER_SHARDS = 4;
 // The account control stability suite runs in its own job of the same workflow (operator decision of 2026-12-10),
 // with as many shards as keep each one at or under 15 minutes on macOS.
 const ACCOUNT_CONTROL_SHARDS = 2;
+// The two suites that made the fourth browser shard outrun its limit run in their own job (2026-12-26, ADR 0016 D6).
+const SELECTOR_CONNECTION_SHARDS = 2;
+const SELECTOR_CONNECTION_CONFIGS = [
+	"tests/browser/market-selector-layout.playwright.config.ts",
+	"tests/browser/connection-dialog-shift.playwright.config.ts",
+];
 const ACCOUNT_CONTROL_CONFIG = "tests/browser/account-control-stability.playwright.config.ts";
 // The browser job's steps, in order, by the Playwright config each one runs.
 const BROWSER_JOB_CONFIGS = [
@@ -29,8 +35,6 @@ const BROWSER_JOB_CONFIGS = [
 	"tests/browser/top-nav-connected.playwright.config.ts",
 	"tests/browser/trade-cta-real-panel.playwright.config.ts",
 	"tests/browser/low-risk-layout.playwright.config.ts",
-	"tests/browser/market-selector-layout.playwright.config.ts",
-	"tests/browser/connection-dialog-shift.playwright.config.ts",
 ];
 const SHARD_FLAGS = `--fully-parallel --shard=\${{ matrix.shard }}/${BROWSER_SHARDS}`;
 const PULL_REQUEST_WORKFLOWS = [
@@ -49,7 +53,7 @@ const TERMINAL_VITEST_FLAGS = ["--maxWorkers=4", "--shard=expression/2"];
 // browser workflow has a second, independent job for the account control stability suite since 2026-12-10.
 const WORKFLOW_JOBS = {
 	"terminal-tests.yml": ["terminal-tests"],
-	"slider-browser.yml": ["terminal-browser", "account-control-stability"],
+	"slider-browser.yml": ["terminal-browser", "selector-connection-layout", "account-control-stability"],
 	"account-tables-browser.yml": ["account-tables"],
 	"production-build.yml": ["terminal"],
 	"website-build.yml": ["website"],
@@ -368,19 +372,33 @@ function assertShardedJob(job, jobId, shards, title) {
 	assert.equal(Number(jobValue(job, "timeout-minutes")) >= 25, true, `${jobId}: keep at least 25 minutes`);
 }
 
-test("shards every browser invocation by test, in four browser jobs and the account control jobs", () => {
+test("shards every browser invocation by test, in four browser jobs, the selector and connection jobs and the account control jobs", () => {
 	const browser = readWorkflow("slider-browser.yml");
 	const jobs = workflowJobs(browser);
 
 	assert.equal(/^\s+branches:/m.test(browser), false);
 	assert.equal(/pnpm --dir apps\/terminal test:browser/.test(browser), false, "package scripts bypass the shard flags");
 	assertShardedJob(jobs["terminal-browser"], "terminal-browser", BROWSER_SHARDS, "Terminal browser regressions");
+	assertShardedJob(
+		jobs["selector-connection-layout"],
+		"selector-connection-layout",
+		SELECTOR_CONNECTION_SHARDS,
+		"Market selector and connection dialog regressions",
+	);
 	assertShardedJob(jobs["account-control-stability"], "account-control-stability", ACCOUNT_CONTROL_SHARDS, "Account control stability regressions");
 	assert.deepEqual(
 		playwrightConfigsOfJob(jobs["terminal-browser"]),
 		BROWSER_JOB_CONFIGS,
-		"the browser job runs exactly its twelve steps, in order, and not the account control stability suite",
+		"the browser job runs exactly its ten steps, in order, and none of the suites that have their own job",
 	);
+	assert.deepEqual(
+		playwrightConfigsOfJob(jobs["selector-connection-layout"]),
+		SELECTOR_CONNECTION_CONFIGS,
+		"the selector and connection job runs those two suites once each and nothing else",
+	);
+	for (const config of SELECTOR_CONNECTION_CONFIGS) {
+		assert.equal(countOccurrences(browser, config), 1, `${config} runs exactly once in the workflow`);
+	}
 	assert.deepEqual(
 		playwrightConfigsOfJob(jobs["account-control-stability"]),
 		[ACCOUNT_CONTROL_CONFIG],
@@ -388,12 +406,14 @@ test("shards every browser invocation by test, in four browser jobs and the acco
 	);
 	assert.equal(countOccurrences(browser, ACCOUNT_CONTROL_CONFIG), 1, "the account control stability suite runs exactly once in the workflow");
 	const setup = (job) => job.slice(job.indexOf("    steps:\n"), job.indexOf("      - name: Install Chromium"));
-	assert.equal(
-		setup(jobs["account-control-stability"]),
-		setup(jobs["terminal-browser"]),
-		"both jobs check out, install the chart library and dependencies the same way",
-	);
-	assert.equal(jobValue(jobs["account-control-stability"], "runs-on"), jobValue(jobs["terminal-browser"], "runs-on"));
+	for (const jobId of ["selector-connection-layout", "account-control-stability"]) {
+		assert.equal(
+			setup(jobs[jobId]),
+			setup(jobs["terminal-browser"]),
+			`${jobId} checks out, installs the chart library and dependencies the same way as the browser job`,
+		);
+		assert.equal(jobValue(jobs[jobId], "runs-on"), jobValue(jobs["terminal-browser"], "runs-on"));
+	}
 	assert.equal(
 		browser.includes("--config tests/browser/notifications.playwright.config.ts"),
 		true,
@@ -566,8 +586,8 @@ const UI_AUDIT_BROWSER_RUNS = [
 	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/mobile-trade-all-orders.playwright.config.ts", "tests/browser/order-entry-stability.pw.ts"],
 	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/trade-cta-real-panel.playwright.config.ts", "tests/browser/trade-cta-real-panel.pw.ts"],
 	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/low-risk-layout.playwright.config.ts", "tests/browser/low-risk-layout.pw.ts"],
-	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/market-selector-layout.playwright.config.ts", "tests/browser/market-selector-layout.e2e.ts"],
-	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/connection-dialog-shift.playwright.config.ts", "tests/browser/connection-dialog-shift.e2e.ts"],
+	["slider-browser.yml", "selector-connection-layout", SELECTOR_CONNECTION_SHARDS, "tests/browser/market-selector-layout.playwright.config.ts", "tests/browser/market-selector-layout.e2e.ts"],
+	["slider-browser.yml", "selector-connection-layout", SELECTOR_CONNECTION_SHARDS, "tests/browser/connection-dialog-shift.playwright.config.ts", "tests/browser/connection-dialog-shift.e2e.ts"],
 	["slider-browser.yml", "account-control-stability", ACCOUNT_CONTROL_SHARDS, ACCOUNT_CONTROL_CONFIG, "tests/browser/account-control-stability.e2e.ts"],
 	["account-tables-browser.yml", "account-tables", 3, "tests/browser/account-tables.playwright.config.ts", "tests/browser/account-tables-scrollbar.pw.ts"],
 ];

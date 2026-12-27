@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { cn } from "@/lib/cn";
 
-export const labelTypographyClass = "text-3xs font-medium uppercase tracking-wide text-fg-muted leading-none";
+export const labelTypographyClass = "text-3xs font-medium text-fg-muted leading-none";
 
 interface Props {
 	htmlFor?: string;

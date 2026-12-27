@@ -251,7 +251,11 @@ describe("StakingView", () => {
 		expect(container.textContent).toContain("Active Validator");
 		expect(container.textContent).toContain("Jailed Validator");
 		expect(container.textContent).toContain("Inactive Validator");
-		expect(container.textContent).toContain("1.5 HYPE · 2/5");
+		expect(ltrValues(container)).toContain("1.5 HYPE");
+		expect(ltrValues(container)).toContain("2/5");
+		const count = [...container.querySelectorAll('bdi[dir="ltr"]')].find((element) => element.textContent === "2/5");
+		expect(count?.parentElement?.className).toContain("gap-x-2");
+		expect(count?.className).not.toMatch(/\bm[se]-/);
 		expect(container.textContent).toContain("Transfers to Spot use a seven-day queue");
 		expect(container.textContent).toContain("no individual unlock time or progress is inferred");
 		expect(button(container, "Spot to staking").disabled).toBe(false);
@@ -329,7 +333,7 @@ describe("StakingView", () => {
 		act(() => root.render(<StakingView {...props()} />));
 
 		expect(ltrValues(container)).toEqual(
-			expect.arrayContaining([shortenAddress(OWNER, 6, 6), "≈ 3 HYPE", "4 HYPE", "1.5 HYPE · 2/5", "≈ 1 HYPE", "99%"]),
+			expect.arrayContaining([shortenAddress(OWNER, 6, 6), "≈ 3 HYPE", "4 HYPE", "1.5 HYPE", "2/5", "≈ 1 HYPE", "99%"]),
 		);
 
 		act(() => button(container, "Staking rewards").click());
@@ -364,7 +368,7 @@ describe("StakingView", () => {
 		act(() => root.render(<StakingView {...viewProps} />));
 		const table = container.querySelector("table");
 		expect(ltrValues(container)).toEqual(
-			expect.arrayContaining(["≈ 1,234,567 HYPE", "12,345.6789 HYPE", "1,500.5 HYPE · 2/5", "99%", "3.12%", "3.5%"]),
+			expect.arrayContaining(["≈ 1,234,567 HYPE", "12,345.6789 HYPE", "1,500.5 HYPE", "2/5", "99%", "3.12%", "3.5%"]),
 		);
 		expect(container.textContent).toContain("Estimated APR 12.34%");
 
@@ -373,7 +377,7 @@ describe("StakingView", () => {
 
 		expect(container.querySelector("table")).toBe(table);
 		expect(ltrValues(container)).toEqual(
-			expect.arrayContaining(["≈ 1.234.567 HYPE", "12.345,6789 HYPE", "1.500,5 HYPE · 2/5", "99%", "3,12%", "3,5%"]),
+			expect.arrayContaining(["≈ 1.234.567 HYPE", "12.345,6789 HYPE", "1.500,5 HYPE", "2/5", "99%", "3,12%", "3,5%"]),
 		);
 		expect(container.textContent).toContain("Estimated APR 12,34%");
 		expect(container.textContent).toContain("12.345,6789 HYPE");
@@ -427,11 +431,9 @@ describe("StakingView", () => {
 
 	it("describes automatic compounding without offering a reward collection control", () => {
 		act(() => root.render(<StakingView {...props()} />));
-		expect(container.textContent).toContain("Rewards compound automatically");
+		act(() => button(container, "Staking rewards").click());
 		expect(container.textContent).toContain("automatically redelegated");
 		expect(container.textContent).not.toMatch(/\bclaim\b/iu);
-
-		act(() => button(container, "Staking rewards").click());
 		expect(container.textContent).toContain("Reward source");
 		expect(container.textContent).toContain("Delegation");
 		expect(container.textContent).not.toContain(ACTIVE);

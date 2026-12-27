@@ -94,7 +94,7 @@ function VaultsListView({
 			data-state={state}
 			data-vaults-state={state}
 		>
-			<header className="border-b border-stroke-weak px-4 py-4 min-[1001px]:px-5">
+			<header className="px-4 py-4 min-[1001px]:px-5">
 				<div className="flex flex-wrap items-start justify-between gap-4">
 					<div>
 						<h1 className="text-xl font-bold tracking-tight text-fg">
@@ -202,7 +202,7 @@ function VaultsListView({
 						onRetry={onRetry}
 					/>
 				) : (
-					<div className="py-3">
+					<div className="pb-3">
 						{groups.map((group) => (
 							<VaultGroup
 								key={group.id}
@@ -305,7 +305,7 @@ function VaultGroup({
 					))}
 				</tbody>
 			</Table>
-			<div className="grid grid-cols-1 gap-2 px-4 min-[1001px]:hidden">
+			<div className="grid grid-cols-1 divide-y divide-stroke-weak border-t border-stroke-weak min-[1001px]:hidden">
 				{group.rows.map((row) => (
 					<VaultMobileCard
 						key={row.vaultAddress}
@@ -418,7 +418,7 @@ function VaultMobileCard({
 			to="/vaults/$vaultAddress"
 			params={{ vaultAddress: row.vaultAddress }}
 			className={cn(
-				"rounded-16 border border-stroke-weak p-3 focus-visible:outline-2 focus-visible:outline-stroke-focus",
+				"px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stroke-focus",
 				TOUCH_PRESS_CLASS,
 			)}
 		>

@@ -1,6 +1,6 @@
 # ADR 0069：无人值守的云端会话靠哪些护栏交回可信的 PR
 
-- 状态：代码已在分支 `chore/cloud-session-setup` 实施（2026-12-22），未合入 `main`。`main` 的必选检查要由运营方在 GitHub 上设置，设置之前第 1 点不生效。
+- 状态：已实施，经 PR #122 合入 `main`（`4e914d524`，2026-12-22）。同日按运营方要求在 GitHub 上把两项检查设为 `main` 的必选检查（只认 GitHub Actions 的结果，分支须最新，对话须解决，含管理员），并用规则集禁止移动和删除 `cloudfront-*` 标签。云端会话本身还没有实测。
 - 关联：[ADR 0054](0054-chart-library-outside-the-repository.md)、[ADR 0055](0055-single-main-branch-and-release-tags.md)、[ADR 0056](0056-no-external-requests-from-automation.md)；`scripts/check.sh`、`scripts/related-tests.mjs`、`.github/workflows/check.yml`、`.claude/settings.json`、`.claude/hooks/on-stop.sh`。
 
 ## 背景
@@ -32,6 +32,7 @@
 
 - `Other workflows passed` 分不清「没有触发」和「登记得晚」：它先等 2 分钟，再要求隔 1 分钟的两次查询结果相同。GitHub 比这更晚才登记的工作流会漏掉。
 - 推标签的规则按名字认 `cloudfront-*`、`refs/tags/` 和 `--tags`；别的短名（如 `v1.2.3`）不弹窗。仓库没有这类标签，推了也只触发构建，所以没有逐个枚举；标签该由 GitHub 的规则集保护。
+- 它按工作流等，不按作业等，所以工作流里增减作业不用改 `check.yml`，但整个工作流要在它自己的 60 分钟上限内结束。2026-12-26 `slider-browser.yml` 增加了作业 `selector-connection-layout`，推算的最长作业从触顶的 35 分钟降到约 25 分钟，第一次实测 23.4 分钟（[任务记录](../work-memory/sessions/2026-12-26-browser-shard-balance.md)）。
 - 重跑失败的工作流之后，还要重跑 `Other workflows passed`，它不会自己更新。
 - 选测试靠静态的 import 与文件名匹配，看不到运行时拼出来的路径；超过 150 个文件时，较远的留给 CI 的 `Terminal Tests`。
 - 从 fork 来的 PR 拿不到图表库令牌，`Check` 会失败。

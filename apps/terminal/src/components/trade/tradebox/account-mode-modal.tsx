@@ -188,10 +188,10 @@ export function AccountModeForm({
 										) : null}
 									</span>
 									{isCurrent ? (
-										<span className="text-2xs font-medium uppercase text-trading-panel-subtle">{t`Current`}</span>
+										<span className="text-2xs font-medium text-trading-panel-subtle">{t`Current`}</span>
 									) : null}
 									{isActivationDisabled ? (
-										<span className="text-2xs font-medium uppercase text-warning">{t`Unavailable`}</span>
+										<span className="text-2xs font-medium text-warning">{t`Unavailable`}</span>
 									) : null}
 								</span>
 								<span className="mt-2 block text-xs leading-relaxed text-trading-panel-muted">

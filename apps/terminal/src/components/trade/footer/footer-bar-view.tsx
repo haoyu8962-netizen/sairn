@@ -43,7 +43,7 @@ export function FooterBarView({
 		<footer
 			className={cn(
 				APP_FOOTER_HEIGHT_CLASS,
-				"fixed bottom-0 left-0 right-0 z-40 border-t border-stroke-weak px-4 text-3xs font-medium uppercase tracking-wide leading-none flex items-center justify-between bg-background",
+				"fixed bottom-0 left-0 right-0 z-40 border-t border-stroke-weak px-4 text-3xs font-medium leading-none flex items-center justify-between bg-background",
 			)}
 		>
 			<div className="flex min-w-0 items-center gap-2">
@@ -67,7 +67,7 @@ export function FooterBarView({
 				</kbd>
 			</button>
 			<div className="flex shrink-0 items-center gap-2.5 text-fg-muted">
-				<nav className="hidden items-center gap-2.5 normal-case md:flex" aria-label={linksLabel}>
+				<nav className="hidden items-center gap-2.5 md:flex" aria-label={linksLabel}>
 					{links.map((link) => (
 						<Fragment key={link.id}>
 							{renderLink ? (
@@ -83,7 +83,7 @@ export function FooterBarView({
 				{buildLabel ? (
 					<Fragment>
 						<div aria-hidden="true" className="shrink-0 border-stroke-weak self-stretch border-l my-1.5" />
-						<span className="font-mono normal-case text-fg-muted">{buildLabel}</span>
+						<span className="font-mono text-fg-muted">{buildLabel}</span>
 					</Fragment>
 				) : null}
 			</div>

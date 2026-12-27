@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { i18n } from "@lingui/core";
-import { createExecutorPairing } from "@sairn/hl-core/executor-pairing";
+import { createExecutorPairing, readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
 import {
 	assertExchangeSigningDeadline,
 	ExchangeActionDeadlineError,
@@ -441,6 +441,25 @@ describe("useApiWalletController", () => {
 		);
 		expect(current().action).toMatchObject({ kind: "remove", result: "success" });
 	});
+
+	it.each(["Mainnet", "Testnet"] as const)(
+		"makes a public account code only for the current %s owner and an open empty form",
+		(env) => {
+			testState.env = env;
+			act(() => renderProbe());
+			expect(current().executor?.accountCode?.()).toBeNull();
+			act(() => current().executor?.onToggle());
+			const entry = current().executor;
+			const code = entry?.accountCode?.() ?? "";
+			const network = env === "Mainnet" ? "mainnet" : "testnet";
+			expect(readExecutorAccountCode(code, network, Date.now())).toBe(OWNER.toLowerCase());
+			expect(testState.approveAgent).not.toHaveBeenCalled();
+			testState.env = env === "Mainnet" ? "Testnet" : "Mainnet";
+			act(() => renderProbe());
+			expect(entry?.accountCode?.()).toBeNull();
+			expect(current().executor?.accountCode?.()).toBeNull();
+		},
+	);
 
 	it("rejects the wrong owner, network, check, raw value, old request and a pairing left under another identity", () => {
 		const pair = createExecutorPairing("mainnet", OWNER, AGENT_ADDRESS, Date.now());

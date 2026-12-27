@@ -504,7 +504,8 @@ describe("mobile history disclosure cards", () => {
 		expect(articles).toHaveLength(2);
 		for (const article of articles) {
 			expect(article.className).toContain("rounded-[14px]");
-			expect(article.className).toContain("border-market-close-stroke-card");
+			expect(article.className).toContain("border-transparent");
+			expect(article.className).toContain("bg-fill-weak");
 		}
 
 		for (const disclosure of getDisclosureButtons()) {

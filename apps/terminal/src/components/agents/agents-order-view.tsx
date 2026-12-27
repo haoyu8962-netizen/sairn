@@ -177,13 +177,13 @@ function OpenedOrderLink({ network }: Props) {
 					</Trans>
 				</p>
 				<dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-					<div className="rounded-16 border border-stroke-weak p-3">
+					<div>
 						<dt className="text-xs text-fg-muted">
 							<Trans>Order link</Trans>
 						</dt>
 						<dd className="mt-1 font-medium text-fg">{linkNetwork}</dd>
 					</div>
-					<div className="rounded-16 border border-stroke-weak p-3">
+					<div>
 						<dt className="text-xs text-fg-muted">
 							<Trans>{BRAND_NAME} now</Trans>
 						</dt>

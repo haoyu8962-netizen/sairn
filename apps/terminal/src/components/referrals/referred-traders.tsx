@@ -130,8 +130,11 @@ export function ReferredTraders({ traders, tokenMetadata }: Props) {
 										<p className="text-2sm font-medium text-fg">
 											<bdi dir="ltr">{shortenAddress(trader.user, 6, 4)}</bdi>
 										</p>
-										<p className="mt-0.5 text-2xs tabular-nums text-fg-muted">
-											{formatDateTime(trader.timeJoined, { locale })} · <Trans>Volume</Trans> {formatUSD(trader.cumVlm)}
+										<p className="mt-0.5 flex flex-wrap gap-x-3 text-2xs tabular-nums text-fg-muted">
+											<span>{formatDateTime(trader.timeJoined, { locale })}</span>
+											<span>
+												<Trans>Volume</Trans> {formatUSD(trader.cumVlm)}
+											</span>
 										</p>
 									</div>
 									<p className="text-2sm font-semibold tabular-nums text-success">
@@ -161,17 +164,21 @@ export function ReferredTraders({ traders, tokenMetadata }: Props) {
 												return (
 													<div key={tokenId} className="flex items-center justify-between gap-3 text-2xs">
 														<span className="font-medium text-fg">{tokenName}</span>
-														<span className="text-right tabular-nums text-fg-muted">
-															<Trans>Volume</Trans>{" "}
-															{formatToken(state.cumVlm, {
-																symbol: tokenName,
-																maximumFractionDigits: metadata?.weiDecimals ?? 8,
-															})}
-															· <Trans>Rewards</Trans>{" "}
-															{formatToken(state.cumFeesRewardedToReferrer, {
-																symbol: tokenName,
-																maximumFractionDigits: metadata?.weiDecimals ?? 8,
-															})}
+														<span className="flex flex-wrap justify-end gap-x-3 text-right tabular-nums text-fg-muted">
+															<span>
+																<Trans>Volume</Trans>{" "}
+																{formatToken(state.cumVlm, {
+																	symbol: tokenName,
+																	maximumFractionDigits: metadata?.weiDecimals ?? 8,
+																})}
+															</span>
+															<span>
+																<Trans>Rewards</Trans>{" "}
+																{formatToken(state.cumFeesRewardedToReferrer, {
+																	symbol: tokenName,
+																	maximumFractionDigits: metadata?.weiDecimals ?? 8,
+																})}
+															</span>
 														</span>
 													</div>
 												);

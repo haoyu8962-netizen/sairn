@@ -1,5 +1,5 @@
 import { Trans } from "@lingui/react/macro";
-import { InfoIcon, WalletIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { InfoIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
 import { CopyValueButton } from "@/components/ui/copy-value-button";
 import { shortenAddress } from "@/lib/format";
@@ -115,17 +115,13 @@ export function ApiWalletView({
 		>
 			<header className="flex flex-wrap items-start justify-between gap-4 pt-4 pb-3 px-4 min-[1001px]:px-5">
 				<div className="max-w-[var(--api-wallet-description-max)]">
-					<p className="text-2xs text-api-wallet-subtle">
-						<Trans>Account / API Wallet</Trans>
-					</p>
-					<h1 className="mt-1 text-xl font-bold tracking-heading-1 text-api-wallet-fg">
+					<h1 className="text-xl font-bold tracking-heading-1 text-api-wallet-fg">
 						<Trans>API Wallet</Trans>
 					</h1>
 				</div>
 
 				{accountAddress ? (
-					<div className="flex items-center gap-2 rounded-20 border border-api-wallet-stroke-input px-3 py-2">
-						<WalletIcon className="size-4 shrink-0 text-api-wallet-subtle" />
+					<div className="flex items-center gap-2">
 						<div className="min-w-0">
 							<p className="text-3xs text-api-wallet-subtle">{accountLabel ?? <Trans>Owner</Trans>}</p>
 							<p className="font-mono text-xs font-semibold tabular-nums text-api-wallet-fg">
@@ -137,12 +133,8 @@ export function ApiWalletView({
 				) : null}
 			</header>
 
-			<div className="mb-4 flex items-start gap-3 py-3 mx-4 min-[1001px]:mx-5">
-				<InfoIcon className="mt-0.5 size-4 shrink-0 text-api-wallet-subtle" />
+			<div className="mb-4 mx-4 min-[1001px]:mx-5">
 				<div className="min-w-0 space-y-1">
-					<p className="text-xs font-semibold text-api-wallet-fg">
-						<Trans>Understand the approval boundary</Trans>
-					</p>
 					<p className="text-xs leading-5 text-api-wallet-muted">
 						<Trans>
 							An approved API wallet can sign delegated L1 actions such as placing and cancelling orders and adjusting
@@ -167,7 +159,7 @@ export function ApiWalletView({
 			</div>
 
 			{pageState === "nonMaster" && masterWalletReason ? (
-				<div className="mb-3 flex items-start gap-3 rounded-16 border border-stroke-weak px-3.5 py-3 mx-4 min-[1001px]:mx-5">
+				<div className="mb-4 flex items-start gap-3 mx-4 min-[1001px]:mx-5">
 					<InfoIcon className="mt-0.5 size-4 shrink-0 text-api-wallet-subtle" />
 					<p className="text-xs leading-5 text-api-wallet-muted">{masterWalletReason}</p>
 				</div>

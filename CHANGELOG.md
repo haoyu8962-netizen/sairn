@@ -8,6 +8,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Phone position cards: tapping the left part of the expand arrow on 375 to 430px phones no longer opens Share PNL.
 - AI Trading now rejects invalid dates, missing time zones, future history start times and order book
   or account timestamps too far ahead of the server. Account estimates identify partial totals when prices are missing.
   Market drafts explain why the AI's mid-price estimate can differ from Order Value at the mark price.
@@ -90,6 +91,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   hover. Nothing about what these dialogs submit changed.
 
 ### Added
+
+- Sairn API Wallet can copy a ten-minute account code for the personal executor. The optional local `personal` command supports explicit account binding, spot and isolated perpetual orders, attached stops, order lookup, and individual approval on mainnet or testnet. The private preview connection exposes account reads and drafts only. Public MCP and the existing testnet CLI retain their current permissions. See the [personal account guide](packages/sairn-auto/PERSONAL.md).
 
 - When the local executor feature is enabled, API Wallet can approve a local executor from a time-limited request without moving its private key. Review and remove it on the same Sairn network. The public executor still trades on testnet only.
 
@@ -195,6 +198,20 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Changed
 
+- Dashboard pages (Staking, Vaults, Leaderboard, Funding Comparison, API Wallet, Referrals, Earn and AI Trading) are
+  calmer: boxes inside a page surface no longer have their own outline, phone lists use divided rows instead of
+  outlined cards, and subtitles, breadcrumbs, badges and icons that repeated what the page already showed are gone.
+  On Staking the bottom notice is now part of the Staking rewards tab, and the transfer-queue note shows only while a
+  transfer to Spot is pending. Labels in Settings, the footer, the order form's TP/SL fields and the TP/SL, Swap,
+  Transfer, account-type and margin-mode dialogs are no longer in capitals. Risk and private-key notices, actions and
+  amounts are unchanged.
+- Phone account tabs have fewer lines: the filter buttons (also in the phone order book header), Close all, the TWAP
+  Terminate button and the Balances buttons no longer have an outline. Filters sit on a light fill and Close all is
+  plain red text like Cancel all; sizes, touch areas and behaviour are unchanged.
+- Phone position cards are shorter: each column shows two lines (market and
+  side, size and unit, PNL and return) without the repeated headings, which screen readers still read. Expanded cards
+  put the entry, mark and liquidation prices on one line. The phone account cards have one light fill instead of an
+  outline.
 - AI tools: prices are kept for five seconds and every answer with prices says when they were read, and looking at an
   account no longer reads its open orders unless they are asked for (the answer says that they were not read). The
   remote address can serve more people at once this way. Operator tooling for a larger limit and for alarms sent to

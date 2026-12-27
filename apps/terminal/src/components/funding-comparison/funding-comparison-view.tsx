@@ -98,9 +98,6 @@ export function FundingComparisonView(props: FundingComparisonViewProps) {
 				<h1 className="text-xl font-bold tracking-heading-1">
 					<Trans>Funding Comparison</Trans>
 				</h1>
-				<p className="mt-1 text-xs text-fg-muted">
-					<Trans>Funding rate differences across exchanges.</Trans>
-				</p>
 			</header>
 
 			<div className={cn("flex items-center gap-2 pb-3", isMobile ? "px-4" : "justify-between px-5")}>
@@ -368,7 +365,7 @@ function MobileFundingComparison(props: ContentProps) {
 					</ButtonIcon>
 				</div>
 			</div>
-			<div className="space-y-2.5">
+			<div className="divide-y divide-stroke-weak border-t border-stroke-weak">
 				{props.rows.map((row) => (
 					<MobileFundingCard
 						key={row.coin}
@@ -393,20 +390,20 @@ function MobileFundingCard({ row, columnLabels, onSelectMarket }: MobileFundingC
 	const { formatUSD } = useNumberFormat();
 	const { t } = useLingui();
 	return (
-		<article className="rounded-16 border border-stroke-weak">
+		<article className="py-1.5">
 			<button
 				type="button"
 				onClick={() => onSelectMarket(row.coin)}
 				aria-label={t`Switch to ${row.coin} market`}
 				className={cn(
-					"flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-t-16 px-3 py-2 text-start",
+					"-mx-2 flex min-h-11 w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-16 px-2 py-2 text-start",
 					TOUCH_PRESS_CLASS,
 				)}
 			>
 				<AssetDisplay coin={row.coin} iconClassName="size-5" nameClassName="text-sm font-semibold text-fg" />
 				<CaretRightIcon className="size-4 shrink-0 text-icon rtl:rotate-180" aria-hidden="true" />
 			</button>
-			<dl className="border-t border-stroke-weak px-3 py-1.5">
+			<dl className="pb-1.5">
 				<MobileMetric label={columnLabels.openInterest}>
 					<bdi dir="ltr" className="font-semibold text-fg">
 						{row.openInterestUsd === null

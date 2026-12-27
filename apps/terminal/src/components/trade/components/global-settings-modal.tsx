@@ -301,7 +301,7 @@ interface SettingsGroupProps {
 function SettingsGroup({ label, children }: SettingsGroupProps) {
 	return (
 		<section className="space-y-3">
-			<h3 className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{label}</h3>
+			<h3 className="text-xs font-semibold text-fg-muted">{label}</h3>
 			<div className="space-y-2">{children}</div>
 		</section>
 	);

@@ -350,7 +350,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 								<div className="flex flex-col items-center">
 									<span
 										className={cn(
-											"bg-fill-weak text-xs px-2 py-1 uppercase font-medium",
+											"bg-fill-weak text-xs px-2 py-1 font-medium",
 											direction === "toSpot" ? "text-scope-perp" : "text-scope-spot",
 										)}
 									>
@@ -372,7 +372,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 								<div className="flex flex-col items-center">
 									<span
 										className={cn(
-											"bg-fill-weak text-xs px-2 py-1 uppercase font-medium",
+											"bg-fill-weak text-xs px-2 py-1 font-medium",
 											direction === "toPerp" ? "text-scope-perp" : "text-scope-spot",
 										)}
 									>

@@ -197,10 +197,7 @@ export function renderMarkdown(markdown: string): ReactNode[] {
 				i++;
 			}
 			blocks.push(
-				<blockquote
-					key={key++}
-					className="my-4 rounded-xs border-s-2 border-stroke-signal/40 bg-fill-weak px-4 py-2 text-sm text-fg-muted"
-				>
+				<blockquote key={key++} className="my-4 rounded-16 bg-fill-weak px-4 py-2 text-sm text-fg-muted">
 					{renderInline(buffer.join(" "))}
 				</blockquote>,
 			);

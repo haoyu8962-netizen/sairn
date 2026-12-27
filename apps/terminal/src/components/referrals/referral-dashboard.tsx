@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowClockwiseIcon, GiftIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
 import { type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
@@ -151,14 +151,10 @@ export function ReferralDashboard({ initialReferralCode }: Props) {
 	let content: ReactNode;
 	if (referrals.status === "idle") {
 		content = (
-			<div className="border-t border-stroke-weak px-4 py-14 text-center min-[1001px]:px-5 min-[1001px]:py-16">
-				<GiftIcon aria-hidden="true" className="mx-auto size-10 text-signal" />
-				<h2 className="mt-4 text-lg font-bold text-fg">
+			<div className="px-4 py-14 text-center min-[1001px]:px-5 min-[1001px]:py-16">
+				<h2 className="text-lg font-bold text-fg">
 					<Trans>Connect to view referrals</Trans>
 				</h2>
-				<p className="mx-auto mt-2 max-w-md text-sm leading-5 text-fg-muted">
-					<Trans>Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account.</Trans>
-				</p>
 				<Button
 					aria-busy={isReconnecting || undefined}
 					className="mt-5"
@@ -179,7 +175,7 @@ export function ReferralDashboard({ initialReferralCode }: Props) {
 		);
 	} else if (!readyData) {
 		content = (
-			<div className="border-t border-stroke-weak px-4 py-14 text-center min-[1001px]:px-5">
+			<div className="px-4 py-14 text-center min-[1001px]:px-5">
 				<Button variant="outline" intent="neutral" iconLeft={<ArrowClockwiseIcon />} onClick={referrals.retry}>
 					<Trans>Retry</Trans>
 				</Button>
@@ -208,7 +204,7 @@ export function ReferralDashboard({ initialReferralCode }: Props) {
 						usdcRewardsEarned={referrals.usdcRewardsEarned ?? "0"}
 					/>
 				</div>
-				<div className="grid grid-cols-1 gap-3 px-4 pb-4 min-[1001px]:grid-cols-[minmax(0,560px)_minmax(0,1fr)] min-[1001px]:gap-4 min-[1001px]:px-5 min-[1001px]:pb-0">
+				<div className="grid grid-cols-1 gap-3 px-4 pb-4 min-[1001px]:grid-cols-[minmax(0,560px)_minmax(0,1fr)] min-[1001px]:gap-x-10 min-[1001px]:gap-y-4 min-[1001px]:px-5 min-[1001px]:pb-0">
 					<div className="order-1">
 						<ReferralCodeCard
 							actionsDisabled={actionsDisabled}

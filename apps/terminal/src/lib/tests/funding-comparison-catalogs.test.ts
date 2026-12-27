@@ -11,7 +11,6 @@ const MESSAGES = [
 	"Funding comparison",
 	"Funding Comparison",
 	"Funding period",
-	"Funding rate differences across exchanges.",
 	"Hourly",
 	"Hyperliquid OI",
 	"Hyperliquid rate higher",

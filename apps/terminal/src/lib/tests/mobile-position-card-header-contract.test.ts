@@ -45,7 +45,7 @@ describe("phone position card header layouts", () => {
 
 	it("makes the card its own size container and lays the header on two rows below the threshold", () => {
 		expect(CARD.match(/@container\/position-card/g)).toHaveLength(1);
-		expect(CARD).toMatch(/data-account-card\s+className="@container\/position-card /);
+		expect(CARD).toMatch(/data-account-card\s+className=\{cn\("@container\/position-card /);
 		const header = classConstant("MOBILE_POSITION_HEADER_GRID_CLASS").split(" ");
 		const pnl = classConstant("MOBILE_POSITION_PNL_COLUMN_CLASS").split(" ");
 		const base = (tokens: string[]) => tokens.filter((token) => !token.startsWith(ONE_ROW));
@@ -58,7 +58,7 @@ describe("phone position card header layouts", () => {
 				"flex-wrap",
 				"items-start",
 				"gap-x-2.5",
-				"gap-y-2.5",
+				"gap-y-3.5",
 				"ps-3.5",
 				"pe-10",
 				"[&>svg]:absolute",
@@ -94,10 +94,10 @@ describe("phone position card header layouts", () => {
 			"flex-wrap",
 			"items-start",
 			"gap-x-2.5",
-			"gap-y-2.5",
+			"gap-y-3.5",
 			"ps-3.5",
 			"pe-10",
-			"py-[11px]",
+			"py-2.5",
 			"[&>svg]:absolute",
 			"[&>svg]:end-3.5",
 			"[&>svg]:top-1/2",
