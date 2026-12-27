@@ -17,6 +17,35 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Swap quotes refresh every 3 seconds instead of waiting for that slow stream, and the quote you confirm no longer
   changes while the order is being sent.
 - Phone position cards: tapping the left part of the expand arrow on 375 to 430px phones no longer opens Share PNL.
+- Rejecting the Enable Trading signature no longer blocks withdrawals, transfers and sends until you reconnect.
+- Enabling trading in a second browser tab no longer disables trading in the first one while its wallet prompt is still
+  open. The first tab stops only when the new approval is submitted, because the exchange then replaces its key.
+- A finished or cancelled TWAP no longer keeps blocking other orders, TP/SL and margin changes in its market for the
+  rest of its planned time. When a running TWAP is the reason, the message now says so.
+- Cancel all no longer fails when one of the orders fills or is cancelled while the confirmation is open: the rest are
+  cancelled. An order you did not see in the confirmation still stops it.
+- A market order is no longer refused as changed when the price improved while a check of your terms status delayed it
+  after you confirmed: that status is refreshed when the confirmation opens, if it is older than 15 seconds.
+- Replacing a TP or SL checks the new order again before it cancels the old one, so a refused replacement no longer
+  leaves the position without protection.
+- Spot orders, Swap and Balances show what you can really spend, the total minus what is on hold, as on the official
+  app. They could offer more than that on unified accounts, which the exchange may refuse. Portfolio margin
+  accounts can still sell supplied tokens up to the debt the sale repays.
+- The estimated liquidation price in the order form no longer goes blank for some cross positions because of rounding.
+- The Balances tab no longer counts the USDC of a unified account twice.
+- Price updates no longer redraw every row of a long open orders list on desktop.
+- When the region check fails, the page asks again by itself instead of keeping trading blocked until you reload it.
+- A dialog whose code could not be downloaded shows an error you can close or retry instead of reloading the page, which
+  cleared an unsent order. A confirmed Market Close no longer waits for a separate download that could fail every time.
+- One lost connection no longer moves the page to the slower market data stream until it is reloaded, and spot markets
+  keep their prices when that stream is used.
+- A deposit that Circle reports as failed to forward now says that it has not been credited, instead of staying in
+  progress without end.
+- Authorizing an executor's API wallet warns you to stop if someone sent you the request. Expired API wallets are no
+  longer crossed out, so their expiry date is readable.
+- Website: the live BTC order book on the home page stays live instead of returning to the recorded picture every few
+  seconds.
+- Crash reports name the release of the page that failed and the file of each position, so a report can be traced.
 - AI Trading now rejects invalid dates, missing time zones, future history start times and order book
   or account timestamps too far ahead of the server. Account estimates identify partial totals when prices are missing.
   Market drafts explain why the AI's mid-price estimate can differ from Order Value at the mark price.

@@ -260,10 +260,12 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/hl-react-wallet.test.ts \
   src/lib/tests/privy-legal-signer.test.ts \
   src/lib/tests/geo-api-upstream-budget.test.ts \
+  src/lib/tests/use-geo-restriction-recovery.test.tsx \
   src/lib/tests/agent-verification-status.test.ts \
   src/lib/tests/use-agent-status-verification.test.tsx \
   src/lib/tests/use-agent-status-mobile-cleanup.test.tsx \
   src/lib/tests/use-agent-registration-race.test.tsx \
+  src/lib/tests/rejected-enable-keeps-funds-actions.test.tsx \
   src/lib/tests/owner-trading-status.test.tsx \
   src/lib/tests/trading-authorization.test.tsx \
   src/lib/tests/use-agent-status-cache.test.tsx \
@@ -386,6 +388,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/loading-placeholder-contract.test.ts \
   src/lib/tests/funds-modal-scroll-contract.test.ts \
   src/lib/tests/global-modals-hip3-disclaimer.test.tsx \
+  src/lib/tests/global-modals-load-failure.test.tsx \
   src/lib/tests/deposit-modal-warm.test.ts \
   src/lib/tests/third-party-css-layer-contract.test.ts \
   src/lib/tests/trading-cta-disabled-contrast-contract.test.ts \
@@ -545,6 +548,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/position-market-close-modal.test.tsx \
   src/lib/tests/position-market-close-action.test.tsx \
   src/lib/tests/position-market-close-submit-host.test.tsx \
+  src/lib/tests/position-market-close-submit-host-gate.test.tsx \
   src/lib/tests/position-market-close-submit-lifecycle.test.tsx \
   src/lib/tests/global-modals-market-close-legal.test.tsx \
   src/lib/tests/position-market-close.test.ts \
