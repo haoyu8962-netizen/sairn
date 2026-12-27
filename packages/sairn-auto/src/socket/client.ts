@@ -15,9 +15,15 @@ export class ExecutorNotRunningError extends Error {
  * Asks the executor that listens on the socket. When this fails in any other way than `ExecutorNotRunningError`, the
  * executor may have done what it was asked for.
  */
-export function askExecutor(path: string, request: unknown, timeoutMs: number): Promise<unknown> {
+export function askExecutor(path: string, request: unknown, timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
 	return new Promise((resolve, reject) => {
+		signal?.throwIfAborted();
 		const socket = connect(path);
+		if (signal) {
+			const cancel = () => socket.destroy(new Error("request cancelled"));
+			signal.addEventListener("abort", cancel, { once: true });
+			socket.once("close", () => signal.removeEventListener("abort", cancel));
+		}
 		let isConnected = false;
 		socket.once("connect", () => {
 			isConnected = true;
@@ -27,6 +33,6 @@ export function askExecutor(path: string, request: unknown, timeoutMs: number): 
 				.then(resolve, reject)
 				.finally(() => socket.destroy());
 		});
-		socket.on("error", (error) => reject(isConnected ? error : new ExecutorNotRunningError()));
+		socket.on("error", (error) => reject(isConnected || signal?.aborted ? error : new ExecutorNotRunningError()));
 	});
 }
