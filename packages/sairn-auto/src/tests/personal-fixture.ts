@@ -40,6 +40,7 @@ export const noAbort = () => new AbortController().signal;
 interface Submitted {
 	action: {
 		type: string;
+		cancels?: { a: number; o: number }[];
 		orders?: {
 			a: number;
 			b: boolean;
@@ -75,6 +76,9 @@ export class Fixture {
 	budget = 3000;
 	longMax = "0.0004";
 	shortMax = "0.0004";
+	contract = { name: "BTC", maxLeverage: 40, szDecimals: 5 };
+	fillPrice = "100000";
+	liquidation = { long: "55000", short: "145000" };
 	mark = "100000";
 	bid = "99999";
 	ask = "100000";
@@ -175,7 +179,7 @@ export class Fixture {
 	}
 	order(props: Record<string, unknown> = {}) {
 		return {
-			coin: "BTC",
+			coin: this.contract.name,
 			oid: 501,
 			side: "A",
 			sz: "0.00015",
@@ -216,7 +220,10 @@ export class Fixture {
 				this.leverage = a.leverage as number;
 				return { status: "ok", response: { type: "default" } };
 			}
-			if (a.type === "cancel") return { status: "ok", response: { type: "cancel", data: { statuses: ["success"] } } };
+			if (a.type === "cancel") {
+				this.orders = this.orders.filter((o) => !a.cancels?.some((target) => target.o === o.oid));
+				return { status: "ok", response: { type: "cancel", data: { statuses: ["success"] } } };
+			}
 			const [first, child] = a.orders ?? [];
 			if (this.rejection)
 				return { status: "ok", response: { type: "order", data: { statuses: [{ error: `rejected ${this.owner}` }] } } };
@@ -232,12 +239,17 @@ export class Fixture {
 							reduceOnly: true,
 							triggerPx: child.t.trigger?.triggerPx,
 							sz: size,
+							origSz: child.s,
+							limitPx: child.p,
 						}),
 					];
+			} else if (first.r && !first.t.trigger && this.position === (first.b ? `-${size}` : size)) {
+				// A full exit can appear before the venue removes an attached stop.
+				this.position = "0";
 			}
 			const row = first.t.trigger
 				? { resting: { oid: 987, cloid: first.c } }
-				: { filled: { oid: 987, cloid: first.c, totalSz: size, avgPx: "100000" } };
+				: { filled: { oid: 987, cloid: first.c, totalSz: size, avgPx: this.fillPrice } };
 			return {
 				status: "ok",
 				response: { type: "order", data: { statuses: [row, ...(child ? ["waitingForTrigger"] : [])] } },
@@ -276,7 +288,7 @@ export class Fixture {
 			case "userRateLimit":
 				return { nRequestsCap: this.budget, nRequestsUsed: 0 };
 			case "meta":
-				return { collateralToken: 0, universe: [{ name: "BTC", maxLeverage: 40, szDecimals: 5 }] };
+				return { collateralToken: 0, universe: [this.contract] };
 			case "spotMeta":
 				return spotMeta;
 			case "spotMetaAndAssetCtxs":
@@ -303,13 +315,13 @@ export class Fixture {
 							: [
 									{
 										position: {
-											coin: "BTC",
+											coin: this.contract.name,
 											szi: this.position,
 											leverage: lev,
-											entryPx: "100000",
+											entryPx: this.fillPrice,
 											positionValue: "15",
 											unrealizedPnl: "0",
-											liquidationPx: this.position.startsWith("-") ? "145000" : "55000",
+											liquidationPx: this.position.startsWith("-") ? this.liquidation.short : this.liquidation.long,
 										},
 									},
 								],
@@ -329,6 +341,17 @@ export class Fixture {
 				throw new Error("unknown fixture query");
 		}
 	};
+}
+
+/** Deterministic SOL book for both directions, with no external exchange transport. */
+export function solFixture() {
+	const f = new Fixture("testnet", true, { ...POLICY, markets: ["perp:SOL"], maxLeverage: 2 });
+	f.contract = { name: "SOL", maxLeverage: 20, szDecimals: 2 };
+	f.mark = f.fillPrice = f.ask = "100";
+	f.bid = "99.99";
+	f.longMax = f.shortMax = "0.5";
+	f.liquidation = { long: "55", short: "145" };
+	return f;
 }
 const cleanups: (() => void)[] = [];
 afterEach(() => {

@@ -1,5 +1,5 @@
 import { ensure, MARKETS, type Market } from "../personal/contract.ts";
-import { MIN_OPENING_STOP_USDC } from "../personal/plan.ts";
+import { MIN_OPENING_STOP_USDC, openingLimitWarning } from "../personal/plan.ts";
 import {
 	fitsPolicyAmount,
 	MAX_ORDER_LIMIT,
@@ -21,14 +21,8 @@ export function describePolicy(policy: Policy) {
 		`单笔上限 ${policy.maxOrder} USDC · 滚动 24 小时上限 ${policy.maxDaily} USDC`,
 		`永续总仓位上限 ${policy.maxPosition} USDC · 最高杠杆 ${policy.maxLeverage} 倍`,
 	];
-	if (
-		policy.markets.some((market) => market.startsWith("perp:")) &&
-		fitsPolicyAmount(policy.maxOrder, MIN_ORDER_LIMIT, String(MIN_OPENING_STOP_USDC))
-	) {
-		lines.push(
-			`当前单笔上限不高于 ${MIN_OPENING_STOP_USDC} USDC，无法通过永续开多的止损检查。开空也可能受止损金额限制。`,
-		);
-	}
+	const warning = openingLimitWarning(policy);
+	if (warning) lines.push(warning);
 	return lines.join("\n");
 }
 

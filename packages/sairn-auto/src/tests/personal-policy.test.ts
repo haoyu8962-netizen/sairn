@@ -61,6 +61,36 @@ describe("personal trading limits", () => {
 		expect(describePolicy({ ...POLICY, maxOrder: "13.000000000001" })).not.toContain("止损检查");
 	});
 
+	it("distinguishes impossible long and short entries without rounding the stop threshold", () => {
+		const lower = describePolicy({ ...POLICY, maxOrder: "10.833333333333" });
+		const upper = describePolicy({ ...POLICY, maxOrder: "10.833333333334" });
+		expect(lower).toContain("开多和开空都无法满足");
+		expect(upper).not.toContain("开多和开空都无法满足");
+		expect(upper).toContain("无法通过永续开多的止损检查");
+	});
+
+	it("checks the total needed for both directions separately from a single order", () => {
+		const policy = { ...POLICY, maxOrder: "14", maxDaily: "23.833333333333" };
+		expect(describePolicy(policy)).toContain("开多、开空各一次");
+		expect(describePolicy({ ...policy, maxDaily: "23.833333333334" })).not.toContain("开多、开空各一次");
+	});
+
+	it("reports impossible limits on a saved profile without fetching or touching the wallet", async () => {
+		const caps = { ...POLICY, maxOrder: "10", maxDaily: "20" };
+		const f = new Fixture("testnet", true, caps);
+		f.restart();
+		const status = await f.send("get_status");
+		expect(status.data.policy).toEqual(caps);
+		expect(status.data.openingLimitWarning).toContain("开多和开空都无法满足");
+		expect(status.data.openingLimitWarning).toContain("开多、开空各一次");
+		expect(describePolicy(caps)).toContain(status.data.openingLimitWarning);
+		expect(f.reads).toHaveLength(0);
+		expect(f.calls).toBe(0);
+		const spot = new Fixture("testnet", true, { ...caps, markets: ["spot:BTC/USDC"] });
+		expect((await spot.send("get_status")).data).not.toHaveProperty("openingLimitWarning");
+		expect(describePolicy({ ...caps, markets: ["spot:BTC/USDC"] })).not.toContain("开多");
+	});
+
 	it("shows the saved limits before redisplaying a pending request without changing the wallet", async () => {
 		const f = new Fixture("mainnet", false);
 		f.approved = false;

@@ -8,6 +8,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Personal trading now warns when the order cap rules out both perpetual directions or the rolling
+  daily cap cannot cover one long and one short. Setup, startup and status checks leave limits unchanged.
+- The personal executor now rechecks stop coverage when a client repeats a recorded submission.
+  A removed stop could previously appear active. The executor still sends each order only once.
 - Personal trading setup now explains and checks each limit separately. You can correct a market or limit
   without repeating the account check, review all four limits before binding, or quit without creating an API wallet.
   Returning to an unfinished setup also shows the saved limits before you request a new pairing code.

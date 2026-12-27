@@ -9,7 +9,7 @@ import { ORDER_MIN_NOTIONAL_USD } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
 import type { Capacity, Instrument, Leverage, OpenOrder, Quote, Snapshot } from "../hyperliquid/personal-snapshots.ts";
 import { ACTIONS, ensure, type Intent, validInput } from "./contract.ts";
-import type { ActiveProfile } from "./profile.ts";
+import type { ActiveProfile, Policy } from "./profile.ts";
 
 interface Common {
 	intent: Intent;
@@ -134,6 +134,32 @@ export function isProtected(account: Snapshot, coin: string, expected?: string):
 }
 
 export const MIN_OPENING_STOP_USDC = 13;
+const MAX_SHORT_STOP_FACTOR = "1.2";
+
+/** Necessary bounds only. Actual prices, lot sizes and prior usage may be more restrictive. */
+export function openingLimitWarning(policy: Policy) {
+	if (!policy.markets.some((market) => market.startsWith("perp:"))) return "";
+	const cap = Big(policy.maxOrder);
+	const warnings: string[] = [];
+	if (cap.times(MAX_SHORT_STOP_FACTOR).lt(MIN_OPENING_STOP_USDC)) {
+		warnings.push(
+			`当前单笔上限下，永续开多和开空都无法满足 ${MIN_OPENING_STOP_USDC} USDC 的最低止损金额。仍可查询、减仓和撤销独立限价单。`,
+		);
+	} else if (cap.lte(MIN_OPENING_STOP_USDC)) {
+		warnings.push(
+			`当前单笔上限不高于 ${MIN_OPENING_STOP_USDC} USDC，无法通过永续开多的止损检查。开空也可能受止损金额限制。`,
+		);
+	}
+	// A long costs strictly more than the stop minimum, a short at least minimum / factor.
+	if (
+		Big(policy.maxDaily)
+			.times(MAX_SHORT_STOP_FACTOR)
+			.lte(Big(MAX_SHORT_STOP_FACTOR).plus(1).times(MIN_OPENING_STOP_USDC))
+	) {
+		warnings.push("滚动 24 小时上限不足以在同一窗口内开多、开空各一次。平仓不会返还额度。");
+	}
+	return warnings.join("\n");
+}
 
 function openingStop(
 	p: ActiveProfile,
@@ -155,7 +181,7 @@ function openingStop(
 	ensure(
 		buy
 			? Big(trigger).lt(q.bid) && Big(trigger).gte(entry.times("0.8"))
-			: Big(trigger).gt(q.ask) && Big(trigger).lte(entry.times("1.2")),
+			: Big(trigger).gt(q.ask) && Big(trigger).lte(entry.times(MAX_SHORT_STOP_FACTOR)),
 		"STOP_DISTANCE",
 		"止损应在保护方向，距委托价不超过 20%。",
 	);

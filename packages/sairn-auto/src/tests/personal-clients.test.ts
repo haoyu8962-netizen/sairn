@@ -13,7 +13,7 @@ import { requestPersonal } from "../mcp/personal-server.ts";
 import type { Access } from "../personal/contract.ts";
 import { socketPath } from "../socket/path.ts";
 import { listenOnSocket } from "../socket/server.ts";
-import { Fixture, LONG, noAbort, OWNER, SPOT } from "./personal-fixture.ts";
+import { Fixture, LONG, noAbort, OWNER, SPOT, solFixture } from "./personal-fixture.ts";
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
@@ -206,6 +206,84 @@ describe("operator binding and revocation", () => {
 });
 
 describe("the same local executor across clients", () => {
+	it.each(["long", "short"])("opens and closes a protected SOL %s across stdio sessions", async (side) => {
+		const f = solFixture();
+		const home = await serve(f);
+		const first = await clientOn(f, home, "local");
+		f.now = Date.now();
+		const market = "perp:SOL";
+		const size = "0.15";
+		const buy = side === "long";
+		const stopLoss = buy ? "96" : "104";
+		const entry = { market, size, requestId: "entry", action: `open_${side}`, stopLoss };
+		const draft = await first.call("preview_order", entry);
+		expect(draft.data.state).toBe("not_submitted");
+		const ref = { requestId: entry.requestId, previewId: draft.data.previewId };
+		expect(f.calls).toBe(0);
+		const fill = { state: "filled", filledSize: size, protection: "verified" };
+		expect((await first.call("place_order", ref)).data).toMatchObject(fill);
+		expect(f.submitted[0].action).toMatchObject({
+			grouping: "normalTpsl",
+			orders: [
+				{ b: buy, r: false, s: size, t: { limit: { tif: "Ioc" } } },
+				{ b: !buy, r: true, s: size, t: { trigger: { triggerPx: stopLoss, isMarket: true, tpsl: "sl" } } },
+			],
+		});
+		await first.client.close();
+		f.restart();
+		const { call } = await clientOn(f, home, "local");
+		f.now = Date.now();
+		expect((await call("get_order", { requestId: entry.requestId })).data).toMatchObject(fill);
+		expect((await call("place_order", ref)).data).toMatchObject(fill);
+		expect(f.submitted).toHaveLength(1);
+		expect(f.promptTexts).toHaveLength(1);
+		expect((await call("get_account")).data).toMatchObject({
+			positions: [{ market, size: buy ? size : `-${size}` }],
+			orders: [{ market, kind: "Stop Market", reduceOnly: true, buy: !buy, triggerPrice: stopLoss, size }],
+		});
+		const cancel = { market, action: "cancel", oid: 501, requestId: "cancel-stop" };
+		expect((await call("preview_order", cancel)).data.code).toBe("ORDER_MISMATCH");
+		const exit = { market, size, action: `close_${side}`, requestId: "exit" };
+		const preview = await call("preview_order", exit);
+		expect(preview.data.state).toBe("not_submitted");
+		const closed = await call("place_order", { requestId: exit.requestId, previewId: preview.data.previewId });
+		expect(closed.data).toMatchObject({ state: "filled", filledSize: size });
+		expect(f.submitted[1].action.orders).toMatchObject([{ b: !buy, r: true, s: size, t: { limit: { tif: "Ioc" } } }]);
+		expect((await call("get_order", { requestId: exit.requestId })).data).toEqual(closed.data);
+		expect((await call("get_account")).data).toMatchObject({
+			positions: [],
+			orders: [{ market, kind: "Stop Market", reduceOnly: true, triggerPrice: stopLoss }],
+		});
+		expect((await call("get_status")).data.unresolved).toEqual([]);
+		expect(f.submitted).toHaveLength(2);
+		expect(f.promptTexts).toHaveLength(2);
+	});
+	it("declines a SOL cancel, then cancels just the selected limit order on a new preview", async () => {
+		const f = solFixture();
+		const home = await serve(f);
+		const { call } = await clientOn(f, home, "local");
+		f.now = Date.now();
+		const market = "perp:SOL";
+		f.orders = [501, 502].map((oid) => f.order({ oid, sz: "0.15", origSz: "0.15", limitPx: "105" }));
+		const cancel = { market, action: "cancel", oid: 502, requestId: "cancel-502" };
+		const preview = async () => ({
+			requestId: cancel.requestId,
+			previewId: (await call("preview_order", cancel)).data.previewId,
+		});
+		f.accepted = false;
+		const declined = await preview();
+		expect((await call("place_order", declined)).data.code).toBe("DECLINED");
+		expect((await call("place_order", declined)).data.code).toBe("NEED_PREVIEW");
+		expect(f.calls).toBe(0);
+		expect((await call("get_account")).data.orders).toMatchObject([{ oid: 501 }, { oid: 502 }]);
+		f.accepted = true;
+		const approved = await preview();
+		expect((await call("place_order", approved)).data).toMatchObject({ state: "canceled", oid: 502 });
+		expect((await call("get_order", { requestId: cancel.requestId })).data.state).toBe("canceled");
+		expect((await call("get_account")).data.orders).toMatchObject([{ market, oid: 501 }]);
+		expect(f.submitted).toHaveLength(1);
+		expect(f.submitted[0].action).toEqual({ type: "cancel", cancels: [{ a: 0, o: 502 }], f: true });
+	});
 	it("speaks actual stdio MCP through the socket from preview to receipt and stop", async () => {
 		const f = new Fixture(),
 			home = await serve(f),

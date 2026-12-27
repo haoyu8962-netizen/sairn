@@ -12,6 +12,33 @@ function entire(f: Fixture) {
 }
 
 describe("whole-position stops and subsequent snapshots", () => {
+	it("rechecks protection on a replay without prompting or sending again", async () => {
+		const f = new Fixture();
+		const ref = await f.preview(LONG);
+		const repeat = () => f.send("place_order", ref);
+		expect((await repeat()).data.protection).toBe("verified");
+		f.restart();
+		f.orders = [];
+		const before = f.weight;
+		const missing = await repeat();
+		expect(missing).toMatchObject({
+			isError: true,
+			data: { state: "filled", filledSize: LONG.size, protection: "unverified" },
+		});
+		expect(f.weight - before).toBe(28);
+		f.orders = [f.protectedOrder()];
+		expect((await repeat()).data.protection).toBe("verified");
+		f.infoOverride = (query) => (query.type === "frontendOpenOrders" ? null : undefined);
+		expect((await repeat()).data.protection).toBe("unverified");
+		f.infoOverride = undefined;
+		f.orders = [];
+		f.position = "0";
+		f.now += ACTION_LIFETIME_MS + ACTION_SETTLE_MARGIN_MS + 1;
+		expect((await repeat()).data).toMatchObject({ state: "filled", protection: "flat" });
+		expect(f.promptTexts).toHaveLength(1);
+		expect(f.calls).toBe(1);
+		expect(f.submitted).toHaveLength(1);
+	});
 	function flatSnapshot(time: number) {
 		return { time, withdrawable: "25", marginSummary: { accountValue: "25" }, assetPositions: [] };
 	}
@@ -197,6 +224,21 @@ describe("whole-position stops and subsequent snapshots", () => {
 	});
 });
 describe("bounded orders and recovery", () => {
+	it("identifies the original submission on a throttled replay and preserves a reduce-only exit", async () => {
+		const f = new Fixture();
+		const ref = await f.preview(LONG);
+		const repeat = () => f.send("place_order", ref);
+		expect((await repeat()).data.protection).toBe("verified");
+		let replay = await repeat();
+		for (let i = 0; i < 45 && !replay.isError; i++) replay = await repeat();
+		expect(replay.data).toEqual({ code: "RATE_LIMIT", requestId: LONG.requestId });
+		expect(replay.text).toContain("本机已有提交记录");
+		expect(replay.text).toContain("原编号查单");
+		expect(f.calls).toBe(1);
+		expect(f.submitted).toHaveLength(1);
+		expect((await f.place(CLOSE)).data.state).toBe("filled");
+		expect(f.submitted[1].action.orders?.[0].r).toBe(true);
+	});
 	it.each(["lookup", "preview"])(
 		"reserves enough weight to confirm the last valid exit under repeated %s calls",
 		async (kind) => {
