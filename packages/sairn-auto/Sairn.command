@@ -31,13 +31,15 @@ print -r -- "1  绑定并启动本机 MCP（Claude Code、桌面版、Codex 等�
 print -r -- "2  绑定并启动，同时允许私有起草（ChatGPT 专用隧道，需逐次同意数据请求）"
 print -r -- "3  查看本地状态（运行时请到原窗口操作）"
 print -r -- "4  已在 Sairn 撤权，核实后删除本机 API 钱包"
+print -r -- "5  保留 API 钱包，重新确认本次运行的金额上限并启动"
 while true; do
-  read -r 'choice?输入 1、2、3、4 或 0 退出 > ' || exit 0
+  read -r 'choice?输入 1、2、3、4、5 或 0 退出 > ' || exit 0
   case "${choice:l}" in
     1) args=(setup); break ;;
     2) args=(setup --allow-preview); break ;;
     3) args=(status); break ;;
     4) args=(disconnect); break ;;
+    5) args=(session); break ;;
     0|q|退出) exit 0 ;;
     *) print -r -- "未选择操作。请输入菜单编号或 0 退出。" ;;
   esac

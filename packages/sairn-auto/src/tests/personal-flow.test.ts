@@ -7,7 +7,7 @@ import { listAgents } from "../keys/agent-key.ts";
 import { requestPersonal } from "../mcp/personal-server.ts";
 import type { Method } from "../personal/contract.ts";
 import { socketPath } from "../socket/path.ts";
-import { Fixture, LONG, OWNER, SPOT } from "./personal-fixture.ts";
+import { Fixture, LONG, OWNER, SPOT, solFixture } from "./personal-fixture.ts";
 
 function deferredLine() {
 	let finish!: (text: string) => void;
@@ -48,6 +48,265 @@ class Operator implements Prompt {
 		return this.lines.find((t) => t.includes(needle)) as string;
 	}
 }
+
+describe("personally confirmed session limits", () => {
+	function session(f: Fixture, panel: Operator) {
+		return runPersonal(
+			{ directory: f.directory, prompt: panel, book: f.book, venue: f.venue, write: panel.write },
+			true,
+			false,
+			"session",
+		);
+	}
+	it("keeps the binding, confirms both SOL directions and restores saved limits without erasing usage", async () => {
+		const saved = { maxOrder: "10", maxDaily: "20", maxPosition: "10" };
+		const f = solFixture(saved);
+		const panel = new Operator();
+		const original = f.book.active;
+		const market = "perp:SOL",
+			size = "0.15";
+		const entry = { requestId: "session-long", market, action: "open_long", size, stopLoss: "96" };
+		expect((await f.send("preview_order", entry)).data.code).toBe("ORDER_LIMIT");
+		const old = await f.preview({
+			requestId: "old-settings",
+			market,
+			action: "set_leverage",
+			marginMode: "isolated",
+			leverage: 1,
+		});
+		f.service.stop();
+		f.now += 61_000;
+		const reads = f.weight;
+		vi.spyOn(panel, "ask")
+			.mockResolvedValueOnce("16")
+			.mockImplementationOnce(async (question) => {
+				expect(question).toContain("START testnet LIMITS");
+				expect(existsSync(socketPath(f.directory))).toBe(false);
+				expect(f.book.hasSessionLimits).toBe(false);
+				const text = panel.lines.join("\n");
+				expect(text).toContain("单笔上限 10 USDC");
+				expect(text).toContain("单笔上限 16 USDC");
+				expect(text).toContain("滚动 24 小时上限 32 USDC");
+				expect(text).toContain("已用 0 USDC，本次上限下剩余 32 USDC");
+				expect(text).toContain("原客户端");
+				return "START testnet LIMITS";
+			});
+		const invoke = (method: Method, args: Record<string, unknown> = {}) =>
+			requestPersonal(socketPath(f.directory), f.message(method, args));
+		async function place(intent: {
+			requestId: string;
+			action: string;
+			market: string;
+			size: string;
+			stopLoss?: string;
+		}) {
+			const draft = await invoke("preview_order", intent);
+			expect(draft.data.state).toBe("not_submitted");
+			const before = f.submitted.length;
+			const pending = invoke("place_order", { requestId: intent.requestId, previewId: draft.data.previewId });
+			const line = await Promise.race([
+				panel.lineWith(`编号 ${intent.requestId}`),
+				pending.then(() => "missing prompt"),
+			]);
+			expect(line).toContain("临时金额上限");
+			expect(f.submitted).toHaveLength(before);
+			const approval = line.match(/yes [0-9a-f]{8}/)?.[0];
+			if (!approval) throw new Error("missing test confirmation");
+			panel.enter(approval);
+			const receipt = await pending;
+			expect(receipt.data.state).toBe("filled");
+			return receipt.data;
+		}
+		const running = session(f, panel);
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			const status = await invoke("get_status");
+			expect(status.data).toMatchObject({
+				sessionLimits: true,
+				policy: { markets: [market], maxOrder: "16", maxDaily: "32", maxPosition: "16", maxLeverage: 2 },
+			});
+			expect(status.data).not.toHaveProperty("openingLimitWarning");
+			expect(f.weight - reads).toBe(122);
+			expect((await invoke("place_order", old)).data.code).toBe("NEED_PREVIEW");
+			expect((await invoke("get_status", { maxOrder: "100" })).data.code).toBe("INVALID_INPUT");
+			expect((await invoke("preview_order", { ...entry, size: "0.17" })).data.code).toBe("ORDER_LIMIT");
+			expect((await place(entry)).protection).toBe("verified");
+			await place({ market, size, action: "close_long", requestId: "exit-long" });
+			expect(f.position).toBe("0");
+			f.orders = []; // Simulate the venue reporting that the previous protective order is gone.
+			f.now += 61_000;
+			expect(
+				(await place({ ...entry, action: "open_short", stopLoss: "104", requestId: "session-short" })).protection,
+			).toBe("verified");
+			await place({ market, size, action: "close_short", requestId: "exit-short" });
+			expect(f.position).toBe("0");
+			expect(f.submitted.map(({ action }) => action.orders?.[0].r)).toEqual([false, true, false, true]);
+			f.orders = [];
+			f.now += 61_000;
+			expect((await invoke("preview_order", { ...entry, requestId: "third" })).data.code).toBe("DAILY_LIMIT");
+			expect((await invoke("stop_trading")).data.stopped).toBe(true);
+			expect((await invoke("preview_order", entry)).data.code).toBe("STOPPED");
+		} finally {
+			panel.close();
+			await running;
+		}
+		expect(f.book.hasSessionLimits).toBe(false);
+		expect(f.book.active).toEqual(original);
+		f.restart();
+		expect(f.book.active).toEqual(original);
+		expect((await f.send("get_status")).data).not.toHaveProperty("sessionLimits");
+		expect((await f.send("get_order", { requestId: entry.requestId })).data.state).toBe("filled");
+		expect((await f.send("preview_order", entry)).data.code).toBe("DUPLICATE");
+		expect((await f.send("preview_order", { ...entry, requestId: "normal" })).data.code).toBe("ORDER_LIMIT");
+		await f.book.withSessionLimits({ maxOrder: "16", maxDaily: "32", maxPosition: "16" }, async () => {
+			f.start();
+			expect((await f.send("preview_order", { ...entry, requestId: "restart" })).data.code).toBe("DAILY_LIMIT");
+			f.service.stop();
+		});
+		expect(f.submitted).toHaveLength(4);
+	});
+
+	it("shows the remaining rolling amount and count before consent, including previous sessions", async () => {
+		const f = new Fixture();
+		await f.place(LONG);
+		f.restart();
+		const panel = new Operator();
+		vi.spyOn(panel, "ask").mockResolvedValueOnce("16").mockResolvedValueOnce("no");
+		await expect(session(f, panel)).rejects.toMatchObject({ code: "DECLINED" });
+		expect(panel.lines.join("\n")).toContain("已用 15.075 USDC，本次上限下剩余 16.925 USDC。新增风险操作还剩 49 次");
+		expect(f.book.estimateBudget("10", f.now).remaining).toBe("0");
+		expect(f.book.estimateBudget("32", f.now + 86_400_000)).toEqual({
+			spent: "0",
+			remaining: "32",
+			remainingActions: 50,
+		});
+		expect(f.submitted).toHaveLength(1);
+	});
+
+	it("keeps an unknown submission across a temporary session and allows lookup on an ordinary start", async () => {
+		const f = new Fixture();
+		const saved = f.book.active;
+		f.service.stop();
+		f.ack = false;
+		const temporary = new Operator();
+		vi.spyOn(temporary, "ask").mockResolvedValueOnce("30").mockResolvedValueOnce("START mainnet LIMITS");
+		const initial = session(f, temporary);
+		const socket = socketPath(f.directory);
+		try {
+			await Promise.race([temporary.lineWith("已启动"), initial]);
+			const draft = await requestPersonal(socket, f.message("preview_order", SPOT));
+			expect(draft.data.state).toBe("not_submitted");
+			const result = requestPersonal(
+				socket,
+				f.message("place_order", { requestId: SPOT.requestId, previewId: draft.data.previewId }),
+			);
+			const question = await temporary.lineWith("yes ");
+			temporary.enter(question.match(/yes [0-9a-f]{8}/)?.[0] ?? "");
+			expect((await result).data.state).toBe("unknown");
+		} finally {
+			temporary.close();
+			await initial;
+		}
+		f.restart();
+		f.now += 61_000;
+		const panel = new Operator();
+		await expect(session(f, panel)).rejects.toMatchObject({ code: "UNRESOLVED" });
+		expect(f.book.active).toEqual(saved);
+		const budget = f.book.estimateBudget("60", f.now);
+		expect(budget.spent).toBe(f.book.find(SPOT.requestId)?.charge);
+		expect(budget.spent).not.toBe("0");
+		expect(budget.remainingActions).toBe(49);
+		const running = runPersonal(
+			{ directory: f.directory, prompt: panel, book: f.book, venue: f.venue, write: panel.write },
+			true,
+			false,
+			"start",
+		);
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			expect(panel.lines.join("\n")).toContain("未决操作");
+			panel.enter(`lookup ${SPOT.requestId}`);
+			expect(await panel.lineWith('"state":"unknown"')).toContain("unknown");
+			expect(f.book.unresolved).toHaveLength(1);
+			expect(f.submitted).toHaveLength(1);
+		} finally {
+			panel.close();
+			await running;
+		}
+	});
+
+	it("never opens a socket if the terminal closes during the post-consent recheck", async () => {
+		const f = new Fixture(),
+			panel = new Operator();
+		const saved = f.book.active;
+		vi.spyOn(panel, "ask").mockResolvedValueOnce("32").mockResolvedValueOnce("START mainnet LIMITS");
+		const verify = f.venue.verify.bind(f.venue);
+		vi.spyOn(f.venue, "verify").mockImplementationOnce(async (p) => {
+			const pending = verify(p);
+			panel.close();
+			return pending;
+		});
+		await expect(session(f, panel)).rejects.toMatchObject({ code: "DECLINED" });
+		expect(panel.lines.join("\n")).not.toContain("已启动");
+		expect(existsSync(socketPath(f.directory))).toBe(false);
+		expect(f.book.hasSessionLimits).toBe(false);
+		expect(f.book.active).toEqual(saved);
+		expect(f.submitted).toHaveLength(0);
+	});
+
+	it.each(["START mainnet", "START testnet LIMITS", "no", ""])(
+		"requires a separate matching decision, input %s",
+		async (answer) => {
+			const f = new Fixture(),
+				panel = new Operator();
+			const original = f.book.active;
+			vi.spyOn(panel, "ask").mockResolvedValueOnce("32").mockResolvedValueOnce(answer);
+			await expect(session(f, panel)).rejects.toMatchObject({ code: "DECLINED" });
+			expect(f.book.active).toEqual(original);
+			expect(f.reads).toHaveLength(0);
+			expect(existsSync(socketPath(f.directory))).toBe(false);
+		},
+	);
+
+	it("refuses an unbound or unresolved account before asking for a new amount", async () => {
+		const unknown = new Fixture();
+		unknown.ack = false;
+		await unknown.place(SPOT);
+		const panel = new Operator();
+		const ask = vi.spyOn(panel, "ask");
+		await expect(session(new Fixture("mainnet", false), panel)).rejects.toMatchObject({ code: "NO_PROFILE" });
+		await expect(session(unknown, panel)).rejects.toMatchObject({ code: "UNRESOLVED" });
+		expect(ask).not.toHaveBeenCalled();
+		expect(unknown.book.unresolved).toHaveLength(1);
+	});
+
+	it("rechecks the grant after confirmation and releases a session policy even on failure", async () => {
+		const f = new Fixture(),
+			panel = new Operator();
+		const original = f.book.active;
+		vi.spyOn(panel, "ask")
+			.mockResolvedValueOnce("40")
+			.mockImplementationOnce(async () => {
+				f.approved = false;
+				return "START mainnet LIMITS";
+			});
+		await expect(session(f, panel)).rejects.toMatchObject({ code: "APPROVAL" });
+		expect(existsSync(socketPath(f.directory))).toBe(false);
+		expect(f.book.hasSessionLimits).toBe(false);
+		expect(f.book.active).toEqual(original);
+		const caps = { maxOrder: "40", maxDaily: "80", maxPosition: "40" };
+		await expect(
+			f.book.withSessionLimits(caps, async () => {
+				expect(f.book.active?.policy.maxOrder).toBe("40");
+				expect(() => f.book.save({ type: "removed", data: {} })).toThrow();
+				throw new Error("simulated startup failure");
+			}),
+		).rejects.toThrow("simulated startup failure");
+		expect(f.book.active).toEqual(original);
+		expect(f.book.hasSessionLimits).toBe(false);
+		expect(f.submitted).toHaveLength(0);
+	});
+});
 
 describe("the foreground delivery path", () => {
 	it("explains the separate Claude terminal before printing a standalone command without any account request", async () => {

@@ -8,7 +8,7 @@ import { weightOf } from "../hyperliquid/request-weight.ts";
 import { createAgentKey, readAgentKey } from "../keys/agent-key.ts";
 import { PersonalBook } from "../personal/book.ts";
 import { type Access, MARKETS, type Message, type Method } from "../personal/contract.ts";
-import type { Mode, Policy, Profile } from "../personal/profile.ts";
+import type { Mode, Policy, Profile, SessionAmounts } from "../personal/profile.ts";
 import { TradingService } from "../personal/service.ts";
 import { temporaryDirectory } from "./harness.ts";
 
@@ -344,8 +344,8 @@ export class Fixture {
 }
 
 /** Deterministic SOL book for both directions, with no external exchange transport. */
-export function solFixture() {
-	const f = new Fixture("testnet", true, { ...POLICY, markets: ["perp:SOL"], maxLeverage: 2 });
+export function solFixture(amounts?: SessionAmounts) {
+	const f = new Fixture("testnet", true, { ...POLICY, ...amounts, markets: ["perp:SOL"], maxLeverage: 2 });
 	f.contract = { name: "SOL", maxLeverage: 20, szDecimals: 2 };
 	f.mark = f.fillPrice = f.ask = "100";
 	f.bid = "99.99";

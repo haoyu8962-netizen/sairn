@@ -1,3 +1,4 @@
+import Big from "big.js";
 import { ensure, MARKETS, type Market } from "../personal/contract.ts";
 import { MIN_OPENING_STOP_USDC, openingLimitWarning } from "../personal/plan.ts";
 import {
@@ -7,6 +8,7 @@ import {
 	MIN_ORDER_LIMIT,
 	type Policy,
 	readPolicy,
+	type SessionAmounts,
 } from "../personal/profile.ts";
 import type { Prompt } from "./prompt.ts";
 
@@ -24,6 +26,32 @@ export function describePolicy(policy: Policy) {
 	const warning = openingLimitWarning(policy);
 	if (warning) lines.push(warning);
 	return lines.join("\n");
+}
+
+export async function askSessionAmounts(prompt: Prompt, write: (line: string) => void): Promise<SessionAmounts> {
+	write(
+		"只改本次运行的金额上限，单位 USDC。单笔按名义金额计算，不代表保证金或最大亏损。\n" +
+			"填一个数时，单笔和永续总仓位均取该数，滚动 24 小时上限为该数的两倍。以金额计，可能不止两笔。\n" +
+			"也可填三个数，依次为单笔、滚动 24 小时、永续总仓位。历史用量照常计入，平仓不返还额度。",
+	);
+	for (;;) {
+		const raw = (
+			await prompt.ask(`本次单笔上限（${MIN_ORDER_LIMIT}–${MAX_ORDER_LIMIT}），或三个上限用空格分隔，q 退出 > `)
+		).trim();
+		ensure(!/^(q|退出)$/i.test(raw), "DECLINED", "已取消，原绑定和限额不变。");
+		const fields = raw.split(/\s+/);
+		const [maxOrder, daily, position] = fields;
+		if ((fields.length === 1 || fields.length === 3) && fitsPolicyAmount(maxOrder, MIN_ORDER_LIMIT, MAX_ORDER_LIMIT)) {
+			const maxDaily = daily ?? Big(maxOrder).times(2).toFixed();
+			const maxPosition = position ?? maxOrder;
+			if (
+				fitsPolicyAmount(maxDaily, maxOrder, MAX_TOTAL_LIMIT) &&
+				fitsPolicyAmount(maxPosition, maxOrder, MAX_TOTAL_LIMIT)
+			)
+				return { maxOrder, maxDaily, maxPosition };
+		}
+		write(`请输入一个或三个有效金额。后两项各不低于单笔，最高 ${MAX_TOTAL_LIMIT} USDC。没有默认金额。`);
+	}
 }
 
 /** Retry only local input. No wallet, account lookup or saved defaults here. */

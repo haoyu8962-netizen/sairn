@@ -19,6 +19,13 @@ export interface Policy {
 	maxPosition: string;
 	maxLeverage: number;
 }
+export type SessionAmounts = Pick<Policy, "maxOrder" | "maxDaily" | "maxPosition">;
+
+/** A session can replace only the three local USDC amounts. */
+export function sessionPolicy(base: Policy, amounts: SessionAmounts): Policy {
+	const { maxOrder, maxDaily, maxPosition } = amounts;
+	return readPolicy({ ...base, maxOrder, maxDaily, maxPosition });
+}
 export type Mode = "disabled" | "unifiedAccount";
 export interface Profile extends Scope {
 	owner: string;

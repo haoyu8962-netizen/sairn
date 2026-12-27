@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { bindAccount, removeAccount } from "../cli/personal-operator.ts";
-import { askPolicy, describePolicy } from "../cli/personal-policy.ts";
+import { askPolicy, askSessionAmounts, describePolicy } from "../cli/personal-policy.ts";
 import { type Prompt, PromptClosedError } from "../cli/prompt.ts";
 import { listAgents } from "../keys/agent-key.ts";
-import { readPolicy } from "../personal/profile.ts";
+import { readPolicy, sessionPolicy } from "../personal/profile.ts";
 import { Fixture, OWNER, POLICY } from "./personal-fixture.ts";
 
 function input(...answers: string[]) {
@@ -24,6 +24,31 @@ function input(...answers: string[]) {
 }
 
 describe("personal trading limits", () => {
+	it("requires an explicit session amount and calculates a two-order budget with decimal arithmetic", async () => {
+		const ui = input("", "0", "11e1", "10 13", "1000.000000000001", "17.100000000001");
+		const limits = await askSessionAmounts(ui.prompt, ui.write);
+		expect(limits).toEqual({
+			maxOrder: "17.100000000001",
+			maxDaily: "34.200000000002",
+			maxPosition: "17.100000000001",
+		});
+		expect(ui.questions).toHaveLength(6);
+		expect(ui.output[0]).toContain("历史用量照常计入");
+		expect(ui.output[0]).toContain("两倍");
+	});
+	it("accepts custom session amounts only within the normal bounds, without changing scope", async () => {
+		const ui = input("15 14 22", "15 30 14", "15 3001 55", "16 50 80 1", "16 40 30");
+		const limits = await askSessionAmounts(ui.prompt, ui.write);
+		expect(limits).toEqual({ maxOrder: "16", maxDaily: "40", maxPosition: "30" });
+		const unexpected = { ...limits, markets: ["perp:BTC"], maxLeverage: 99 };
+		expect(sessionPolicy(POLICY, unexpected)).toEqual({ ...POLICY, ...limits });
+		expect(() => sessionPolicy(POLICY, { ...limits, maxDaily: "3001" })).toThrow();
+	});
+	it("cancels session setup on a quit or closed input", async () => {
+		const ui = input("q");
+		await expect(askSessionAmounts(ui.prompt, ui.write)).rejects.toMatchObject({ code: "DECLINED" });
+		await expect(askSessionAmounts(ui.prompt, ui.write)).rejects.toBeInstanceOf(PromptClosedError);
+	});
 	it("keeps SOL perpetual selected after a stray 2 and waits for explicit binding", async () => {
 		const f = new Fixture("mainnet", false);
 		f.approved = false;

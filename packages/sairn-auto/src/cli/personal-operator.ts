@@ -7,13 +7,13 @@ import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../key
 import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
 import { ensure, isRequestId } from "../personal/contract.ts";
-import { checkAddress, usableUntil } from "../personal/profile.ts";
+import { checkAddress, sessionPolicy, usableUntil } from "../personal/profile.ts";
 import { describeReceipt, TradingService } from "../personal/service.ts";
 import { listenOnSocket } from "../socket/server.ts";
 import { describeExecutorApproval } from "./executor-approval.ts";
 import { confirmDialog, TerminalConfirmation } from "./personal-confirm.ts";
 import { claudeSessionName, connection } from "./personal-connect.ts";
-import { askPolicy, describePolicy } from "./personal-policy.ts";
+import { askPolicy, askSessionAmounts, describePolicy } from "./personal-policy.ts";
 import type { Prompt } from "./prompt.ts";
 
 const PAGE = { mainnet: "https://app.sairn.ai/api-wallet", testnet: "https://testnet.sairn.ai/api-wallet" };
@@ -155,33 +155,57 @@ export async function runPersonal(
 	operator: Operator,
 	terminal: boolean,
 	allowPreview: boolean,
-	command: "setup" | "start" = "start",
+	command: "setup" | "start" | "session" = "start",
 ) {
 	const { book, venue, directory, prompt, write } = operator;
 	const firstSetup = command === "setup" && !book.active;
 	if (firstSetup) await bindAccount(operator);
 	const p = book.active;
 	ensure(p, "NO_PROFILE", "请先在本机运行 bind 完成账户授权。");
+	const temporary = command === "session";
+	ensure(!temporary || !book.unresolved.length, "UNRESOLVED", "请按原限额启动，用原编号核对未明请求后再调整。");
 	wallet(directory, p.agent);
 	// bindAccount just verified this exact grant before saving it. There is
 	// no intervening user wait. Every later start and every send verifies anew.
-	if (!firstSetup) await prompt.during(venue.verify(p, false));
-	write(
-		"Sairn · " +
-			p.network +
-			" · " +
-			p.owner +
-			"\n" +
-			describePolicy(p.policy) +
-			"\n" +
-			RISK +
-			"\n本机截止 " +
-			new Date(usableUntil(p)).toISOString(),
-	);
+	if (!firstSetup && !temporary) await prompt.during(venue.verify(p, false));
+	if (temporary)
+		write(
+			`Sairn · ${p.network} · 原绑定金额上限\n${describePolicy(p.policy)}\n` +
+				"若有其他具名授权，本次调整无法启动。可用选项 1 按原限额启动，查询、减仓或撤单。",
+		);
+	const amounts = temporary ? await askSessionAmounts(prompt, write) : undefined;
+	const summary = amounts
+		? `仅本次运行，停止后恢复原上限\n${describePolicy(sessionPolicy(p.policy, amounts))}`
+		: describePolicy(p.policy);
+	write(`Sairn · ${p.network} · ${p.owner}\n${summary}\n${RISK}\n本机截止 ${new Date(usableUntil(p)).toISOString()}`);
 	if (allowPreview) write("允许私有客户端逐次请求读取账户和起草。不要在共享隧道或公开插件使用。");
 	if (book.unresolved.length)
 		write(`请按原编号先查明未决操作 ${book.unresolved.map((a) => a.plan.intent.requestId).join(" ")}`);
+	if (amounts) {
+		const budget = book.estimateBudget(amounts.maxDaily, venue.clock.wallNow());
+		write(
+			`按本机时间估算，滚动 24 小时已用 ${budget.spent} USDC，本次上限下剩余 ${budget.remaining} USDC。新增风险操作还剩 ${budget.remainingActions} 次。\n` +
+				"账户余额需另查。预览和提交时会按交易所时间复核额度。\n" +
+				"保留原 API 钱包、市场、杠杆上限和截止时间。原客户端可按本次上限请求操作。每笔仍需本人确认。\n" +
+				"核对以上金额后再启动。此处不签名、不开仓。",
+		);
+		await accept(prompt, `START ${p.network} LIMITS`);
+		// Fresh checks after the person has finished, before the socket is available.
+		await prompt.during(venue.verify(p));
+		ensure(!prompt.ended.aborted, "DECLINED", "已取消本次启动。");
+		return book.withSessionLimits(amounts, () => servePersonal(operator, terminal, allowPreview));
+	}
 	await accept(prompt, `START ${p.network}`);
+	return servePersonal(operator, terminal, allowPreview);
+}
+
+async function servePersonal(
+	{ book, venue, directory, prompt, write }: Operator,
+	terminal: boolean,
+	allowPreview: boolean,
+) {
+	const p = book.active;
+	ensure(p && !prompt.ended.aborted, "NO_PROFILE", "启动已取消，请本人重新核对绑定。");
 	const panel = new TerminalConfirmation(write);
 	const dialog = platform() === "darwin" && !terminal;
 	const service = new TradingService(
@@ -206,6 +230,7 @@ export async function runPersonal(
 			.then((r) => {
 				let text = r.text;
 				if (status && !r.isError && Array.isArray(r.data.unresolved)) {
+					if (r.data.sessionLimits) text += "\n仅本次运行，停止后恢复原上限。";
 					text += `\n${p.network} · 本机截止 ${new Date(usableUntil(p)).toISOString()}\n${describePolicy(p.policy)}`;
 					text += `\n本机未明请求 ${r.data.unresolved.length} 笔。`;
 					if (r.data.unresolved.length) text += "请用 lookup 和原请求编号查单，不要重发。";
@@ -218,7 +243,9 @@ export async function runPersonal(
 			});
 	};
 	try {
-		write(`已启动 ${p.network} · ${dialog ? "macOS 逐笔弹窗" : "本终端逐笔确认"}。不要关闭此窗口。`);
+		write(
+			`已启动 ${p.network} · ${dialog ? "macOS 逐笔弹窗" : "本终端逐笔确认"}${book.hasSessionLimits ? " · 本次临时上限" : ""}。不要关闭此窗口。`,
+		);
 		write(
 			"输入 claude、desktop、codex、stdio" +
 				(allowPreview ? "、chatgpt 或 review 八位编号" : "") +

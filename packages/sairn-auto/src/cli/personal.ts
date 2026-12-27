@@ -14,7 +14,7 @@ const write = (value: string) => {
 	process.stdout.write(`${value}\n`);
 };
 const HELP =
-	"Sairn 个人交易 · 仅本人操作\npersonal setup|bind|status|start|disconnect|resolve <requestId>|config <claude|desktop|codex|stdio|chatgpt> --network mainnet|testnet\n启动可选 --terminal（终端内确认）、--allow-preview（私有查询及起草）。运行时输入 stop 停止。";
+	"Sairn 个人交易 · 仅本人操作\npersonal setup|bind|status|start|session|disconnect|resolve <requestId>|config <claude|desktop|codex|stdio|chatgpt> --network mainnet|testnet\nsession 仅在本次运行使用本人重新确认的金额上限。启动可选 --terminal（终端内确认）、--allow-preview（私有查询及起草）。运行时输入 stop 停止。";
 async function main() {
 	const { values, positionals } = parseArgs({
 		allowPositionals: true,
@@ -33,9 +33,12 @@ async function main() {
 		network = values.network;
 	ensure(
 		(network === "mainnet" || network === "testnet") &&
-			["setup", "bind", "status", "start", "disconnect", "resolve", "config"].includes(command) &&
+			["setup", "bind", "status", "start", "session", "disconnect", "resolve", "config"].includes(command) &&
 			positionals.length === (command === "config" || command === "resolve" ? 2 : 1) &&
-			(command === "start" || command === "setup" || (!values.terminal && !values["allow-preview"])),
+			(command === "start" ||
+				command === "setup" ||
+				command === "session" ||
+				(!values.terminal && !values["allow-preview"])),
 		"USAGE",
 		HELP,
 	);
@@ -70,6 +73,7 @@ async function main() {
 			}
 			case "setup":
 			case "start":
+			case "session":
 				await runPersonal(operator, values.terminal === true, values["allow-preview"] === true, command);
 				break;
 			case "disconnect":

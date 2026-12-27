@@ -37,6 +37,8 @@ describe.skipIf(!existsSync("/bin/zsh"))("Mac personal trading launcher", () => 
 		["testnet", "1", "setup --network testnet"],
 		["T", "3", "status --network testnet"],
 		["主网", "4", "disconnect --network mainnet"],
+		["M", "5", "session --network mainnet"],
+		["T", "5", "session --network testnet"],
 	])("keeps %s and action %s explicit", (network, choice, expected) => {
 		expect(launch(`${network}\n${choice}\n`).trimEnd()).toMatch(`personal.ts ${expected}`);
 	});

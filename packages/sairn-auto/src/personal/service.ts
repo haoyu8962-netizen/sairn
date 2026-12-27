@@ -158,6 +158,7 @@ export class TradingService {
 					network: p.network,
 					mode: p.mode,
 					policy: p.policy,
+					...(this.#book.hasSessionLimits ? { sessionLimits: true } : {}),
 					...(warning ? { openingLimitWarning: warning } : {}),
 					expiresAt: usableUntil(p),
 					stopped: this.#stop.signal.aborted,
@@ -295,6 +296,7 @@ export class TradingService {
 		const prompt = [
 			p.network === "mainnet" ? "主网 · 真实资金" : "测试网 · 测试币",
 			`账户 ${p.owner}`,
+			...(book.hasSessionLimits ? ["本次运行使用临时金额上限。"] : []),
 			...(book.unresolved.some((a) => a.plan.intent.market === plan.intent.market)
 				? ["本市场仍有未明操作，请先核对最新仓位和委托。此次为独立操作，不会解除原记录。"]
 				: []),

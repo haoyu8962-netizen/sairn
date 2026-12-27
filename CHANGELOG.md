@@ -104,6 +104,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- The personal executor can now start with spending and position limits confirmed by the operator
+  for one run. Use option 5 on Mac or `personal session`. Existing API wallet permissions, approved
+  markets, leverage limits and rolling usage stay in place. A normal restart uses the saved limits.
+
 - Sairn API Wallet can copy a ten-minute account code for the personal executor. The optional local `personal` command supports explicit account binding, spot and isolated perpetual orders, attached stops, order lookup, and individual approval on mainnet or testnet. The private preview connection exposes account reads and drafts only. Public MCP and the existing testnet CLI retain their current permissions. See the [personal account guide](packages/sairn-auto/PERSONAL.md).
 
 - When the local executor feature is enabled, API Wallet can approve a local executor from a time-limited request without moving its private key. Review and remove it on the same Sairn network. The public executor still trades on testnet only.
