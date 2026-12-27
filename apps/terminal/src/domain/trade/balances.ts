@@ -3,18 +3,14 @@ import Big from "big.js";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { isSupportedAccountAbstraction } from "@/domain/trade/account-abstraction";
 import type { AssetAvailabilityStatus } from "@/domain/trade/order/availability";
-import type {
-	AccountAbstraction,
-	MarginSummary,
-	PerpPosition,
-	SpotAvailableAfterMaintenance,
-	SpotBalance,
-} from "@/hooks/trade/use-account-balances";
+import type { AccountAbstraction, MarginSummary, PerpPosition, SpotBalance } from "@/hooks/trade/use-account-balances";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
 import { toBig, toSafeBig } from "@/lib/trade/numbers";
 import type { Side } from "@/lib/trade/types";
 
-export type { AccountAbstraction, SpotAvailableAfterMaintenance };
+export type { AccountAbstraction };
+
+const PORTFOLIO_MARGIN_REPAY_FACTOR = "1.02";
 
 export function getMarketQuoteToken(market: UnifiedMarket | undefined): string {
 	if (!market) return DEFAULT_QUOTE_TOKEN;
@@ -477,7 +473,6 @@ export function getAccountBalanceSummary({
 	perpSummary,
 	withdrawable,
 	spotBalances,
-	spotAvailableAfterMaintenance,
 	tokenUsdPrices,
 	allowSpotStateForPerps,
 }: {
@@ -486,7 +481,6 @@ export function getAccountBalanceSummary({
 	perpSummary: PerpSummary | null | undefined;
 	withdrawable: string | number | null | undefined;
 	spotBalances: SpotBalance[] | null | undefined;
-	spotAvailableAfterMaintenance?: SpotAvailableAfterMaintenance | null;
 	tokenUsdPrices?: TokenUsdPrices;
 	allowSpotStateForPerps?: boolean;
 }): AccountBalanceSummary {
@@ -495,11 +489,10 @@ export function getAccountBalanceSummary({
 	const usdcBalance = getSpotBalance(spotBalances, DEFAULT_QUOTE_TOKEN);
 	const spotUsdcTotal = toSafeBig(usdcBalance?.total).toNumber();
 	const spotUsdcHold = toSafeBig(usdcBalance?.hold).toNumber();
-	const spotUsdcAvailable = getSpotAvailable(usdcBalance, spotAvailableAfterMaintenance);
-	// Withdrawable is initial-margin constrained: the L1 locks unified-margin USDC via `hold`,
-	// so total - hold matches the official app. The maintenance-adjusted value
-	// (tokenToAvailableAfterMaintenance) is the distance to liquidation, not what can leave.
-	const spotUsdcWithdrawable = getSpotTransferable(usdcBalance);
+	// The L1 locks margin and resting orders through `hold`, so total - hold is what an order or a swap can spend, as in
+	// the official app; withdrawals use the same value here. `tokenToAvailableAfterMaintenance` is the distance to
+	// liquidation, not an available balance.
+	const spotUsdcAvailable = getSpotTransferable(usdcBalance);
 	const spotAccountValue = getSpotAccountValue(spotBalances, tokenUsdPrices);
 
 	const perpAccountValue = toSafeBig(marginSummary?.accountValue ?? perpSummary?.accountValue).toNumber();
@@ -535,8 +528,8 @@ export function getAccountBalanceSummary({
 		accountEquity: usesSpotStateForPerps ? spotAccountValue : perpAccountValue,
 		balance: usesSpotStateForPerps ? spotAccountValue : perpTotalRawUsd,
 		available: usesSpotStateForPerps ? spotUsdcAvailable : perpWithdrawable,
-		withdrawable: usesSpotStateForPerps ? spotUsdcWithdrawable : perpWithdrawable,
-		spotUsdcWithdrawable,
+		withdrawable: usesSpotStateForPerps ? spotUsdcAvailable : perpWithdrawable,
+		spotUsdcWithdrawable: spotUsdcAvailable,
 		spotUsdcTotal,
 		spotUsdcAvailable,
 		spotUsdcHold,
@@ -573,7 +566,10 @@ export function getAvailableFromTotalsValue(
 	return available.gt(0) ? available.toString() : "0";
 }
 
-/** Settled spot balance that can leave the account. Trading buying power uses a different maintenance-adjusted value. */
+/**
+ * Spot balance free for an order, swap or transfer: total minus hold, in every account mode. The official transfer
+ * forms subtract only `spotHold` when it is present, so this is never more than theirs.
+ */
 export function getSpotTransferableValue(balance: SpotBalance | null | undefined): string {
 	return getAvailableFromTotalsValue(balance?.total, balance?.hold);
 }
@@ -582,42 +578,37 @@ export function getSpotTransferable(balance: SpotBalance | null | undefined): nu
 	return toSafeBig(getSpotTransferableValue(balance)).toNumber();
 }
 
-function getAvailableAfterMaintenanceValue(
-	token: number | string | null | undefined,
-	spotAvailableAfterMaintenance: SpotAvailableAfterMaintenance | null | undefined,
-): string | null {
-	if (token == null) return null;
-	const tokenKey = String(token);
-	const match = spotAvailableAfterMaintenance?.find(([availableToken]) => String(availableToken) === tokenKey);
-	return match?.[1] ?? null;
-}
-
-export function getSpotAvailableValue(
-	balance: SpotBalance | null | undefined,
-	spotAvailableAfterMaintenance?: SpotAvailableAfterMaintenance | null,
-): string {
-	const token = balance && "token" in balance ? balance.token : undefined;
-	const availableAfterMaintenance = getAvailableAfterMaintenanceValue(token, spotAvailableAfterMaintenance);
-	if (availableAfterMaintenance != null) {
-		const available = toSafeBig(availableAfterMaintenance);
-		return available.gt(0) ? available.toString() : "0";
-	}
-
-	const available = toSafeBig(balance?.total).minus(toSafeBig(balance?.hold));
-	return available.gt(0) ? available.toString() : "0";
-}
-
-export function getSpotAvailable(
-	balance: SpotBalance | null | undefined,
-	spotAvailableAfterMaintenance?: SpotAvailableAfterMaintenance | null,
-): number {
-	return toSafeBig(getSpotAvailableValue(balance, spotAvailableAfterMaintenance)).toNumber();
+/**
+ * Base tokens a spot sell can use. Under portfolio margin a sell also repays the quote debt it was collateral for, so
+ * the official form allows up to the debt's worth of supplied tokens, with a 2% margin, when that is more. `price` is
+ * the live mark price: without one the debt cannot be sized, so only the free balance counts.
+ */
+export function getSpotSellAvailableValue({
+	accountAbstraction,
+	baseBalance,
+	quoteBalance,
+	price,
+}: {
+	accountAbstraction: AccountAbstraction | null | undefined;
+	baseBalance: SpotBalance | null | undefined;
+	quoteBalance: SpotBalance | null | undefined;
+	price: string | number | null | undefined;
+}): string {
+	const transferable = getSpotTransferableValue(baseBalance);
+	const basePrice = toBig(price);
+	if (accountAbstraction !== "portfolioMargin" || !basePrice?.gt(0)) return transferable;
+	const supplied = baseBalance && "supplied" in baseBalance ? toSafeBig(baseBalance.supplied) : Big(0);
+	const borrowed = quoteBalance && "borrowed" in quoteBalance ? toSafeBig(quoteBalance.borrowed) : Big(0);
+	const debtSize = borrowed.times(PORTFOLIO_MARGIN_REPAY_FACTOR).div(basePrice);
+	const repayable = debtSize.lt(supplied) ? debtSize : supplied;
+	return repayable.gt(transferable) ? repayable.toString() : transferable;
 }
 
 export function getSpotBalanceData(
 	spotBalances: SpotBalance[] | null | undefined,
 	market: UnifiedMarketInfo | undefined,
-	spotAvailableAfterMaintenance?: SpotAvailableAfterMaintenance | null,
+	accountAbstraction?: AccountAbstraction | null,
+	markPx?: number,
 ): SpotBalanceData {
 	const quoteName = getMarketQuoteToken(market);
 
@@ -631,8 +622,15 @@ export function getSpotBalanceData(
 		const quoteBalance = getSpotBalance(spotBalances, quoteName);
 
 		return {
-			baseAvailable: getSpotAvailable(baseBalance, spotAvailableAfterMaintenance),
-			quoteAvailable: getSpotAvailable(quoteBalance, spotAvailableAfterMaintenance),
+			baseAvailable: toSafeBig(
+				getSpotSellAvailableValue({
+					accountAbstraction,
+					baseBalance,
+					quoteBalance,
+					price: market.markPriceStatus === "success" ? markPx : undefined,
+				}),
+			).toNumber(),
+			quoteAvailable: getSpotTransferable(quoteBalance),
 			baseName,
 			quoteName,
 		};
@@ -642,7 +640,7 @@ export function getSpotBalanceData(
 		const quoteBalance = getSpotBalance(spotBalances, quoteName);
 		return {
 			baseAvailable: 0,
-			quoteAvailable: getSpotAvailable(quoteBalance, spotAvailableAfterMaintenance),
+			quoteAvailable: getSpotTransferable(quoteBalance),
 			baseName: "",
 			quoteName,
 		};
@@ -665,7 +663,6 @@ export function getAvailableBalanceToken(market: UnifiedMarketInfo | undefined, 
 export function getPerpBalanceRows(
 	perpSummary: PerpSummary | null | undefined,
 	spotBalances: SpotBalance[] | null | undefined,
-	spotAvailableAfterMaintenance: SpotAvailableAfterMaintenance | null | undefined,
 	accountAbstraction: AccountAbstraction | null,
 	withdrawable?: string | number | null,
 	options?: PerpBalanceRowOptions,
@@ -682,7 +679,7 @@ export function getPerpBalanceRows(
 				{
 					asset: quoteToken,
 					type: "perp",
-					available: getSpotAvailableValue(quoteBalance, spotAvailableAfterMaintenance),
+					available: getSpotTransferableValue(quoteBalance),
 					transferable: getSpotTransferableValue(quoteBalance),
 					tradeAvailable,
 					inOrder: quoteBalance?.hold ?? "0",
@@ -736,7 +733,6 @@ export function getPerpBalanceRows(
 
 export function getSpotBalanceRows(
 	spotBalances: SpotBalance[] | null | undefined,
-	spotAvailableAfterMaintenance: SpotAvailableAfterMaintenance | null | undefined,
 	accountAbstraction: AccountAbstraction | null,
 	tokenUsdPrices?: TokenUsdPrices,
 	sharedQuoteToken = DEFAULT_QUOTE_TOKEN,
@@ -755,7 +751,7 @@ export function getSpotBalanceRows(
 		rows.push({
 			asset: balance.coin,
 			type: "spot",
-			available: getSpotAvailableValue(balance, spotAvailableAfterMaintenance),
+			available: getSpotTransferableValue(balance),
 			transferable: getSpotTransferableValue(balance),
 			inOrder: balance.hold ?? "0",
 			total: balance.total ?? "0",
@@ -775,14 +771,13 @@ export function getBalanceRowDisplayAvailable(row: BalanceRow): string | null {
 export function getBalanceRows(
 	perpSummary: PerpSummary | null | undefined,
 	spotBalances: SpotBalance[] | null | undefined,
-	spotAvailableAfterMaintenance: SpotAvailableAfterMaintenance | null | undefined,
 	accountAbstraction: AccountAbstraction | null,
 	withdrawable?: string | number | null,
 	tokenUsdPrices?: TokenUsdPrices,
 ): BalanceRow[] {
 	return [
-		...getPerpBalanceRows(perpSummary, spotBalances, spotAvailableAfterMaintenance, accountAbstraction, withdrawable),
-		...getSpotBalanceRows(spotBalances, spotAvailableAfterMaintenance, accountAbstraction, tokenUsdPrices),
+		...getPerpBalanceRows(perpSummary, spotBalances, accountAbstraction, withdrawable),
+		...getSpotBalanceRows(spotBalances, accountAbstraction, tokenUsdPrices),
 	];
 }
 

@@ -9,7 +9,7 @@ import { labelTypographyClass } from "@/components/ui/field-label";
 import { NumberInput } from "@/components/ui/number-input";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
-import { getSpotAvailable, getSpotAvailableValue, getSpotBalance } from "@/domain/trade/balances";
+import { getSpotBalance, getSpotTransferable, getSpotTransferableValue } from "@/domain/trade/balances";
 import { getCloseOrderFeedbackChildren } from "@/domain/trade/close-order-feedback";
 import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import {
@@ -108,7 +108,6 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 	const {
 		accountAbstraction,
 		spotBalances,
-		spotAvailableAfterMaintenance,
 		spotStateStatus,
 		spotStateReceivedAt,
 		isDataStale,
@@ -158,17 +157,17 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		(token: string) => {
 			if (!accountDataReady) return 0;
 			const balance = getSpotBalance(spotBalances, token);
-			return getSpotAvailable(balance, spotAvailableAfterMaintenance);
+			return getSpotTransferable(balance);
 		},
-		[accountDataReady, spotAvailableAfterMaintenance, spotBalances],
+		[accountDataReady, spotBalances],
 	);
 	const getTokenBalanceExact = useCallback(
 		(token: string) => {
 			if (!accountDataReady) return "0";
 			const balance = getSpotBalance(spotBalances, token);
-			return getSpotAvailableValue(balance, spotAvailableAfterMaintenance);
+			return getSpotTransferableValue(balance);
 		},
-		[accountDataReady, spotAvailableAfterMaintenance, spotBalances],
+		[accountDataReady, spotBalances],
 	);
 
 	const fromBalance = getTokenBalance(fromToken);

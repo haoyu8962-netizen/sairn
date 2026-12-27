@@ -2,6 +2,7 @@
 
 import { i18n } from "@lingui/core";
 import { ApiRequestError } from "@nktkas/hyperliquid";
+import Big from "big.js";
 import { act, createElement, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -20,6 +21,8 @@ function spotBalanceRejection() {
 
 const mocks = vi.hoisted(() => ({
 	spotTotal: "1000",
+	spotHold: "0",
+	spotAvailableAfterMaintenance: undefined as [number, string][] | undefined,
 	bookLevels: [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]],
 	bookAgeMs: 0,
 	bookFailed: false,
@@ -101,8 +104,8 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 	isSupportedAccountAbstraction: () => true,
 	useDefaultDexBalances: () => ({
 		accountAbstraction: "default",
-		spotBalances: [{ coin: "USDC", total: mocks.spotTotal, hold: "0" }],
-		spotAvailableAfterMaintenance: undefined,
+		spotBalances: [{ coin: "USDC", token: 0, total: mocks.spotTotal, hold: mocks.spotHold }],
+		spotAvailableAfterMaintenance: mocks.spotAvailableAfterMaintenance,
 		spotStateStatus: "success",
 		spotStateReceivedAt: Date.now(),
 		isDataStale: false,
@@ -227,6 +230,8 @@ describe("SpotSwapModal submission", () => {
 		mocks.modalType = "swap";
 		mocks.owner = "0x1111111111111111111111111111111111111111";
 		mocks.spotTotal = "1000";
+		mocks.spotHold = "0";
+		mocks.spotAvailableAfterMaintenance = undefined;
 		Object.assign(mocks, { bookAgeMs: 0, bookFailed: false, bookFetchStatus: "idle" });
 		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]];
 		container = document.createElement("div");
@@ -384,6 +389,28 @@ describe("SpotSwapModal submission", () => {
 		const expected = getMaxSwapInput(exactBalance, true, DEFAULT_SWAP_SLIPPAGE_BPS, 8);
 		expect(amount?.value).toBe(expected);
 		expect(getMaxSwapInput(Number(exactBalance), true, DEFAULT_SWAP_SLIPPAGE_BPS, 8)).not.toBe(expected);
+	});
+
+	it("offers only the balance that margin and orders do not hold", () => {
+		mocks.spotTotal = "488.239063";
+		mocks.spotHold = "388.239063";
+		mocks.spotAvailableAfterMaintenance = [[0, "363.646903"]];
+		act(() => root.render(createElement(SpotSwapModal, { key: "held" })));
+		const maxButton = [...container.querySelectorAll("button")].find((button) =>
+			button.textContent?.startsWith("Available:"),
+		);
+
+		act(() => maxButton?.click());
+
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Swap amount"]')?.value).toBe(
+			getMaxSwapInput("100", true, DEFAULT_SWAP_SLIPPAGE_BPS, 8),
+		);
+
+		mocks.submitOrder.mockImplementationOnce(() => new Promise(() => {}));
+		act(() => confirm().click());
+		const params = mocks.submitOrder.mock.calls[0]?.[0];
+		expect(Big(params.orders[0].s).times(params.orders[0].p).lte(100)).toBe(true);
+		expect(() => mocks.executionGuard?.(params)).not.toThrow();
 	});
 
 	it("signs the slippage bound rounded toward the user, the same price that sized the confirmed debit", () => {

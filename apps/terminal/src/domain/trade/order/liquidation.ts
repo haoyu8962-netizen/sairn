@@ -4,6 +4,9 @@ import type { MarginMode } from "@/lib/trade/margin-mode";
 import { type Numeric, toBig } from "@/lib/trade/numbers";
 import type { Side } from "@/lib/trade/types";
 
+/** Hyperliquid reports the maintenance margin in use cut to six decimals, so it can sit under the exact value. */
+const MAINTENANCE_MARGIN_STEP = 0.000001;
+
 export interface MarginTierInput {
 	lowerBound: Numeric;
 	maxLeverage: number;
@@ -374,10 +377,11 @@ function getProjectedPosition(input: {
 		if (cross) {
 			const currentTier = getTierForNotional(input.tiers, positionValue);
 			if (!currentTier) return null;
-			otherMaintenance = otherMaintenance.minus(
+			const remainder = otherMaintenance.minus(
 				positionValue.times(currentTier.maintenanceRate).minus(currentTier.maintenanceDeduction),
 			);
-			if (otherMaintenance.lt(0)) return null;
+			if (remainder.lte(-MAINTENANCE_MARGIN_STEP)) return null;
+			otherMaintenance = remainder.gt(0) ? remainder : Big(0);
 			equity = equity.plus(unrealizedToExecution);
 		} else {
 			if (!marginUsed?.gt(0) || !toBig(existing.leverage)?.eq(input.leverage)) return null;

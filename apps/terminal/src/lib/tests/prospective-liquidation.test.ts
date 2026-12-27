@@ -336,6 +336,40 @@ describe("estimateProspectiveLiquidation", () => {
 			expect(result.liqPrice).toBeCloseTo(103.7037037037037, 12);
 		});
 
+		describe("a single cross position whose reported maintenance margin is cut to six decimals", () => {
+			const btcLong = (maintenanceMarginUsed: string) =>
+				isolatedInput({
+					marginMode: "cross",
+					price: "49404.6",
+					side: "buy",
+					orderSize: "0.056",
+					leverage: 40,
+					marginTiers: [{ lowerBound: "0", maxLeverage: 40 }],
+					crossMarginAccount: { accountValue: "10895.7", maintenanceMarginUsed },
+					existingPosition: {
+						signedSize: "0.56132",
+						positionValue: "27731.284884",
+						marginUsed: "693.282122",
+						marginMode: "cross",
+						leverage: 40,
+					},
+				});
+
+			it("estimates when the rest is negative by less than one reported step", () => {
+				// 27731.284884 / 80 = 346.64106105, reported as 346.641061.
+				const result = estimateProspectiveLiquidation(btcLong("346.641061"));
+
+				expect(result.status).toBe("available");
+				expect(result.liqPrice).toBeCloseTo(estimateProspectiveLiquidation(btcLong("346.64106105")).liqPrice ?? 0, 9);
+			});
+
+			it("still refuses a snapshot whose maintenance margin is a whole step or more too low", () => {
+				for (const maintenance of ["346.64106005", "346.641060", "346.6"]) {
+					expect(estimateProspectiveLiquidation(btcLong(maintenance)).status).toBe("unavailable");
+				}
+			});
+		});
+
 		it("caps a reduce-only order at the position, as the official nse does", () => {
 			const partial = estimateProspectiveLiquidation({ ...crossLong("1"), orderSize: 0.5, reduceOnly: true });
 			const oversized = estimateProspectiveLiquidation({ ...crossLong("1"), orderSize: 5, reduceOnly: true });
