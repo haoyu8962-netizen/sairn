@@ -269,6 +269,10 @@ describe("request body limit", () => {
 	});
 });
 
+// The entry also reads the clock between steps, so on the real clock a stalled machine can end a request before it
+// reaches the step a test is about. These tests hold the clock still and let the timer alone end the request.
+const STOPPED_CLOCK = () => 0;
+
 describe("time limit", () => {
 	test("answers 504 at the deadline and aborts the upstream request still in flight", async () => {
 		const fake = fakeHandlerFactory({ get_account: readAccount });
@@ -280,6 +284,7 @@ describe("time limit", () => {
 			fetch: upstream.fetch,
 			log: log.sink,
 			timeoutMs: 50,
+			monotonicNow: STOPPED_CLOCK,
 		});
 		const startedAt = performance.now();
 		const response = await entry(mcpRequest("/v1/mainnet", { body: toolCall("get_account", { account: ACCOUNT_A }) }));
@@ -367,7 +372,7 @@ describe("time limit", () => {
 				},
 				fetch: upstream.fetch,
 				log: () => {},
-				timeoutMs: 50,
+				timeoutMs: 900,
 				monotonicNow: () => clock,
 			});
 		}
@@ -405,9 +410,13 @@ describe("time limit", () => {
 	test("a body still arriving at the deadline is cancelled and the handler never starts", async () => {
 		let calls = 0;
 		let cancelled = false;
+		let deliver: () => void = () => {};
+		const arrival = new Promise<void>((resolve) => {
+			deliver = resolve;
+		});
 		const body = new ReadableStream<Uint8Array>({
 			async pull(controller) {
-				await new Promise((resolve) => setTimeout(resolve, 50));
+				await arrival;
 				controller.enqueue(new TextEncoder().encode(toolCall("get_markets", {})));
 				controller.close();
 			},
@@ -423,11 +432,13 @@ describe("time limit", () => {
 			},
 			log: () => {},
 			timeoutMs: 10,
+			monotonicNow: STOPPED_CLOCK,
 		});
 		expect((await entry(mcpRequest("/v1/mainnet", { body }))).status).toBe(504);
-		await new Promise((resolve) => setTimeout(resolve, 100));
-		expect(calls).toBe(0);
 		expect(cancelled).toBe(true);
+		deliver();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(calls).toBe(0);
 	});
 
 	test("a response body still arriving at the deadline is cancelled", async () => {
@@ -446,6 +457,7 @@ describe("time limit", () => {
 				),
 			log: () => {},
 			timeoutMs: 20,
+			monotonicNow: STOPPED_CLOCK,
 		});
 		expect((await entry(mcpRequest("/v1/mainnet"))).status).toBe(504);
 		await vi.waitFor(() => expect(cancelled).toBe(true));
