@@ -1,8 +1,9 @@
-// The Live market view's bbo reader and its cross-check against the aggregated l2Book top of book.
+// The Live market view's bbo reader, its cross-check against the aggregated l2Book top of book, and the reader of
+// the answer to its own book request.
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bookContradictsQuote, readBbo } from "../src/scripts/open-book.ts";
+import { bookContradictsQuote, readBbo, readBookAnswer } from "../src/scripts/open-book.ts";
 
 const level = (px) => ({ px, sz: "1", n: 1 });
 
@@ -24,6 +25,16 @@ test("readBbo keeps a two-sided quote, reports an empty side as no quote and rej
 	]) {
 		assert.equal(readBbo(frame, "BTC"), null, JSON.stringify(frame));
 	}
+});
+
+test("readBookAnswer returns the book inside a good answer and nothing for a refusal", () => {
+	const book = { coin: "BTC", time: 5, levels: [[level("95")], [level("105")]] };
+	assert.deepEqual(
+		readBookAnswer({ id: 1, response: { type: "info", payload: { type: "l2Book", data: book } } }),
+		book,
+	);
+	assert.equal(readBookAnswer({ id: 2, response: { type: "error", payload: "429 Too Many Requests" } }), undefined);
+	assert.equal(readBookAnswer(null), undefined);
 });
 
 test("a book contradicts the bbo only by at least one five-significant-figure bucket", () => {
