@@ -1463,6 +1463,8 @@ describe("forced order review through the real dialog and submit path", () => {
 				await pressAfterLock();
 				expect(mocks.order).toHaveBeenCalledTimes(1);
 				expect(onSettled).toHaveBeenCalledWith({ handedOff: true });
+				// The confirmation can close before the claim journal updates shared storage.
+				await vi.waitFor(() => expect(claimState()).toBe("submitted"));
 			});
 		});
 
@@ -1696,6 +1698,7 @@ describe("forced order review through the real dialog and submit path", () => {
 				await pressAfterLock();
 				expect(mocks.order).toHaveBeenCalledTimes(1);
 				expect(mocks.order.mock.calls[0][0].orders[0]).toMatchObject({ a: SPOT_ASSET_ID, c: DRAFT_ID });
+				await vi.waitFor(() => expect(claimState()).toBe("submitted"));
 			});
 
 			it("leaves an ordinary spot order's deadline to the order call", async () => {

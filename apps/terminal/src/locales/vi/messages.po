@@ -2229,6 +2229,10 @@ msgstr "Yêu cầu kết nối"
 msgid "Connection request expired. Start again on your executor."
 msgstr "Yêu cầu kết nối đã hết hạn. Hãy bắt đầu lại trên trình thực thi."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Contains your public address. Paste only into your own executor within 10 minutes. Do not send it to an AI."
+msgstr "Mã chứa địa chỉ công khai của bạn. Trong vòng 10 phút, chỉ dán mã vào trình thực thi của bạn. Không gửi cho AI."
+
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
 msgstr "Tiếp tục"
@@ -2271,6 +2275,10 @@ msgstr "Sao chép"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Copy a link that opens the {0} market"
 msgstr "Sao chép liên kết mở thị trường {0}"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Copy account code"
+msgstr "Sao chép mã tài khoản"
 
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy address"

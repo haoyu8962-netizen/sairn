@@ -2229,6 +2229,10 @@ msgstr "連線請求"
 msgid "Connection request expired. Start again on your executor."
 msgstr "連線請求已過期。請在執行器上重新開始。"
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Contains your public address. Paste only into your own executor within 10 minutes. Do not send it to an AI."
+msgstr "含你的公開地址。請在 10 分鐘內貼到自己的執行器，請勿傳給 AI。"
+
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
 msgstr "繼續"
@@ -2271,6 +2275,10 @@ msgstr "複製"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Copy a link that opens the {0} market"
 msgstr "複製可開啟 {0} 市場的連結"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Copy account code"
+msgstr "複製帳戶碼"
 
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy address"

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createExecutorPairing, EXECUTOR_APPROVAL_DAYS, readExecutorPairing } from "../executor-pairing.ts";
+import {
+	createExecutorAccountCode,
+	createExecutorPairing,
+	EXECUTOR_APPROVAL_DAYS,
+	readExecutorAccountCode,
+	readExecutorPairing,
+} from "../executor-pairing.ts";
 
 const OWNER = `0x${"a".repeat(40)}`;
 const AGENT = `0x${"b".repeat(40)}`;
@@ -8,6 +14,17 @@ const NOW = 1_740_000_000_000;
 const input = createExecutorPairing("testnet", OWNER.toUpperCase(), AGENT, NOW);
 
 describe("public executor pairing", () => {
+	it.each(["mainnet", "testnet"] as const)("accepts only an unexpired public account code from %s", (network) => {
+		const code = createExecutorAccountCode(network, OWNER.toUpperCase(), NOW);
+		expect(readExecutorAccountCode(code, network, NOW + 599999)).toBe(OWNER);
+		expect(readExecutorAccountCode(code, network, NOW + 600000)).toBeNull();
+		expect(readExecutorAccountCode(code, network, NOW - 30001)).toBeNull();
+		expect(readExecutorAccountCode(code, network === "testnet" ? "mainnet" : "testnet", NOW)).toBeNull();
+		expect(readExecutorAccountCode(code.replace(OWNER, AGENT), network, NOW)).toBeNull();
+		expect(readExecutorAccountCode(`${code}X`, network, NOW)).toBeNull();
+		expect(readExecutorPairing({ request: code, check: "00000000" }, network, OWNER, NOW)).toBeNull();
+		expect(() => createExecutorAccountCode(network, ZERO, NOW)).toThrow();
+	});
 	it("uses a stable request without the owner, and a separate copy check", () => {
 		expect(input).toEqual({
 			request: `sairn-ai:1:testnet:${NOW}:${AGENT}:e1c9accfe362d922a1319f1c`,

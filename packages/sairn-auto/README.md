@@ -1,8 +1,12 @@
 # @sairn/auto
 
+**Two separate entry points.** The [personal account guide](PERSONAL.md) covers the opt-in `personal` command for spot and perpetual orders with independent confirmation, including real mainnet funds. The original `cli` command and its storage remain separate. The rest of this document describes that original testnet executor.
+
+## Original testnet executor
+
 The local executor of Sairn for Agents: a program on the user's own computer that places small spot orders for their AI, under limits the AI cannot change. Private workspace package; [ADR 0066](../../docs/adr/0066-local-executor-core.md) owns the decisions about journal, limits and stop, [ADR 0070](../../docs/adr/0070-testnet-executor.md) those about the exchange, the key and the AI clients.
 
-**It trades on Hyperliquid's testnet only.** Mainnet is closed in `src/network-gate.ts`, every signature names testnet and the only mainnet URL points people to Sairn for revocation.
+The original CLI trades only on testnet. Its network gate stays closed to mainnet and its signer always names testnet.
 
 ```bash
 pnpm --filter @sairn/auto --silent cli authorize   # a person makes a key and approves it; needs a terminal

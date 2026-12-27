@@ -2229,6 +2229,10 @@ msgstr "연결 요청"
 msgid "Connection request expired. Start again on your executor."
 msgstr "연결 요청이 만료되었습니다. 실행기에서 다시 시작하세요."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Contains your public address. Paste only into your own executor within 10 minutes. Do not send it to an AI."
+msgstr "공개 주소가 포함되어 있습니다. 10분 이내에 본인의 실행기에만 붙여넣으세요. AI에 보내지 마세요."
+
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
 msgstr "계속"
@@ -2271,6 +2275,10 @@ msgstr "복사"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Copy a link that opens the {0} market"
 msgstr "{0} 마켓을 여는 링크 복사"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Copy account code"
+msgstr "계정 코드 복사"
 
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy address"

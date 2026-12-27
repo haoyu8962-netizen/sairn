@@ -2229,6 +2229,10 @@ msgstr "Solicitação de conexão"
 msgid "Connection request expired. Start again on your executor."
 msgstr "A solicitação de conexão expirou. Recomece no executor."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Contains your public address. Paste only into your own executor within 10 minutes. Do not send it to an AI."
+msgstr "Contém seu endereço público. Cole apenas no seu próprio executor em até 10 minutos. Não envie a uma IA."
+
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
 msgstr "Continuar"
@@ -2271,6 +2275,10 @@ msgstr "Copiar"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Copy a link that opens the {0} market"
 msgstr "Copiar um link que abre o mercado {0}"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Copy account code"
+msgstr "Copiar código da conta"
 
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy address"
