@@ -3,10 +3,11 @@ import { platform } from "node:os";
 import { readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import type { PersonalVenue } from "../hyperliquid/personal-venue.ts";
+import { AlreadyRunningError } from "../journal/instance-lock.ts";
 import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../keys/agent-key.ts";
 import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
-import { ensure, isRequestId } from "../personal/contract.ts";
+import { ensure, isRequestId, Refused } from "../personal/contract.ts";
 import { checkAddress, sessionPolicy, usableUntil } from "../personal/profile.ts";
 import { describeReceipt, TradingService } from "../personal/service.ts";
 import { listenOnSocket } from "../socket/server.ts";
@@ -14,7 +15,7 @@ import { describeExecutorApproval } from "./executor-approval.ts";
 import { confirmDialog, TerminalConfirmation } from "./personal-confirm.ts";
 import { claudeSessionName, connection } from "./personal-connect.ts";
 import { askPolicy, askSessionAmounts, describePolicy } from "./personal-policy.ts";
-import type { Prompt } from "./prompt.ts";
+import { type Prompt, PromptClosedError } from "./prompt.ts";
 
 const PAGE = { mainnet: "https://app.sairn.ai/api-wallet", testnet: "https://testnet.sairn.ai/api-wallet" };
 const RISK =
@@ -26,6 +27,28 @@ export interface Operator {
 	directory: string;
 	prompt: Prompt;
 	write: Write;
+}
+
+/** A launcher may hold the last message open after closing the book. Dismissal can never retry the command. */
+export async function reportPersonalFailure(error: unknown, write: Write, prompt?: Prompt) {
+	if (error instanceof PromptClosedError) {
+		write("已退出，不再签名。请在 Sairn 核对委托和授权状态。");
+		return 0;
+	}
+	let code = "CHECK_FAILED";
+	if (error instanceof AlreadyRunningError) {
+		write("另一窗口正在操作此网络，请在运行窗口中输入客户端名称或 stop。");
+		code = "ALREADY_RUNNING";
+	} else if (error instanceof Refused) {
+		write(error.message);
+		if (/^[A-Z][A-Z_]{0,39}$/.test(error.code)) code = error.code;
+	} else write("未能完成本机或交易所核对。保留现有记录，检查网络和操作步骤，不要重发。使用 --help 查看命令。");
+	if (prompt && !prompt.ended.aborted) {
+		// Drain input queued while the synchronous journal lock was busy before asking for a new Return.
+		await new Promise<void>((resolve) => setImmediate(resolve));
+		if (!prompt.ended.aborted) await prompt.ask(`错误码 ${code}。求助时只需提供错误码。按回车退出 > `).catch(() => {});
+	}
+	return 1;
 }
 
 export function accountFromInput(value: string, network: DraftNetwork, now: number) {

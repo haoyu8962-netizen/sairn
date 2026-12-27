@@ -104,6 +104,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- The Mac launcher keeps executor errors visible until Return and shows a short support code.
+  Waiting for dismissal does not hold the executor lock or retry the operation.
+
 - The personal executor can now start with spending and position limits confirmed by the operator
   for one run. Use option 5 on Mac or `personal session`. Existing API wallet permissions, approved
   markets, leverage limits and rolling usage stay in place. A normal restart uses the saved limits.

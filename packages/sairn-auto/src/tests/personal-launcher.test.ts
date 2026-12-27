@@ -1,8 +1,61 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { reportPersonalFailure } from "../cli/personal-operator.ts";
+import { PromptClosedError } from "../cli/prompt.ts";
+import { AlreadyRunningError } from "../journal/instance-lock.ts";
+import { Refused } from "../personal/contract.ts";
 import { temporaryDirectory } from "./harness.ts";
+
+describe("personal launcher error dismissal", () => {
+	function terminal() {
+		const controller = new AbortController();
+		return {
+			ended: controller.signal,
+			ask: vi.fn(async (_text: string) => "not a command"),
+			close: () => controller.abort(),
+			during: <T>(work: Promise<T>) => work,
+		};
+	}
+	it.each([
+		[new AlreadyRunningError(), "ALREADY_RUNNING"],
+		[new Refused("NO_PROFILE", "请先核对网络。"), "NO_PROFILE"],
+		[new Refused("DECLINED", "已取消。"), "DECLINED"],
+		[new Refused("untrusted details", "已取消。"), "CHECK_FAILED"],
+		[new Error("untrusted details"), "CHECK_FAILED"],
+	] as const)("shows one shareable code and exits on any reply (%#)", async (err, code) => {
+		const prompt = terminal(),
+			write = vi.fn();
+		expect(await reportPersonalFailure(err, write, prompt)).toBe(1);
+		expect(write).toHaveBeenCalledOnce();
+		expect(prompt.ask).toHaveBeenCalledOnce();
+		expect(prompt.ask).toHaveBeenCalledWith(expect.stringContaining(`错误码 ${code}。`));
+		expect(JSON.stringify([write.mock.calls, prompt.ask.mock.calls])).not.toContain("untrusted details");
+	});
+	it("drains queued input before asking for dismissal after lock contention", async () => {
+		const prompt = terminal();
+		const queuedInput = vi.fn();
+		setImmediate(queuedInput);
+		expect(await reportPersonalFailure(new AlreadyRunningError(), vi.fn(), prompt)).toBe(1);
+		expect(queuedInput).toHaveBeenCalledBefore(prompt.ask);
+		const closed = terminal();
+		setImmediate(closed.close);
+		expect(await reportPersonalFailure(new AlreadyRunningError(), vi.fn(), closed)).toBe(1);
+		expect(closed.ask).not.toHaveBeenCalled();
+	});
+	it("never reopens closed input, and preserves failures even when dismissed by Ctrl-C", async () => {
+		const prompt = terminal(),
+			write = vi.fn();
+		expect(await reportPersonalFailure(new PromptClosedError(), write, prompt)).toBe(0);
+		expect(prompt.ask).not.toHaveBeenCalled();
+		prompt.ask.mockRejectedValueOnce(new PromptClosedError());
+		expect(await reportPersonalFailure(new AlreadyRunningError(), write, prompt)).toBe(1);
+		prompt.close();
+		expect(await reportPersonalFailure(new AlreadyRunningError(), write, prompt)).toBe(1);
+		expect(prompt.ask).toHaveBeenCalledOnce();
+	});
+});
 
 // Run the actual Mac menus in isolation. The only "node" here just reports arguments.
 function launch(input: string) {
@@ -29,7 +82,9 @@ describe.skipIf(!existsSync("/bin/zsh"))("Mac personal trading launcher", () => 
 		expect(output.match(/未选择网络/g)).toHaveLength(2);
 		expect(output.match(/未选择操作/g)).toHaveLength(2);
 		expect(output.match(/已选主网 mainnet（真实资金）/g)).toHaveLength(1);
-		expect(output.match(/dispatch .+/g)).toEqual([expect.stringMatching(/personal\.ts setup --network mainnet$/)]);
+		expect(output.match(/dispatch .+/g)).toEqual([
+			expect.stringMatching(/personal\.ts --wait-on-error setup --network mainnet$/),
+		]);
 	});
 
 	it.each([
@@ -40,7 +95,7 @@ describe.skipIf(!existsSync("/bin/zsh"))("Mac personal trading launcher", () => 
 		["M", "5", "session --network mainnet"],
 		["T", "5", "session --network testnet"],
 	])("keeps %s and action %s explicit", (network, choice, expected) => {
-		expect(launch(`${network}\n${choice}\n`).trimEnd()).toMatch(`personal.ts ${expected}`);
+		expect(launch(`${network}\n${choice}\n`).trimEnd()).toMatch(`personal.ts --wait-on-error ${expected}`);
 	});
 
 	it.each(["", "\n1\n", "0\nM\n1\n", "M\n", "T\n\n0\n1\n"])("never dispatches on exit or EOF (%#)", (input) => {

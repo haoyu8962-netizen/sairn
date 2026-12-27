@@ -13,6 +13,9 @@ for candidate in "$HOME"/.nvm/versions/node/v24.*/bin/node(NnOn) "$runtime" /opt
 done
 if [[ -z "$runtime" || ! -d node_modules ]]; then
   print -r -- "请先在 Sairn 工作树安装项目依赖和 Node.js 24。"
+  if [[ -t 0 && -t 1 ]]; then
+    read -r 'answer?错误码 RUNTIME。按回车退出 > ' || true
+  fi
   exit 1
 fi
 print -r -- "Sairn 个人交易 · 请本人选择网络。输入 0 退出。"
@@ -44,4 +47,4 @@ while true; do
     *) print -r -- "未选择操作。请输入菜单编号或 0 退出。" ;;
   esac
 done
-exec "$runtime" --experimental-strip-types --disable-warning=ExperimentalWarning src/cli/personal.ts "${args[@]}" --network "$network"
+exec "$runtime" --experimental-strip-types --disable-warning=ExperimentalWarning src/cli/personal.ts --wait-on-error "${args[@]}" --network "$network"
