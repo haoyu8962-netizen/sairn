@@ -591,7 +591,6 @@ describe("token selector G3a regression suite", () => {
 		expect(allScopeBtn?.className).not.toContain("focus-visible:outline-offset-2");
 	});
 
-	// r3 E-01
 	it("marks the selected subcategory with a fill and no outline on phones, and keeps the desktop outline", () => {
 		const subcategoryChips = () => {
 			const chips = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Filter by "]')];
@@ -623,6 +622,7 @@ describe("token selector G3a regression suite", () => {
 		expect(desktop.selected[0].classList).toContain("bg-trading-panel-hover");
 	});
 
+	// r3 E-01
 	it("avoids false empty states and hides counts while partial catalog scopes are loading or failed", () => {
 		testState.markets = [liveMarket({ name: "BTC", dayNtlVlm: "5000000" })];
 		testState.catalogState = {

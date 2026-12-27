@@ -388,7 +388,12 @@ test.describe("phone market selector touch", () => {
 	}
 });
 
-const SELECTED_SUBCATEGORY_FILL = { light: "rgba(0, 17, 102, 0.1", dark: "rgba(255, 255, 255, 0.12" } as const;
+const SELECTED_SUBCATEGORY_FILL = { light: "rgba(0, 17, 102, 0.1)", dark: "rgba(255, 255, 255, 0.12)" } as const;
+
+const SUBCATEGORY_NAMES = {
+	en: { scope: "Traditional Finance", chip: /^Filter by /u, stocks: "Filter by Stocks" },
+	ar: { scope: "التمويل التقليدي", chip: /^تصفية حسب /u, stocks: "تصفية حسب الأسهم" },
+} as const;
 
 test.describe("phone market selector subcategory chips", () => {
 	for (const theme of ["light", "dark"] as const) {
@@ -409,14 +414,20 @@ test.describe("phone market selector subcategory chips", () => {
 						{ markets: MARKETS, nextTheme: theme, nextLocale: locale },
 					);
 					await waitForSheet(page);
-					const scopes = page.locator('[data-slot="drawer-popup"] button[aria-pressed]:not([aria-label])');
-					await scopes.nth(5).click();
-					const chips = page.locator('[data-slot="drawer-popup"] [aria-pressed][aria-label]').filter({ hasText: /./ });
+					const names = SUBCATEGORY_NAMES[locale];
+					const sheet = page.locator('[data-slot="drawer-popup"]');
+					await sheet.getByRole("button", { name: names.scope, exact: true }).click();
+					const chips = sheet.getByRole("button", { name: names.chip });
+					const stocks = sheet.getByRole("button", { name: names.stocks, exact: true });
 					await expect(chips).toHaveCount(6);
 
 					const read = async () => {
-						await page.evaluate(() =>
-							Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
+						await chips.evaluateAll((nodes) =>
+							Promise.all(
+								nodes.flatMap((node) =>
+									node.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+								),
+							),
 						);
 						return chips.evaluateAll((nodes) =>
 							nodes.map((node) => {
@@ -436,8 +447,8 @@ test.describe("phone market selector subcategory chips", () => {
 
 					const before = await read();
 					expect(before.map((chip) => chip.pressed)).toEqual(["true", "false", "false", "false", "false", "false"]);
-					await chips.nth(1).tap();
-					await expect(chips.nth(1)).toHaveAttribute("aria-pressed", "true");
+					await stocks.tap();
+					await expect(stocks).toHaveAttribute("aria-pressed", "true");
 					const after = await read();
 					expect(after.map((chip) => chip.pressed)).toEqual(["false", "true", "false", "false", "false", "false"]);
 					expect(after.map((chip) => chip.box)).toEqual(before.map((chip) => chip.box));
@@ -445,7 +456,7 @@ test.describe("phone market selector subcategory chips", () => {
 						expect(chip.borders).toEqual(Array.from({ length: 4 }, () => "1px solid rgba(0, 0, 0, 0)"));
 						expect(chip.outline).toBe("none");
 						expect(chip.shadow).toBe("none");
-						if (chip.pressed === "true") expect(chip.background).toContain(SELECTED_SUBCATEGORY_FILL[theme]);
+						if (chip.pressed === "true") expect(chip.background).toBe(SELECTED_SUBCATEGORY_FILL[theme]);
 						else expect(chip.background).toBe("rgba(0, 0, 0, 0)");
 					}
 					expect(pageErrors).toEqual([]);
