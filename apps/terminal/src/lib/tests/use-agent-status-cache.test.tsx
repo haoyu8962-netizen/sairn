@@ -531,4 +531,34 @@ describe("useAgentStatus with the real query cache", () => {
 			cause,
 		});
 	});
+
+	it("asks again about a key that another tab's submitted approval had hidden", async () => {
+		testState.userRole.mockResolvedValueOnce(agentRole(OWNER)).mockResolvedValueOnce({ role: "missing" });
+		renderProbe();
+		await waitForStatus("ready");
+		const ownAgent = testState.localAgent;
+
+		testState.localAgent = null;
+		renderProbe();
+		testState.localAgent = ownAgent;
+		renders.length = 0;
+		renderProbe();
+
+		expect(renders.some((entry) => entry.status.isAgentReady)).toBe(false);
+		await waitForStatus("missing");
+		expect(testState.userRole).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps the cached answer while the key stays readable", async () => {
+		testState.userRole.mockResolvedValue(agentRole(OWNER));
+		renderProbe();
+		await waitForStatus("ready");
+		testState.localAgent = { ...testState.localAgent } as typeof testState.localAgent;
+		renderProbe();
+		act(() => root.unmount());
+		root = createRoot(container);
+		renderProbe();
+		await waitForStatus("ready");
+		expect(testState.userRole).toHaveBeenCalledOnce();
+	});
 });

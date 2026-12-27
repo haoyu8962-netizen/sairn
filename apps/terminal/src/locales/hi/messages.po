@@ -388,6 +388,7 @@ msgstr "A से Z"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "किसी दूसरे टैब में ट्रेडिंग कनेक्शन पहले से स्थापित किया जा रहा है। दोबारा प्रयास करने से पहले उसे वहीं पूरा करें या रद्द करें।"
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "इनमें से एक बाज़ार के लिए TWAP सक्रिय है।"
@@ -1785,6 +1786,11 @@ msgstr "सबमिशन से पहले Circle शुल्क बदल 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "Circle शुल्क बदल गए हैं। अपडेट किए गए शुल्क की समीक्षा करें और फिर दोबारा सबमिट करें।"
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "Circle ने यह ट्रांसफ़र पूरा नहीं किया है। आपका USDC अभी Hyperliquid में जमा नहीं हुआ है। दोबारा जमा करने से पहले ट्रांज़ैक्शन जाँचें।"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -4446,6 +4452,10 @@ msgstr "मैं समझता हूँ कि {BRAND_NAME} प्रमा�
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "पहचान epoch"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "अगर यह अनुरोध आपको किसी और ने भेजा है, तो रुक जाएँ। वह व्यक्ति ट्रेडिंग करके आपका पूरा बैलेंस गँवा सकता है।"
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "If you did not import this yourself, revoke phone access from the master wallet on desktop now."

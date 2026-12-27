@@ -389,7 +389,7 @@ describe("Agent registration session coordination", () => {
 		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).toBeNull();
 		expect(getActiveAgentOwner()).toBeNull();
 		expect(JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toMatchObject({
-			state: "closed",
+			state: "active",
 			version: 1,
 		});
 	});
@@ -472,6 +472,55 @@ describe("Agent registration session coordination", () => {
 			version: 1,
 		});
 		expect((await captureAgentRegistrationEpoch("Mainnet", OWNER)).status).toBe("ready");
+	});
+
+	it("reopens a cancelled registration under a new epoch once its key is verifiably gone", async () => {
+		const captured = await captureAgentRegistrationEpoch("Mainnet", OWNER);
+		if (captured.status !== "ready") throw new Error("Expected registration epoch");
+		const privateKey = generatePrivateKey();
+		const publicKey = privateKeyToAccount(privateKey).address;
+		await persistAgentForRegistration(captured.epoch, privateKey, publicKey, {
+			source: "local-registration",
+			approvalPendingAtMs: Date.now(),
+		});
+
+		expect(await cancelAgentRegistrationEpochAndRemove(captured.epoch, publicKey, { reopen: true })).toEqual({
+			status: "cancelled",
+		});
+
+		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).toBeNull();
+		const record = JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}");
+		expect(record).toEqual({ version: 1, state: "active", epoch: expect.any(String) });
+		expect(record.epoch).not.toBe(captured.epoch.epoch);
+		expect(captureAgentRegistrationExecutionLease("Mainnet", OWNER)).not.toBeNull();
+		expect(await persistAgentForRegistration(captured.epoch, privateKey, publicKey)).toEqual({
+			status: "failed",
+			reason: "registration_cancelled",
+		});
+	});
+
+	it("keeps the session blocked when a reopening cancellation cannot verify the key removal", async () => {
+		const captured = await captureAgentRegistrationEpoch("Mainnet", OWNER);
+		if (captured.status !== "ready") throw new Error("Expected registration epoch");
+		const privateKey = generatePrivateKey();
+		const publicKey = privateKeyToAccount(privateKey).address;
+		await persistAgentForRegistration(captured.epoch, privateKey, publicKey, {
+			source: "local-registration",
+			approvalPendingAtMs: Date.now(),
+		});
+		const removeItem = Storage.prototype.removeItem;
+		vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, key: string) {
+			if (key === AGENT_STORAGE_KEY) throw new Error("Storage is unavailable");
+			removeItem.call(this, key);
+		});
+
+		expect(await cancelAgentRegistrationEpochAndRemove(captured.epoch, publicKey, { reopen: true })).toEqual({
+			status: "failed",
+			reason: "remove_failed",
+		});
+		expect(JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toMatchObject({ state: "closing" });
+		expect(captureAgentRegistrationExecutionLease("Mainnet", OWNER)).toBeNull();
+		expect(await activateAgentRegistrationSession("Mainnet", OWNER)).toBe(false);
 	});
 
 	it("closes the current pre-submission epoch when its exact expected Agent slot is already absent", async () => {

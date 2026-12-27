@@ -344,6 +344,7 @@ msgstr "От А до Я"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "Торговое подключение уже устанавливается в другой вкладке. Завершите или отмените его там перед повторной попыткой."
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "На одном из этих рынков активен TWAP-ордер."
@@ -1594,6 +1595,11 @@ msgstr "Комиссии Circle изменились до отправки. Пр
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "Комиссии Circle изменились. Проверьте обновленную комиссию и отправьте снова."
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "Circle не завершила этот перевод. Ваши USDC еще не зачислены в Hyperliquid. Проверьте транзакцию, прежде чем пополнять снова."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -3949,6 +3955,10 @@ msgstr "Я понимаю, что {BRAND_NAME} использует обязат
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "Эпоха идентификации"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "Если этот запрос вам прислал кто-то другой, остановитесь. Торгуя, этот человек может потерять весь ваш баланс."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "If you paid, USDC arrives in your wallet on Arbitrum once the provider completes the purchase. Check the payment provider's email before trying again."

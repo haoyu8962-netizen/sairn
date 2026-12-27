@@ -320,8 +320,9 @@ owner; the unnamed default Agent never appears in `extraAgents`.
 An account has exactly one unnamed default Agent: every `approveAgent` without
 a name replaces the previous default Agent, on whichever site or browser it
 was approved. Establishing a connection here therefore invalidates the trading
-key of another browser or of the official terminal, and theirs invalidates
-this one ([ADR 0038](adr/0038-unnamed-default-agent-for-trading-connection.md)). Named Agents (`name valid_until <ms>`) are
+key of another browser, of the official terminal, and of another tab of this
+browser that keeps its own session-scoped key, and theirs invalidates
+this one; with `Stay Connected` the tabs share one key ([ADR 0038](adr/0038-unnamed-default-agent-for-trading-connection.md)). Named Agents (`name valid_until <ms>`) are
 reserved for the API wallet page and the Link mobile device transfer. An
 account supports one unnamed Agent and, at low trading volume, three named
 Agents; the exchange rejects a further named approval with
@@ -446,12 +447,27 @@ only network, timeout, 408, 429, and 5xx failures receive bounded retries.
   closing the dialog, remounting the route, refreshing, or retrying cannot turn
   an uncertain result into another approval. Any failure before that atomic
   boundary removes the candidate without inferring behavior from error names
-  or messages. Cross-tab coordination is stored in `localStorage` as only the
+  or messages. For the owner that is still connected, the session then stays
+  open under a new epoch, so owner-signed actions such as Withdraw keep
+  working; the cancelled epoch can never submit or commit. A definitive
+  rejection after the boundary ends the same way. If the removal
+  cannot be verified, the session stays `closing` and signed actions stay
+  blocked. Cross-tab coordination is stored in `localStorage` as only the
   candidate public address and timestamps; it never contains the private key.
   The private key remains in the selected Agent storage scope. Another tab may
-  resume only when it already holds that exact candidate; otherwise it fails
-  closed while the attempt is pending. Lock-protected progress by a tab holding
-  the exact candidate refreshes the shared activity timestamp. A tab without
+  resume only when it already holds that exact candidate; otherwise it cannot
+  start or resume a registration while the attempt is pending. A session-scoped
+  key that tab already had approved stays usable until the attempt's submission
+  marker is written. From then on it is blocked, and it is used again only
+  after a new `userRole` answer. The exception is a tab that has not handled
+  the storage event by the time the attempt is verified (for example one the
+  system suspended): it can still sign one already queued action with the old
+  key, within that action's 15-second start deadline, and the exchange rejects
+  it. Starting a registration in any tab still drops
+  that owner's requests that have not started yet, because it opens a new
+  epoch; a new click works. A request already waiting for its wallet signature
+  is kept until the approval is submitted, the attempt is cancelled or the
+  session ends. Lock-protected progress by a tab holding the exact candidate refreshes the shared activity timestamp. A tab without
   that candidate receives an in-progress result throughout the five-minute
   coordination window and cannot reset the active attempt; only after that
   window becomes stale may it request an explicit reset. Approval cancellation
@@ -467,7 +483,8 @@ only network, timeout, 408, 429, and 5xx failures receive bounded retries.
   owner-and-environment-bound confirmation that warns an already approved key
   may require another signature. That reset must remove the
   coordinated local record and close the matching owner/environment session
-  under the registration lock before a replacement can be created. The reset
+  under the registration lock before a replacement can be created. It then
+  opens an empty session for the same owner. The reset
   rechecks recent cross-tab activity under that same lock, closing the race
   between showing and confirming the action. Only an old pending record that
   never reached the boundary may have its marker cleared after the five-minute
@@ -695,6 +712,13 @@ At minimum, changes to this flow must cover:
 - an unnamed approval (no `agentName`) and new Agent verification using the
   newly generated address through a fresh `userRole` answer for the exact
   owner, with an answer about another key or another owner rejected;
+- a withdrawal after a rejected Enable Trading prompt without a remount
+  (`rejected-enable-keeps-funds-actions`);
+- a second tab's registration leaving the first tab's session-scoped key usable
+  until its approval is submitted, dropping only requests that had not started,
+  and the first tab asking `userRole` again afterwards
+  (`agent-session-key-disconnect-cross-tab`, `agent-storage-scope`,
+  `use-agent-status-cache`);
 - the named-Agent cap rejection translated with its reported limit;
 - Agent status errors, unknown results, and cached misses during refresh;
 - page load, refresh, and route remount never automatically presenting Agent

@@ -146,6 +146,41 @@ function disconnect(tab: Tab) {
 	return tab.run(() => tab.session.closeAgentRegistrationSessionAndRemove("Mainnet", OWNER));
 }
 
+async function prepareApproval(tab: Tab) {
+	const captured = await tab.run(() => tab.session.captureAgentRegistrationEpoch("Mainnet", OWNER));
+	if (captured.status !== "ready") throw new Error("Expected a registration epoch");
+	const privateKey = generatePrivateKey();
+	const publicKey = privateKeyToAccount(privateKey).address;
+	expect(
+		await tab.run(() =>
+			tab.session.persistAgentForRegistration(
+				captured.epoch,
+				privateKey,
+				publicKey,
+				{ source: "local-registration", approvalPendingAtMs: Date.now() },
+				{ scope: "session" },
+			),
+		),
+	).toEqual({ status: "stored" });
+	return { epoch: captured.epoch, privateKey, publicKey };
+}
+
+function captureLease(tab: Tab, agentPublicKey?: `0x${string}`) {
+	return tab.run(() =>
+		tab.session.captureAgentRegistrationExecutionLease(
+			"Mainnet",
+			OWNER,
+			agentPublicKey ? { agentPublicKey } : undefined,
+		),
+	);
+}
+
+async function submitApproval(tab: Tab, publicKey: `0x${string}`, execute = async () => undefined) {
+	const lease = captureLease(tab, publicKey);
+	if (!lease) throw new Error("Expected the pending key's lease");
+	return tab.run(() => tab.session.startAgentRegistrationSubmission(lease, () => true, execute));
+}
+
 describe("session-scoped Agent keys after an explicit disconnect in another tab", () => {
 	let tabA: Tab;
 	let tabB: Tab;
@@ -478,5 +513,128 @@ describe("session-scoped Agent keys after an explicit disconnect in another tab"
 
 		expect((await disconnect(tabB)).status).toBe("closed");
 		expect(tabB.signers.signerCache.has(stored.privateKey)).toBe(false);
+	});
+});
+
+describe("an approved key while another tab registers a new one", () => {
+	let tabA: Tab;
+	let tabB: Tab;
+
+	beforeEach(async () => {
+		window.localStorage.clear();
+		vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => activeStorage);
+		installExclusiveLockManager();
+		tabA = await openTab();
+		tabB = await openTab();
+	}, 60_000);
+
+	afterEach(() => {
+		tabA.run(() => tabA.activeOwner.clearActiveAgentOwner());
+		vi.restoreAllMocks();
+		window.localStorage.clear();
+		Object.defineProperty(window.navigator, "locks", { configurable: true, value: undefined });
+	});
+
+	it("keeps tab A's key usable until tab B's approval is submitted", async () => {
+		const tabAKey = (await registerSessionScopedAgent(tabA)) as `0x${string}`;
+		const pending = await prepareApproval(tabB);
+
+		expect(readKey(tabA)).toBe(tabAKey);
+		expect(readSnapshotKey(tabA)).toBe(tabAKey);
+		const lease = captureLease(tabA, tabAKey);
+		if (!lease) throw new Error("Expected tab A's lease");
+		const order = await tabA.run(() =>
+			tabA.session.startAgentRegistrationExecution(
+				lease,
+				() => true,
+				async () => "sent",
+			),
+		);
+		expect(order.status).toBe("started");
+
+		expect((await submitApproval(tabB, pending.publicKey)).status).toBe("started");
+		expect(readKey(tabA)).toBeNull();
+		expect(readSnapshotKey(tabA)).toBeNull();
+		expect(captureLease(tabB, pending.publicKey)).not.toBeNull();
+	});
+
+	it("drops tab A's waiting request once tab B's approval is submitted, before tab A hears about it", async () => {
+		const tabAKey = (await registerSessionScopedAgent(tabA)) as `0x${string}`;
+		const pending = await prepareApproval(tabB);
+		const agentLease = captureLease(tabA, tabAKey);
+		const ownerLease = captureLease(tabA);
+		if (!agentLease || !ownerLease) throw new Error("Expected tab A's leases");
+		await submitApproval(tabB, pending.publicKey);
+
+		const execute = vi.fn(async () => "sent");
+		expect(await tabA.run(() => tabA.session.startAgentRegistrationExecution(agentLease, () => true, execute))).toEqual(
+			{ status: "invalidated" },
+		);
+		expect(execute).not.toHaveBeenCalled();
+		expect(
+			(await tabA.run(() => tabA.session.startAgentRegistrationExecution(ownerLease, () => true, execute))).status,
+		).toBe("started");
+	});
+
+	it("never exposes tab B's pending key to tab A, nor lets tab A commit over it", async () => {
+		const tabAKey = await registerSessionScopedAgent(tabA);
+		const pending = await prepareApproval(tabB);
+
+		expect(captureLease(tabA, pending.publicKey)).toBeNull();
+		expect(await tabA.run(() => tabA.session.captureAgentRegistrationEpoch("Mainnet", OWNER))).toEqual({
+			status: "failed",
+			reason: "registration_in_progress",
+		});
+		expect(readKey(tabA)).toBe(tabAKey);
+	});
+
+	it("keeps tab A's key after tab B's prompt is rejected, and a late approval of it is never sent", async () => {
+		const tabAKey = await registerSessionScopedAgent(tabA);
+		const pending = await prepareApproval(tabB);
+		const lateLease = captureLease(tabB, pending.publicKey);
+		if (!lateLease) throw new Error("Expected the pending key's lease");
+
+		expect(
+			await tabB.run(() =>
+				tabB.session.cancelAgentRegistrationEpochAndRemove(pending.epoch, pending.publicKey, {
+					preserveIfSubmissionStarted: true,
+					reopen: true,
+				}),
+			),
+		).toEqual({ status: "cancelled" });
+
+		expect(readKey(tabA)).toBe(tabAKey);
+		expect(readSnapshotKey(tabA)).toBe(tabAKey);
+		const execute = vi.fn(async () => undefined);
+		expect(await tabB.run(() => tabB.session.startAgentRegistrationSubmission(lateLease, () => true, execute))).toEqual(
+			{ status: "invalidated" },
+		);
+		expect(execute).not.toHaveBeenCalled();
+	});
+
+	it("still retires tab A's key when tab B disconnects while its prompt is open", async () => {
+		await registerSessionScopedAgent(tabA);
+		await prepareApproval(tabB);
+		expect((await disconnect(tabB)).status).toBe("closed");
+		expect(await activate(tabB)).toBe(true);
+		expect(readKey(tabA)).toBeNull();
+	});
+
+	it("drops tab A's request captured before tab B started registering, and starts one captured afterwards", async () => {
+		const tabAKey = (await registerSessionScopedAgent(tabA)) as `0x${string}`;
+		const earlierLeases = [captureLease(tabA, tabAKey), captureLease(tabA)];
+		await prepareApproval(tabB);
+		const execute = vi.fn(async () => "sent");
+		async function start(lease: ReturnType<typeof captureLease>) {
+			if (!lease) throw new Error("Expected tab A's lease");
+			return tabA.run(() => tabA.session.startAgentRegistrationExecution(lease, () => true, execute));
+		}
+
+		for (const lease of earlierLeases) expect(await start(lease)).toEqual({ status: "invalidated" });
+		expect(execute).not.toHaveBeenCalled();
+		for (const lease of [captureLease(tabA, tabAKey), captureLease(tabA)]) {
+			expect((await start(lease)).status).toBe("started");
+		}
+		expect(execute).toHaveBeenCalledTimes(2);
 	});
 });

@@ -388,6 +388,7 @@ msgstr "De la A a la Z"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "Ya se está estableciendo una conexión de trading en otra pestaña. Complétala o cancélala allí antes de volver a intentarlo."
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "Hay un TWAP activo para uno de estos mercados."
@@ -1785,6 +1786,11 @@ msgstr "Las comisiones de Circle cambiaron antes del envío. Revisa la comisión
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "Las comisiones de Circle han cambiado. Revisa la comisión actualizada y vuelve a enviar la operación."
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "Circle no ha completado esta transferencia. Tus USDC aún no se han acreditado en Hyperliquid. Comprueba la transacción antes de volver a depositar."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -4446,6 +4452,10 @@ msgstr "Entiendo que {BRAND_NAME} utiliza cookies esenciales y almacenamiento de
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "Época de identidad"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "Si alguien te ha enviado esta solicitud, no sigas. Esa persona podría perder todo tu saldo operando."
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "If you did not import this yourself, revoke phone access from the master wallet on desktop now."
