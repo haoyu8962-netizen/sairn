@@ -1,6 +1,8 @@
 # ADR 0074　用 Sairn API 钱包页连接本机执行器
 
-2026-12-26，按运营方要求调整 [ADR 0070](0070-testnet-executor.md) 中的批准与撤权入口。已在本地实现，未发布。执行器支持的交易网络仍由自身的代码决定。
+2026-12-26，按运营方要求调整 [ADR 0070](0070-testnet-executor.md) 中的批准与撤权入口。执行器支持的交易网络仍由自身的代码决定。
+
+2026-12-27 状态补记。两网连接入口随 [p49](../work-memory/sessions/2026-12-26-cloudfront-release-p49.md) 上线。本文的公开版执行器指原测试网 CLI。独立的[个人执行器](0075-personal-account-mcp.md)支持本人逐笔确认的主网交易，网页账户码随 [p50](../work-memory/sessions/2026-12-27-cloudfront-release-p50.md) 上线。
 
 ## 目标和约束
 

@@ -130,7 +130,12 @@ export function readIntent(input: Record<string, unknown>): Intent {
 			validInput((input.size === undefined) !== (input.notional === undefined));
 			if (input.notional !== undefined)
 				validInput(action === "buy_spot" || action === "open_long" || action === "open_short");
-			if (open) ensure(input.stopLoss !== undefined, "STOP_REQUIRED", "开仓须提供明确的止损触发价，不能替用户猜测。");
+			if (open)
+				ensure(
+					input.stopLoss !== undefined,
+					"STOP_REQUIRED",
+					"开仓须提供明确的止损触发价，可由本人指定或委托智能体拟定后核对。",
+				);
 		}
 	}
 	return input as unknown as Intent;

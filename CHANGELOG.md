@@ -16,6 +16,18 @@ changes, not evidence that a build has been deployed or accepted on real devices
   a grouping change, and a rare mix of two price groupings when the connection took more than five seconds to open.
 - Swap quotes refresh every 3 seconds instead of waiting for that slow stream, and the quote you confirm no longer
   changes while the order is being sent.
+- Personal trading now warns when the order cap rules out both perpetual directions or the rolling
+  daily cap cannot cover one long and one short. Setup, startup and status checks leave limits unchanged.
+- The personal executor now rechecks stop coverage when a client repeats a recorded submission.
+  A removed stop could previously appear active. The executor still sends each order only once.
+- Personal trading setup now explains and checks each limit separately. You can correct a market or limit
+  without repeating the account check, review all four limits before binding, or quit without creating an API wallet.
+  Returning to an unfinished setup also shows the saved limits before you request a new pairing code.
+- The local executor shows a readable summary of trading limits and unresolved requests in `status`.
+  The Claude Code command names the session by network. The executor explains where to run it and
+  how to check the connection with `/mcp`.
+- The Mac personal trading launcher now explains invalid or empty input and keeps the current menu open.
+  Choose M for Mainnet (real funds) or T for Testnet, then check the network before choosing an action.
 - Phone position cards: tapping the left part of the expand arrow on 375 to 430px phones no longer opens Share PNL.
 - Rejecting the Enable Trading signature no longer blocks withdrawals, transfers and sends until you reconnect.
 - Enabling trading in a second browser tab no longer disables trading in the first one while its wallet prompt is still
@@ -133,6 +145,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
   hover. Nothing about what these dialogs submit changed.
 
 ### Added
+
+- You can ask a personal MCP client to propose trade parameters for your review. Perpetual quotes
+  can calculate the smallest order that meets both the entry and stop minimums at the proposed prices.
+  Each order still needs a separate preview and your confirmation on the executor device.
+- The Mac launcher keeps executor errors visible until Return and shows a short support code.
+  Waiting for dismissal does not hold the executor lock or retry the operation.
+
+- The personal executor can now start with spending and position limits confirmed by the operator
+  for one run. Use option 5 on Mac or `personal session`. Existing API wallet permissions, approved
+  markets, leverage limits and rolling usage stay in place. A normal restart uses the saved limits.
 
 - Sairn API Wallet can copy a ten-minute account code for the personal executor. The optional local `personal` command supports explicit account binding, spot and isolated perpetual orders, attached stops, order lookup, and individual approval on mainnet or testnet. The private preview connection exposes account reads and drafts only. Public MCP and the existing testnet CLI retain their current permissions. See the [personal account guide](packages/sairn-auto/PERSONAL.md).
 

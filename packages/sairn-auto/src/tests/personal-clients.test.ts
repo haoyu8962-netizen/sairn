@@ -13,7 +13,7 @@ import { requestPersonal } from "../mcp/personal-server.ts";
 import type { Access } from "../personal/contract.ts";
 import { socketPath } from "../socket/path.ts";
 import { listenOnSocket } from "../socket/server.ts";
-import { Fixture, LONG, noAbort, OWNER, SPOT } from "./personal-fixture.ts";
+import { Fixture, LONG, noAbort, OWNER, SPOT, solFixture } from "./personal-fixture.ts";
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
@@ -205,7 +205,231 @@ describe("operator binding and revocation", () => {
 	});
 });
 
+describe("proposals through the personal MCP client", () => {
+	const market = "perp:SOL";
+	const long = { market, minimumFor: "open_long", stopDistanceBps: 100 };
+	it.each(["long", "short"])("checks the minimum %s, then confirms entry and exit separately", async (side) => {
+		const f = solFixture();
+		f.mark = f.ask = f.fillPrice = "60.559";
+		f.bid = "60.558";
+		const { call } = await clientOn(f, await serve(f), "local");
+		f.now = Date.now();
+		const buy = side === "long";
+		const size = "0.22";
+		const stopLoss = buy ? "59.954" : "61.164";
+		const limitPrice = buy ? "60.861" : "60.256";
+		const quote = await call("get_quote", { ...long, minimumFor: `open_${side}` });
+		const proposed = { market, action: `open_${side}`, size, limitPrice, stopLoss };
+		expect(quote.data.minimumEntry).toEqual(proposed);
+		expect(quote.data).not.toHaveProperty("previewId");
+		expect(f.reads.filter((kind) => kind === "l2Book")).toHaveLength(1);
+		const requestId = "proposed";
+		const preview = await call("preview_order", { ...proposed, requestId });
+		expect(preview.data.state).toBe("not_submitted");
+		expect(f.calls).toBe(0);
+		expect(f.promptTexts).toHaveLength(0);
+		const entry = await call("place_order", { requestId, previewId: preview.data.previewId });
+		expect(entry.data).toMatchObject({ state: "filled", filledSize: size, protection: "verified" });
+		expect(f.submitted[0].action.orders).toMatchObject([
+			{ b: buy, s: size, r: false, p: limitPrice, t: { limit: { tif: "Ioc" } } },
+			{ b: !buy, s: size, r: true, t: { trigger: { triggerPx: stopLoss, isMarket: true, tpsl: "sl" } } },
+		]);
+		expect((await call("get_order", { requestId })).data).toMatchObject(entry.data);
+		const exit = await call("preview_order", {
+			market,
+			action: `close_${side}`,
+			requestId: "exit",
+			size: entry.data.filledSize,
+		});
+		expect(f.promptTexts).toHaveLength(1);
+		const closed = await call("place_order", { requestId: "exit", previewId: exit.data.previewId });
+		expect(closed.data).toMatchObject({ state: "filled", filledSize: size });
+		expect(f.submitted[1].action.orders).toMatchObject([{ b: !buy, r: true, s: size }]);
+		expect(f.promptTexts).toHaveLength(2);
+	});
+	it("leaves the previous preview intact, with no extra exchange reads, and honors a decline", async () => {
+		const f = solFixture();
+		const { call } = await clientOn(f, await serve(f), "local");
+		f.now = Date.now();
+		const requestId = "independent";
+		const { data } = await call("preview_order", {
+			requestId,
+			market,
+			action: "open_long",
+			size: "0.15",
+			stopLoss: "96",
+		});
+		const index = f.reads.length;
+		expect((await call("get_quote", { market })).data).not.toHaveProperty("minimumEntry");
+		const plain = f.reads.slice(index);
+		const previous = f.reads.length;
+		expect((await call("get_quote", long)).data.minimumEntry).toMatchObject({ size: "0.14" });
+		expect(f.reads.slice(previous)).toEqual(plain);
+		f.accepted = false;
+		const ref = { requestId, previewId: data.previewId };
+		expect((await call("place_order", ref)).data.code).toBe("DECLINED");
+		expect((await call("place_order", ref)).data.code).toBe("NEED_PREVIEW");
+		expect(f.calls).toBe(0);
+	});
+	it("cannot use a quote to increase limits or submit with an invalid stop request", async () => {
+		const f = solFixture({ maxOrder: "10", maxDaily: "20", maxPosition: "10" });
+		const { call } = await clientOn(f, await serve(f), "local");
+		f.now = Date.now();
+		expect((await call("get_quote", { ...long, stopLoss: "96" })).data.code).toBe("INVALID_INPUT");
+		expect(f.reads).toHaveLength(0);
+		const { data } = await call("get_quote", long);
+		const draft = { ...(data.minimumEntry as object), requestId: "over-limit" };
+		expect((await call("preview_order", draft)).data.code).toBe("ORDER_LIMIT");
+		expect(f.calls).toBe(0);
+		expect(f.submitted).toHaveLength(0);
+	});
+	it("preserves the private consent gate and never provides a submittable preview to a preview client", async () => {
+		const f = solFixture();
+		const { call } = await clientOn(f, await serve(f), "preview");
+		f.now = Date.now();
+		f.accepted = false;
+		expect((await call("get_quote", long)).data).toEqual({ code: "DECLINED" });
+		expect(f.reads).toHaveLength(0);
+		f.accepted = true;
+		const { data } = await call("get_quote", { market, minimumFor: "open_long", stopLoss: "99" });
+		expect(data.minimumEntry).toMatchObject({ stopLoss: "99" });
+		const result = await call("preview_order", { ...(data.minimumEntry as object), requestId: "private" });
+		expect(result.data.state).toBe("not_submitted");
+		expect(result.data).not.toHaveProperty("previewId");
+		expect(f.calls).toBe(0);
+	});
+	it("returns the original consented quote on a price refusal without proposing a different limit", async () => {
+		const f = solFixture();
+		const { call } = await clientOn(f, await serve(f), "preview");
+		f.now = Date.now();
+		const result = await call("get_quote", { ...long, limitPrice: "99.99" });
+		expect(result.isError).toBe(true);
+		expect(result.data).toMatchObject({ code: "NOT_MARKETABLE", market, quote: { mark: f.mark, ask: f.ask } });
+		expect(result.data).not.toHaveProperty("minimumEntry");
+		expect(result.data).not.toHaveProperty("previewId");
+		expect(f.promptTexts).toHaveLength(1);
+		expect(f.reads.filter((kind) => kind === "l2Book")).toHaveLength(1);
+		expect((await call("get_quote", { ...long, limitPrice: "100.1" })).data.minimumEntry).toMatchObject({
+			limitPrice: "100.1",
+		});
+	});
+	it.each(["long", "short"])("reports an unprotected partial %s fill and refuses an oversized exit", async (side) => {
+		const f = new Fixture();
+		const { call } = await clientOn(f, await serve(f), "local");
+		f.now = Date.now();
+		const { data } = await call("get_quote", { market: "perp:BTC", minimumFor: `open_${side}`, stopDistanceBps: 100 });
+		const requestId = "partial";
+		const proposed = data.minimumEntry as Record<string, unknown>;
+		expect(proposed.size).toBe(side === "long" ? "0.00014" : "0.00013");
+		const draft = await call("preview_order", { ...proposed, requestId });
+		f.incomplete = true;
+		f.stopExists = false;
+		const result = await call("place_order", { requestId, previewId: draft.data.previewId });
+		expect(result).toMatchObject({
+			isError: true,
+			data: { state: "partial", filledSize: "0.0001", protection: "unverified" },
+		});
+		const exit = { market: "perp:BTC", action: `close_${side}`, requestId: "exit" };
+		expect((await call("preview_order", { ...exit, size: proposed.size })).data.code).toBe("OVERCLOSE");
+		expect((await call("preview_order", { ...exit, size: result.data.filledSize })).data.state).toBe("not_submitted");
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("does not reprice an approved proposal when the ask moves", async () => {
+		const f = solFixture();
+		const { call } = await clientOn(f, await serve(f), "local");
+		f.now = Date.now();
+		const { data } = await call("get_quote", long);
+		const requestId = "moved";
+		const draft = await call("preview_order", { ...(data.minimumEntry as object), requestId });
+		f.confirm = async () => {
+			f.ask = "100.6";
+			return true;
+		};
+		const result = await call("place_order", { requestId, previewId: draft.data.previewId });
+		expect(result.data.code).toBe("NOT_MARKETABLE");
+		expect(f.submitted).toHaveLength(0);
+	});
+});
+
 describe("the same local executor across clients", () => {
+	it.each(["long", "short"])("opens and closes a protected SOL %s across stdio sessions", async (side) => {
+		const f = solFixture();
+		const home = await serve(f);
+		const first = await clientOn(f, home, "local");
+		f.now = Date.now();
+		const market = "perp:SOL";
+		const size = "0.15";
+		const buy = side === "long";
+		const stopLoss = buy ? "96" : "104";
+		const entry = { market, size, requestId: "entry", action: `open_${side}`, stopLoss };
+		const draft = await first.call("preview_order", entry);
+		expect(draft.data.state).toBe("not_submitted");
+		const ref = { requestId: entry.requestId, previewId: draft.data.previewId };
+		expect(f.calls).toBe(0);
+		const fill = { state: "filled", filledSize: size, protection: "verified" };
+		expect((await first.call("place_order", ref)).data).toMatchObject(fill);
+		expect(f.submitted[0].action).toMatchObject({
+			grouping: "normalTpsl",
+			orders: [
+				{ b: buy, r: false, s: size, t: { limit: { tif: "Ioc" } } },
+				{ b: !buy, r: true, s: size, t: { trigger: { triggerPx: stopLoss, isMarket: true, tpsl: "sl" } } },
+			],
+		});
+		await first.client.close();
+		f.restart();
+		const { call } = await clientOn(f, home, "local");
+		f.now = Date.now();
+		expect((await call("get_order", { requestId: entry.requestId })).data).toMatchObject(fill);
+		expect((await call("place_order", ref)).data).toMatchObject(fill);
+		expect(f.submitted).toHaveLength(1);
+		expect(f.promptTexts).toHaveLength(1);
+		expect((await call("get_account")).data).toMatchObject({
+			positions: [{ market, size: buy ? size : `-${size}` }],
+			orders: [{ market, kind: "Stop Market", reduceOnly: true, buy: !buy, triggerPrice: stopLoss, size }],
+		});
+		const cancel = { market, action: "cancel", oid: 501, requestId: "cancel-stop" };
+		expect((await call("preview_order", cancel)).data.code).toBe("ORDER_MISMATCH");
+		const exit = { market, size, action: `close_${side}`, requestId: "exit" };
+		const preview = await call("preview_order", exit);
+		expect(preview.data.state).toBe("not_submitted");
+		const closed = await call("place_order", { requestId: exit.requestId, previewId: preview.data.previewId });
+		expect(closed.data).toMatchObject({ state: "filled", filledSize: size });
+		expect(f.submitted[1].action.orders).toMatchObject([{ b: !buy, r: true, s: size, t: { limit: { tif: "Ioc" } } }]);
+		expect((await call("get_order", { requestId: exit.requestId })).data).toEqual(closed.data);
+		expect((await call("get_account")).data).toMatchObject({
+			positions: [],
+			orders: [{ market, kind: "Stop Market", reduceOnly: true, triggerPrice: stopLoss }],
+		});
+		expect((await call("get_status")).data.unresolved).toEqual([]);
+		expect(f.submitted).toHaveLength(2);
+		expect(f.promptTexts).toHaveLength(2);
+	});
+	it("declines a SOL cancel, then cancels just the selected limit order on a new preview", async () => {
+		const f = solFixture();
+		const home = await serve(f);
+		const { call } = await clientOn(f, home, "local");
+		f.now = Date.now();
+		const market = "perp:SOL";
+		f.orders = [501, 502].map((oid) => f.order({ oid, sz: "0.15", origSz: "0.15", limitPx: "105" }));
+		const cancel = { market, action: "cancel", oid: 502, requestId: "cancel-502" };
+		const preview = async () => ({
+			requestId: cancel.requestId,
+			previewId: (await call("preview_order", cancel)).data.previewId,
+		});
+		f.accepted = false;
+		const declined = await preview();
+		expect((await call("place_order", declined)).data.code).toBe("DECLINED");
+		expect((await call("place_order", declined)).data.code).toBe("NEED_PREVIEW");
+		expect(f.calls).toBe(0);
+		expect((await call("get_account")).data.orders).toMatchObject([{ oid: 501 }, { oid: 502 }]);
+		f.accepted = true;
+		const approved = await preview();
+		expect((await call("place_order", approved)).data).toMatchObject({ state: "canceled", oid: 502 });
+		expect((await call("get_order", { requestId: cancel.requestId })).data.state).toBe("canceled");
+		expect((await call("get_account")).data.orders).toMatchObject([{ market, oid: 501 }]);
+		expect(f.submitted).toHaveLength(1);
+		expect(f.submitted[0].action).toEqual({ type: "cancel", cancels: [{ a: 0, o: 502 }], f: true });
+	});
 	it("speaks actual stdio MCP through the socket from preview to receipt and stop", async () => {
 		const f = new Fixture(),
 			home = await serve(f),
