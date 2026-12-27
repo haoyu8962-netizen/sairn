@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"fetchedAt": "2026-12-22T10:09:59.795Z",
+	"fetchedAt": "2026-12-27T06:01:45.548Z",
 	"source": "POST https://api.hyperliquid.xyz/info: perpDexs, perpConciseAnnotations, metaAndAssetCtxs per dex",
 	"dexes": [
 		{
@@ -15,7 +15,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "3151394453"
+					"dayNtlVlm": "1379972134"
 				},
 				{
 					"coin": "ETH",
@@ -25,7 +25,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "644044308"
+					"dayNtlVlm": "231359754"
 				},
 				{
 					"coin": "ATOM",
@@ -35,7 +35,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "695280"
+					"dayNtlVlm": "276424"
 				},
 				{
 					"coin": "DYDX",
@@ -45,7 +45,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "29576"
+					"dayNtlVlm": "16727"
 				},
 				{
 					"coin": "SOL",
@@ -55,7 +55,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "97628801"
+					"dayNtlVlm": "106745300"
 				},
 				{
 					"coin": "AVAX",
@@ -65,7 +65,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1149705"
+					"dayNtlVlm": "1157279"
 				},
 				{
 					"coin": "BNB",
@@ -75,7 +75,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "3271545"
+					"dayNtlVlm": "1893413"
 				},
 				{
 					"coin": "APE",
@@ -85,7 +85,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "463015"
+					"dayNtlVlm": "202765"
 				},
 				{
 					"coin": "OP",
@@ -95,7 +95,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "543282"
+					"dayNtlVlm": "196492"
 				},
 				{
 					"coin": "LTC",
@@ -105,7 +105,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2897905"
+					"dayNtlVlm": "961470"
 				},
 				{
 					"coin": "ARB",
@@ -115,7 +115,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1983817"
+					"dayNtlVlm": "819177"
 				},
 				{
 					"coin": "DOGE",
@@ -125,7 +125,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "4083336"
+					"dayNtlVlm": "2433711"
 				},
 				{
 					"coin": "INJ",
@@ -135,7 +135,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1740681"
+					"dayNtlVlm": "829986"
 				},
 				{
 					"coin": "SUI",
@@ -145,7 +145,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "3680992"
+					"dayNtlVlm": "1600536"
 				},
 				{
 					"coin": "kPEPE",
@@ -155,7 +155,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "5627474"
+					"dayNtlVlm": "6950216"
 				},
 				{
 					"coin": "CRV",
@@ -165,7 +165,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2495979"
+					"dayNtlVlm": "3040482"
 				},
 				{
 					"coin": "LDO",
@@ -175,7 +175,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "375043"
+					"dayNtlVlm": "140333"
 				},
 				{
 					"coin": "LINK",
@@ -185,7 +185,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2835840"
+					"dayNtlVlm": "1073940"
 				},
 				{
 					"coin": "STX",
@@ -195,7 +195,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "279407"
+					"dayNtlVlm": "292173"
 				},
 				{
 					"coin": "CFX",
@@ -205,7 +205,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "124380"
+					"dayNtlVlm": "81212"
 				},
 				{
 					"coin": "GMX",
@@ -215,7 +215,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "43985"
+					"dayNtlVlm": "9998"
 				},
 				{
 					"coin": "SNX",
@@ -225,7 +225,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "46515"
+					"dayNtlVlm": "23815"
 				},
 				{
 					"coin": "XRP",
@@ -235,7 +235,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "25479684"
+					"dayNtlVlm": "14313062"
 				},
 				{
 					"coin": "BCH",
@@ -245,7 +245,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "919042"
+					"dayNtlVlm": "437791"
 				},
 				{
 					"coin": "APT",
@@ -255,7 +255,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "458185"
+					"dayNtlVlm": "438730"
 				},
 				{
 					"coin": "AAVE",
@@ -265,7 +265,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "4489776"
+					"dayNtlVlm": "2807150"
 				},
 				{
 					"coin": "COMP",
@@ -275,7 +275,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "235001"
+					"dayNtlVlm": "56581"
 				},
 				{
 					"coin": "WLD",
@@ -285,7 +285,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "10373154"
+					"dayNtlVlm": "5110641"
 				},
 				{
 					"coin": "YGG",
@@ -295,7 +295,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "12623"
+					"dayNtlVlm": "7478"
 				},
 				{
 					"coin": "TRX",
@@ -305,7 +305,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1422960"
+					"dayNtlVlm": "568995"
 				},
 				{
 					"coin": "kSHIB",
@@ -315,7 +315,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "268055"
+					"dayNtlVlm": "981141"
 				},
 				{
 					"coin": "UNI",
@@ -325,7 +325,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "6879406"
+					"dayNtlVlm": "3033341"
 				},
 				{
 					"coin": "SEI",
@@ -335,7 +335,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "211561"
+					"dayNtlVlm": "123876"
 				},
 				{
 					"coin": "RUNE",
@@ -345,7 +345,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "405083"
+					"dayNtlVlm": "579705"
 				},
 				{
 					"coin": "ZRO",
@@ -355,7 +355,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "953092"
+					"dayNtlVlm": "449505"
 				},
 				{
 					"coin": "DOT",
@@ -365,7 +365,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "685643"
+					"dayNtlVlm": "454456"
 				},
 				{
 					"coin": "BANANA",
@@ -375,7 +375,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "42230"
+					"dayNtlVlm": "6924"
 				},
 				{
 					"coin": "TRB",
@@ -385,7 +385,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "29074"
+					"dayNtlVlm": "13399"
 				},
 				{
 					"coin": "BIGTIME",
@@ -395,7 +395,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "158263"
+					"dayNtlVlm": "2625632"
 				},
 				{
 					"coin": "KAS",
@@ -405,7 +405,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "268869"
+					"dayNtlVlm": "439998"
 				},
 				{
 					"coin": "BLUR",
@@ -415,7 +415,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "143123"
+					"dayNtlVlm": "77171"
 				},
 				{
 					"coin": "TIA",
@@ -425,7 +425,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "385286"
+					"dayNtlVlm": "161201"
 				},
 				{
 					"coin": "BSV",
@@ -435,7 +435,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "128793"
+					"dayNtlVlm": "47546"
 				},
 				{
 					"coin": "ADA",
@@ -445,7 +445,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "6783516"
+					"dayNtlVlm": "2498860"
 				},
 				{
 					"coin": "MINA",
@@ -455,7 +455,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "38111"
+					"dayNtlVlm": "27929"
 				},
 				{
 					"coin": "POLYX",
@@ -465,7 +465,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "37872"
+					"dayNtlVlm": "60174"
 				},
 				{
 					"coin": "GAS",
@@ -475,7 +475,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "17614"
+					"dayNtlVlm": "4404"
 				},
 				{
 					"coin": "PENDLE",
@@ -485,7 +485,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "410644"
+					"dayNtlVlm": "211155"
 				},
 				{
 					"coin": "FET",
@@ -495,7 +495,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "3583219"
+					"dayNtlVlm": "975575"
 				},
 				{
 					"coin": "NEAR",
@@ -505,7 +505,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "26594009"
+					"dayNtlVlm": "9158741"
 				},
 				{
 					"coin": "MEME",
@@ -515,7 +515,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "255698"
+					"dayNtlVlm": "111139"
 				},
 				{
 					"coin": "ORDI",
@@ -525,7 +525,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "19438"
+					"dayNtlVlm": "7563"
 				},
 				{
 					"coin": "NEO",
@@ -535,7 +535,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "22865"
+					"dayNtlVlm": "13501"
 				},
 				{
 					"coin": "ZEN",
@@ -545,7 +545,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "29747"
+					"dayNtlVlm": "22047"
 				},
 				{
 					"coin": "FIL",
@@ -555,7 +555,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "475991"
+					"dayNtlVlm": "270498"
 				},
 				{
 					"coin": "PYTH",
@@ -565,7 +565,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "396634"
+					"dayNtlVlm": "155740"
 				},
 				{
 					"coin": "SUSHI",
@@ -575,7 +575,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "110004"
+					"dayNtlVlm": "69481"
 				},
 				{
 					"coin": "IMX",
@@ -585,7 +585,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "294041"
+					"dayNtlVlm": "85263"
 				},
 				{
 					"coin": "kBONK",
@@ -595,7 +595,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1437168"
+					"dayNtlVlm": "519151"
 				},
 				{
 					"coin": "GMT",
@@ -605,7 +605,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "25945"
+					"dayNtlVlm": "34179"
 				},
 				{
 					"coin": "SUPER",
@@ -615,7 +615,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "49162"
+					"dayNtlVlm": "133161"
 				},
 				{
 					"coin": "JUP",
@@ -625,7 +625,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1287725"
+					"dayNtlVlm": "644133"
 				},
 				{
 					"coin": "kLUNC",
@@ -635,7 +635,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "99378"
+					"dayNtlVlm": "43386"
 				},
 				{
 					"coin": "RSR",
@@ -645,7 +645,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "22728"
+					"dayNtlVlm": "6734"
 				},
 				{
 					"coin": "GALA",
@@ -655,7 +655,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "390500"
+					"dayNtlVlm": "355977"
 				},
 				{
 					"coin": "JTO",
@@ -665,7 +665,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "152228"
+					"dayNtlVlm": "97743"
 				},
 				{
 					"coin": "ACE",
@@ -675,7 +675,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "92994"
+					"dayNtlVlm": "32209"
 				},
 				{
 					"coin": "WIF",
@@ -685,7 +685,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "793871"
+					"dayNtlVlm": "453720"
 				},
 				{
 					"coin": "CAKE",
@@ -695,7 +695,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "145342"
+					"dayNtlVlm": "155730"
 				},
 				{
 					"coin": "PEOPLE",
@@ -705,7 +705,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "12878"
+					"dayNtlVlm": "5454"
 				},
 				{
 					"coin": "ENS",
@@ -715,7 +715,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "85157"
+					"dayNtlVlm": "53312"
 				},
 				{
 					"coin": "ETC",
@@ -725,7 +725,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "214988"
+					"dayNtlVlm": "127626"
 				},
 				{
 					"coin": "XAI",
@@ -735,7 +735,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "20115"
+					"dayNtlVlm": "116235"
 				},
 				{
 					"coin": "MANTA",
@@ -745,7 +745,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "41389"
+					"dayNtlVlm": "10793"
 				},
 				{
 					"coin": "UMA",
@@ -755,7 +755,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "50079"
+					"dayNtlVlm": "25165"
 				},
 				{
 					"coin": "ONDO",
@@ -765,7 +765,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "53199543"
+					"dayNtlVlm": "2409295"
 				},
 				{
 					"coin": "ALT",
@@ -775,7 +775,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "35786"
+					"dayNtlVlm": "21433"
 				},
 				{
 					"coin": "ZETA",
@@ -785,7 +785,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "363567"
+					"dayNtlVlm": "165069"
 				},
 				{
 					"coin": "DYM",
@@ -795,7 +795,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "253944"
+					"dayNtlVlm": "1057493"
 				},
 				{
 					"coin": "W",
@@ -805,7 +805,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "449836"
+					"dayNtlVlm": "110518"
 				},
 				{
 					"coin": "STRK",
@@ -815,7 +815,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "10092050"
+					"dayNtlVlm": "8881127"
 				},
 				{
 					"coin": "TAO",
@@ -825,7 +825,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "6135211"
+					"dayNtlVlm": "10094047"
 				},
 				{
 					"coin": "AR",
@@ -835,7 +835,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "267346"
+					"dayNtlVlm": "96767"
 				},
 				{
 					"coin": "kFLOKI",
@@ -845,7 +845,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "128132"
+					"dayNtlVlm": "26764"
 				},
 				{
 					"coin": "BOME",
@@ -855,7 +855,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "38986"
+					"dayNtlVlm": "22626"
 				},
 				{
 					"coin": "ETHFI",
@@ -865,7 +865,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "749282"
+					"dayNtlVlm": "588709"
 				},
 				{
 					"coin": "ENA",
@@ -875,7 +875,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "15891708"
+					"dayNtlVlm": "3461730"
 				},
 				{
 					"coin": "MNT",
@@ -885,7 +885,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "972618"
+					"dayNtlVlm": "261367"
 				},
 				{
 					"coin": "TNSR",
@@ -895,7 +895,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "16078"
+					"dayNtlVlm": "25584"
 				},
 				{
 					"coin": "SAGA",
@@ -905,7 +905,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "107555"
+					"dayNtlVlm": "19934"
 				},
 				{
 					"coin": "MERL",
@@ -915,7 +915,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "17838"
+					"dayNtlVlm": "17759"
 				},
 				{
 					"coin": "HBAR",
@@ -925,7 +925,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "841504"
+					"dayNtlVlm": "404713"
 				},
 				{
 					"coin": "POPCAT",
@@ -935,7 +935,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "32273"
+					"dayNtlVlm": "90943"
 				},
 				{
 					"coin": "EIGEN",
@@ -945,7 +945,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "944394"
+					"dayNtlVlm": "244542"
 				},
 				{
 					"coin": "REZ",
@@ -955,7 +955,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "109043"
+					"dayNtlVlm": "11890"
 				},
 				{
 					"coin": "NOT",
@@ -965,7 +965,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "129125"
+					"dayNtlVlm": "78929"
 				},
 				{
 					"coin": "TURBO",
@@ -975,7 +975,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "45095"
+					"dayNtlVlm": "12558"
 				},
 				{
 					"coin": "BRETT",
@@ -985,7 +985,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "27658"
+					"dayNtlVlm": "44655"
 				},
 				{
 					"coin": "IO",
@@ -995,7 +995,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "89551"
+					"dayNtlVlm": "42687"
 				},
 				{
 					"coin": "ZK",
@@ -1005,7 +1005,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "405443"
+					"dayNtlVlm": "182881"
 				},
 				{
 					"coin": "RENDER",
@@ -1015,7 +1015,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "484181"
+					"dayNtlVlm": "220244"
 				},
 				{
 					"coin": "POL",
@@ -1025,7 +1025,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "454182"
+					"dayNtlVlm": "132377"
 				},
 				{
 					"coin": "CELO",
@@ -1035,7 +1035,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "23384"
+					"dayNtlVlm": "30022"
 				},
 				{
 					"coin": "HMSTR",
@@ -1045,7 +1045,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "11512"
+					"dayNtlVlm": "394"
 				},
 				{
 					"coin": "kNEIRO",
@@ -1055,7 +1055,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2125"
+					"dayNtlVlm": "1171"
 				},
 				{
 					"coin": "GOAT",
@@ -1065,7 +1065,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "69639"
+					"dayNtlVlm": "18646"
 				},
 				{
 					"coin": "MOODENG",
@@ -1075,7 +1075,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "56073"
+					"dayNtlVlm": "10404"
 				},
 				{
 					"coin": "GRASS",
@@ -1085,7 +1085,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1080569"
+					"dayNtlVlm": "452618"
 				},
 				{
 					"coin": "PURR",
@@ -1095,7 +1095,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "815431"
+					"dayNtlVlm": "303864"
 				},
 				{
 					"coin": "XLM",
@@ -1105,7 +1105,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "563170"
+					"dayNtlVlm": "545901"
 				},
 				{
 					"coin": "SAND",
@@ -1115,7 +1115,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "101506"
+					"dayNtlVlm": "47946"
 				},
 				{
 					"coin": "IOTA",
@@ -1125,7 +1125,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "136814"
+					"dayNtlVlm": "58830"
 				},
 				{
 					"coin": "ALGO",
@@ -1135,7 +1135,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2257260"
+					"dayNtlVlm": "742905"
 				},
 				{
 					"coin": "HYPE",
@@ -1145,7 +1145,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "230708842"
+					"dayNtlVlm": "72269321"
 				},
 				{
 					"coin": "ME",
@@ -1155,7 +1155,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "24095"
+					"dayNtlVlm": "1101458"
 				},
 				{
 					"coin": "MOVE",
@@ -1165,7 +1165,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "39516"
+					"dayNtlVlm": "2902639"
 				},
 				{
 					"coin": "VIRTUAL",
@@ -1175,7 +1175,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "196022"
+					"dayNtlVlm": "208533"
 				},
 				{
 					"coin": "PENGU",
@@ -1185,7 +1185,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "424724"
+					"dayNtlVlm": "515637"
 				},
 				{
 					"coin": "USUAL",
@@ -1195,7 +1195,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "98355"
+					"dayNtlVlm": "42610"
 				},
 				{
 					"coin": "FARTCOIN",
@@ -1205,7 +1205,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1281617"
+					"dayNtlVlm": "545172"
 				},
 				{
 					"coin": "AIXBT",
@@ -1215,7 +1215,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "123876"
+					"dayNtlVlm": "55154"
 				},
 				{
 					"coin": "BIO",
@@ -1225,7 +1225,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "205823"
+					"dayNtlVlm": "66976"
 				},
 				{
 					"coin": "GRIFFAIN",
@@ -1235,7 +1235,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "997685"
+					"dayNtlVlm": "85623"
 				},
 				{
 					"coin": "SPX",
@@ -1245,7 +1245,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "482273"
+					"dayNtlVlm": "182336"
 				},
 				{
 					"coin": "S",
@@ -1255,7 +1255,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "78675"
+					"dayNtlVlm": "45797"
 				},
 				{
 					"coin": "MORPHO",
@@ -1265,7 +1265,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "855945"
+					"dayNtlVlm": "331927"
 				},
 				{
 					"coin": "TRUMP",
@@ -1275,7 +1275,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2101092"
+					"dayNtlVlm": "761849"
 				},
 				{
 					"coin": "MELANIA",
@@ -1285,7 +1285,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "103029"
+					"dayNtlVlm": "112892"
 				},
 				{
 					"coin": "ANIME",
@@ -1295,7 +1295,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "111060"
+					"dayNtlVlm": "157636"
 				},
 				{
 					"coin": "VVV",
@@ -1305,7 +1305,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "15651087"
+					"dayNtlVlm": "5023642"
 				},
 				{
 					"coin": "BERA",
@@ -1315,7 +1315,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "132299"
+					"dayNtlVlm": "161685"
 				},
 				{
 					"coin": "LAYER",
@@ -1325,7 +1325,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "7373"
+					"dayNtlVlm": "12547"
 				},
 				{
 					"coin": "KAITO",
@@ -1335,7 +1335,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "611120"
+					"dayNtlVlm": "216702"
 				},
 				{
 					"coin": "NIL",
@@ -1345,7 +1345,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "330516"
+					"dayNtlVlm": "27210"
 				},
 				{
 					"coin": "PAXG",
@@ -1355,7 +1355,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1616724"
+					"dayNtlVlm": "255513"
 				},
 				{
 					"coin": "BABY",
@@ -1365,7 +1365,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "73929"
+					"dayNtlVlm": "111284"
 				},
 				{
 					"coin": "WCT",
@@ -1375,7 +1375,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "46717"
+					"dayNtlVlm": "19530"
 				},
 				{
 					"coin": "HYPER",
@@ -1385,7 +1385,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "21960"
+					"dayNtlVlm": "96398"
 				},
 				{
 					"coin": "ZORA",
@@ -1395,7 +1395,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "36605"
+					"dayNtlVlm": "84281"
 				},
 				{
 					"coin": "INIT",
@@ -1405,7 +1405,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "26314724"
+					"dayNtlVlm": "7653677"
 				},
 				{
 					"coin": "NXPC",
@@ -1415,7 +1415,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "23934"
+					"dayNtlVlm": "12172"
 				},
 				{
 					"coin": "SOPH",
@@ -1425,7 +1425,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "162724"
+					"dayNtlVlm": "98646"
 				},
 				{
 					"coin": "RESOLV",
@@ -1435,7 +1435,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "641616"
+					"dayNtlVlm": "171107"
 				},
 				{
 					"coin": "SYRUP",
@@ -1445,7 +1445,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "198757"
+					"dayNtlVlm": "51561"
 				},
 				{
 					"coin": "PUMP",
@@ -1455,7 +1455,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "9222530"
+					"dayNtlVlm": "9582084"
 				},
 				{
 					"coin": "PROVE",
@@ -1465,7 +1465,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "20606"
+					"dayNtlVlm": "19869"
 				},
 				{
 					"coin": "XPL",
@@ -1475,7 +1475,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2235928"
+					"dayNtlVlm": "1580585"
 				},
 				{
 					"coin": "WLFI",
@@ -1485,7 +1485,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2135062"
+					"dayNtlVlm": "761976"
 				},
 				{
 					"coin": "LINEA",
@@ -1495,7 +1495,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "89199"
+					"dayNtlVlm": "32645"
 				},
 				{
 					"coin": "SKY",
@@ -1505,7 +1505,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "989334"
+					"dayNtlVlm": "245083"
 				},
 				{
 					"coin": "ASTER",
@@ -1515,7 +1515,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "549723"
+					"dayNtlVlm": "539864"
 				},
 				{
 					"coin": "AVNT",
@@ -1525,7 +1525,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "46308"
+					"dayNtlVlm": "21404"
 				},
 				{
 					"coin": "STBL",
@@ -1535,7 +1535,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "62093"
+					"dayNtlVlm": "11306"
 				},
 				{
 					"coin": "0G",
@@ -1545,7 +1545,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "132064"
+					"dayNtlVlm": "101920"
 				},
 				{
 					"coin": "HEMI",
@@ -1555,17 +1555,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "26745"
-				},
-				{
-					"coin": "APEX",
-					"category": "crypto",
-					"displayName": null,
-					"szDecimals": 0,
-					"onlyIsolated": false,
-					"growthMode": false,
-					"deployerFeeScale": null,
-					"dayNtlVlm": "60013"
+					"dayNtlVlm": "13480"
 				},
 				{
 					"coin": "2Z",
@@ -1575,7 +1565,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "276548"
+					"dayNtlVlm": "405498"
 				},
 				{
 					"coin": "ZEC",
@@ -1585,7 +1575,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "182968100"
+					"dayNtlVlm": "87741926"
 				},
 				{
 					"coin": "MON",
@@ -1595,7 +1585,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1233626"
+					"dayNtlVlm": "1504044"
 				},
 				{
 					"coin": "MET",
@@ -1605,7 +1595,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "143724"
+					"dayNtlVlm": "230071"
 				},
 				{
 					"coin": "MEGA",
@@ -1615,7 +1605,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "95328"
+					"dayNtlVlm": "92735"
 				},
 				{
 					"coin": "CC",
@@ -1625,7 +1615,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1192767"
+					"dayNtlVlm": "1268643"
 				},
 				{
 					"coin": "ICP",
@@ -1635,7 +1625,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1571137"
+					"dayNtlVlm": "1171055"
 				},
 				{
 					"coin": "AERO",
@@ -1645,7 +1635,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1294480"
+					"dayNtlVlm": "393128"
 				},
 				{
 					"coin": "STABLE",
@@ -1655,7 +1645,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "112931"
+					"dayNtlVlm": "26100"
 				},
 				{
 					"coin": "FOGO",
@@ -1665,7 +1655,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1286433"
+					"dayNtlVlm": "1412164"
 				},
 				{
 					"coin": "LIT",
@@ -1675,7 +1665,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "7380352"
+					"dayNtlVlm": "6279308"
 				},
 				{
 					"coin": "XMR",
@@ -1685,7 +1675,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "15321545"
+					"dayNtlVlm": "22257944"
 				},
 				{
 					"coin": "AXS",
@@ -1695,7 +1685,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "94468"
+					"dayNtlVlm": "59767"
 				},
 				{
 					"coin": "DASH",
@@ -1705,7 +1695,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "252316"
+					"dayNtlVlm": "285857"
 				},
 				{
 					"coin": "SKR",
@@ -1715,7 +1705,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "315933"
+					"dayNtlVlm": "201937"
 				},
 				{
 					"coin": "AZTEC",
@@ -1725,7 +1715,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "77077"
+					"dayNtlVlm": "35709"
 				},
 				{
 					"coin": "CHIP",
@@ -1735,7 +1725,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "194832"
+					"dayNtlVlm": "2721501"
 				},
 				{
 					"coin": "GRAM",
@@ -1745,7 +1735,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "868089"
+					"dayNtlVlm": "387148"
 				},
 				{
 					"coin": "CASHCAT",
@@ -1755,7 +1745,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "1196966"
+					"dayNtlVlm": "419101"
 				},
 				{
 					"coin": "PONS",
@@ -1765,7 +1755,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2066124"
+					"dayNtlVlm": "1637949"
 				},
 				{
 					"coin": "USELESS",
@@ -1775,7 +1765,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "2898668"
+					"dayNtlVlm": "2150910"
 				},
 				{
 					"coin": "XTEN",
@@ -1785,7 +1775,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": null,
-					"dayNtlVlm": "913177"
+					"dayNtlVlm": "237299"
 				}
 			]
 		},
@@ -1801,7 +1791,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "391516217"
+					"dayNtlVlm": "20424219"
 				},
 				{
 					"coin": "xyz:TSLA",
@@ -1811,7 +1801,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "21707386"
+					"dayNtlVlm": "968493"
 				},
 				{
 					"coin": "xyz:NVDA",
@@ -1821,7 +1811,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "191781795"
+					"dayNtlVlm": "19718531"
 				},
 				{
 					"coin": "xyz:GOLD",
@@ -1831,7 +1821,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "39453416"
+					"dayNtlVlm": "3282654"
 				},
 				{
 					"coin": "xyz:HOOD",
@@ -1841,7 +1831,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "3593961"
+					"dayNtlVlm": "445821"
 				},
 				{
 					"coin": "xyz:INTC",
@@ -1851,7 +1841,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "19420089"
+					"dayNtlVlm": "1313292"
 				},
 				{
 					"coin": "xyz:PLTR",
@@ -1861,7 +1851,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "19935786"
+					"dayNtlVlm": "268684"
 				},
 				{
 					"coin": "xyz:COIN",
@@ -1871,7 +1861,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6847025"
+					"dayNtlVlm": "5025219"
 				},
 				{
 					"coin": "xyz:META",
@@ -1881,7 +1871,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "20412756"
+					"dayNtlVlm": "2657935"
 				},
 				{
 					"coin": "xyz:AAPL",
@@ -1891,7 +1881,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "21990167"
+					"dayNtlVlm": "2108988"
 				},
 				{
 					"coin": "xyz:MSFT",
@@ -1901,7 +1891,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6818495"
+					"dayNtlVlm": "581235"
 				},
 				{
 					"coin": "xyz:ORCL",
@@ -1911,7 +1901,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "5894867"
+					"dayNtlVlm": "208093"
 				},
 				{
 					"coin": "xyz:GOOGL",
@@ -1921,7 +1911,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "77756484"
+					"dayNtlVlm": "4328853"
 				},
 				{
 					"coin": "xyz:AMZN",
@@ -1931,7 +1921,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "14655013"
+					"dayNtlVlm": "1044324"
 				},
 				{
 					"coin": "xyz:AMD",
@@ -1941,7 +1931,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "11970219"
+					"dayNtlVlm": "265628"
 				},
 				{
 					"coin": "xyz:MU",
@@ -1951,7 +1941,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "87703563"
+					"dayNtlVlm": "2380801"
 				},
 				{
 					"coin": "xyz:SNDK",
@@ -1961,7 +1951,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "50790882"
+					"dayNtlVlm": "1962233"
 				},
 				{
 					"coin": "xyz:MSTR",
@@ -1971,7 +1961,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "13098110"
+					"dayNtlVlm": "1029908"
 				},
 				{
 					"coin": "xyz:CRCL",
@@ -1981,7 +1971,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "17611290"
+					"dayNtlVlm": "1910983"
 				},
 				{
 					"coin": "xyz:NFLX",
@@ -1991,7 +1981,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1938929"
+					"dayNtlVlm": "67023"
 				},
 				{
 					"coin": "xyz:COST",
@@ -2001,7 +1991,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1054451"
+					"dayNtlVlm": "21225"
 				},
 				{
 					"coin": "xyz:LLY",
@@ -2011,7 +2001,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2967205"
+					"dayNtlVlm": "106799"
 				},
 				{
 					"coin": "xyz:SKHX",
@@ -2021,7 +2011,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "105613278"
+					"dayNtlVlm": "4100457"
 				},
 				{
 					"coin": "xyz:TSM",
@@ -2031,7 +2021,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6799094"
+					"dayNtlVlm": "536941"
 				},
 				{
 					"coin": "xyz:JPY",
@@ -2041,7 +2031,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2013280"
+					"dayNtlVlm": "1141560"
 				},
 				{
 					"coin": "xyz:EUR",
@@ -2051,7 +2041,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2907625"
+					"dayNtlVlm": "283812"
 				},
 				{
 					"coin": "xyz:SILVER",
@@ -2061,7 +2051,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "41816332"
+					"dayNtlVlm": "2027854"
 				},
 				{
 					"coin": "xyz:RIVN",
@@ -2071,7 +2061,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "365876"
+					"dayNtlVlm": "1639"
 				},
 				{
 					"coin": "xyz:BABA",
@@ -2081,7 +2071,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2529199"
+					"dayNtlVlm": "78931"
 				},
 				{
 					"coin": "xyz:CL",
@@ -2091,7 +2081,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "60470298"
+					"dayNtlVlm": "9193865"
 				},
 				{
 					"coin": "xyz:COPPER",
@@ -2101,7 +2091,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1345209"
+					"dayNtlVlm": "1875754"
 				},
 				{
 					"coin": "xyz:NATGAS",
@@ -2111,7 +2101,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "11261890"
+					"dayNtlVlm": "968777"
 				},
 				{
 					"coin": "xyz:SMSN",
@@ -2121,7 +2111,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "49163240"
+					"dayNtlVlm": "4052463"
 				},
 				{
 					"coin": "xyz:PLATINUM",
@@ -2131,7 +2121,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1593212"
+					"dayNtlVlm": "138484"
 				},
 				{
 					"coin": "xyz:USAR",
@@ -2141,7 +2131,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1437743"
+					"dayNtlVlm": "160235"
 				},
 				{
 					"coin": "xyz:CRWV",
@@ -2151,7 +2141,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "9256899"
+					"dayNtlVlm": "219305"
 				},
 				{
 					"coin": "xyz:URNM",
@@ -2161,7 +2151,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "328691"
+					"dayNtlVlm": "1140"
 				},
 				{
 					"coin": "xyz:PALLADIUM",
@@ -2171,7 +2161,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "782871"
+					"dayNtlVlm": "69596"
 				},
 				{
 					"coin": "xyz:GME",
@@ -2181,7 +2171,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "728810"
+					"dayNtlVlm": "67112"
 				},
 				{
 					"coin": "xyz:KR200",
@@ -2191,7 +2181,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "393657"
+					"dayNtlVlm": "39602"
 				},
 				{
 					"coin": "xyz:SOFTBANK",
@@ -2201,7 +2191,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1809161"
+					"dayNtlVlm": "9781"
 				},
 				{
 					"coin": "xyz:JP225",
@@ -2211,7 +2201,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2924053"
+					"dayNtlVlm": "67336"
 				},
 				{
 					"coin": "xyz:HYUNDAI",
@@ -2221,7 +2211,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "5124368"
+					"dayNtlVlm": "93803"
 				},
 				{
 					"coin": "xyz:KIOXIA",
@@ -2231,7 +2221,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "9045657"
+					"dayNtlVlm": "152152"
 				},
 				{
 					"coin": "xyz:EWY",
@@ -2241,7 +2231,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "21043464"
+					"dayNtlVlm": "5675456"
 				},
 				{
 					"coin": "xyz:EWJ",
@@ -2251,7 +2241,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "74421"
+					"dayNtlVlm": "12182"
 				},
 				{
 					"coin": "xyz:BRENTOIL",
@@ -2261,7 +2251,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "27205271"
+					"dayNtlVlm": "5613247"
 				},
 				{
 					"coin": "xyz:HIMS",
@@ -2271,7 +2261,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "3015817"
+					"dayNtlVlm": "40869"
 				},
 				{
 					"coin": "xyz:SP500",
@@ -2281,7 +2271,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "282186154"
+					"dayNtlVlm": "27410661"
 				},
 				{
 					"coin": "xyz:DKNG",
@@ -2291,7 +2281,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "983594"
+					"dayNtlVlm": "4811"
 				},
 				{
 					"coin": "xyz:LITE",
@@ -2301,7 +2291,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2208670"
+					"dayNtlVlm": "54511"
 				},
 				{
 					"coin": "xyz:XLE",
@@ -2311,7 +2301,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "480559"
+					"dayNtlVlm": "7725"
 				},
 				{
 					"coin": "xyz:BX",
@@ -2321,7 +2311,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "159886"
+					"dayNtlVlm": "548"
 				},
 				{
 					"coin": "xyz:PURRDAT",
@@ -2331,7 +2321,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "5684040"
+					"dayNtlVlm": "711525"
 				},
 				{
 					"coin": "xyz:MRVL",
@@ -2341,7 +2331,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "5486712"
+					"dayNtlVlm": "145108"
 				},
 				{
 					"coin": "xyz:RKLB",
@@ -2351,7 +2341,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "4704436"
+					"dayNtlVlm": "153287"
 				},
 				{
 					"coin": "xyz:BIRD",
@@ -2361,7 +2351,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "37817"
+					"dayNtlVlm": "865"
 				},
 				{
 					"coin": "xyz:DRAM",
@@ -2371,7 +2361,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "28030684"
+					"dayNtlVlm": "1277324"
 				},
 				{
 					"coin": "xyz:CBRS",
@@ -2381,7 +2371,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6466020"
+					"dayNtlVlm": "187043"
 				},
 				{
 					"coin": "xyz:EWZ",
@@ -2391,7 +2381,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "304438"
+					"dayNtlVlm": "15335"
 				},
 				{
 					"coin": "xyz:ZM",
@@ -2401,7 +2391,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "88025"
+					"dayNtlVlm": "1504"
 				},
 				{
 					"coin": "xyz:EBAY",
@@ -2411,7 +2401,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "231353"
+					"dayNtlVlm": "6475"
 				},
 				{
 					"coin": "xyz:NIFTY",
@@ -2421,7 +2411,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "48465"
+					"dayNtlVlm": "139"
 				},
 				{
 					"coin": "xyz:ARM",
@@ -2431,7 +2421,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1774893"
+					"dayNtlVlm": "113520"
 				},
 				{
 					"coin": "xyz:EWT",
@@ -2441,7 +2431,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "505408"
+					"dayNtlVlm": "5258"
 				},
 				{
 					"coin": "xyz:GBP",
@@ -2451,7 +2441,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1149063"
+					"dayNtlVlm": "17261"
 				},
 				{
 					"coin": "xyz:SPCX",
@@ -2461,7 +2451,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "64472378"
+					"dayNtlVlm": "5109001"
 				},
 				{
 					"coin": "xyz:ASML",
@@ -2471,7 +2461,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "729593"
+					"dayNtlVlm": "25355"
 				},
 				{
 					"coin": "xyz:MINIMAX",
@@ -2481,7 +2471,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "14286309"
+					"dayNtlVlm": "411078"
 				},
 				{
 					"coin": "xyz:BB",
@@ -2491,7 +2481,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "3246578"
+					"dayNtlVlm": "135079"
 				},
 				{
 					"coin": "xyz:QNT",
@@ -2501,7 +2491,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1727376"
+					"dayNtlVlm": "15984"
 				},
 				{
 					"coin": "xyz:DELL",
@@ -2511,7 +2501,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2142400"
+					"dayNtlVlm": "64848"
 				},
 				{
 					"coin": "xyz:IBM",
@@ -2521,7 +2511,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "738527"
+					"dayNtlVlm": "144339"
 				},
 				{
 					"coin": "xyz:AVGO",
@@ -2531,7 +2521,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6213419"
+					"dayNtlVlm": "345930"
 				},
 				{
 					"coin": "xyz:NOW",
@@ -2541,7 +2531,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "272563"
+					"dayNtlVlm": "5542"
 				},
 				{
 					"coin": "xyz:NBIS",
@@ -2551,7 +2541,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "19400951"
+					"dayNtlVlm": "457790"
 				},
 				{
 					"coin": "xyz:WDC",
@@ -2561,7 +2551,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2013398"
+					"dayNtlVlm": "97901"
 				},
 				{
 					"coin": "xyz:NOK",
@@ -2571,7 +2561,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "323416"
+					"dayNtlVlm": "6135"
 				},
 				{
 					"coin": "xyz:SMH",
@@ -2581,7 +2571,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1822606"
+					"dayNtlVlm": "146464"
 				},
 				{
 					"coin": "xyz:BE",
@@ -2591,7 +2581,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2570592"
+					"dayNtlVlm": "116336"
 				},
 				{
 					"coin": "xyz:ZHIPU",
@@ -2601,7 +2591,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "7872076"
+					"dayNtlVlm": "198757"
 				},
 				{
 					"coin": "xyz:QCOM",
@@ -2611,7 +2601,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "542018"
+					"dayNtlVlm": "16464"
 				},
 				{
 					"coin": "xyz:STRC",
@@ -2621,7 +2611,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1520729"
+					"dayNtlVlm": "28669"
 				},
 				{
 					"coin": "xyz:BOT",
@@ -2631,7 +2621,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "547931"
+					"dayNtlVlm": "40938"
 				},
 				{
 					"coin": "xyz:AMAT",
@@ -2641,7 +2631,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "422930"
+					"dayNtlVlm": "21070"
 				},
 				{
 					"coin": "xyz:IBIDEN",
@@ -2651,7 +2641,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "7521"
+					"dayNtlVlm": "301"
 				},
 				{
 					"coin": "xyz:GIGADEV",
@@ -2661,7 +2651,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2799831"
+					"dayNtlVlm": "25099"
 				},
 				{
 					"coin": "xyz:SHAZ",
@@ -2671,7 +2661,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "3084399"
+					"dayNtlVlm": "39209"
 				},
 				{
 					"coin": "xyz:SKHY",
@@ -2681,7 +2671,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "41240595"
+					"dayNtlVlm": "1355691"
 				},
 				{
 					"coin": "xyz:KSTR",
@@ -2691,7 +2681,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "159128"
+					"dayNtlVlm": "5414"
 				},
 				{
 					"coin": "xyz:CXMT",
@@ -2701,7 +2691,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6726807"
+					"dayNtlVlm": "169948"
 				},
 				{
 					"coin": "xyz:GEV",
@@ -2711,7 +2701,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "411279"
+					"dayNtlVlm": "16743"
 				},
 				{
 					"coin": "xyz:KORU",
@@ -2721,7 +2711,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "19871605"
+					"dayNtlVlm": "6311108"
 				},
 				{
 					"coin": "xyz:UNITREE",
@@ -2731,7 +2721,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "8388763"
+					"dayNtlVlm": "696313"
 				},
 				{
 					"coin": "xyz:LYTE",
@@ -2741,7 +2731,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "132903"
+					"dayNtlVlm": "8830"
 				},
 				{
 					"coin": "xyz:NCLD",
@@ -2751,7 +2741,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "80648"
+					"dayNtlVlm": "272"
 				},
 				{
 					"coin": "xyz:SOXL",
@@ -2761,7 +2751,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "153270152"
+					"dayNtlVlm": "3981847"
 				},
 				{
 					"coin": "xyz:MAGS",
@@ -2771,7 +2761,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "74787"
+					"dayNtlVlm": "4853"
 				},
 				{
 					"coin": "xyz:IREN",
@@ -2781,7 +2771,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "11257562"
+					"dayNtlVlm": "395007"
 				},
 				{
 					"coin": "xyz:NET",
@@ -2791,7 +2781,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "4998270"
+					"dayNtlVlm": "169624"
 				},
 				{
 					"coin": "xyz:CRWD",
@@ -2801,7 +2791,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1554412"
+					"dayNtlVlm": "36015"
 				},
 				{
 					"coin": "xyz:RDDT",
@@ -2811,7 +2801,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "922781"
+					"dayNtlVlm": "9688"
 				},
 				{
 					"coin": "xyz:AAOI",
@@ -2821,7 +2811,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1697059"
+					"dayNtlVlm": "46183"
 				},
 				{
 					"coin": "xyz:MRNA",
@@ -2831,7 +2821,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "5536280"
+					"dayNtlVlm": "143286"
 				},
 				{
 					"coin": "xyz:XBI",
@@ -2841,7 +2831,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "319330"
+					"dayNtlVlm": "30078"
 				},
 				{
 					"coin": "xyz:SHEIN",
@@ -2851,7 +2841,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "111478"
+					"dayNtlVlm": "14319"
 				},
 				{
 					"coin": "xyz:BMNR",
@@ -2861,7 +2851,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1106001"
+					"dayNtlVlm": "579254"
 				},
 				{
 					"coin": "xyz:SNXX",
@@ -2871,7 +2861,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "5633581"
+					"dayNtlVlm": "493809"
 				},
 				{
 					"coin": "xyz:CVX",
@@ -2881,7 +2871,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "26284"
+					"dayNtlVlm": "637"
 				},
 				{
 					"coin": "xyz:TLT",
@@ -2891,7 +2881,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "855407"
+					"dayNtlVlm": "49944"
 				},
 				{
 					"coin": "xyz:HO",
@@ -2901,7 +2891,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "73115"
+					"dayNtlVlm": "615"
 				},
 				{
 					"coin": "xyz:LRCX",
@@ -2911,7 +2901,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "138493"
+					"dayNtlVlm": "2331"
 				},
 				{
 					"coin": "xyz:UMC",
@@ -2921,7 +2911,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "189702"
+					"dayNtlVlm": "80240"
 				},
 				{
 					"coin": "xyz:CAMBRICON",
@@ -2931,7 +2921,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1376"
+					"dayNtlVlm": "306"
 				},
 				{
 					"coin": "xyz:TWST",
@@ -2941,7 +2931,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1085491"
+					"dayNtlVlm": "5929"
 				},
 				{
 					"coin": "xyz:GLW",
@@ -2951,7 +2941,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "107573"
+					"dayNtlVlm": "6447"
 				},
 				{
 					"coin": "xyz:ACN",
@@ -2961,7 +2951,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "8393"
+					"dayNtlVlm": "386"
 				},
 				{
 					"coin": "xyz:AMEC",
@@ -2971,7 +2961,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "16679"
+					"dayNtlVlm": "238"
 				},
 				{
 					"coin": "xyz:RELIANCE",
@@ -2981,7 +2971,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "910"
+					"dayNtlVlm": "120"
 				},
 				{
 					"coin": "xyz:JIO",
@@ -2991,7 +2981,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "8851"
+					"dayNtlVlm": "8683"
 				},
 				{
 					"coin": "xyz:TTWO",
@@ -3001,7 +2991,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "859352"
+					"dayNtlVlm": "48515"
 				},
 				{
 					"coin": "xyz:MUU",
@@ -3011,7 +3001,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1778704"
+					"dayNtlVlm": "263603"
 				},
 				{
 					"coin": "xyz:ANT",
@@ -3021,7 +3011,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "714396021"
+					"dayNtlVlm": "19434551"
 				},
 				{
 					"coin": "xyz:NU",
@@ -3031,7 +3021,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "885"
+					"dayNtlVlm": "0"
 				},
 				{
 					"coin": "xyz:ICE",
@@ -3041,7 +3031,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "21269"
+					"dayNtlVlm": "1007"
 				},
 				{
 					"coin": "xyz:MELI",
@@ -3051,7 +3041,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6431"
+					"dayNtlVlm": "341"
 				},
 				{
 					"coin": "xyz:STX",
@@ -3061,7 +3051,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "18221"
+					"dayNtlVlm": "2085"
 				},
 				{
 					"coin": "xyz:PANW",
@@ -3071,7 +3061,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2724710"
+					"dayNtlVlm": "92843"
 				},
 				{
 					"coin": "xyz:TENCENT",
@@ -3081,7 +3071,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2400"
+					"dayNtlVlm": "459"
 				},
 				{
 					"coin": "xyz:SNOW",
@@ -3091,7 +3081,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "12275"
+					"dayNtlVlm": "303"
 				},
 				{
 					"coin": "xyz:SMCI",
@@ -3101,7 +3091,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "22375"
+					"dayNtlVlm": "2473"
 				},
 				{
 					"coin": "xyz:SOXS",
@@ -3111,7 +3101,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "9904421"
+					"dayNtlVlm": "471396"
 				},
 				{
 					"coin": "xyz:TQQQ",
@@ -3121,7 +3111,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1129152"
+					"dayNtlVlm": "206500"
 				},
 				{
 					"coin": "xyz:RBLX",
@@ -3131,7 +3121,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "572685"
+					"dayNtlVlm": "35606"
 				},
 				{
 					"coin": "xyz:WULF",
@@ -3141,7 +3131,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "649214"
+					"dayNtlVlm": "1762"
 				},
 				{
 					"coin": "xyz:COHR",
@@ -3151,7 +3141,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "53382"
+					"dayNtlVlm": "4493"
 				},
 				{
 					"coin": "xyz:APP",
@@ -3161,7 +3151,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "83767"
+					"dayNtlVlm": "1825"
 				},
 				{
 					"coin": "xyz:ADVANTEST",
@@ -3171,7 +3161,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1995"
+					"dayNtlVlm": "238"
 				},
 				{
 					"coin": "xyz:KRE",
@@ -3181,7 +3171,17 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "32323"
+					"dayNtlVlm": "9471"
+				},
+				{
+					"coin": "xyz:OPENAI",
+					"category": "preipo",
+					"displayName": "OPENAI",
+					"szDecimals": 3,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "56873"
 				},
 				{
 					"coin": "xyz:U",
@@ -3191,7 +3191,67 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "176607"
+					"dayNtlVlm": "42287"
+				},
+				{
+					"coin": "xyz:ANDURIL",
+					"category": "preipo",
+					"displayName": "ANDURIL",
+					"szDecimals": 2,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "1071248"
+				},
+				{
+					"coin": "xyz:STRIPE",
+					"category": "preipo",
+					"displayName": "STRIPE",
+					"szDecimals": 2,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "454027"
+				},
+				{
+					"coin": "xyz:RAMP",
+					"category": "preipo",
+					"displayName": "RAMP",
+					"szDecimals": 1,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "227303"
+				},
+				{
+					"coin": "xyz:KALSHI",
+					"category": "preipo",
+					"displayName": "KALSHI",
+					"szDecimals": 1,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "671277"
+				},
+				{
+					"coin": "xyz:POLY",
+					"category": "preipo",
+					"displayName": "POLY",
+					"szDecimals": 1,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "744320"
+				},
+				{
+					"coin": "xyz:KRAKEN",
+					"category": "preipo",
+					"displayName": "KRAKEN",
+					"szDecimals": 1,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "219004"
 				}
 			]
 		},
@@ -3207,7 +3267,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "735"
+					"dayNtlVlm": "424"
 				},
 				{
 					"coin": "para:OTHERS",
@@ -3217,7 +3277,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "76414"
+					"dayNtlVlm": "8343"
 				},
 				{
 					"coin": "para:BTCD",
@@ -3227,7 +3287,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "55545"
+					"dayNtlVlm": "448"
 				},
 				{
 					"coin": "para:AVGO",
@@ -3237,7 +3297,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "129461"
+					"dayNtlVlm": "15982"
 				},
 				{
 					"coin": "para:COHR",
@@ -3247,7 +3307,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "99873"
+					"dayNtlVlm": "4085"
 				},
 				{
 					"coin": "para:GLW",
@@ -3257,7 +3317,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "12888"
+					"dayNtlVlm": "1513"
 				},
 				{
 					"coin": "para:CRDO",
@@ -3267,7 +3327,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "188543"
+					"dayNtlVlm": "3199"
 				},
 				{
 					"coin": "para:LRCX",
@@ -3277,7 +3337,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "83245"
+					"dayNtlVlm": "1427"
 				},
 				{
 					"coin": "para:NET",
@@ -3287,7 +3347,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "43408"
+					"dayNtlVlm": "1452"
 				},
 				{
 					"coin": "para:STX",
@@ -3297,7 +3357,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "70720"
+					"dayNtlVlm": "7364"
 				},
 				{
 					"coin": "para:IREN",
@@ -3307,7 +3367,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "46517"
+					"dayNtlVlm": "21329"
 				},
 				{
 					"coin": "para:VST",
@@ -3317,7 +3377,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "366358"
+					"dayNtlVlm": "28"
 				},
 				{
 					"coin": "para:TER",
@@ -3327,7 +3387,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "78144"
+					"dayNtlVlm": "14205"
 				},
 				{
 					"coin": "para:AAOI",
@@ -3337,7 +3397,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "44042"
+					"dayNtlVlm": "8770"
 				},
 				{
 					"coin": "para:10Y",
@@ -3347,7 +3407,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "232377"
+					"dayNtlVlm": "7860"
 				},
 				{
 					"coin": "para:CIEN",
@@ -3357,7 +3417,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "16555"
+					"dayNtlVlm": "3605"
 				},
 				{
 					"coin": "para:RDDT",
@@ -3367,7 +3427,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "62344"
+					"dayNtlVlm": "5981"
 				},
 				{
 					"coin": "para:UNITREE",
@@ -3377,7 +3437,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1680457"
+					"dayNtlVlm": "93930"
 				},
 				{
 					"coin": "para:CRWD",
@@ -3387,7 +3447,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "37950"
+					"dayNtlVlm": "0"
 				},
 				{
 					"coin": "para:MELI",
@@ -3397,7 +3457,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "29768"
+					"dayNtlVlm": "3382"
 				},
 				{
 					"coin": "para:SMCI",
@@ -3407,7 +3467,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "48120"
+					"dayNtlVlm": "4053"
 				},
 				{
 					"coin": "para:30Y",
@@ -3417,7 +3477,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "732"
+					"dayNtlVlm": "399"
 				},
 				{
 					"coin": "para:2Y",
@@ -3427,7 +3487,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "33233"
+					"dayNtlVlm": "944"
 				},
 				{
 					"coin": "para:IGV",
@@ -3437,7 +3497,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6694"
+					"dayNtlVlm": "267"
 				},
 				{
 					"coin": "para:SOFI",
@@ -3447,7 +3507,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "15334"
+					"dayNtlVlm": "800"
 				},
 				{
 					"coin": "para:ANTH",
@@ -3457,7 +3517,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1715504"
+					"dayNtlVlm": "56139"
 				},
 				{
 					"coin": "para:TTWO",
@@ -3467,7 +3527,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "37500"
+					"dayNtlVlm": "8332"
 				},
 				{
 					"coin": "para:CIFR",
@@ -3477,7 +3537,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "100830"
+					"dayNtlVlm": "5025"
 				},
 				{
 					"coin": "para:TREAD",
@@ -3487,7 +3547,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "46817"
+					"dayNtlVlm": "7866"
 				},
 				{
 					"coin": "para:DRV",
@@ -3497,7 +3557,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "131726"
+					"dayNtlVlm": "41399"
 				},
 				{
 					"coin": "para:GDX",
@@ -3507,7 +3567,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "51851"
+					"dayNtlVlm": "248"
 				},
 				{
 					"coin": "para:SMH",
@@ -3517,7 +3577,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "39530"
+					"dayNtlVlm": "17855"
 				},
 				{
 					"coin": "para:HYPE2",
@@ -3527,7 +3587,7 @@
 					"onlyIsolated": false,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "33394"
+					"dayNtlVlm": "2411"
 				},
 				{
 					"coin": "para:VAR",
@@ -3537,7 +3597,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "66805"
+					"dayNtlVlm": "77383"
 				}
 			]
 		},
@@ -3553,7 +3613,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "23927"
+					"dayNtlVlm": "9686"
 				}
 			]
 		},
@@ -3569,7 +3629,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "3347521"
+					"dayNtlVlm": "1158364"
 				},
 				{
 					"coin": "io:ANTH",
@@ -3579,7 +3639,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "16167744"
+					"dayNtlVlm": "867379"
 				},
 				{
 					"coin": "io:SNDK",
@@ -3589,7 +3649,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "5699405"
+					"dayNtlVlm": "879326"
 				},
 				{
 					"coin": "io:IONQ",
@@ -3599,7 +3659,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "280416"
+					"dayNtlVlm": "5890"
 				},
 				{
 					"coin": "io:NBIS",
@@ -3609,17 +3669,17 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1471063"
+					"dayNtlVlm": "154898"
 				},
 				{
 					"coin": "io:EWY",
-					"category": null,
-					"displayName": null,
+					"category": "stocks",
+					"displayName": "EWY",
 					"szDecimals": 2,
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "553694"
+					"dayNtlVlm": "55860"
 				},
 				{
 					"coin": "io:GPRO",
@@ -3629,7 +3689,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "59538"
+					"dayNtlVlm": "121443"
 				},
 				{
 					"coin": "io:TCNT",
@@ -3639,7 +3699,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "6683"
+					"dayNtlVlm": "220"
 				},
 				{
 					"coin": "io:DRAM",
@@ -3649,7 +3709,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1294854"
+					"dayNtlVlm": "224339"
 				},
 				{
 					"coin": "io:PRL",
@@ -3659,7 +3719,7 @@
 					"onlyIsolated": true,
 					"growthMode": false,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "907386"
+					"dayNtlVlm": "129144"
 				},
 				{
 					"coin": "io:XIAOMI",
@@ -3669,7 +3729,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "21201"
+					"dayNtlVlm": "370"
 				},
 				{
 					"coin": "io:NVDA",
@@ -3679,7 +3739,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "18074183"
+					"dayNtlVlm": "3096917"
 				},
 				{
 					"coin": "io:SKHX",
@@ -3689,7 +3749,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "552914"
+					"dayNtlVlm": "32291"
 				},
 				{
 					"coin": "io:AAPL",
@@ -3699,7 +3759,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "655507"
+					"dayNtlVlm": "191379"
 				},
 				{
 					"coin": "io:CRCL",
@@ -3709,7 +3769,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "156608"
+					"dayNtlVlm": "27019"
 				},
 				{
 					"coin": "io:GOOGL",
@@ -3719,7 +3779,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2251369"
+					"dayNtlVlm": "40422"
 				},
 				{
 					"coin": "io:MU",
@@ -3729,7 +3789,7 @@
 					"onlyIsolated": false,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1056981"
+					"dayNtlVlm": "30552"
 				},
 				{
 					"coin": "io:META",
@@ -3739,7 +3799,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "224608"
+					"dayNtlVlm": "14983"
 				},
 				{
 					"coin": "io:INTC",
@@ -3749,7 +3809,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "199531"
+					"dayNtlVlm": "7063"
 				},
 				{
 					"coin": "io:NVDL",
@@ -3759,37 +3819,37 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "781918"
+					"dayNtlVlm": "24052"
 				},
 				{
 					"coin": "io:AMD",
-					"category": null,
-					"displayName": null,
+					"category": "stocks",
+					"displayName": "AMD",
 					"szDecimals": 3,
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "635893"
+					"dayNtlVlm": "83279"
 				},
 				{
 					"coin": "io:SOXS",
-					"category": null,
-					"displayName": null,
+					"category": "stocks",
+					"displayName": "SOXS",
 					"szDecimals": 2,
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "215433"
+					"dayNtlVlm": "17804"
 				},
 				{
 					"coin": "io:SOXL",
-					"category": null,
-					"displayName": null,
+					"category": "stocks",
+					"displayName": "SOXL",
 					"szDecimals": 2,
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "2568530"
+					"dayNtlVlm": "106573"
 				},
 				{
 					"coin": "io:U",
@@ -3799,7 +3859,7 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "637308"
+					"dayNtlVlm": "2540"
 				},
 				{
 					"coin": "io:TSLA",
@@ -3809,17 +3869,77 @@
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "240976"
+					"dayNtlVlm": "16496"
 				},
 				{
 					"coin": "io:MSFT",
-					"category": null,
-					"displayName": null,
+					"category": "stocks",
+					"displayName": "MSFT",
 					"szDecimals": 3,
 					"onlyIsolated": true,
 					"growthMode": true,
 					"deployerFeeScale": "1.0",
-					"dayNtlVlm": "1208202"
+					"dayNtlVlm": "45789"
+				},
+				{
+					"coin": "io:LMT",
+					"category": "stocks",
+					"displayName": "LMT",
+					"szDecimals": 3,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "4415"
+				},
+				{
+					"coin": "io:BA",
+					"category": "stocks",
+					"displayName": "BA",
+					"szDecimals": 2,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "729"
+				},
+				{
+					"coin": "io:ANDURIL",
+					"category": "preipo",
+					"displayName": "ANDURIL",
+					"szDecimals": 3,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "11030112"
+				},
+				{
+					"coin": "io:KRAK",
+					"category": "preipo",
+					"displayName": "KRAKEN",
+					"szDecimals": 1,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "7218162"
+				},
+				{
+					"coin": "io:KLSH",
+					"category": "preipo",
+					"displayName": "KALSHI",
+					"szDecimals": 1,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "8924741"
+				},
+				{
+					"coin": "io:POLY",
+					"category": "preipo",
+					"displayName": "POLY",
+					"szDecimals": 1,
+					"onlyIsolated": true,
+					"growthMode": true,
+					"deployerFeeScale": "1.0",
+					"dayNtlVlm": "6526368"
 				}
 			]
 		}

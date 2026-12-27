@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"fetchedAt": "2026-12-22T10:10:15.365Z",
+	"fetchedAt": "2026-12-27T06:01:59.946Z",
 	"source": "GET https://app.hyperliquid.xyz/coins/<coin>.svg (the terminal's TOKEN_ICON_BASE_URL), sanitized by scripts/svg-sanitize.mjs and optimized by scripts/market-icons.mjs",
 	"icons": [
 		{
@@ -112,15 +112,15 @@
 			}
 		},
 		{
-			"coin": "HYPE",
-			"file": "HYPE.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/HYPE.svg",
-			"bytes": 395,
+			"coin": "SOL",
+			"file": "SOL.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/SOL.svg",
+			"bytes": 1172,
 			"backplate": false,
 			"surface": {
-				"transparentShare": 0.45,
-				"inkOnDark": 0.56,
-				"inkOnWhite": 0
+				"transparentShare": 0,
+				"inkOnDark": 0.21,
+				"inkOnWhite": 0.92
 			}
 		},
 		{
@@ -136,39 +136,27 @@
 			}
 		},
 		{
-			"coin": "SOL",
-			"file": "SOL.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/SOL.svg",
-			"bytes": 1172,
+			"coin": "HYPE",
+			"file": "HYPE.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/HYPE.svg",
+			"bytes": 395,
 			"backplate": false,
 			"surface": {
-				"transparentShare": 0,
-				"inkOnDark": 0.21,
-				"inkOnWhite": 0.92
+				"transparentShare": 0.45,
+				"inkOnDark": 0.56,
+				"inkOnWhite": 0
 			}
 		},
 		{
-			"coin": "ONDO",
-			"file": "ONDO.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/ONDO.svg",
-			"bytes": 941,
-			"backplate": true,
-			"surface": {
-				"transparentShare": 0.59,
-				"inkOnDark": 0,
-				"inkOnWhite": 0.42
-			}
-		},
-		{
-			"coin": "xyz:ANT",
-			"file": "xyz--ANT.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:ANT.svg",
-			"bytes": 340,
+			"coin": "XMR",
+			"file": "XMR.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/XMR.svg",
+			"bytes": 719,
 			"backplate": false,
 			"surface": {
 				"transparentShare": 0,
-				"inkOnDark": 0.82,
-				"inkOnWhite": 0.2
+				"inkOnDark": 0.75,
+				"inkOnWhite": 0.7
 			}
 		},
 		{
@@ -184,27 +172,39 @@
 			}
 		},
 		{
-			"coin": "xyz:SOXL",
-			"file": "xyz--SOXL.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:SOXL.svg",
-			"bytes": 1268,
+			"coin": "xyz:ANT",
+			"file": "xyz--ANT.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:ANT.svg",
+			"bytes": 340,
 			"backplate": false,
 			"surface": {
 				"transparentShare": 0,
-				"inkOnDark": 0.12,
-				"inkOnWhite": 0.92
+				"inkOnDark": 0.82,
+				"inkOnWhite": 0.2
 			}
 		},
 		{
-			"coin": "xyz:MU",
-			"file": "xyz--MU.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:MU.svg",
-			"bytes": 980,
+			"coin": "xyz:KORU",
+			"file": "xyz--KORU.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:KORU.svg",
+			"bytes": 3571,
 			"backplate": false,
 			"surface": {
 				"transparentShare": 0,
-				"inkOnDark": 0.21,
-				"inkOnWhite": 0.82
+				"inkOnDark": 0.14,
+				"inkOnWhite": 0.9
+			}
+		},
+		{
+			"coin": "xyz:EWY",
+			"file": "xyz--EWY.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:EWY.svg",
+			"bytes": 596,
+			"backplate": false,
+			"surface": {
+				"transparentShare": 0,
+				"inkOnDark": 0.09,
+				"inkOnWhite": 0.94
 			}
 		},
 		{
@@ -256,18 +256,6 @@
 			}
 		},
 		{
-			"coin": "xyz:SILVER",
-			"file": "xyz--SILVER.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:SILVER.svg",
-			"bytes": 1012,
-			"backplate": false,
-			"surface": {
-				"transparentShare": 0,
-				"inkOnDark": 1,
-				"inkOnWhite": 0
-			}
-		},
-		{
 			"coin": "xyz:GOLD",
 			"file": "xyz--GOLD.svg",
 			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:GOLD.svg",
@@ -280,10 +268,10 @@
 			}
 		},
 		{
-			"coin": "xyz:PLATINUM",
-			"file": "xyz--PLATINUM.svg",
-			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:PLATINUM.svg",
-			"bytes": 1124,
+			"coin": "xyz:SILVER",
+			"file": "xyz--SILVER.svg",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:SILVER.svg",
+			"bytes": 1012,
 			"backplate": false,
 			"surface": {
 				"transparentShare": 0,
@@ -318,8 +306,38 @@
 	],
 	"fallbacks": [
 		{
+			"coin": "xyz:COPPER",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:COPPER.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
 			"coin": "xyz:NATGAS",
 			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:NATGAS.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "io:ANDURIL",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/io:ANDURIL.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "io:KLSH",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/io:KLSH.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "io:KRAK",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/io:KRAK.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "io:POLY",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/io:POLY.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "xyz:STRIPE",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:STRIPE.svg",
 			"reason": "no icon (served text/html)"
 		},
 		{
@@ -335,6 +353,36 @@
 		{
 			"coin": "para:30Y",
 			"sourceUrl": "https://app.hyperliquid.xyz/coins/para:30Y.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "xyz:ANDURIL",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:ANDURIL.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "xyz:POLY",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:POLY.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "xyz:KALSHI",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:KALSHI.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "xyz:RAMP",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:RAMP.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "xyz:KRAKEN",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:KRAKEN.svg",
+			"reason": "no icon (served text/html)"
+		},
+		{
+			"coin": "xyz:OPENAI",
+			"sourceUrl": "https://app.hyperliquid.xyz/coins/xyz:OPENAI.svg",
 			"reason": "no icon (served text/html)"
 		}
 	]
