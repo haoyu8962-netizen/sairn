@@ -2229,6 +2229,10 @@ msgstr "Permintaan koneksi"
 msgid "Connection request expired. Start again on your executor."
 msgstr "Permintaan koneksi kedaluwarsa. Mulai lagi di eksekutor."
 
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Contains your public address. Paste only into your own executor within 10 minutes. Do not send it to an AI."
+msgstr "Berisi alamat publik Anda. Tempel hanya di eksekutor Anda sendiri dalam 10 menit. Jangan kirim ke AI."
+
 #: src/components/trade/tradebox/bridge/amount-entry-screen.tsx
 msgid "Continue"
 msgstr "Lanjutkan"
@@ -2271,6 +2275,10 @@ msgstr "Salin"
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Copy a link that opens the {0} market"
 msgstr "Salin tautan yang membuka pasar {0}"
+
+#: src/components/api-wallet/api-wallet-executor-form.tsx
+msgid "Copy account code"
+msgstr "Salin kode akun"
 
 #: src/components/ui/copy-value-button.tsx
 msgid "Copy address"

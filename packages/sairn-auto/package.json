@@ -6,6 +6,7 @@
 	"sideEffects": false,
 	"scripts": {
 		"cli": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli/main.ts",
+		"personal": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/cli/personal.ts",
 		"typecheck": "tsc --noEmit --pretty false",
 		"test": "vitest run"
 	},
