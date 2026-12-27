@@ -35,6 +35,14 @@ const ENTROPY_NO_IPO_RESOLUTION: DeployerSource = {
 	url: "https://docs.entropy.io/pre-ipo-perp-mechanics/no-ipo-resolution",
 	readOn: "2026-10-25",
 };
+const XYZ_PRIVATE_INDEX: DeployerSource = {
+	url: "https://docs.trade.xyz/perpetuals/specifications-and-schedules/private-markets-specification-index",
+	readOn: "2026-12-27",
+};
+const XYZ_PRIVATE_MARKETS: DeployerSource = {
+	url: "https://docs.trade.xyz/perpetuals/markets/private-market-perpetuals",
+	readOn: "2026-12-27",
+};
 
 export const PRE_IPO_TERMS: readonly PreIpoTerms[] = [
 	{
@@ -64,9 +72,20 @@ export interface PreIpoDocumentation {
 // still showed ANT Live on its anticipated listing date that day; xyz:OURA, which XYZ quoted per share with an
 // anticipated listing date of 2026-10-02 and a grace period ending 2026-12-01, was removed on 2026-12-05, when
 // the exchange no longer listed it and the snapshot dropped it. io:ANTH, which needed no entry here, was
-// reclassified from preipo to stocks on 2026-12-08 and left the Pre-IPO terms above. No listed Pre-IPO market
-// needs an entry now.
-export const PRE_IPO_DOCS: readonly PreIpoDocumentation[] = [];
+// reclassified from preipo to stocks on 2026-12-08 and left the Pre-IPO terms above. The seven XYZ and four
+// EntropyIO markets below were first in the snapshot of 2026-12-27; each links to the page that states its unit,
+// 1 billion USD of company value for each 1 USD of price, not a price per share. On that day XYZ's private
+// markets index named only OPENAI and ANDURIL, so its other five link to the page about the market type, and
+// EntropyIO's assets page named ANDURIL but not KRAK, KLSH or POLY.
+export const PRE_IPO_DOCS: readonly PreIpoDocumentation[] = [
+	...["xyz:OPENAI", "xyz:ANDURIL"].map((coin) => ({ coin, quotedPerShare: false, source: XYZ_PRIVATE_INDEX })),
+	...["xyz:STRIPE", "xyz:RAMP", "xyz:KALSHI", "xyz:POLY", "xyz:KRAKEN"].map((coin) => ({
+		coin,
+		quotedPerShare: false,
+		source: XYZ_PRIVATE_MARKETS,
+	})),
+	...["io:ANDURIL", "io:KRAK", "io:KLSH", "io:POLY"].map((coin) => ({ coin, quotedPerShare: false, source: ENTROPY_UNIT })),
+];
 
 /**
  * HIP-3 deployer full names by dex, as the exchange's perpDexs list gives them (src/data/market-structure.json
