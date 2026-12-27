@@ -12,7 +12,7 @@ import { describeReceipt, TradingService } from "../personal/service.ts";
 import { listenOnSocket } from "../socket/server.ts";
 import { describeExecutorApproval } from "./executor-approval.ts";
 import { confirmDialog, TerminalConfirmation } from "./personal-confirm.ts";
-import { connection } from "./personal-connect.ts";
+import { claudeSessionName, connection } from "./personal-connect.ts";
 import { askPolicy, describePolicy } from "./personal-policy.ts";
 import type { Prompt } from "./prompt.ts";
 
@@ -88,6 +88,10 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 			return;
 		}
 		await prompt.during(v.prepareOwner(p.owner));
+		write(
+			`请核对原绑定 · ${network} · ${p.owner}\n${describePolicy(p.policy)}\n` +
+				"重新显示请求会沿用原来的 API 钱包和限额。若限额不符合你的意愿，请退出，不要签名。",
+		);
 		await accept(prompt, `SHOW ${network}`);
 	}
 	const p = book.current;
@@ -197,9 +201,18 @@ export async function runPersonal(
 		return task.finally(() => pending.delete(task));
 	});
 	let foreground: Promise<void> | undefined;
-	const display = (answer: ReturnType<TradingService["answer"]>) => {
+	const display = (answer: ReturnType<TradingService["answer"]>, status = false) => {
 		foreground = answer
-			.then((r) => write(`${r.text}\n${JSON.stringify(r.data)}`))
+			.then((r) => {
+				let text = r.text;
+				if (status && !r.isError && Array.isArray(r.data.unresolved)) {
+					text += `\n${p.network} · 本机截止 ${new Date(usableUntil(p)).toISOString()}\n${describePolicy(p.policy)}`;
+					text += `\n本机未明请求 ${r.data.unresolved.length} 笔。`;
+					if (r.data.unresolved.length) text += "请用 lookup 和原请求编号查单，不要重发。";
+					if (r.data.stopped) text += "已停止新签名。";
+				}
+				write(`${text}\n${JSON.stringify(r.data)}`);
+			})
 			.finally(() => {
 				foreground = undefined;
 			});
@@ -222,6 +235,14 @@ export async function runPersonal(
 				line === "stdio" ||
 				(line === "chatgpt" && allowPreview)
 			) {
+				if (line === "claude") {
+					write(
+						"此处只生成启动命令。保留本窗口，先用 status 核对限额和未明请求。\n" +
+							"把下一整行复制到另一个可信终端运行，不要发到聊天里。\n" +
+							`仅在新会话「${claudeSessionName(p)}」里输入 /mcp，核对 sairn-personal-${p.network} 已连接。\n` +
+							"首次只查询 get_status。已有对话不会自动连接，无须全局添加服务。",
+					);
+				}
 				write(connection(p, line));
 				continue;
 			}
@@ -243,6 +264,7 @@ export async function runPersonal(
 						},
 						prompt.ended,
 					),
+					line === "status",
 				);
 				continue;
 			}

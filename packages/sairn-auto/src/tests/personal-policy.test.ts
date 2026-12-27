@@ -61,6 +61,28 @@ describe("personal trading limits", () => {
 		expect(describePolicy({ ...POLICY, maxOrder: "13.000000000001" })).not.toContain("止损检查");
 	});
 
+	it("shows the saved limits before redisplaying a pending request without changing the wallet", async () => {
+		const f = new Fixture("mainnet", false);
+		f.approved = false;
+		const operator = { book: f.book, directory: f.directory, venue: f.venue };
+		const first = input(OWNER, "7", "25", "75", "60", "3", "BIND mainnet");
+		await expect(bindAccount({ ...operator, ...first })).rejects.toBeInstanceOf(PromptClosedError);
+		const saved = f.book.current;
+		expect(saved).not.toBeNull();
+		const cancel = input("no");
+		await expect(bindAccount({ ...operator, ...cancel })).rejects.toMatchObject({ code: "DECLINED" });
+		expect(cancel.questions).toEqual([expect.stringContaining("SHOW mainnet")]);
+		expect(cancel.output.some((line) => line.includes("SOL 永续") && line.includes("单笔上限 25 USDC"))).toBe(true);
+		expect(cancel.output.some((line) => line.includes("sairn-ai:"))).toBe(false);
+		const show = input("SHOW mainnet");
+		await expect(bindAccount({ ...operator, ...show })).rejects.toBeInstanceOf(PromptClosedError);
+		expect(show.output.some((line) => line.includes("sairn-ai:"))).toBe(true);
+		expect(f.book.current).toEqual(saved);
+		expect(f.book.active).toBeNull();
+		expect(listAgents(f.directory)).toHaveLength(1);
+		expect(f.submitted).toEqual([]);
+	});
+
 	it("reprompts only the invalid field and compares all decimals exactly", async () => {
 		const ui = input(
 			"9",

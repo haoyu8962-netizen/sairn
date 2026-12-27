@@ -1,5 +1,6 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { connection } from "../cli/personal-connect.ts";
 import { runPersonal } from "../cli/personal-operator.ts";
 import type { Prompt } from "../cli/prompt.ts";
 import { listAgents } from "../keys/agent-key.ts";
@@ -49,6 +50,75 @@ class Operator implements Prompt {
 }
 
 describe("the foreground delivery path", () => {
+	it("explains the separate Claude terminal before printing a standalone command without any account request", async () => {
+		const f = new Fixture(),
+			panel = new Operator();
+		const running = runPersonal(
+			{ directory: f.directory, prompt: panel, book: f.book, venue: f.venue, write: panel.write },
+			true,
+			false,
+		);
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			const before = f.weight;
+			panel.enter("status");
+			const status = await panel.lineWith('"unresolved"');
+			expect(status).toContain("单笔上限");
+			expect(status).toContain("滚动 24 小时上限");
+			expect(status).toContain("永续总仓位上限");
+			expect(status).toContain("最高杠杆");
+			expect(status).toContain("本机未明请求 0 笔");
+			expect(status).not.toContain(OWNER);
+			panel.enter("claude");
+			const command = await panel.lineWith("claude --restricted");
+			const hint = panel.lines[panel.lines.indexOf(command) - 1];
+			expect(hint).toContain("另一个可信终端");
+			expect(hint).toContain("不要发到聊天");
+			expect(hint).toContain("/mcp");
+			expect(hint).toContain("sairn-personal-mainnet");
+			expect(hint).toContain("Sairn · mainnet");
+			expect(hint).not.toContain(f.book.active?.profileId);
+			expect(command).toMatch(/^claude --restricted [^\r\n]+$/);
+			expect(command).toContain("--name 'Sairn · mainnet'");
+			expect(connection({ profileId: f.profileId, network: "testnet" }, "claude")).toContain(
+				"--name 'Sairn · testnet'",
+			);
+			expect(command).toContain("--strict-mcp-config");
+			expect(f.weight).toBe(before);
+			expect(f.submitted).toHaveLength(0);
+		} finally {
+			panel.close();
+			await running;
+		}
+	});
+
+	it("keeps an uncertain receipt visible in local status after an MCP stop", async () => {
+		const f = new Fixture(),
+			panel = new Operator();
+		f.ack = false;
+		await f.place(SPOT);
+		const running = runPersonal(
+			{ directory: f.directory, prompt: panel, book: f.book, venue: f.venue, write: panel.write },
+			true,
+			false,
+		);
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			const result = await requestPersonal(socketPath(f.directory), f.message("stop_trading"));
+			expect(result.data.stopped).toBe(true);
+			panel.enter("status");
+			const status = await panel.lineWith('"unresolved"');
+			expect(status).toContain("已停止新签名");
+			expect(status).toContain("本机未明请求 1 笔");
+			expect(status).toContain("lookup");
+			expect(status).toContain(SPOT.requestId);
+			expect(f.submitted).toHaveLength(1);
+		} finally {
+			panel.close();
+			await running;
+		}
+	});
+
 	it("binds, reads account and quote, then confirms without consuming exit capacity on a duplicate startup check", async () => {
 		const f = new Fixture("mainnet", false),
 			panel = new Operator();
