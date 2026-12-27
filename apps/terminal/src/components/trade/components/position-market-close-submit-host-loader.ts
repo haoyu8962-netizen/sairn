@@ -1,33 +1,30 @@
 import type { ComponentType } from "react";
 
-const HOST_LOAD_ATTEMPTS = 3;
-const HOST_RETRY_DELAY_MS = 1_000;
-
 let loadedHost: ComponentType | null = null;
-let pending: Promise<void> | null = null;
-let failedAttempts = 0;
+let isLoading = false;
 const listeners = new Set<() => void>();
 
 /**
- * The Market Close submit host is not part of the trade startup closure: it loads on intent (a pointer, press or
- * focus reaching a positions surface, or a Market Close session opening), never at mount or idle, so its bytes stay
- * out of the runtime startup profile in the same way as the order-form dialogs.
+ * The Market Close submit host is not part of the trade startup closure: it is asked for on intent (a pointer, press
+ * or focus reaching a positions surface, a Market Close session opening, or its confirmation dialog mounting), so its
+ * bytes stay out of the runtime startup profile in the same way as the order-form dialogs.
+ *
+ * It is imported from the confirmation dialog's module, whose chunk the idle preload of the global dialogs downloads
+ * after the page has settled, so a visible confirm button means the host is downloaded too:
+ * a confirmed close never waits for a second download that can fail. A failed load is forgotten; the next intent, or
+ * the dialog once it loads, asks again.
  */
 export function warmPositionMarketCloseSubmitHost(): void {
-	if (loadedHost || pending || failedAttempts >= HOST_LOAD_ATTEMPTS) return;
-	pending = import("./position-market-close-submit-host").then(
+	if (loadedHost || isLoading) return;
+	isLoading = true;
+	void import("../positions/position-market-close-modal").then(
 		(module) => {
+			isLoading = false;
 			loadedHost = module.PositionMarketCloseSubmitHost;
-			pending = null;
-			failedAttempts = 0;
 			for (const listener of [...listeners]) listener();
 		},
 		() => {
-			pending = null;
-			failedAttempts += 1;
-			if (failedAttempts < HOST_LOAD_ATTEMPTS) {
-				setTimeout(warmPositionMarketCloseSubmitHost, HOST_RETRY_DELAY_MS * failedAttempts);
-			}
+			isLoading = false;
 		},
 	);
 }

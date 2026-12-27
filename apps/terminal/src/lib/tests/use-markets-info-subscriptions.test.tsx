@@ -41,7 +41,8 @@ vi.mock("@sairn/hl-react", () => ({
 	},
 }));
 
-vi.mock("@/lib/hyperliquid/markets/market-ctxs-fallback", () => ({
+vi.mock("@/lib/hyperliquid/markets/market-ctxs-fallback", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/hyperliquid/markets/market-ctxs-fallback")>()),
 	isCompactMarketCtxsDisabled: () => mocks.compactDisabled,
 	reportFastMarketPricesFallback: mocks.reportFastMarketPricesFallback,
 	disableCompactMarketCtxs: (error: unknown) => {

@@ -190,8 +190,9 @@ describe("mobile passive data presentation contract", () => {
 						reason: "failure and unknown outcome of a requested Vault transfer (action feedback)",
 					},
 					"api-wallet/api-wallet-action-modal.tsx": {
-						count: 2,
-						reason: "failure of a requested approval and the removal consequence in the action dialog",
+						count: 3,
+						reason:
+							"failure of a requested approval, the removal consequence and the executor authorization warning in the action dialog",
 					},
 					"api-wallet/api-wallet-executor-form.tsx": {
 						count: 1,

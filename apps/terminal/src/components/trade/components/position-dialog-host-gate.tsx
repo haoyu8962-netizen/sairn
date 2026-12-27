@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef } from "react";
+import { LazyDialogErrorBoundary } from "@/components/ui/lazy-dialog-boundary";
 import { useHasBeenActive } from "@/hooks/ui/use-has-been-active";
 import {
 	endPositionDialogSessionsOnHostUnmount,
@@ -24,8 +25,14 @@ export function PositionDialogHostGate() {
 	if (!hasBeenActive) return null;
 
 	return (
-		<Suspense fallback={null}>
-			<PositionDialogHost />
-		</Suspense>
+		<LazyDialogErrorBoundary
+			open={hasSession}
+			onOpenChange={(open) => !open && endPositionDialogSessionsOnHostUnmount()}
+			presentation="modal"
+		>
+			<Suspense fallback={null}>
+				<PositionDialogHost />
+			</Suspense>
+		</LazyDialogErrorBoundary>
 	);
 }

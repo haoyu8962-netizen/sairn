@@ -112,8 +112,19 @@ Do not collapse these states into one boolean.
   approves a new Agent, which follows Hyperliquid's advice never to reuse API
   wallet addresses; a same-name approval deregisters the previous one. Ordinary
   email trading keeps no local Agent, so this affects external-wallet and
-  Agent-only sessions. (Decided 2026-10-04: the code is authoritative; this
-  section used to say the opposite.) In an Agent-only session Disconnect
+  Agent-only sessions. The registration session record ends `closed` on a
+  disconnect, an owner or network change and a rolled-back phone import; it
+  stays open under a new epoch, without a key, after a definitively rejected
+  approval, a failure or timeout before the approval was submitted, an
+  automatic stale-key cleanup of an open session and an explicit reset, so the
+  connected owner can still sign (2026-12-27). A key removal that cannot be
+  verified leaves it `closing`, which blocks every signed action. While one tab
+  registers a new key, a session-scoped key another tab already had approved
+  stays usable until that approval is submitted, then is blocked and needs a
+  new `userRole` answer before it is used again; starting a registration in any
+  tab still drops that owner's requests that have not started, and a new click
+  works (`docs/trading-onboarding.md`). (Decided 2026-10-04: the code is
+  authoritative; this section used to say the opposite.) In an Agent-only session Disconnect
   removes the imported key and owner but does not log out of Privy; an
   env-matching Agent-only owner takes precedence over a wallet session and
   masks its Privy identity ([ADR 0039](adr/0039-link-mobile-device-builder-fee-and-session-priority.md)).
@@ -456,7 +467,10 @@ implementation.
   region verdict is restricted or unverified: before the legal check, again
   before the wallet prompt, after the signature and while the send waits for
   its lock. It reads the shared geo query, so a refresh that failed counts as
-  unverified. Removing a named Agent (zero address) and the unnamed
+  unverified; while that query is in its error state the page asks again by
+  itself, after 5 seconds and then at doubled intervals up to 60, only while it
+  is visible, and stops at the first answer (`use-geo-restriction.ts`,
+  2026-12-27). Removing a named Agent (zero address) and the unnamed
   trading-connection Agent keep the exit rule above; the order panel already
   refuses to start the latter while trading is blocked. An order edit is
   classified by the order it places, as the exchange classifies a `modify`
@@ -1113,7 +1127,11 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   the context channels is not guaranteed by the exchange; observed frames
   every three to four seconds, throttled to five, keep the receipt age under
   about nine seconds, and whether a phone sees false staleness is not
-  verified. Switching from fast prices to this path at runtime changes the
+  verified. `pac` / `sac` give way to the plain channels for the rest of the
+  page session on a frame that does not decode, on any answer of the server
+  that is not a confirmation and on the store's reconnect cooldown, but not on
+  a request that was lost with its connection or never answered: the store
+  subscribes again (`isCompactMarketCtxsFailure`, 2026-12-27, ADR 0008). Switching from fast prices to this path at runtime changes the
   threshold, which is a dependency of `useSub`'s effect: each context
   subscription is released and subscribed again once, its snapshot is
   dropped, and row prices show placeholders until the new snapshot arrives.

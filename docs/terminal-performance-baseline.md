@@ -242,10 +242,13 @@ header gained its chip row. The baseline is unchanged; the regression was remove
   idle-warmed variant honestly put the desktop increment near 211.6 kB against its 201,988-byte limit with a larger
   combined total. No semantic root changed, because nothing new is fetched on a load without interaction.
 - The Market Close submit host (`components/trade/components/position-market-close-submit-host-loader.ts`) follows the
-  same rule: it is warmed when a pointer, press or focus reaches a positions surface, or when a Market Close session
-  opens, never at mount or idle. Its first version loaded unconditionally after `GlobalModals` mounted, which was a
+  same rule: it is warmed when a pointer, press or focus reaches a positions surface, when a Market Close session
+  opens, or when its confirmation dialog mounts, never when the page mounts. Since 2026-12-27 it is exported by the
+  confirmation dialog's module and shares its chunk, which the idle preload of the global dialogs already downloads. Its first version loaded unconditionally after `GlobalModals` mounted, which was a
   deterministic download that the runtime profile did not count (about 4.3 kB gzip, reported by the 2026-09-24 review).
-- These dialogs use `createRetryableLazyComponent`, never `createLazyComponent`: the latter answers a missing chunk with
+- These dialogs, and since 2026-12-27 the global dialogs and the position dialog host
+  (`components/trade/components/lazy-global-modals.ts`), use `createRetryableLazyComponent`, never
+  `createLazyComponent`: the latter answers a missing chunk with
   `window.location.reload()` on the next render, which would discard an unsent order draft. A failed import shows an
   error shell with Try again and an explicit Reload page; a failed warm-up is forgotten.
 - Measurement (local, Node 22.15.0, pnpm 10.21.0, pairing flags off, working tree on top of `35146f69`, so this is a
@@ -3146,6 +3149,26 @@ the mobile runtime increment reads +7,935 of its 10,000 and the desktop runtime 
 better than `dev`. Both builds passed the circular-import check and `perf:startup`. This is a byte measurement, not a
 browser timing, and it does not make the remaining headroom larger than `dev`'s: a later change that grows the client
 still needs its own measurement.
+
+## Desktop open orders: price updates no longer render every row (2026-12-27)
+
+Every market price update rendered all rows of the desktop open orders tab. `OrderRow` is now wrapped in `memo` and gets
+its handlers from one stable object that calls the latest closures (`components/trade/positions/orders-tab.tsx`).
+
+Script measurement with the real components, production React and React Compiler in desktop Chrome on one Mac, 1440px,
+data hooks mocked, limit orders, median of 12 price updates after 3 warm-up updates:
+
+| Orders | Before | After | Before, 4x CPU slowdown | After, 4x CPU slowdown |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 3.6 ms | 1.2 ms | not measured | not measured |
+| 100 | 15.8 ms | 2.2 ms | 66 ms | 7.6 ms |
+| 300 | 43.7 ms | 7.0 ms | 201.5 ms | 14.0 ms |
+| 1,000 | 153.8 ms | 11.4 ms | 682.4 ms | 32.2 ms |
+
+Limits: the exchange resends the full open orders list every few seconds (6 to 12 messages in 25 seconds on 8 public
+accounts), and each message still renders every row; the change removes only the renders between those messages. Rows of
+trigger orders still render on each update, because they show the distance to the mark price. The phone tab is unchanged
+(1,000 orders: 13.1 ms). Safari, Firefox and a real phone were not measured. No startup budget changes for it.
 
 ## Functional acceptance gates
 

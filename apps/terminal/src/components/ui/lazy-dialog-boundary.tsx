@@ -114,6 +114,10 @@ export class LazyDialogErrorBoundary extends Component<BoundaryProps, BoundarySt
 		if (this.state.loadError && !previous.open && this.props.open) this.retry();
 	}
 
+	override componentWillUnmount(): void {
+		this.state.loadError?.retry();
+	}
+
 	retry = (): void => {
 		this.state.loadError?.retry();
 		this.setState({ loadError: null });

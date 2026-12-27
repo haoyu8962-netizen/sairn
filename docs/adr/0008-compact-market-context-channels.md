@@ -32,3 +32,10 @@
 ## 补记（2026-11-12）
 
 决策 3 写的「`fastAssetCtxs`（1 s 一帧、同样压缩）……不变」已不成立。SDK 自带的 `fastAssetCtxs` 解码把每帧接在一个 Promise 链上，一帧失败或监听器异常后之后的帧全部被跳过，订阅仍显示为活动；它也没有解压能力门控，不支持 `deflate-raw` 的浏览器上所有行的标记价一直是加载中，store 每 10–15 秒重订阅一次。现在 `CompactSubscriptionClient` 覆盖 `fastAssetCtxs`，与 `pac`/`sac` 共用本 ADR 的解码路径（字段校验只保留 `markPx`/`midPx`，没有累积器，按币种合并仍由 store 做）：坏帧、监听器异常或积压超限时退订并经 `onError` 上报一次，并把这条 transport 上的 `fastAssetCtxs` 锁死：之后在它上面的订阅直接拒绝、不发给服务器，store 的退避照常递增（这是为避免反复失败而接受的保守降级：解码失败通常是确定性的，但一次偶发的监听器异常或积压超限同样会触发；store 又在订阅确认时清零重试计数，靠重订阅会以最短间隔无限循环）。锁存不被任何成功清除；transport 按网络缓存、SDK 重连沿用同一个对象，所以只有刷新页面才从干净状态开始；它不进入本 ADR 的模块级回退（那是 `pac`/`sac` 换频道用的）。`useMarketsInfo` 只在支持解压时订阅 `fastAssetCtxs`，只在收到 `FastAssetCtxsLockedError`（这条连接上的快价已被锁死）时于该 hook 实例的生命周期内停止订阅并每页上报一次 `market_ctxs_fast_fallback`，瞬时错误（请求被拒绝或超时、连接断开）照常由 store 重试；否则每行价格取自它自己的上下文（`pac`/`sac` 或普通频道 `allDexsAssetCtxs`/`spotAssetCtxs`，接收时间取提供该上下文的频道），这条路径上四个上下文订阅以 10 秒为过期阈值，看门狗每 5 秒检查一次，实际在接收后 10–15 秒之间标记过期，此后不再是 `success`。运行时从快价切到这条路径时，阈值变化让上下文订阅重订一次，行价格短暂回到占位，新快照到达后恢复。见 [ADR 0050 补记四](0050-websocket-recovery-on-resume.md)。
+
+## 补记（2026-12-27）
+
+决策 3 的「任一紧凑流进入错误态（解码失败、订阅被拒、重连冷却）就切回」收窄了一种情况，并补上备用频道的一个缺口。
+
+- **丢失的请求不再切换。** 订阅请求随连接断开而失败、或等不到应答（SDK 以 `WebSocketRequestError` 拒绝，文本以 `WebSocket connection closed` 或 `Request timed out` 开头）说明不了频道坏了，store 会自己重订阅。此前一次断线就让整个页面会话改用明文频道。服务器的任何回答（包括 `Already subscribed`、`Error parsing JSON…` 和将来改了措辞的拒绝）、解码失败与重连冷却照旧立即切换。判断写在 `isCompactMarketCtxsFailure`，按 SDK 0.33.3 的两段固定文本识别；升级 SDK 时要重新核对这两段文本。代价：一个始终不应答的频道现在约 4.5 分钟后才切换（此前 10 秒），期间页面被隐藏再显示会更晚，因为 store 会重置重试计数。
+- **备用频道此前收不到现货行情。** 2026-12-27 主网 `spotAssetCtxs` 每帧估算约 400,732 字节，超过载荷守卫 262,144 字节的默认上限，每一帧都被丢弃，切换之后现货市场没有行情。现在这个频道的上限是 1 MB（`reliability.ts`），约可容纳 3,400 个现货条目；超限丢弃仍然没有上报。

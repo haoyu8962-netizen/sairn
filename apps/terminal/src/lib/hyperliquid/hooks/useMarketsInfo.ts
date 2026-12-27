@@ -21,7 +21,11 @@ import { useExchangeScope } from "@/providers/exchange-scope";
 import { useSelectedMarket } from "@/stores/use-market-store";
 import type { DexAssetCtx, SpotAssetCtx, SpotAssetCtxs } from "@/types/hyperliquid";
 import { getMarketApiCoin, getSpotMarketApiCoin } from "../market-identity";
-import { disableCompactMarketCtxs, isCompactMarketCtxsDisabled } from "../markets/market-ctxs-fallback";
+import {
+	disableCompactMarketCtxs,
+	isCompactMarketCtxsDisabled,
+	isCompactMarketCtxsFailure,
+} from "../markets/market-ctxs-fallback";
 import { useMarkets } from "../markets/use-markets";
 import { useMarketsInfoContext } from "./markets-info-context";
 import { useFastMarketPrices } from "./use-fast-market-prices";
@@ -191,8 +195,8 @@ export function useMarketsInfoInternal(options: UseMarketsInfoOptions = {}) {
 	});
 
 	useEffect(() => {
-		const error = compactPerpError ?? compactSpotError;
-		if (error === undefined || error === null) return;
+		const error = [compactPerpError, compactSpotError].find(isCompactMarketCtxsFailure);
+		if (error === undefined) return;
 		disableCompactMarketCtxs(error);
 		setCompactCtxsFailed(true);
 	}, [compactPerpError, compactSpotError]);

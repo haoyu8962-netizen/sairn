@@ -23,6 +23,7 @@ export const WS_RELIABILITY_LIMITS = {
 			allMids: 512 * 1024,
 			fastAssetCtxs: 512 * 1024,
 			allDexsAssetCtxs: 512 * 1024,
+			spotAssetCtxs: 1024 * 1024,
 			assetCtxs: 512 * 1024,
 			pac: 1024 * 1024,
 			sac: 1024 * 1024,

@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 
-import type { ISubscription, SubscriptionOptions as SdkSubscriptionOptions } from "@nktkas/hyperliquid";
+import {
+	type ISubscription,
+	type SubscriptionOptions as SdkSubscriptionOptions,
+	WebSocketRequestError,
+} from "@nktkas/hyperliquid";
 import { type CompactSubscriptionClient, FastAssetCtxsLockedError } from "@sairn/hl-react";
 import { HyperliquidContext, type HyperliquidContextValue, HyperliquidStoreContext } from "@sairn/hl-react/provider";
 import { createHyperliquidStore, type HyperliquidStore } from "@sairn/hl-react/store";
@@ -83,6 +87,7 @@ describe("market rows when the fast price stream fails", () => {
 	let root: Root;
 	let store: HyperliquidStore;
 	let pac: Channel;
+	let allDexs: Channel;
 	let fast: Channel;
 	let captured: ReturnType<typeof useMarketsInfoInternal>;
 
@@ -95,6 +100,7 @@ describe("market rows when the fast price stream fails", () => {
 		root = createRoot(container);
 		store = createHyperliquidStore({ ssr: false, triggerReconnect: vi.fn() });
 		pac = createChannel();
+		allDexs = createChannel();
 		fast = createChannel();
 	});
 
@@ -108,7 +114,7 @@ describe("market rows when the fast price stream fails", () => {
 		const subscription = {
 			pac: pac.subscribe,
 			sac: createChannel().subscribe,
-			allDexsAssetCtxs: createChannel().subscribe,
+			allDexsAssetCtxs: allDexs.subscribe,
 			spotAssetCtxs: createChannel().subscribe,
 			fastAssetCtxs: fast.subscribe,
 		} as unknown as CompactSubscriptionClient;
@@ -212,5 +218,19 @@ describe("market rows when the fast price stream fails", () => {
 
 		expect(captured.getMarketByName("BTC")).toMatchObject({ markPx: "100050", markPriceStatus: "success" });
 		expect(pac.subscribe).toHaveBeenCalledOnce();
+	});
+
+	it("keeps the compact context stream when its first request is lost with the connection", async () => {
+		pac.subscribe.mockRejectedValueOnce(new WebSocketRequestError("WebSocket connection closed"));
+		act(() => root.render(<Wrapper>{<Probe />}</Wrapper>));
+		await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+		expect(pac.subscribe).toHaveBeenCalledTimes(2);
+		expect(allDexs.subscribe).not.toHaveBeenCalled();
+		expect(reportClientError).not.toHaveBeenCalled();
+
+		await emit(pac, [["", [BTC_CTX]]]);
+		await emit(fast, { BTC: { markPx: "100060" } });
+		expect(captured.getMarketByName("BTC")).toMatchObject({ markPx: "100060", openInterest: "12" });
 	});
 });
