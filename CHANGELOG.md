@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The Mac personal trading launcher now explains invalid or empty input and keeps the current menu open.
+  Choose M for Mainnet (real funds) or T for Testnet, then check the network before choosing an action.
 - Phone position cards: tapping the left part of the expand arrow on 375 to 430px phones no longer opens Share PNL.
 - AI Trading now rejects invalid dates, missing time zones, future history start times and order book
   or account timestamps too far ahead of the server. Account estimates identify partial totals when prices are missing.
