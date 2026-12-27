@@ -216,6 +216,22 @@ describe("API wallet action modal", () => {
 		expect(modalState.dismissible).toBe(true);
 	});
 
+	it("warns in the review that a request from someone else must be refused", () => {
+		renderAction(
+			createAction({
+				kind: "executor",
+				agentName: "sairn-ai",
+				executorOwner: `0x${"1".repeat(40)}`,
+				executorNetwork: "Mainnet",
+				validityLabel: "7 days",
+			}),
+		);
+		const alerts = [...container.querySelectorAll('[role="alert"]')];
+		expect(alerts).toHaveLength(1);
+		expect(alerts[0]?.textContent).toContain("If someone sent you this request, stop.");
+		expect(alerts[0]?.textContent).toContain("entire balance");
+	});
+
 	it("keeps the confirm control named after its action while fresh data is checked", () => {
 		renderAction(createAction({ stage: "review", locked: true }));
 

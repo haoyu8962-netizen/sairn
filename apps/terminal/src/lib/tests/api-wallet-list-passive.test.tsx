@@ -73,6 +73,14 @@ describe.each([false, true])("API wallet list passive states (mobile: %s)", (isM
 		expect(container.querySelector('[role="alert"]')).toBeNull();
 	}
 
+	it("does not strike an expired API wallet through and keeps Remove available", () => {
+		render({ agents: [{ ...AGENT, status: "expired" }] });
+		const badge = [...container.querySelectorAll("span")].find((element) => element.textContent === "Expired");
+		expect(badge?.className).toContain("text-warning");
+		expect(container.querySelector(".line-through")).toBeNull();
+		expect(buttons().find((button) => button.textContent === "Remove")?.disabled).toBe(false);
+	});
+
 	it("offers only a neutral Retry when the first read failed", () => {
 		const onRetry = render({ listState: "error", agents: [] });
 		expectNoPassiveText();
