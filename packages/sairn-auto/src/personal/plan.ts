@@ -133,6 +133,8 @@ export function isProtected(account: Snapshot, coin: string, expected?: string):
 	);
 }
 
+export const MIN_OPENING_STOP_USDC = 13;
+
 function openingStop(
 	p: ActiveProfile,
 	intent: Intent,
@@ -157,7 +159,11 @@ function openingStop(
 		"STOP_DISTANCE",
 		"止损应在保护方向，距委托价不超过 20%。",
 	);
-	ensure(amount.times(trigger).gte(13), "STOP_MIN", "止损价对应的仓位至少须为 13 USDC。");
+	ensure(
+		amount.times(trigger).gte(MIN_OPENING_STOP_USDC),
+		"STOP_MIN",
+		`止损价对应的仓位至少须为 ${MIN_OPENING_STOP_USDC} USDC。`,
+	);
 	return {
 		price: terms.limitPrice,
 		trigger,

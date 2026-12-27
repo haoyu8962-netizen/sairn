@@ -1,0 +1,135 @@
+import { describe, expect, it, vi } from "vitest";
+import { bindAccount } from "../cli/personal-operator.ts";
+import { askPolicy, describePolicy } from "../cli/personal-policy.ts";
+import { type Prompt, PromptClosedError } from "../cli/prompt.ts";
+import { listAgents } from "../keys/agent-key.ts";
+import { readPolicy } from "../personal/profile.ts";
+import { Fixture, OWNER, POLICY } from "./personal-fixture.ts";
+
+function input(...answers: string[]) {
+	const questions: string[] = [];
+	const output: string[] = [];
+	const prompt: Prompt = {
+		ended: new AbortController().signal,
+		ask: async (question) => {
+			questions.push(question);
+			const answer = answers.shift();
+			if (answer === undefined) throw new PromptClosedError();
+			return answer;
+		},
+		close: () => {},
+		during: (work) => work,
+	};
+	return { prompt, questions, output, write: (text: string) => output.push(text) };
+}
+
+describe("personal trading limits", () => {
+	it("keeps SOL perpetual selected after a stray 2 and waits for explicit binding", async () => {
+		const f = new Fixture("mainnet", false);
+		f.approved = false;
+		const prepare = vi.spyOn(f.venue, "prepareOwner");
+		const ui = input(OWNER, "7", "2", "31.5", "95", "63", "1", "no");
+		await expect(bindAccount({ ...ui, book: f.book, venue: f.venue, directory: f.directory })).rejects.toMatchObject({
+			code: "DECLINED",
+		});
+		expect(prepare).toHaveBeenCalledTimes(1);
+		expect(ui.questions.filter((s) => s.includes("市场编号"))).toHaveLength(1);
+		expect(ui.questions.filter((s) => s.startsWith("1/4"))).toHaveLength(2);
+		expect(ui.questions.at(-1)).toContain("BIND mainnet");
+		const summary = ui.output.at(-1);
+		expect(summary).toContain("不代表最大亏损");
+		expect(summary).toContain("账户级交易权限");
+		for (const label of [
+			"SOL 永续",
+			"单笔上限 31.5 USDC",
+			"24 小时上限 95 USDC",
+			"总仓位上限 63 USDC",
+			"最高杠杆 1 倍",
+		])
+			expect(summary).toContain(label);
+		expect(f.book.current).toBeNull();
+		expect(listAgents(f.directory)).toEqual([]);
+		expect(f.submitted).toEqual([]);
+	});
+
+	it("explains a low perpetual cap without raising it or blocking setup", async () => {
+		const ui = input("7", "13.00", "13.00", "13.00", "1");
+		const policy = await askPolicy(ui.prompt, ui.write);
+		expect(policy.maxOrder).toBe("13.00");
+		expect(describePolicy(policy)).toContain("无法通过永续开多的止损检查");
+		expect(describePolicy({ ...policy, markets: ["spot:SOL/USDC"] })).not.toContain("止损检查");
+		expect(describePolicy({ ...POLICY, maxOrder: "13.000000000001" })).not.toContain("止损检查");
+	});
+
+	it("reprompts only the invalid field and compares all decimals exactly", async () => {
+		const ui = input(
+			"9",
+			"7 7",
+			"1 7",
+			"",
+			"10 20",
+			"1e2",
+			"1000.000000000001",
+			"10.000000000001",
+			"10",
+			"3000",
+			"3000.01",
+			"10",
+			"23",
+			"2.0",
+			"4",
+			"2",
+		);
+		await expect(askPolicy(ui.prompt, ui.write)).resolves.toEqual({
+			markets: ["spot:BTC/USDC", "perp:SOL"],
+			maxOrder: "10.000000000001",
+			maxDaily: "3000",
+			maxPosition: "23",
+			maxLeverage: 2,
+		});
+		expect(
+			ui.questions
+				.slice(3)
+				.map((q) => q[0])
+				.join(""),
+		).toBe("1111122333444");
+	});
+
+	it("keeps the original four-value format and repairs individual invalid entries", async () => {
+		const ui = input("8", "1000 999 3000 0", "1000", "3");
+		await expect(askPolicy(ui.prompt, ui.write)).resolves.toEqual({
+			markets: ["perp:HYPE"],
+			maxOrder: "1000",
+			maxDaily: "1000",
+			maxPosition: "3000",
+			maxLeverage: 3,
+		});
+		expect(ui.questions.slice(1).map((q) => q[0])).toEqual(["1", "2", "4"]);
+	});
+
+	it.each([["q"], ["7", "退出"], ["7", "10", "q"], ["7", "10", "10", "Q"], ["7", "10", "10", "10", "q"]])(
+		"can quit setup before binding (%#)",
+		async (...lines) => {
+			const ui = input(...lines);
+			await expect(askPolicy(ui.prompt, ui.write)).rejects.toMatchObject({ code: "DECLINED" });
+		},
+	);
+
+	it("propagates closed input instead of inventing values or retrying", async () => {
+		const ui = input("7", "2");
+		await expect(askPolicy(ui.prompt, ui.write)).rejects.toBeInstanceOf(PromptClosedError);
+	});
+
+	it.each([
+		{ maxOrder: "9.999999999999" },
+		{ maxOrder: "1000.000000000001" },
+		{ maxOrder: "10.000000000001", maxDaily: "10" },
+		{ maxOrder: "30", maxPosition: "29.999999999999" },
+		{ maxPosition: "3000.000000000001" },
+		{ maxDaily: "3001" },
+		{ maxLeverage: 1.5 },
+		{ maxLeverage: 4 },
+	])("also rejects invalid saved caps (%#)", (changes) => {
+		expect(() => readPolicy({ ...POLICY, ...changes })).toThrow();
+	});
+});

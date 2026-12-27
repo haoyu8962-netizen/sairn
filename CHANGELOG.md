@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Personal trading setup now explains and checks each limit separately. You can correct a market or limit
+  without repeating the account check, review all four limits before binding, or quit without creating an API wallet.
 - The Mac personal trading launcher now explains invalid or empty input and keeps the current menu open.
   Choose M for Mainnet (real funds) or T for Testnet, then check the network before choosing an action.
 - Phone position cards: tapping the left part of the expand arrow on 375 to 430px phones no longer opens Share PNL.

@@ -6,13 +6,14 @@ import type { PersonalVenue } from "../hyperliquid/personal-venue.ts";
 import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../keys/agent-key.ts";
 import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
-import { ensure, isRequestId, MARKETS } from "../personal/contract.ts";
-import { checkAddress, readPolicy, usableUntil } from "../personal/profile.ts";
+import { ensure, isRequestId } from "../personal/contract.ts";
+import { checkAddress, usableUntil } from "../personal/profile.ts";
 import { describeReceipt, TradingService } from "../personal/service.ts";
 import { listenOnSocket } from "../socket/server.ts";
 import { describeExecutorApproval } from "./executor-approval.ts";
 import { confirmDialog, TerminalConfirmation } from "./personal-confirm.ts";
 import { connection } from "./personal-connect.ts";
+import { askPolicy, describePolicy } from "./personal-policy.ts";
 import type { Prompt } from "./prompt.ts";
 
 const PAGE = { mainnet: "https://app.sairn.ai/api-wallet", testnet: "https://testnet.sairn.ai/api-wallet" };
@@ -64,24 +65,12 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 				(mode === "disabled" ? "手动" : "统一账户") +
 				"\n现货与永续均为可选，仅交易以下市场。",
 		);
-		write(MARKETS.map((name, i) => `${i + 1} ${name}`).join("  "));
-		const indices = await prompt.ask("输入开放市场编号，用空格分隔 > ");
-		const limits = (
-			await prompt.ask("依次输入单笔、24 小时、永续总仓位的 USDC 上限和杠杆上限（1–3），以空格分隔 > ")
-		).split(/\s+/);
-		ensure(
-			limits.length === 4 && /^[1-8](?:\s+[1-8])*$/.test(indices) && /^[1-3]$/.test(limits[3]),
-			"LIMITS",
-			"请按提示填写市场和限额。",
+		const policy = await askPolicy(prompt, write);
+		write(
+			`请核对绑定 · ${network} · ${owner}\n${describePolicy(policy)}\n` +
+				"以上限额仅由本机执行，不代表最大亏损。每笔操作仍需本人确认。\n" +
+				"确认后才会创建本机 API 钱包。主钱包签名后将授予账户级交易权限。",
 		);
-		const policy = readPolicy({
-			markets: indices.split(/\s+/).map((s) => MARKETS[Number(s) - 1]),
-			maxOrder: limits[0],
-			maxDaily: limits[1],
-			maxPosition: limits[2],
-			maxLeverage: Number(limits[3]),
-		});
-		write(`${JSON.stringify(policy)}\n这些是本机估算的下单限制，不是账户最大损失。每一笔操作都需要你确认。`);
 		await accept(prompt, `BIND ${network}`);
 		const issuedAt = await prompt.during(v.refresh());
 		book.check();
@@ -93,7 +82,7 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 		const until = await prompt.during(v.verify(p).catch(() => null));
 		if (until !== null) {
 			wallet(directory, p.agent);
-			write(`已有链上授权。核对账户 ${p.owner} 和执行器 ${p.agent}，限额 ${JSON.stringify(p.policy)}`);
+			write(`已有链上授权。核对账户 ${p.owner} 和执行器 ${p.agent}\n${describePolicy(p.policy)}`);
 			await accept(prompt, `RESUME ${network}`);
 			book.save({ type: "approved", data: { until: await prompt.during(v.verify(p)) } });
 			return;
@@ -179,7 +168,7 @@ export async function runPersonal(
 			" · " +
 			p.owner +
 			"\n" +
-			JSON.stringify(p.policy) +
+			describePolicy(p.policy) +
 			"\n" +
 			RISK +
 			"\n本机截止 " +
