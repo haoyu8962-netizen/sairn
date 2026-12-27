@@ -384,12 +384,14 @@ Sairn for Agents 的确认链接（[ADR 0065](adr/0065-agents-entry-and-confirm-
 | 现货买入 | 报价币 total − hold |
 | 现货卖出 | 基础币 total − hold；组合保证金例外见下 |
 | 现货兑换（各账户模式，含组合保证金） | 卖出币 total − hold |
-| 余额列表「可用」与统一账户摘要的可用、可提 | total − hold |
+| 余额列表「可用」：现货代币行；选中现货市场时的共享保证金币行 | total − hold |
+| 余额列表「可用」：选中永续市场时的保证金币行 | 所选方向的 `activeAssetData.availableToTrade`，未到时为 `—`（没有改，`getBalanceRowDisplayAvailable`） |
+| 统一账户摘要的可用、可提 | total − hold |
 
 - **组合保证金卖出。** 卖出基础币同时偿还它抵押的报价币借款，所以上限是 `max(total − hold, min(已借报价币 ÷ 价格 × 1.02, 已存入的基础币))`（`getSpotSellAvailableValue`）。标记价缺失、不大于 0 或已过期（`markPriceStatus` 不是 `success`）、没有借款、其他账户模式时只用 total − hold。本终端用标记价，官方表单用预言机价格之比，两者的上限可能略有不同。
 - **上限随价格变。** 上限由借款一项决定时，标记价上涨上限就下降，而已填的数量不变。所以组合保证金账户按 Max 填的卖出数量，在任何一次价格上涨之后都可能在表单里变成余额不足，或在发送前的执行守卫处失败（不会发出）；再点一次 Max 即可。
 - **展示与执行同一口径。** 显示的可用额、Max、百分比滑杆与执行守卫的 `executionAvailability` 来自同一组函数，守卫仍要求买单 `p × s` 不超过报价币可用、卖单 `s` 不超过基础币可用。
-- **没有改的部分。** 永续的可用额与最大数量仍以交易所的 `activeAssetData` 为准。划转与发送仍用 total − hold；官方划转在有 `spotHold` 时只减 `spotHold`，所以这里不会多于官方。Earn 的公式不变（[Earn](earn.md)）。
+- **没有改的部分。** 永续的可用额与最大数量仍以交易所的 `activeAssetData` 为准。划转与发送仍用 total − hold；官方划转在有 `spotHold` 时只减 `spotHold`，所以这里不会多于官方。Earn 的公式不变（[Earn](earn.md)）。质押页可转入的 HYPE（`parseSpotHypeAvailable`）也不再读 `tokenToAvailableAfterMaintenance`，改为 total − `spotHold`（没有时减 `hold`），与官方质押表单相同；结果为负时按 0，不影响取回和解除质押。
 
 回归（Vitest，jsdom）：`balances.test.ts`（行、摘要与组合保证金公式）、`order-entry-percent-basis.test.tsx`（真实下单数据 hook 的 Max 经过真实执行守卫：买入、卖出、组合保证金卖出，以及价格上涨后同一数量被拒绝）、`spot-swap-modal.test.tsx`（真实兑换弹窗点 Max 后提交，`p × s` 不超过 total − hold）、`use-balance-rows.test.tsx`。
 

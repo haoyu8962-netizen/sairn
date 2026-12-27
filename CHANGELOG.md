@@ -24,19 +24,24 @@ changes, not evidence that a build has been deployed or accepted on real devices
   rest of its planned time. When a running TWAP is the reason, the message now says so.
 - Cancel all no longer fails when one of the orders fills or is cancelled while the confirmation is open: the rest are
   cancelled. An order you did not see in the confirmation still stops it.
-- A market order is no longer refused as changed when the price improved while a check of your terms status delayed it
-  after you confirmed: that status is refreshed when the confirmation opens, if it is older than 15 seconds.
-- Replacing a TP or SL checks the new order again before it cancels the old one, so a refused replacement no longer
-  leaves the position without protection.
-- Spot orders, Swap and Balances show what you can really spend, the total minus what is on hold, as on the official
-  app. They could offer more than that on unified accounts, which the exchange may refuse. Portfolio margin
-  accounts can still sell supplied tokens up to the debt the sale repays.
+- A market order is less often refused as changed because a check of your terms status delayed it after you confirmed:
+  that status is now refreshed when the confirmation opens, if it is older than 15 seconds. Orders sent without the
+  confirmation, or confirmed before the refresh returns, can still meet the delay.
+- Replacing a TP or SL checks the new order against the current price and position before it cancels the old one, and
+  keeps the old one if that check fails. If the exchange refuses the new order after the cancel, the position is still
+  left without it, and the notification says so.
+- Spot orders, Swap and the spot tokens in Balances show what you can really spend, the total minus what is on hold, as
+  on the official app. They could offer more than that on unified accounts, which the exchange may refuse. In the
+  order form, portfolio margin accounts can still sell supplied tokens up to about the debt the sale repays. With a
+  perp market selected, the row of its margin token in Balances still shows what is available to trade there.
+- Staking no longer offers more Spot HYPE than you can move when HYPE backs your margin or a loan.
 - The estimated liquidation price in the order form no longer goes blank for some cross positions because of rounding.
 - The Balances tab no longer counts the USDC of a unified account twice.
 - Price updates no longer redraw every row of a long open orders list on desktop.
 - When the region check fails, the page asks again by itself instead of keeping trading blocked until you reload it.
-- A dialog whose code could not be downloaded shows an error you can close or retry instead of reloading the page, which
-  cleared an unsent order. A confirmed Market Close no longer waits for a separate download that could fail every time.
+- Settings, Search, Swap, Transfer, Send, Deposit, the position dialogs and the wallet drawer of the order form show an
+  error you can close or retry when their code could not be downloaded, instead of reloading the page, which cleared
+  an unsent order. A confirmed Market Close no longer waits for a separate download that could fail every time.
 - One lost connection no longer moves the page to the slower market data stream until it is reloaded, and spot markets
   keep their prices when that stream is used.
 - A deposit that Circle reports as failed to forward now says that it has not been credited, instead of staying in

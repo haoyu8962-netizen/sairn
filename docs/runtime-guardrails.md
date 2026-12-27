@@ -118,7 +118,10 @@ Do not collapse these states into one boolean.
   approval, a failure or timeout before the approval was submitted, an
   automatic stale-key cleanup of an open session and an explicit reset, so the
   connected owner can still sign (2026-12-27). A key removal that cannot be
-  verified leaves it `closing`, which blocks every signed action. While one tab
+  verified during a cancelled registration, the automatic cleanup or an owner or
+  network change leaves it `closing`, which blocks every signed action; a failed
+  removal on Disconnect or an explicit reset is reported and puts the session
+  back to `active` (`restoreOnFailure`). While one tab
   registers a new key, a session-scoped key another tab already had approved
   stays usable until that approval is submitted, then is blocked and needs a
   new `userRole` answer before it is used again; starting a registration in any
@@ -468,8 +471,9 @@ implementation.
   before the wallet prompt, after the signature and while the send waits for
   its lock. It reads the shared geo query, so a refresh that failed counts as
   unverified; while that query is in its error state the page asks again by
-  itself, after 5 seconds and then at doubled intervals up to 60, only while it
-  is visible, and stops at the first answer (`use-geo-restriction.ts`,
+  itself, after 5 seconds and then at doubled intervals up to 60 (the interval
+  counts every failure since the page opened, and one recheck sends up to two
+  requests), only while it is visible, and stops at the first answer (`use-geo-restriction.ts`,
   2026-12-27). Removing a named Agent (zero address) and the unnamed
   trading-connection Agent keep the exit rule above; the order panel already
   refuses to start the latter while trading is blocked. An order edit is

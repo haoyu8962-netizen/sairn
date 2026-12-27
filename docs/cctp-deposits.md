@@ -525,7 +525,9 @@ second network request for the same recovery record.
 (2026-12-27). With or without a forward hash it ends tracking as status unknown
 (`CctpForwardFailedError`), tells the user that the USDC has not been credited
 yet, and removes the recovery record. It is never reported as a deposit failure:
-the burn is final and the attested message can still be submitted. Circle's
+the burn is final and the attested message can still be submitted. This holds
+only while tracking runs: once an answer carries a forward hash without
+`FAILED`, tracking ends as submitted, and a later failure is not seen. Circle's
 [post-mint actions page](https://developers.circle.com/crosschain-transfers/post-mint-actions/how-it-works.md)
 documents the value for its post-mint executor route; whether the HyperCore
 forwarding route returns it has not been observed. Every other value is read

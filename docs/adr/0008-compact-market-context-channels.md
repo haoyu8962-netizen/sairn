@@ -37,5 +37,5 @@
 
 决策 3 的「任一紧凑流进入错误态（解码失败、订阅被拒、重连冷却）就切回」收窄了一种情况，并补上备用频道的一个缺口。
 
-- **丢失的请求不再切换。** 订阅请求随连接断开而失败、或等不到应答（SDK 以 `WebSocketRequestError` 拒绝，文本以 `WebSocket connection closed` 或 `Request timed out` 开头）说明不了频道坏了，store 会自己重订阅。此前一次断线就让整个页面会话改用明文频道。服务器的任何回答（包括 `Already subscribed`、`Error parsing JSON…` 和将来改了措辞的拒绝）、解码失败与重连冷却照旧立即切换。判断写在 `isCompactMarketCtxsFailure`，按 SDK 0.33.3 的两段固定文本识别；升级 SDK 时要重新核对这两段文本。代价：一个始终不应答的频道现在约 4.5 分钟后才切换（此前 10 秒），期间页面被隐藏再显示会更晚，因为 store 会重置重试计数。
+- **丢失的请求不再切换。** 订阅请求随连接断开而失败、或等不到应答（SDK 以 `WebSocketRequestError` 拒绝，文本以 `WebSocket connection closed` 或 `Request timed out` 开头）说明不了频道坏了，store 会自己重订阅。此前一次断线就让整个页面会话改用明文频道。服务器的任何回答（包括 `Already subscribed`、`Error parsing JSON…` 和将来改了措辞的拒绝）、解码失败与重连冷却照旧立即切换。判断写在 `isCompactMarketCtxsFailure`，按 SDK 0.33.3 的两段固定文本识别；升级 SDK 时要重新核对这两段文本。代价：一个始终不应答的频道现在约 5 分钟后才切换（21 次各 10 秒超时，加 20 次合计 83 至 99 秒的退避；此前 10 秒），期间页面被隐藏再显示会更晚，因为 store 会重置重试计数。
 - **备用频道此前收不到现货行情。** 2026-12-27 主网 `spotAssetCtxs` 每帧估算约 400,732 字节，超过载荷守卫 262,144 字节的默认上限，每一帧都被丢弃，切换之后现货市场没有行情。现在这个频道的上限是 1 MB（`reliability.ts`），约可容纳 3,400 个现货条目；超限丢弃仍然没有上报。

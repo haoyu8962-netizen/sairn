@@ -459,11 +459,12 @@ only network, timeout, 408, 429, and 5xx failures receive bounded retries.
   start or resume a registration while the attempt is pending. A session-scoped
   key that tab already had approved stays usable until the attempt's submission
   marker is written. From then on it is blocked, and it is used again only
-  after a new `userRole` answer. The exception is a tab that has not handled
-  the storage event by the time the attempt is verified (for example one the
-  system suspended): it can still sign one already queued action with the old
-  key, within that action's 15-second start deadline, and the exchange rejects
-  it. Starting a registration in any tab still drops
+  after a new `userRole` answer. The exception is a tab that handles no storage
+  event before the attempt is verified (for example one the system suspended):
+  it never sees the marker, so it can keep signing with the old key, new
+  actions included, until its cached `userRole` answer is fetched again (when
+  the tab becomes visible and the answer is older than 30 seconds). The
+  exchange rejects those actions. Starting a registration in any tab still drops
   that owner's requests that have not started yet, because it opens a new
   epoch; a new click works. A request already waiting for its wallet signature
   is kept until the approval is submitted, the attempt is cancelled or the

@@ -207,11 +207,11 @@ node deploy/cloudfront/deploy.mjs verify --origin https://testnet.sairn.ai --net
 
 ### 按 IP 限制地区查询（可选，运营方在控制台操作）
 
-`/api/referral-geo` 每次请求都会消耗一次 IPdata 查询，`/api/geo` 按 IP 缓存 10 分钟。Lambda 里的限流按执行实例计，拦不住持续刷接口的人，额度用完后新访客的地区会变成无法验证、不能开仓。先在 IPdata 控制台看套餐额度、日常用量和超额后的行为；额度宽裕或超额可计费时可以不做下面这一步。
+`/api/referral-geo` 每次请求都会消耗一次 IPdata 查询，`/api/geo` 按 IP 缓存成功结果 10 分钟（每个执行实例各自缓存）。Lambda 里的限流按执行实例计，拦不住持续刷接口的人，额度用完后新访客的地区会变成无法验证、不能开仓。先在 IPdata 控制台看套餐额度、日常用量和超额后的行为；额度宽裕或超额可计费时可以不做下面这一步。
 
 1. 在 `us-east-1` 建一个 CloudFront 用的 web ACL，默认动作 Allow，关联两个终端分发。
 2. 规则一：速率规则，动作 Block，范围限定为 URI 路径完全等于 `/api/referral-geo`，按 IP 聚合，5 分钟 20 次（形状参照 `deploy/remote-mcp/config.mjs` 的 `createRateRule()`）。规则二可选：路径 `/api/geo`，5 分钟 300 次。
-3. 先用 Count 观察几天，再改成 Block。被拦的请求得到 403，应用按受限地区处理。
+3. 先用 Count 观察几天，再改成 Block。被拦的请求得到 403：`/api/geo` 的 403 显示为「地区无法验证」，交易停用，页面每 5 至 60 秒自动重查；`/api/referral-geo` 的 403 只让那一次推荐或质押操作失败。
 4. 记下 ACL 的 ARN。日常发布与 `aliases` 命令不会改动它；**重建分发后要重新关联**，因为 `distribution-config.mjs` 创建分发时 `WebACLId` 为空。
 
 费用（2026-12-27 查 AWS 价目）：一条规则到 2027 年 1 月底约每月 6 美元，之后约每月 14.60 美元，另加每百万请求 0.60 美元，按两个分发的全部请求计。限制：它按单个地址限流，挡不住大量地址或轮换的 IPv6 网段；真正封顶只能靠套餐或超额设置。
