@@ -1,13 +1,16 @@
 import { createAutoOrderId } from "@sairn/hl-core/auto-order-id";
-import {
-	convertQuoteToSize,
-	formatLimitPriceForOrder,
-	formatSizeForOrder,
-	getOffTickPriceExample,
-} from "@sairn/hl-core/rounding";
+import { convertQuoteToSize, formatLimitPriceForOrder, formatSizeForOrder } from "@sairn/hl-core/rounding";
 import { ORDER_MIN_NOTIONAL_USD } from "@sairn/hl-core/trading-rules";
 import Big from "big.js";
 import type { Capacity, Instrument, Leverage, OpenOrder, Quote, Snapshot } from "../hyperliquid/personal-snapshots.ts";
+import {
+	checkedPrice,
+	checkMarketable,
+	checkStopDistance,
+	MAX_SHORT_STOP_FACTOR,
+	MIN_OPENING_STOP_USDC,
+	tradePrice,
+} from "../personal-prices.ts";
 import { ACTIONS, ensure, type Intent, validInput } from "./contract.ts";
 import type { ActiveProfile, Policy } from "./profile.ts";
 
@@ -57,24 +60,6 @@ export function increasesRisk(intent: Intent) {
 
 function maximum(a: string, b: string) {
 	return Big(a).gt(b) ? a : b;
-}
-function checkedPrice(m: Instrument, price: string) {
-	ensure(getOffTickPriceExample(price, m) === null, "PRICE_TICK", "价格不符合该市场精度，请先获取报价。");
-	return Big(price).toFixed();
-}
-function tradePrice(m: Instrument, buy: boolean, q: Quote, price?: string) {
-	const px =
-		price === undefined
-			? formatLimitPriceForOrder(Big(buy ? q.ask : q.bid).times(buy ? "1.005" : "0.995"), m, buy ? "buy" : "sell")
-			: checkedPrice(m, price);
-	const bound = Big(px),
-		mark = Big(q.mark);
-	ensure(
-		bound.gt(0) && (buy ? bound.lte(mark.times("1.01")) : bound.gte(mark.times("0.99"))),
-		"PRICE_BOUND",
-		"成交方向的限价偏离标记价超过 1%，或价格已失效。",
-	);
-	return px;
 }
 function triggerTerms(intent: Intent, m: Instrument, buy: boolean, mark: string) {
 	const triggerPx = checkedPrice(m, intent.triggerPrice as string);
@@ -133,8 +118,7 @@ export function isProtected(account: Snapshot, coin: string, expected?: string):
 	);
 }
 
-export const MIN_OPENING_STOP_USDC = 13;
-const MAX_SHORT_STOP_FACTOR = "1.2";
+export { MIN_OPENING_STOP_USDC };
 
 /** Necessary bounds only. Actual prices, lot sizes and prior usage may be more restrictive. */
 export function openingLimitWarning(policy: Policy) {
@@ -177,14 +161,7 @@ function openingStop(
 		q.mark,
 	);
 	const trigger = terms.orderType.trigger.triggerPx;
-	const entry = Big(price);
-	ensure(
-		buy
-			? Big(trigger).lt(q.bid) && Big(trigger).gte(entry.times("0.8"))
-			: Big(trigger).gt(q.ask) && Big(trigger).lte(entry.times(MAX_SHORT_STOP_FACTOR)),
-		"STOP_DISTANCE",
-		"止损应在保护方向，距委托价不超过 20%。",
-	);
+	checkStopDistance(buy, q, price, trigger);
 	ensure(
 		amount.times(trigger).gte(MIN_OPENING_STOP_USDC),
 		"STOP_MIN",
@@ -256,12 +233,7 @@ export function decide(p: ActiveProfile, intent: Intent, inputs: Inputs, approve
 				limitPrice: tradePrice(m, buy, q, approved?.type === "order" ? approved.limitPrice : intent.limitPrice),
 				orderType: { limit: { tif: "Ioc" as const } },
 			};
-	if (!trigger)
-		ensure(
-			buy ? Big(limitPrice).gte(q.ask) : Big(limitPrice).lte(q.bid),
-			"NOT_MARKETABLE",
-			"限价当前不能立即成交。请核对报价，执行器不会挂开仓单。",
-		);
+	if (!trigger) checkMarketable(buy, q, limitPrice);
 	if (action === "stop_loss" && position) {
 		const triggerPx = Big(intent.triggerPrice as string);
 		const liquidation = position.liquidationPrice;

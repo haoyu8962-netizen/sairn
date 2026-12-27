@@ -104,6 +104,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- You can ask a personal MCP client to propose trade parameters for your review. Perpetual quotes
+  can calculate the smallest order that meets both the entry and stop minimums at the proposed prices.
+  Each order still needs a separate preview and your confirmation on the executor device.
 - The Mac launcher keeps executor errors visible until Return and shows a short support code.
   Waiting for dismissal does not hold the executor lock or retry the operation.
 
