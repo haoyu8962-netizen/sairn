@@ -43,7 +43,8 @@ jobs:
     # the slow cases of the order-entry, low-risk, market selector and connection dialog suites), so the last two
     # suites moved to the selector-connection-layout job below. Without them the same runs read 21.2, 19.1, 13.8
     # and 21.3 minutes on average and 24.4, 22.7, 16.4 and 24.9 at most (setup included, calculated from the step
-    # times, not yet measured). A suite that adds minutes to one shard belongs in another job, not in a higher limit.
+    # times); the first real run, 51963583144, took 18.4, 15.9, 15.6 and 23.4. A suite that adds minutes to one
+    # shard belongs in another job, not in a higher limit.
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -161,7 +162,7 @@ jobs:
     # they took about 10.5 of the fourth shard's 32 minutes. Same trigger, runner and setup as the browser job; both
     # configs use Chromium only. The halves are the old shards 1+2 and 3+4 (34 and 112 tests each). From the step
     # times of the same ten runs they take about 11.5 and 17.5 minutes, and about 13.5 and 20 on a slow runner
-    # (calculated, not yet measured).
+    # (calculated); the first real run, 51963583144, took 9.8 and 15.8.
     strategy:
       fail-fast: false
       matrix:
