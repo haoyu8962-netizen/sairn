@@ -655,11 +655,30 @@ describe("useAgentRegistration logout races", () => {
 		const resetButton = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
 			(button) => button.textContent === "Reset Connection",
 		);
+		const setItem = Storage.prototype.setItem;
+		const failingActivation = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+			this: Storage,
+			key: string,
+			value: string,
+		) {
+			if (key === SESSION_STORAGE_KEY && JSON.parse(value).state === "active") throw new Error("quota");
+			setItem.call(this, key, value);
+		});
+		try {
+			await act(async () => {
+				resetButton?.click();
+				await expect(resetConnectionPromise).rejects.toThrow("Trading connection reset could not be verified");
+			});
+		} finally {
+			failingActivation.mockRestore();
+		}
+		expect(container.querySelector('[data-testid="can-reset"]')?.textContent).toBe("true");
+
 		await act(async () => {
 			resetButton?.click();
 			await resetConnectionPromise;
 		});
-		expect(JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toMatchObject({ state: "closed" });
+		expect(JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toMatchObject({ state: "active" });
 
 		act(() => container.querySelector<HTMLButtonElement>("button")?.click());
 		await flushMicrotasks();
@@ -667,7 +686,7 @@ describe("useAgentRegistration logout races", () => {
 		expect(testState.approveAgent).toHaveBeenCalledOnce();
 	});
 
-	it("closes the current epoch after an Agent submission marker readback mismatch rolls coordination back", async () => {
+	it("replaces the current epoch after an Agent submission marker readback mismatch rolls coordination back", async () => {
 		registrationOptions = { persistConnection: false };
 		testState.coordinatedSubmission = true;
 		testState.approveAgent.mockResolvedValue(undefined);
@@ -703,7 +722,7 @@ describe("useAgentRegistration logout races", () => {
 		expect(window.sessionStorage.getItem(AGENT_STORAGE_KEY)).toBeNull();
 		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).toBeNull();
 		expect(JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toMatchObject({
-			state: "closed",
+			state: "active",
 			version: 1,
 		});
 		expect(container.querySelector('[data-testid="failure-phase"]')?.textContent).toBe("approval");
@@ -767,9 +786,33 @@ describe("useAgentRegistration logout races", () => {
 		expect(testState.approveAgent).toHaveBeenCalledOnce();
 		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).toBeNull();
 		expect(JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toMatchObject({
-			state: "closed",
+			state: "active",
 			version: 1,
 		});
+	});
+
+	it("leaves the old owner's session closed when the wallet changed before the rejection", async () => {
+		registrationOptions = { persistConnection: true };
+		testState.submissionStarted = false;
+		const approval = deferred<undefined>();
+		testState.approveAgent.mockReturnValue(approval.promise);
+		await act(async () => {
+			root.render(createElement(QueryClientProvider, { client: queryClient }, createElement(RegistrationButton)));
+		});
+		act(() => container.querySelector("button")?.click());
+		await flushMicrotasks();
+		testState.clientKey = OTHER_OWNER;
+		await act(async () => {
+			root.render(createElement(QueryClientProvider, { client: queryClient }, createElement(RegistrationButton)));
+		});
+
+		const outcome = expect(registrationPromise).rejects.toThrow("User rejected");
+		approval.reject(Object.assign(new Error("User rejected the request"), { code: 4001 }));
+		await flushMicrotasks();
+		await outcome;
+
+		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).toBeNull();
+		expect(JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toMatchObject({ state: "closed" });
 	});
 
 	it.each([
@@ -907,6 +950,32 @@ describe("useAgentRegistration logout races", () => {
 		expect(JSON.parse(window.localStorage.getItem(AGENT_STORAGE_KEY) ?? "{}")).not.toHaveProperty(
 			"approvalPendingAtMs",
 		);
+	});
+
+	it("reopens the session when a timed-out approval is definitively rejected later", async () => {
+		registrationOptions = { persistConnection: true };
+		const lateApproval = deferred<void>();
+		testState.approveAgent.mockReturnValue(lateApproval.promise);
+		await act(async () => {
+			root.render(createElement(QueryClientProvider, { client: queryClient }, createElement(RegistrationButton)));
+		});
+		act(() => container.querySelector("button")?.click());
+		await flushMicrotasks();
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(60_000);
+		});
+		await expect(registrationPromise).rejects.toThrow("Wallet approval timed out");
+		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).not.toBeNull();
+
+		lateApproval.reject(Object.assign(new Error("Agent approval rejected"), { name: "ApiRequestError" }));
+		await flushMicrotasks();
+
+		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).toBeNull();
+		expect(JSON.parse(window.localStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toEqual({
+			version: 1,
+			state: "active",
+			epoch: expect.any(String),
+		});
 	});
 
 	it("does not report success until the userRole check confirms the newly generated public key", async () => {

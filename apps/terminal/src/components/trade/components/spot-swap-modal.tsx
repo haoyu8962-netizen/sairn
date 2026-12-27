@@ -9,13 +9,13 @@ import { labelTypographyClass } from "@/components/ui/field-label";
 import { NumberInput } from "@/components/ui/number-input";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
-import { getSpotAvailable, getSpotAvailableValue, getSpotBalance } from "@/domain/trade/balances";
+import { getSpotBalance, getSpotTransferable, getSpotTransferableValue } from "@/domain/trade/balances";
 import { getCloseOrderFeedbackChildren } from "@/domain/trade/close-order-feedback";
 import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import {
 	assertSpotSwapExecutionAllowed,
+	isSwapOrderbookFresh,
 	type SpotSwapExecutionState,
-	SWAP_ORDERBOOK_MAX_AGE_MS,
 } from "@/domain/trade/spot-swap-execution-guard";
 import {
 	buildSwapQuote,
@@ -29,13 +29,14 @@ import {
 } from "@/domain/trade/swap";
 import { isSupportedAccountAbstraction, useDefaultDexBalances } from "@/hooks/trade/use-account-balances";
 import { useFeeRates } from "@/hooks/trade/use-fee-rates";
+import { type SwapOrderbook, useSwapOrderbook } from "@/hooks/trade/use-swap-orderbook";
 import { useTrackedOrder } from "@/hooks/trade/use-tracked-order";
 import { useGeoRestriction } from "@/hooks/use-geo-restriction";
 import { useLiveSessionToken } from "@/hooks/wallet/use-live-session-token";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
-import { type ExchangeParams, useHyperliquid, useSubscription } from "@/lib/hyperliquid";
+import { type ExchangeParams, useHyperliquid } from "@/lib/hyperliquid";
 import { useMarketsInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
 import { deriveOrderOutcome } from "@/lib/trade/extract-order-status";
 import { toBig } from "@/lib/trade/numbers";
@@ -107,7 +108,6 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 	const {
 		accountAbstraction,
 		spotBalances,
-		spotAvailableAfterMaintenance,
 		spotStateStatus,
 		spotStateReceivedAt,
 		isDataStale,
@@ -131,6 +131,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 	const [amount, setAmount] = useState("");
 	const submittedOpeningRef = useRef<string | null>(null);
 	const [submittedOpening, setSubmittedOpening] = useState<string | null>(null);
+	const [submittedBook, setSubmittedBook] = useState<SwapOrderbook | null>(null);
 	const [formOpening, setFormOpening] = useState(opening);
 	if (formOpening !== opening && submittedOpening === null) {
 		setFormOpening(opening);
@@ -156,17 +157,17 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		(token: string) => {
 			if (!accountDataReady) return 0;
 			const balance = getSpotBalance(spotBalances, token);
-			return getSpotAvailable(balance, spotAvailableAfterMaintenance);
+			return getSpotTransferable(balance);
 		},
-		[accountDataReady, spotAvailableAfterMaintenance, spotBalances],
+		[accountDataReady, spotBalances],
 	);
 	const getTokenBalanceExact = useCallback(
 		(token: string) => {
 			if (!accountDataReady) return "0";
 			const balance = getSpotBalance(spotBalances, token);
-			return getSpotAvailableValue(balance, spotAvailableAfterMaintenance);
+			return getSpotTransferableValue(balance);
 		},
-		[accountDataReady, spotAvailableAfterMaintenance, spotBalances],
+		[accountDataReady, spotBalances],
 	);
 
 	const fromBalance = getTokenBalance(fromToken);
@@ -180,19 +181,20 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 
 	const szDecimals = spotMarket?.szDecimals ?? 2;
 	const isBuying = spotMarket ? getSwapSide(fromToken, spotMarket) : false;
+	const polledBook = useSwapOrderbook(spotMarket?.name);
+	const quotedBook = submittedBook ?? polledBook;
 	const {
-		data: orderbook,
+		book: orderbook,
 		status: orderbookStatus,
 		isStale: orderbookIsStale,
-		lastMessageAt: orderbookReceivedAt,
-	} = useSubscription("l2Book", { coin: spotMarket?.name ?? "" }, { enabled: Boolean(spotMarket?.name) });
-	const orderbookAge = orderbookReceivedAt === undefined ? Number.POSITIVE_INFINITY : Date.now() - orderbookReceivedAt;
+		receivedAt: orderbookReceivedAt,
+		monotonicReceivedAt: orderbookMonotonicReceivedAt,
+	} = quotedBook;
 	const hasLiveOrderbook =
 		orderbookStatus === "active" &&
 		!orderbookIsStale &&
 		orderbook?.coin === spotMarket?.name &&
-		orderbookAge >= 0 &&
-		orderbookAge <= SWAP_ORDERBOOK_MAX_AGE_MS;
+		isSwapOrderbookFresh(orderbookReceivedAt, orderbookMonotonicReceivedAt);
 	const liveOrderbook = hasLiveOrderbook ? orderbook : undefined;
 	const quote = useMemo(
 		() =>
@@ -244,6 +246,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		bookStatus: orderbookStatus,
 		bookIsStale: orderbookIsStale,
 		bookReceivedAt: orderbookReceivedAt,
+		bookMonotonicReceivedAt: orderbookMonotonicReceivedAt,
 		balanceReceivedAt: spotStateReceivedAt,
 		currentBalance: fromBalanceExact,
 		requiredInput,
@@ -261,6 +264,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		bookStatus: orderbookStatus,
 		bookIsStale: orderbookIsStale,
 		bookReceivedAt: orderbookReceivedAt,
+		bookMonotonicReceivedAt: orderbookMonotonicReceivedAt,
 		balanceReceivedAt: spotStateReceivedAt,
 		currentBalance: fromBalanceExact,
 		requiredInput,
@@ -357,6 +361,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		submittedOpeningRef.current = opening;
 		submissionSessionRef.current = submissionSession;
 		setSubmittedOpening(opening);
+		setSubmittedBook(quotedBook);
 
 		try {
 			const submission = await submitOrder(
@@ -397,6 +402,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 				onClose();
 				submittedOpeningRef.current = null;
 				setSubmittedOpening(null);
+				setSubmittedBook(null);
 			}
 		}
 	}

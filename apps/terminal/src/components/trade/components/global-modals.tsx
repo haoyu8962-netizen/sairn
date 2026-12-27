@@ -1,6 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { SpinnerGapIcon } from "@phosphor-icons/react";
 import { Suspense, useEffect } from "react";
+import { LazyDialogErrorBoundary } from "@/components/ui/lazy-dialog-boundary";
 import { DEFAULT_MARKET_NAME } from "@/config/app";
 import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useFundsSessionKey } from "@/hooks/trade/use-funds-session-key";
@@ -15,6 +16,7 @@ import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
 import { useLingeringValue } from "@/hooks/use-lingering-value";
 import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
 import {
+	closeGlobalModal,
 	discardIdlePositionMarketCloseModal,
 	useCommandMenuActions,
 	useGlobalModalOpening,
@@ -287,33 +289,42 @@ function SharedGlobalModals({
 	if (!displayedModal) return null;
 
 	return (
-		<Suspense fallback={<GlobalModalLoadingFallback />}>
-			{displayedModal === "deposit" && <DepositModalHost key={`deposit:${fundsSessionKey}`} />}
-			{displayedModal === "internalTransfer" && (
-				<TransferModal
-					key={`transfer:${fundsSessionKey}`}
-					open={activeModal === "internalTransfer"}
-					onOpenChange={(open) => !open && closeTransferModal()}
-					initialDirection={transferDirection}
-				/>
-			)}
-			{displayedModal === "send" && (
-				<SendModal
-					key={`send:${fundsSessionKey}`}
-					open={activeModal === "send"}
-					onOpenChange={(open) => !open && closeSendModal()}
-					initialAsset={sendModalAsset}
-					initialAccountType={sendAccountType}
-				/>
-			)}
-			{displayedModal === "settings" && <GlobalSettingsModal />}
-			{displayedModal === "swap" && <SpotSwapModal key={`swap:${fundsSessionKey}`} />}
-			{displayedModal === "commandMenu" && <CommandMenu />}
-			{displayedModal === "positionMarketClose" &&
-				enablePositionMarketClose &&
-				marketCloseSession &&
-				marketCloseSession.presentation !== "direct" && <PositionMarketCloseModal key={marketCloseSession.sessionId} />}
-		</Suspense>
+		<LazyDialogErrorBoundary
+			key={displayedModal}
+			open={activeModal === displayedModal}
+			onOpenChange={(open) => !open && closeGlobalModal()}
+			presentation="modal"
+		>
+			<Suspense fallback={<GlobalModalLoadingFallback />}>
+				{displayedModal === "deposit" && <DepositModalHost key={`deposit:${fundsSessionKey}`} />}
+				{displayedModal === "internalTransfer" && (
+					<TransferModal
+						key={`transfer:${fundsSessionKey}`}
+						open={activeModal === "internalTransfer"}
+						onOpenChange={(open) => !open && closeTransferModal()}
+						initialDirection={transferDirection}
+					/>
+				)}
+				{displayedModal === "send" && (
+					<SendModal
+						key={`send:${fundsSessionKey}`}
+						open={activeModal === "send"}
+						onOpenChange={(open) => !open && closeSendModal()}
+						initialAsset={sendModalAsset}
+						initialAccountType={sendAccountType}
+					/>
+				)}
+				{displayedModal === "settings" && <GlobalSettingsModal />}
+				{displayedModal === "swap" && <SpotSwapModal key={`swap:${fundsSessionKey}`} />}
+				{displayedModal === "commandMenu" && <CommandMenu />}
+				{displayedModal === "positionMarketClose" &&
+					enablePositionMarketClose &&
+					marketCloseSession &&
+					marketCloseSession.presentation !== "direct" && (
+						<PositionMarketCloseModal key={marketCloseSession.sessionId} />
+					)}
+			</Suspense>
+		</LazyDialogErrorBoundary>
 	);
 }
 

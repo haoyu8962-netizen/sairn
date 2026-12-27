@@ -1,6 +1,10 @@
 /** @vitest-environment jsdom */
 
-import { act } from "react";
+import { verifyLegalActionAllowed } from "@sairn/hl-react/internal/exchange/legal-execution";
+import { LEGAL_STATUS_STALE_TIME_MS } from "@sairn/hl-react/legal";
+import { infoKey, infoQueryOptions } from "@sairn/hl-react/query/info";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -82,6 +86,10 @@ function Probe() {
 	return null;
 }
 
+function withQueryClient(children: ReactNode, queryClient = new QueryClient()) {
+	return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
 function currentHook(): ReturnType<typeof useOrderConfirmation<string>> {
 	if (!hookValue) throw new Error("Expected order confirmation hook");
 	return hookValue;
@@ -91,6 +99,7 @@ describe("order confirmation gate", () => {
 	let container: HTMLDivElement;
 	let root: Root;
 	let executed: string[];
+	const queryClient = new QueryClient();
 
 	beforeEach(() => {
 		mocks.skipOrderConfirmation = false;
@@ -106,7 +115,7 @@ describe("order confirmation gate", () => {
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createRoot(container);
-		act(() => root.render(<Probe />));
+		act(() => root.render(withQueryClient(<Probe />, queryClient)));
 	});
 
 	afterEach(() => {
@@ -127,7 +136,7 @@ describe("order confirmation gate", () => {
 	it("checks the original input before opening and accepting confirmation", async () => {
 		const check = vi.fn(() => true);
 		canExecute = check;
-		act(() => root.render(<Probe />));
+		act(() => root.render(withQueryClient(<Probe />, queryClient)));
 		await act(async () => currentHook().requestSubmit("owner-a-draft", DRAFT));
 		expect(check).toHaveBeenLastCalledWith("owner-a-draft");
 		check.mockReturnValue(false);
@@ -139,7 +148,7 @@ describe("order confirmation gate", () => {
 	it("does not bypass changed draft validation when confirmation is skipped", async () => {
 		mocks.skipOrderConfirmation = true;
 		canExecute = () => false;
-		act(() => root.render(<Probe />));
+		act(() => root.render(withQueryClient(<Probe />, queryClient)));
 		await act(async () => currentHook().requestSubmit("obsolete-draft", DRAFT));
 		expect(executed).toEqual([]);
 	});
@@ -192,7 +201,7 @@ describe("order confirmation gate", () => {
 			executed.push(input);
 			await held;
 		};
-		act(() => root.render(<Probe />));
+		act(() => root.render(withQueryClient(<Probe />, queryClient)));
 
 		let first!: Promise<void>;
 		await act(async () => {
@@ -236,7 +245,7 @@ describe("order confirmation gate", () => {
 				executed.push(input);
 				releaseExecute = resolve;
 			});
-		act(() => root.render(<Probe />));
+		act(() => root.render(withQueryClient(<Probe />, queryClient)));
 
 		await act(async () => {
 			await currentHook().requestSubmit("order-1", DRAFT);
@@ -274,7 +283,7 @@ describe("order confirmation gate", () => {
 	});
 
 	it("executes once when the confirm control is activated twice in the same tick", async () => {
-		act(() => root.render(<Probe />));
+		act(() => root.render(withQueryClient(<Probe />, queryClient)));
 		await act(async () => {
 			await currentHook().requestSubmit("order-1", DRAFT);
 		});
@@ -289,7 +298,7 @@ describe("order confirmation gate", () => {
 		execute = async () => {
 			throw new Error("rejected");
 		};
-		act(() => root.render(<Probe />));
+		act(() => root.render(withQueryClient(<Probe />, queryClient)));
 		await act(async () => {
 			await currentHook().requestSubmit("order-1", DRAFT);
 		});
@@ -383,7 +392,7 @@ describe("confirmed market orders replay against the live execution price", () =
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createRoot(container);
-		act(() => root.render(<LivePriceProbe />));
+		act(() => root.render(withQueryClient(<LivePriceProbe />)));
 	});
 
 	afterEach(() => {
@@ -416,5 +425,111 @@ describe("confirmed market orders replay against the live execution price", () =
 				guardState("60113.5"),
 			),
 		).toThrow("Market price moved beyond the confirmed slippage limit");
+	});
+});
+
+describe("legal status when an order review opens", () => {
+	const ACCOUNT = "0xAbCdEf1111111111111111111111111111111111" as const;
+	const LEGAL_USER = { user: ACCOUNT.toLowerCase() as `0x${string}` };
+	const legalResponse = { acceptedTerms: true, userAllowed: true, restrictions: "n" };
+	const legalCheck = vi.fn();
+	const info = { legalCheck };
+	let queryClient: QueryClient;
+	let container: HTMLDivElement;
+	let root: Root;
+	let stopObserving: () => void;
+
+	function ReviewProbe() {
+		hookValue = useOrderConfirmation<string>({
+			execute: () => verifyLegalActionAllowed({ queryClient, info, env: "Mainnet", owner: ACCOUNT }),
+			canExecute: () => true,
+			getReviewIdentity: () => ({ accountAddress: ACCOUNT, network: "Mainnet" }),
+		});
+		return null;
+	}
+
+	function observeLegalStatus(enabled = true) {
+		queryClient.setQueryData(infoKey("legalCheck", LEGAL_USER, "Mainnet"), legalResponse);
+		stopObserving = new QueryObserver(queryClient, {
+			...infoQueryOptions(info, "legalCheck", LEGAL_USER, "Mainnet"),
+			enabled,
+			staleTime: LEGAL_STATUS_STALE_TIME_MS,
+		}).subscribe(() => {});
+	}
+
+	async function openReviewAfter(ageMs: number) {
+		await vi.advanceTimersByTimeAsync(ageMs);
+		expect(legalCheck).not.toHaveBeenCalled();
+		await act(async () => currentHook().requestSubmit("order-1", DRAFT));
+	}
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		mocks.skipOrderConfirmation = false;
+		legalCheck
+			.mockReset()
+			.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(legalResponse), 400)));
+		queryClient = new QueryClient();
+		container = document.createElement("div");
+		root = createRoot(container);
+		act(() => root.render(withQueryClient(<ReviewProbe />, queryClient)));
+	});
+
+	afterEach(() => {
+		stopObserving();
+		act(() => root.unmount());
+		queryClient.clear();
+		hookValue = null;
+		vi.useRealTimers();
+	});
+
+	it.each([20_000, 31_000])("is refreshed once when it is %d ms old", async (ageMs) => {
+		observeLegalStatus();
+
+		await openReviewAfter(ageMs);
+
+		expect(legalCheck).toHaveBeenCalledOnce();
+		expect(currentHook().pending?.input).toBe("order-1");
+	});
+
+	it("is not refreshed when it is 5 seconds old", async () => {
+		observeLegalStatus();
+
+		await openReviewAfter(5_000);
+
+		expect(legalCheck).not.toHaveBeenCalled();
+	});
+
+	it("is not requested while the status query is disabled", async () => {
+		observeLegalStatus(false);
+
+		await openReviewAfter(31_000);
+
+		expect(legalCheck).not.toHaveBeenCalled();
+	});
+
+	it("is left to the submission when the order skips the review", async () => {
+		mocks.skipOrderConfirmation = true;
+		observeLegalStatus();
+
+		await openReviewAfter(20_000);
+
+		expect(legalCheck).not.toHaveBeenCalled();
+		expect(currentHook().pending).toBeNull();
+	});
+
+	it("needs no request after the confirming press when it would have expired during the review", async () => {
+		observeLegalStatus();
+		await openReviewAfter(28_000);
+		await vi.advanceTimersByTimeAsync(4_000);
+		const requestsBeforeConfirm = legalCheck.mock.calls.length;
+
+		await act(async () => {
+			const confirmed = currentHook().confirm();
+			await vi.advanceTimersByTimeAsync(400);
+			await confirmed;
+		});
+
+		expect(legalCheck).toHaveBeenCalledTimes(requestsBeforeConfirm);
 	});
 });

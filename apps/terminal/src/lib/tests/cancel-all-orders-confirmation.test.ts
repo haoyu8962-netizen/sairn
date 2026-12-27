@@ -51,7 +51,7 @@ describe("cancel-all confirmation snapshot", () => {
 		);
 	});
 
-	it("requires the exact confirmed order set and rejects duplicate identities", () => {
+	it("accepts a confirmed order that disappeared, and rejects added orders, an empty list and duplicates", () => {
 		const result = createCancelAllConfirmationSnapshot(input());
 		if (result.status !== "ready") throw new Error("expected ready snapshot");
 
@@ -61,9 +61,21 @@ describe("cancel-all confirmation snapshot", () => {
 				input({ orders: [...input().orders, { coin: "ETH", oid: 3 }] }),
 			),
 		).toBe("orders-changed");
-		expect(validateCancelAllConfirmationSnapshot(result.snapshot, input({ orders: [{ coin: "BTC", oid: 2 }] }))).toBe(
-			"orders-changed",
-		);
+		expect(
+			validateCancelAllConfirmationSnapshot(
+				result.snapshot,
+				input({
+					orders: [
+						{ coin: "BTC", oid: 2 },
+						{ coin: "ETH", oid: 3 },
+					],
+				}),
+			),
+		).toBe("orders-changed");
+		expect(
+			validateCancelAllConfirmationSnapshot(result.snapshot, input({ orders: [{ coin: "BTC", oid: 2 }] })),
+		).toBeNull();
+		expect(validateCancelAllConfirmationSnapshot(result.snapshot, input({ orders: [] }))).toBe("orders-changed");
 		expect(
 			createCancelAllConfirmationSnapshot(
 				input({

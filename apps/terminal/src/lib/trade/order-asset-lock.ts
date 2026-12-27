@@ -174,6 +174,28 @@ export async function releaseOrderAssetReservations(
 	}
 }
 
+/** Reads without the asset lock and never writes: for presentation and for finding records to release under the lock. */
+export function listOrderAssetReservations(
+	identity: Omit<OrderAssetLockIdentity, "assetIds">,
+): { assetId: number; submissionId: string; intentKey: string; createdAt: number }[] {
+	if (typeof window === "undefined") return [];
+	const prefix = `${ORDER_ASSET_RESERVATION_PREFIX}:${identity.env.toLowerCase()}:${identity.owner.toLowerCase()}:`;
+	const now = Date.now();
+	try {
+		return Object.keys(window.localStorage).flatMap((key) => {
+			if (!key.startsWith(prefix)) return [];
+			const parsed = parseReservations(window.localStorage.getItem(key) ?? "");
+			if (!parsed || parsed === NEWER_RESERVATION_RECORD) return [];
+			const assetId = Number(key.slice(prefix.length));
+			return parsed.reservations
+				.filter((reservation) => reservation.expiresAt > now)
+				.map(({ submissionId, intentKey, createdAt }) => ({ assetId, submissionId, intentKey, createdAt }));
+		});
+	} catch {
+		return [];
+	}
+}
+
 export function getOrderAssetLockName(identity: Omit<OrderAssetLockIdentity, "assetIds">, assetId: number): string {
 	return [ORDER_ASSET_LOCK_PREFIX, identity.env.toLowerCase(), identity.owner.toLowerCase(), assetId].join(":");
 }

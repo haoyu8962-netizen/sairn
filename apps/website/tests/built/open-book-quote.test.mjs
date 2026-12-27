@@ -1,7 +1,8 @@
 // Runs src/scripts/open-book.ts on the built home page in jsdom with a fake WebSocket, clock, Web Lock and
 // IntersectionObserver, and checks which quote the Live market view shows after each sequence of bbo and l2Book
 // frames. Nothing connects to the network. Per the WebSocket subscriptions page, bbo frames are sent only when the
-// best bid or offer changes on a block, and either side may be null; l2Book snapshots carry their block time.
+// best bid or offer changes on a block, and either side may be null; l2Book snapshots carry their block time. The
+// view also asks for the book with a WebSocket `post` info request, whose answer or refusal the tests send back.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -115,6 +116,16 @@ function boot(
 		sentMessages,
 		book(time, bid = "90", ask = "110") {
 			send("l2Book", { coin: "BTC", time, levels: [[level(bid)], [level(ask)]] });
+		},
+		bookRequests() {
+			return sentMessages.map(({ payload }) => JSON.parse(payload)).filter(({ method }) => method === "post");
+		},
+		answerBook(id, time, bid = "95", ask = "105") {
+			const data = { coin: "BTC", time, levels: [[level(bid)], [level(ask)]] };
+			send("post", { id, response: { type: "info", payload: { type: "l2Book", data } } });
+		},
+		refuseBook(id) {
+			send("post", { id, response: { type: "error", payload: "429 Too Many Requests" } });
 		},
 		bbo(time, bid, ask) {
 			send("bbo", { coin: "BTC", time, bbo: [bid === null ? null : level(bid), ask === null ? null : level(ask)] });
@@ -779,4 +790,43 @@ test("F-05: waiting on another tab's Web Lock or a rejected lock does not stay a
 		assert.doesNotMatch(note.textContent, /Switches to live/i);
 		assert.match(note.textContent, /unavailable/i);
 	});
+});
+
+test("l2Book pushes 18 s apart keep the view Live: it asks for the book over the same socket in between", (t) => {
+	const page = boot(t);
+	let time = 1_000;
+	let answered = 0;
+	page.book(time, "95", "105");
+	page.bbo(time, "95", "105");
+	for (let second = 1; second <= 60; second++) {
+		page.advance(1_000);
+		time += 1_000;
+		if (second % 18 === 0) page.book(time, "95", "105");
+		for (const { id } of page.bookRequests().slice(answered)) {
+			page.answerBook(id, time);
+			answered += 1;
+		}
+		if (second >= 16) assert.equal(page.root.dataset.phase, "live", `${second} s`);
+	}
+	assert.equal(page.sockets.length, 1, "no reconnect was spent");
+	assert.deepEqual(page.bookRequests()[0], {
+		method: "post",
+		id: 1,
+		request: { type: "info", payload: { type: "l2Book", coin: "BTC", nSigFigs: 5 } },
+	});
+	assert.ok(answered >= 8 && answered <= 15, `${answered} requests in a minute`);
+
+	page.root.querySelector("[data-ob-pause]").click();
+	page.advance(30_000);
+	assert.equal(page.bookRequests().length, answered, "a paused view asks for nothing");
+});
+
+test("a refused book request never renews the depth: Live ends with the last real book", (t) => {
+	const { page } = liveOnBbo(t);
+	for (let second = 1; second <= 14; second++) {
+		page.advance(1_000);
+		for (const { id } of page.bookRequests().slice(-1)) if (second % 4 === 0) page.refuseBook(id);
+	}
+	assert.equal(page.root.dataset.phase, "recorded");
+	assert.deepEqual(page.quote(), ["", "", ""]);
 });

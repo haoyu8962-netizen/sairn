@@ -242,10 +242,13 @@ header gained its chip row. The baseline is unchanged; the regression was remove
   idle-warmed variant honestly put the desktop increment near 211.6 kB against its 201,988-byte limit with a larger
   combined total. No semantic root changed, because nothing new is fetched on a load without interaction.
 - The Market Close submit host (`components/trade/components/position-market-close-submit-host-loader.ts`) follows the
-  same rule: it is warmed when a pointer, press or focus reaches a positions surface, or when a Market Close session
-  opens, never at mount or idle. Its first version loaded unconditionally after `GlobalModals` mounted, which was a
+  same rule: it is warmed when a pointer, press or focus reaches a positions surface, when a Market Close session
+  opens, or when its confirmation dialog mounts, never when the page mounts. Since 2026-12-27 it is exported by the
+  confirmation dialog's module and shares its chunk, which the idle preload of the global dialogs already downloads. Its first version loaded unconditionally after `GlobalModals` mounted, which was a
   deterministic download that the runtime profile did not count (about 4.3 kB gzip, reported by the 2026-09-24 review).
-- These dialogs use `createRetryableLazyComponent`, never `createLazyComponent`: the latter answers a missing chunk with
+- These dialogs, and since 2026-12-27 the global dialogs and the position dialog host
+  (`components/trade/components/lazy-global-modals.ts`), use `createRetryableLazyComponent`, never
+  `createLazyComponent`: the latter answers a missing chunk with
   `window.location.reload()` on the next render, which would discard an unsent order draft. A failed import shows an
   error shell with Try again and an explicit Reload page; a failed warm-up is forgotten.
 - Measurement (local, Node 22.15.0, pnpm 10.21.0, pairing flags off, working tree on top of `35146f69`, so this is a
@@ -432,6 +435,49 @@ against an allowance of 10,000, and the desktop runtime increment 921 bytes unde
 The sixth round (commit `4af147fd`) changed one classification function in the deposit dialog chunk. Its build reads
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
+
+## Desktop runtime re-baseline for the live order book and the audit follow-ups (2026-12-27)
+
+PR #138 moves every order book to the live `l2` feed and fixes the 2026-12-27 audit findings
+(`docs/work-memory/sessions/2026-12-27-orderbook-live-l2.md` and `2026-12-27-audit-followups.md`). Its first
+`Production Builds` run with every flag on failed one budget: the desktop runtime increment read 216,519 against a
+limit of 216,089, 430 bytes over. The same job read 215,775 for PR #126 two days earlier. The operator approved the
+raise on 2026-12-27; the amount is the measured increment below.
+
+Builds: `fix/audit-followups` at `dfed6051d` and `main` at `80292f1ef` (a detached checkout), both with a clean
+`git status` recorded before the first build. Node 22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile`, the
+installed chart library, no `apps/terminal/.env.local`, and the command and fixed identity of the reproduction
+protocol. "Off" has `VITE_MOBILE_PAIRING_ENABLED`, `VITE_AGENTS_ENABLED` and `VITE_AGENTS_AUTO_ENABLED` false and "on"
+has all three true, as the two states of `Production Builds`. Each state was built once; the two checkouts were built
+at the same time.
+
+| Metric | `main` off / on | Branch off / on | Increment off / on | Limit |
+| --- | ---: | ---: | ---: | ---: |
+| Client chunks (cycle check) | 488 / 489 | 487 / 488 | -1 / -1 | |
+| All client JS + CSS | 3,826,331 / 3,832,043 | 3,831,022 / 3,836,199 | +4,691 / +4,156 | 3,840,876 |
+| Route preloads only (6 files, diagnostic) | not read / 539,381 | not read / 539,499 | not read / +118 | not gated |
+| Static trade startup (108 assets) | 1,700,771 / 1,703,679 | 1,702,715 / 1,705,522 | +1,944 / +1,843 | 1,712,290 |
+| Mobile runtime increment (17 assets) | 125,322 / 125,323 | 125,631 / 125,617 | +309 / +294 | 126,127 |
+| Desktop runtime increment (34 assets) | 215,538 / 215,685 | 216,378 / 216,489 | +840 / +804 | 216,089 before, 216,929 after |
+| Mobile static + runtime | 1,826,093 / 1,829,002 | 1,828,346 / 1,831,139 | +2,253 / +2,137 | |
+| Desktop static + runtime | 1,916,309 / 1,919,364 | 1,919,093 / 1,922,011 | +2,784 / +2,647 | |
+| `client-root` static closure (`perf:startup`) | not read / 1,320,218 (39 chunks) | not read / 1,321,520 (40 chunks) | not read / +1,302 | not gated |
+| `trade-terminal-page` | 134,832 / 136,348 | 134,832 / 136,350 | 0 / +2 | 137,456 |
+
+Change: the desktop runtime baseline is raised by +840, from 206,089 to 206,929; the allowance stays 10,000. The larger
+increment is used, so the flags-off state keeps the 551 bytes `main` has and the flags-on state has 440 (`main` 404).
+The pull-request build above has 410. A release precheck needs 200 (`docs/agent-handbook.md` §8). No other budget
+changes: each of them passes in both states.
+
+Where the +804 of the flags-on state goes, by chunk name without its hash: `global-modals` +166 (the error boundary that
+lets a dialog whose chunk fails to load be closed or retried), `positions-panel` +135, `orderbook-panel` +122,
+`app-toaster` +81, the four account tabs that load at startup and `trade-panel` between +41 and +49 each, and small
+differences in the rest. Part of it is not new code: removing the order-book warm-up module changed how the bundler
+splits shared modules, so several startup chunks carry one more import. Merging those small modules again through
+`manualChunks` was not done, because it would fix chunk boundaries by hand to save a few hundred bytes.
+
+These are byte measurements, not browser timings. Not run: the flags-off route preloads and `perf:startup`, and a
+build with the release configuration.
 
 ## Total re-baseline before release p46 (2026-12-18)
 
@@ -3146,6 +3192,26 @@ the mobile runtime increment reads +7,935 of its 10,000 and the desktop runtime 
 better than `dev`. Both builds passed the circular-import check and `perf:startup`. This is a byte measurement, not a
 browser timing, and it does not make the remaining headroom larger than `dev`'s: a later change that grows the client
 still needs its own measurement.
+
+## Desktop open orders: price updates no longer render every row (2026-12-27)
+
+Every market price update rendered all rows of the desktop open orders tab. `OrderRow` is now wrapped in `memo` and gets
+its handlers from one stable object that calls the latest closures (`components/trade/positions/orders-tab.tsx`).
+
+Script measurement with the real components, production React and React Compiler in desktop Chrome on one Mac, 1440px,
+data hooks mocked, limit orders, median of 12 price updates after 3 warm-up updates:
+
+| Orders | Before | After | Before, 4x CPU slowdown | After, 4x CPU slowdown |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 3.6 ms | 1.2 ms | not measured | not measured |
+| 100 | 15.8 ms | 2.2 ms | 66 ms | 7.6 ms |
+| 300 | 43.7 ms | 7.0 ms | 201.5 ms | 14.0 ms |
+| 1,000 | 153.8 ms | 11.4 ms | 682.4 ms | 32.2 ms |
+
+Limits: the exchange resends the full open orders list every few seconds (6 to 12 messages in 25 seconds on 8 public
+accounts), and each message still renders every row; the change removes only the renders between those messages. Rows of
+trigger orders still render on each update, because they show the distance to the mark price. The phone tab is unchanged
+(1,000 orders: 13.1 ms). Safari, Firefox and a real phone were not measured. No startup budget changes for it.
 
 ## Functional acceptance gates
 

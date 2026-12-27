@@ -44,13 +44,11 @@ export type L2BookPriceGroupOption = L2BookPriceGroupSelection & {
 };
 
 export type L2BookSubscriptionParams =
-	| { coin: string; fast?: boolean; nSigFigs?: never; mantissa?: never }
-	| { coin: string; fast?: boolean; nSigFigs: 2 | 3 | 4; mantissa?: never }
-	| { coin: string; fast?: boolean; nSigFigs: 5; mantissa?: 2 | 5 };
+	| { coin: string; nSigFigs?: never; mantissa?: never }
+	| { coin: string; nSigFigs: 2 | 3 | 4; mantissa?: never }
+	| { coin: string; nSigFigs: 5; mantissa?: 2 | 5 };
 
-export interface L2BookSubscriptionOptions {
-	fast?: boolean;
-}
+export type OrderbookFeedSource = "l2" | "l2Book-fast";
 
 export type RawBookSides = readonly [readonly RawBookLevel[], readonly RawBookLevel[]];
 
@@ -180,18 +178,18 @@ export function getPriceGroupingKey(selection: L2BookPriceGroupKeyInput | null |
 	return `${selection.nSigFigs}:${selection.mantissa ?? "default"}`;
 }
 
+export function bookMatchesSource(book: object, source: OrderbookFeedSource): boolean {
+	return ("fast" in book && book.fast === true) === (source === "l2Book-fast");
+}
+
 export function getL2BookSubscriptionParams(
 	coin: string,
 	selection: L2BookPriceGroupSelection | null | undefined,
-	options: L2BookSubscriptionOptions = {},
 ): L2BookSubscriptionParams {
-	if (selection?.nSigFigs == null) return { coin, ...options };
-	if (selection.nSigFigs !== 5) {
-		return { coin, ...options, nSigFigs: selection.nSigFigs };
-	}
+	if (selection?.nSigFigs == null) return { coin };
+	if (selection.nSigFigs !== 5) return { coin, nSigFigs: selection.nSigFigs };
 	return {
 		coin,
-		...options,
 		nSigFigs: 5,
 		...(selection.mantissa == null ? {} : { mantissa: selection.mantissa }),
 	};

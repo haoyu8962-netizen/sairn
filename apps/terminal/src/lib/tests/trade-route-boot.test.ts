@@ -3,12 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const startMarketCatalogBootstrap = vi.fn();
 const preloadAppRuntimeOverlays = vi.fn<() => Promise<void>>();
 const preloadTradeTerminalSurface = vi.fn<() => Promise<void>>();
-const bootOrderbook = vi.fn();
 
 vi.mock("@/lib/hyperliquid/markets/market-catalog-bootstrap", () => ({ startMarketCatalogBootstrap }));
 vi.mock("@/components/app-runtime-overlays", () => ({ preloadAppRuntimeOverlays }));
 vi.mock("@/components/trade/preload-trade-terminal-surface", () => ({ preloadTradeTerminalSurface }));
-vi.mock("@/lib/trade/orderbook-boot", () => ({ bootOrderbook }));
 
 function controlled() {
 	let resolve: () => void = () => {};
@@ -39,23 +37,21 @@ describe("bootTradeRoute", () => {
 		startMarketCatalogBootstrap.mockReset();
 		preloadAppRuntimeOverlays.mockReset().mockResolvedValue(undefined);
 		preloadTradeTerminalSurface.mockReset().mockResolvedValue(undefined);
-		bootOrderbook.mockReset();
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
 	});
 
-	it("starts the catalog and the order book synchronously and settles after every first-render lazy resolves", async () => {
+	it("starts the catalog synchronously and settles after every first-render lazy resolves", async () => {
 		const overlays = controlled();
 		const surface = controlled();
 		preloadAppRuntimeOverlays.mockReturnValue(overlays.promise);
 		preloadTradeTerminalSurface.mockReturnValue(surface.promise);
 		const { bootTradeRoute } = await import("@/lib/trade/trade-route-boot");
 		const queryClient = {} as never;
-		const reveal = bootTradeRoute(queryClient, "/trade/HYPE");
+		const reveal = bootTradeRoute(queryClient);
 		expect(startMarketCatalogBootstrap).toHaveBeenCalledWith(queryClient);
-		expect(bootOrderbook).toHaveBeenCalledWith("/trade/HYPE");
 		expect(preloadAppRuntimeOverlays).toHaveBeenCalledTimes(1);
 		await vi.waitFor(() => expect(preloadTradeTerminalSurface).toHaveBeenCalledTimes(1));
 		overlays.resolve();
@@ -68,14 +64,14 @@ describe("bootTradeRoute", () => {
 	it("reveals anyway when a preload fails", async () => {
 		preloadTradeTerminalSurface.mockRejectedValue(new Error("chunk missing"));
 		const { bootTradeRoute } = await import("@/lib/trade/trade-route-boot");
-		await expect(bootTradeRoute({} as never, "/trade/HYPE")).resolves.toBeUndefined();
+		await expect(bootTradeRoute({} as never)).resolves.toBeUndefined();
 	});
 
 	it("reveals at the budget when a preload never settles", async () => {
 		vi.useFakeTimers();
 		preloadTradeTerminalSurface.mockReturnValue(new Promise<void>(() => {}));
 		const { bootTradeRoute, TRADE_ROUTE_REVEAL_BUDGET_MS } = await import("@/lib/trade/trade-route-boot");
-		const reveal = bootTradeRoute({} as never, "/trade/HYPE");
+		const reveal = bootTradeRoute({} as never);
 		let revealed = false;
 		reveal.then(() => {
 			revealed = true;

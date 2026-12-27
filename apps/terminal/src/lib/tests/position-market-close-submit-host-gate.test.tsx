@@ -13,6 +13,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
 	hostImports: 0,
+	hostImportFails: false,
 	abandon: vi.fn(),
 	identity: { resolved: true, owner: "0x1111111111111111111111111111111111111111", env: "Mainnet" } as
 		| { resolved: false }
@@ -23,8 +24,9 @@ vi.mock("@/hooks/trade/use-position-session-identity", () => ({
 	usePositionSessionIdentity: () => mocks.identity,
 }));
 
-vi.mock("@/components/trade/components/position-market-close-submit-host", () => {
+vi.mock("@/components/trade/positions/position-market-close-modal", () => {
 	mocks.hostImports += 1;
+	if (mocks.hostImportFails) throw new Error("Failed to fetch dynamically imported module");
 	return {
 		PositionMarketCloseSubmitHost: () => createElement("div", { "data-testid": "PositionMarketCloseSubmitHost" }),
 	};
@@ -50,7 +52,7 @@ const positionRef: PositionMarketCloseRef = {
 
 async function flush() {
 	await act(async () => {
-		await Promise.resolve();
+		await new Promise((resolve) => setTimeout(resolve, 20));
 	});
 }
 
@@ -89,8 +91,17 @@ describe("PositionMarketCloseSubmitHostGate", () => {
 		root = createRoot(container);
 	});
 
-	it("loads and mounts the host once a market close session opens", async () => {
+	it("asks again on every later intent after failed downloads, then mounts the host", async () => {
+		mocks.hostImportFails = true;
 		act(() => root.render(createElement(PositionMarketCloseSubmitHostGate)));
+		for (let attempt = 1; attempt <= 4; attempt += 1) {
+			act(() => warmPositionMarketCloseSubmitHost());
+			await vi.waitFor(() => expect(mocks.hostImports).toBe(attempt));
+			await flush();
+		}
+		expect(container.querySelector('[data-testid="PositionMarketCloseSubmitHost"]')).toBeNull();
+
+		mocks.hostImportFails = false;
 		act(() => {
 			getPositionMarketCloseActions().open(positionRef, { owner: USER, env: "Mainnet" });
 		});
@@ -99,17 +110,15 @@ describe("PositionMarketCloseSubmitHostGate", () => {
 				expect(container.querySelector('[data-testid="PositionMarketCloseSubmitHost"]')).not.toBeNull(),
 			);
 		});
-		expect(mocks.hostImports).toBe(1);
+		expect(mocks.hostImports).toBe(5);
 	});
 
-	it("loads the host on intent from a positions surface without a session", async () => {
+	it("does not download the host again once it is loaded", async () => {
 		act(() => root.render(createElement(PositionMarketCloseSubmitHostGate)));
+		expect(container.querySelector('[data-testid="PositionMarketCloseSubmitHost"]')).not.toBeNull();
 		act(() => warmPositionMarketCloseSubmitHost());
-		await act(async () => {
-			await vi.waitFor(() =>
-				expect(container.querySelector('[data-testid="PositionMarketCloseSubmitHost"]')).not.toBeNull(),
-			);
-		});
+		await flush();
+		expect(mocks.hostImports).toBe(5);
 	});
 
 	function render() {

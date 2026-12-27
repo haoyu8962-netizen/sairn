@@ -51,6 +51,7 @@ import {
 	positionSubmitFeedbackCause,
 	positionSubmitFeedbackFromCause,
 } from "@/lib/trade/position-submit-feedback";
+import { isReservedByActiveTwap } from "@/lib/trade/twap-order-asset-reservation";
 import { addOrderQueueItem, updateOrderQueueItem } from "@/stores/use-order-queue-store";
 import type { PositionIsolatedMarginSession } from "@/stores/use-position-dialog-store";
 import { TradingActionButton } from "../components/trading-action-button";
@@ -333,7 +334,10 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 					};
 					const reservationState = getOrderAssetReservationState(lease, reservationIntent);
 					if (reservationState === "unavailable") return { state: "coordination-unavailable" } as const;
-					if (reservationState === "conflict") return { state: "blocked" } as const;
+					if (reservationState === "conflict") {
+						if (isReservedByActiveTwap(lease)) throw positionSubmitFeedbackCause("active-twap");
+						return { state: "blocked" } as const;
+					}
 
 					try {
 						let response: unknown;

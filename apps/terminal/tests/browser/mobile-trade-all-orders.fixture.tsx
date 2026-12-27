@@ -1,5 +1,6 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AGENT_DRAFT_BRIDGE } from "@/components/agents/order-draft/agent-draft-bridge-impl";
 import { registerAgentDraftBridge } from "@/lib/agents/order-draft-bridge";
 import { MobileTradeOrderSplit } from "@/components/trade/mobile/mobile-trade-order-split";
@@ -427,5 +428,9 @@ void i18nReady.then(() => {
 		document.documentElement.lang = initialLocale;
 		document.documentElement.dir = initialLocale === "ar" ? "rtl" : "ltr";
 	}
-	createI18nRoot(root).render(<Fixture />);
+	createI18nRoot(root).render(
+		<QueryClientProvider client={new QueryClient()}>
+			<Fixture />
+		</QueryClientProvider>,
+	);
 });

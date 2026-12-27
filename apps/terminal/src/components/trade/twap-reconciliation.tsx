@@ -28,6 +28,8 @@ import {
 	updatePendingTradingActionFeedback,
 } from "@/lib/trade/pending-trading-action-feedback";
 import {
+	getActiveTwapReservationId,
+	listActiveTwapReservations,
 	reconcileTwapOrderAssetReservation,
 	releaseActiveTwapOrderAssetReservation,
 } from "@/lib/trade/twap-order-asset-reservation";
@@ -72,6 +74,7 @@ export function TwapReconciliation() {
 		data: activeTwaps,
 		status: activeTwapsStatus,
 		isStale: activeTwapsStale,
+		lastMessageAt: activeTwapsLastMessageAt,
 		monotonicLastMessageAt: activeTwapsReceivedAt,
 	} = useSubscription(
 		"twapStates",
@@ -167,6 +170,19 @@ export function TwapReconciliation() {
 			);
 		}
 	}, [activeTwaps, activeTwapsReceivedAt, activeTwapsStale, activeTwapsStatus, address, cancellations, env]);
+
+	useEffect(() => {
+		if (!address || activeTwapsStatus !== "active" || activeTwapsStale || !activeTwaps) return;
+		if (activeTwapsLastMessageAt === undefined || activeTwaps.user.toLowerCase() !== address.toLowerCase()) return;
+		const activeIds = new Set(activeTwaps.states.map(([twapId]) => twapId));
+		for (const { assetId, twapId, createdAt } of listActiveTwapReservations({ env, owner: address })) {
+			if (activeIds.has(twapId)) continue;
+			if (activeTwapsLastMessageAt - createdAt < TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS) continue;
+			void runWithAvailableOrderAssetLocks({ env, owner: address, assetIds: [assetId] }, async (lease) => {
+				clearOrderAssetReservations(lease, getActiveTwapReservationId(twapId));
+			}).catch(() => undefined);
+		}
+	}, [activeTwaps, activeTwapsLastMessageAt, activeTwapsStale, activeTwapsStatus, address, env]);
 
 	useEffect(() => {
 		withdrawNotificationsSettledElsewhere(getPendingTwapActions().takeRemovedElsewhere(), queueIdsRef.current);

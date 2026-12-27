@@ -2,9 +2,9 @@ import { getFrontendMarketOrderPrice } from "@sairn/hl-core/rounding";
 import { getSizeModeLabel } from "@/config/ui-text";
 import { getBaseQuoteFromPairName } from "@/domain/market";
 import {
+	type AccountAbstraction,
 	getAvailableBalanceToken,
 	getSpotBalanceData,
-	type SpotAvailableAfterMaintenance,
 	type SpotBalanceData,
 } from "@/domain/trade/balances";
 import {
@@ -46,7 +46,7 @@ export interface OrderEntryInputs {
 	sizeMode: SizeMode;
 	sizeInput: string;
 	spotBalances: SpotBalance[] | null | undefined;
-	spotAvailableAfterMaintenance?: SpotAvailableAfterMaintenance | null;
+	accountAbstraction?: AccountAbstraction | null;
 	/** Max trade sizes in base token: [buy, sell]. */
 	maxTradeSzs: [number, number] | null;
 	/** Available to trade in quote token: [buy, sell]. */
@@ -124,7 +124,7 @@ export function deriveOrderEntry(inputs: OrderEntryInputs): OrderEntryDerived {
 	const { baseToken, quoteToken } = inputs.market
 		? getBaseQuoteFromPairName(inputs.market.pairName, inputs.market.kind)
 		: { baseToken: "", quoteToken: "" };
-	const spotBalance = getSpotBalanceData(inputs.spotBalances, inputs.market, inputs.spotAvailableAfterMaintenance);
+	const spotBalance = getSpotBalanceData(inputs.spotBalances, inputs.market, inputs.accountAbstraction, inputs.markPx);
 	const availableBalanceToken = getAvailableBalanceToken(inputs.market, inputs.side);
 	// Perp availability is authoritative per user, coin, and direction. Shared collateral is not a
 	// substitute because it does not include market-specific caps or the current position state.

@@ -205,9 +205,20 @@ node deploy/cloudfront/deploy.mjs verify --origin https://testnet.sairn.ai --net
 
 2026-11-12 之前，`lambda --execute` 让 `update-function-code` 的应答直接进入终端，应答里有函数的 `Environment.Variables`，其中包括 `IPDATA_API_KEY`。p41 的发布日志里出现过这一段（当场已从日志删除）；**此前各次发布的日志、终端回滚记录与会话记录也可能含有这个密钥**。是否轮换 IPdata 密钥由运营方决定，轮换要在 IPdata 控制台与 Lambda 配置里完成，不属于发布脚本的职责。现在的脚本只打印 `Version`、`CodeSize`、`CodeSha256`、`State`、`LastUpdateStatus`（ADR 0051 决策 4），其余直接打印应答的命令已逐个核对，不含密钥。
 
+### 按 IP 限制地区查询（可选，运营方在控制台操作）
+
+`/api/referral-geo` 每次请求都会消耗一次 IPdata 查询，`/api/geo` 按 IP 缓存成功结果 10 分钟（每个执行实例各自缓存）。Lambda 里的限流按执行实例计，拦不住持续刷接口的人，额度用完后新访客的地区会变成无法验证、不能开仓。先在 IPdata 控制台看套餐额度、日常用量和超额后的行为；额度宽裕或超额可计费时可以不做下面这一步。
+
+1. 在 `us-east-1` 建一个 CloudFront 用的 web ACL，默认动作 Allow，关联两个终端分发。
+2. 规则一：速率规则，动作 Block，范围限定为 URI 路径完全等于 `/api/referral-geo`，按 IP 聚合，5 分钟 20 次（形状参照 `deploy/remote-mcp/config.mjs` 的 `createRateRule()`）。规则二可选：路径 `/api/geo`，5 分钟 300 次。
+3. 先用 Count 观察几天，再改成 Block。被拦的请求得到 403：`/api/geo` 的 403 显示为「地区无法验证」，交易停用，页面每 5 至 60 秒自动重查；`/api/referral-geo` 的 403 只让那一次推荐或质押操作失败。
+4. 记下 ACL 的 ARN。日常发布与 `aliases` 命令不会改动它；**重建分发后要重新关联**，因为 `distribution-config.mjs` 创建分发时 `WebACLId` 为空。
+
+费用（2026-12-27 查 AWS 价目）：一条规则到 2027 年 1 月底约每月 6 美元，之后约每月 14.60 美元，另加每百万请求 0.60 美元，按两个分发的全部请求计。限制：它按单个地址限流，挡不住大量地址或轮换的 IPv6 网段；真正封顶只能靠套餐或超额设置。
+
 ## 与已退役 EC2 部署的差异
 
 - 移动配对已改为纯客户端片段信封传输（[ADR 0015](../../docs/adr/0015-link-device-alignment.md) D7 方案 B），不再有票据端点：viewer-request 函数对 `/mobile-agent-sync-ticket*` 直接返回 404，Lambda 不再接收该路径，`build-meta.json` 的 `mobileSync` 只保留一个 `enabled` 开关（ADR 0015 D8）。`VITE_MOBILE_PAIRING_ENABLED` 自 p30 起按运营方决定在生产构建中打开（见「发布闸门」），真机清单仍待记录。
 - `verify_geo_provider` 的等价检查是 `deploy.mjs verify` 的 geo 项：它从执行机的公网 IP 发起，要求 200、两位国家码及布尔型 `proxy` 和 `tradeRestricted`。
 - referral 深链的标记从 HTML meta 变为 `x-sairn-route` 响应头；客户端路由仍在水合后写入 meta。
-- 错误上报进入 Lambda 的 CloudWatch 日志；`/api/leaderboard` 的缓存是每个执行实例内存级的。
+- 错误上报进入 Lambda 的 CloudWatch 日志：`release` 与 `build` 是服务端自己的构建，`clientRelease` 是出错页面的发布标识（2026-12-27 之前打开的页面没有这个字段）。堆栈位置写成 `asset:<哈希>:<行>:<列>`，在该发布的 `.output/public/assets` 或 S3 的 `assets/` 里按哈希找到文件（旧文件不会删除）；生产构建没有 source map，指向的是压缩后的代码。只回滚 Lambda 时，新页面的报告会因为多出的字段被拒收，用户无感；`/api/leaderboard` 的缓存是每个执行实例内存级的。

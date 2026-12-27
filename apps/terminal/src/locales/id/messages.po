@@ -344,6 +344,7 @@ msgstr "A ke Z"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "Koneksi trading sedang dibuat di tab lain. Selesaikan atau batalkan di tab tersebut sebelum mencoba lagi."
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "Ada TWAP yang aktif untuk salah satu pasar ini."
@@ -1594,6 +1595,11 @@ msgstr "Biaya Circle berubah sebelum pengiriman. Tinjau biaya terbaru dan coba l
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "Biaya Circle berubah. Tinjau biaya terbaru, lalu kirim ulang."
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "Circle belum menyelesaikan transfer ini. USDC Anda belum masuk ke Hyperliquid. Periksa transaksi sebelum melakukan deposit lagi."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -3957,6 +3963,10 @@ msgstr "Saya memahami bahwa {BRAND_NAME} menggunakan cookie esensial dan penyimp
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "Epoch identitas"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "Jika seseorang mengirimkan permintaan ini kepada Anda, berhentilah. Orang itu bisa menghabiskan seluruh saldo Anda lewat trading."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "If you paid, USDC arrives in your wallet on Arbitrum once the provider completes the purchase. Check the payment provider's email before trying again."

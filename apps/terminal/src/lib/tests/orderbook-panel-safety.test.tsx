@@ -25,6 +25,9 @@ const mocks = vi.hoisted(() => ({
 	isStale: false,
 	measured: true,
 	lastL2Subscription: undefined as { enabled: boolean; params: Record<string, unknown> } | undefined,
+	lastPublicSubscription: undefined as { enabled: boolean; params: Record<string, unknown> } | undefined,
+	publicBook: undefined as { coin: string; fast?: true; levels: unknown; time: number } | undefined,
+	publicStatus: "subscribing" as "active" | "error" | "subscribing",
 	market: { kind: "perp", markPx: "100", name: "HYPE", pairName: "HYPE-USDC", szDecimals: 2 },
 	midPx: "100.5" as string | undefined,
 	sizeMode: "base" as "base" | "quote",
@@ -44,17 +47,31 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/hyperliquid", () => ({
+	canUseL2Decompression: () => true,
 	getExplorerTxUrl: (hash: string) => `https://example.test/tx/${hash}`,
+	L2BookStreamError: class L2BookStreamError extends Error {},
 	useHyperliquid: () => ({ env: "Mainnet" }),
 	useSelectedMarketInfo: () => ({ data: mocks.market }),
 	useSubscription: (method: string, params: Record<string, unknown>, options?: { enabled?: boolean }) => {
 		if (method === "l2Book") {
-			mocks.lastL2Subscription = { enabled: options?.enabled === true, params };
-			return { data: mocks.book, error: mocks.error, isStale: mocks.isStale, status: mocks.status };
+			mocks.lastPublicSubscription = { enabled: options?.enabled === true, params };
+			return {
+				data: mocks.publicBook,
+				error: undefined,
+				isStale: false,
+				status: mocks.publicStatus,
+			};
 		}
 		return { data: mocks.trades, error: undefined, isStale: false, status: "active" };
 	},
+	useL2BookSubscription: (params: Record<string, unknown>, options?: { enabled?: boolean }) => {
+		mocks.lastL2Subscription = { enabled: options?.enabled === true, params };
+		if (!options?.enabled) return { data: undefined, error: undefined, isStale: false, status: "idle" };
+		return { data: mocks.book, error: mocks.error, isStale: mocks.isStale, status: mocks.status };
+	},
 }));
+
+vi.mock("@/lib/error-reporting/client", () => ({ reportClientError: () => {} }));
 
 vi.mock("@/hooks/trade/use-orderbook-mid-price", () => ({
 	useOrderbookMidPrice: () => ({
@@ -107,6 +124,9 @@ describe("OrderbookPanel safety", () => {
 		mocks.isStale = false;
 		mocks.measured = true;
 		mocks.lastL2Subscription = undefined;
+		mocks.lastPublicSubscription = undefined;
+		mocks.publicBook = undefined;
+		mocks.publicStatus = "subscribing";
 		mocks.market = { kind: "perp", markPx: "100", name: "HYPE", pairName: "HYPE-USDC", szDecimals: 2 };
 		mocks.midPx = "100.5";
 		mocks.sizeMode = "base";
@@ -130,6 +150,7 @@ describe("OrderbookPanel safety", () => {
 		mocks.book = snapshot("HYPE", [{ n: 1, px: "99.95", sz: "1" }], [{ n: 1, px: "100.05", sz: "1" }]);
 		mocks.status = status;
 		mocks.isStale = isStale;
+		mocks.publicStatus = "error";
 
 		renderPanel();
 
@@ -141,6 +162,8 @@ describe("OrderbookPanel safety", () => {
 
 		mocks.status = "active";
 		mocks.isStale = false;
+		mocks.publicStatus = "active";
+		mocks.publicBook = { ...mocks.book, fast: true };
 		renderPanel();
 
 		expect(container.querySelectorAll('button[aria-label*="limit price"]')).toHaveLength(2);
@@ -198,6 +221,33 @@ describe("OrderbookPanel safety", () => {
 		mocks.market = { kind: "perp", markPx: "100", name: "HYPE", pairName: "HYPE-USDC", szDecimals: 2 };
 		renderPanel();
 		expect(trigger()?.textContent).toBe("0,01");
+	});
+
+	it("reads the incremental feed and shows the public five levels only while that feed fails", () => {
+		mocks.status = "active";
+		mocks.book = snapshot("HYPE", [{ n: 1, px: "99.95", sz: "1" }], [{ n: 1, px: "100.05", sz: "1" }]);
+		renderPanel();
+
+		expect(mocks.lastL2Subscription).toEqual({ enabled: true, params: { coin: "HYPE" } });
+		expect(mocks.lastPublicSubscription?.enabled).toBe(false);
+		expect(container.querySelector('[data-slot="orderbook-asks"]')?.textContent).toContain("100.05");
+
+		mocks.status = "error";
+		mocks.error = new Error("snapshot_timeout");
+		renderPanel();
+
+		expect(mocks.lastPublicSubscription).toEqual({ enabled: true, params: { coin: "HYPE", fast: true } });
+		expect(container.querySelector('button[aria-label*="limit price"]')).toBeNull();
+
+		mocks.publicStatus = "active";
+		mocks.publicBook = snapshot("HYPE", [{ n: 1, px: "99.90", sz: "1" }], [{ n: 1, px: "100.10", sz: "1" }]);
+		renderPanel();
+		expect(container.querySelector('button[aria-label*="limit price"]')).toBeNull();
+
+		mocks.publicBook = { ...mocks.publicBook, fast: true };
+		renderPanel();
+		expect(container.querySelectorAll('button[aria-label*="limit price"]')).toHaveLength(2);
+		expect(container.querySelector('[data-slot="orderbook-asks"]')?.textContent).toContain("100.10");
 	});
 
 	it("does not render a snapshot from a different market", () => {

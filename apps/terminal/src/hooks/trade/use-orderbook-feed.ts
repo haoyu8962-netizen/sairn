@@ -15,7 +15,7 @@ import {
 	useL2BookSubscription,
 	useSubscription,
 } from "@/lib/hyperliquid";
-import { getPriceGroupingKey } from "@/lib/trade/orderbook";
+import { getPriceGroupingKey, type OrderbookFeedSource } from "@/lib/trade/orderbook";
 
 const DISABLED_L2_PARAMS: L2SubscriptionParameters = { coin: "__disabled__" };
 const DISABLED_L2_BOOK_PARAMS: SubParams<"l2Book"> = { coin: "" };
@@ -27,11 +27,9 @@ export const L2_RETRY_MAX_WAIT_MS = 600_000;
 // The primary must deliver for this long before a fallback is forgotten and the wait starts over.
 export const L2_RECOVERY_OBSERVATION_MS = 600_000;
 
-export type OrderbookFeedSource = "l2" | "l2Book-fast" | "l2Book-full";
 export type OrderbookFeedSnapshot = L2BookSnapshot | SubEvent<"l2Book">;
 
 interface UseOrderbookFeedParameters {
-	compact: boolean;
 	enabled: boolean;
 	shown: boolean;
 	env: string;
@@ -56,13 +54,12 @@ interface L2PhaseRemaining {
 
 type L2FallbackRecords = ReadonlyMap<string, L2FallbackRecord>;
 
-export function useOrderbookFeed({
-	compact,
-	enabled,
-	shown,
-	env,
-	params,
-}: UseOrderbookFeedParameters): OrderbookFeedResult {
+/**
+ * The one source of every displayed order book: twenty levels from the incremental `l2` feed, and five
+ * from the public fast stream while that feed fails. The plain `l2Book` stream is not used, because the
+ * exchange can leave tens of seconds between its snapshots (ADR 0003, 2026-12-27).
+ */
+export function useOrderbookFeed({ enabled, shown, env, params }: UseOrderbookFeedParameters): OrderbookFeedResult {
 	const l2Params = params ? toL2SubscriptionParameters(params) : DISABLED_L2_PARAMS;
 	const l2Identity = params ? `${env}:${params.coin}:${getPriceGroupingKey(params)}` : `${env}:disabled`;
 	const [fallbacks, setFallbacks] = useState<L2FallbackRecords>(() => new Map());
@@ -71,7 +68,7 @@ export function useOrderbookFeed({
 	const pageActive = useSyncExternalStore(subscribePageActivity, isPageActive, isPageActiveOnServer);
 	const fallback = fallbacks.get(l2Identity);
 	const phase = fallback?.phase;
-	const l2Supported = compact && ORDERBOOK_L2_FEATURES.incrementalFeedEnabled && L2_DECOMPRESSION_SUPPORTED;
+	const l2Supported = ORDERBOOK_L2_FEATURES.incrementalFeedEnabled && L2_DECOMPRESSION_SUPPORTED;
 	const retryActive = shown && pageActive;
 	const l2Probing = phase === "probing" && retryActive;
 	const l2Candidate = l2Supported && (phase === undefined || phase === "observing" || l2Probing);
@@ -83,7 +80,7 @@ export function useOrderbookFeed({
 	const l2SnapshotReady = l2Result.status === "active" && l2Result.data !== undefined && !l2Result.isStale;
 	const l2Recovered = enabled && l2Probing && l2SnapshotReady;
 	const usePublicFeed = !l2Candidate || currentL2Failure || (phase === "probing" && !l2Recovered);
-	const publicResult = useSubscription("l2Book", params ?? DISABLED_L2_BOOK_PARAMS, {
+	const publicResult = useSubscription("l2Book", params ? { ...params, fast: true } : DISABLED_L2_BOOK_PARAMS, {
 		enabled: enabled && usePublicFeed,
 	});
 	const timedPhase = getTimedPhase(phase, enabled && l2Supported && retryActive, l2SnapshotReady);
@@ -130,14 +127,12 @@ export function useOrderbookFeed({
 	}, [l2Identity, l2Recovered]);
 
 	useEffect(() => {
-		if (!enabled || !compact || !ORDERBOOK_L2_FEATURES.incrementalFeedEnabled || L2_DECOMPRESSION_SUPPORTED) {
-			return;
-		}
+		if (!enabled || !ORDERBOOK_L2_FEATURES.incrementalFeedEnabled || L2_DECOMPRESSION_SUPPORTED) return;
 		const error = new L2BookStreamError("unsupported_decompression");
 		reportL2FallbackOnce(reportedL2IdentitiesRef.current, l2Identity, error, "unsupported_decompression");
-	}, [compact, enabled, l2Identity]);
+	}, [enabled, l2Identity]);
 
-	const source: OrderbookFeedSource = compact ? (usePublicFeed ? "l2Book-fast" : "l2") : "l2Book-full";
+	const source: OrderbookFeedSource = usePublicFeed ? "l2Book-fast" : "l2";
 	const result = usePublicFeed ? publicResult : l2Result;
 
 	return {

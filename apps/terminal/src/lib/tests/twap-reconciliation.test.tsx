@@ -284,8 +284,8 @@ async function reservePendingSubmission(
 	);
 }
 
-async function reserveActiveTwap(twapId: number): Promise<void> {
-	await runWithOrderAssetLocks({ env: "Mainnet", owner: USER, assetIds: [7] }, async (lease) => {
+async function reserveActiveTwap(twapId: number, env: "Mainnet" | "Testnet" = "Mainnet"): Promise<void> {
+	await runWithOrderAssetLocks({ env, owner: USER, assetIds: [7] }, async (lease) => {
 		expect(
 			reserveOrderAssets(lease, {
 				submissionId: getActiveTwapReservationId(twapId),
@@ -2917,5 +2917,80 @@ describe("TwapReconciliation", () => {
 		expect(attempts).toBe(3);
 		expect(JSON.parse(localStorage.getItem(key) ?? "{}").unconfirmedAt).toBe(expiredAt);
 		expect(getOrderQueueItem("storage-quota-timeout")).toMatchObject({ status: "unconfirmed", dismissed: true });
+	});
+
+	describe("an active TWAP reservation whose TWAP ended somewhere else", () => {
+		const OTHER_USER = "0x2222222222222222222222222222222222222222" as const;
+		let reservedAt: number;
+
+		async function receiveActiveTwaps(ageMs: number, twapIds: number[] = [], user: `0x${string}` = USER) {
+			vi.setSystemTime(reservedAt + ageMs);
+			mocks.activeLastMessageAt = Date.now();
+			mocks.activeData = { dex: "", user, states: twapIds.map((twapId) => [twapId, createTwapState()]) };
+			await act(async () => root.render(createReconciliation()));
+		}
+
+		beforeEach(() => {
+			reservedAt = Date.now();
+		});
+
+		it("is released by a current snapshot two minutes later that does not list the TWAP", async () => {
+			await reserveActiveTwap(42);
+
+			await receiveActiveTwaps(119_000);
+			expect(hasActiveTwapReservation(42)).toBe(true);
+
+			await receiveActiveTwaps(121_000);
+			expect(hasActiveTwapReservation(42)).toBe(false);
+		});
+
+		it("releases only the TWAP that is no longer listed", async () => {
+			await reserveActiveTwap(42);
+			await reserveActiveTwap(43);
+
+			await receiveActiveTwaps(121_000, [43]);
+
+			expect(hasActiveTwapReservation(42)).toBe(false);
+			expect(hasActiveTwapReservation(43)).toBe(true);
+		});
+
+		it("is kept while the snapshot is stale", async () => {
+			await reserveActiveTwap(42);
+			mocks.activeStale = true;
+
+			await receiveActiveTwaps(121_000);
+
+			expect(hasActiveTwapReservation(42)).toBe(true);
+		});
+
+		it("is kept when the snapshot belongs to another account", async () => {
+			await reserveActiveTwap(42);
+
+			await receiveActiveTwaps(121_000, [], OTHER_USER);
+
+			expect(hasActiveTwapReservation(42)).toBe(true);
+		});
+
+		it("is kept when it was made on another network", async () => {
+			await reserveActiveTwap(42, "Testnet");
+
+			await receiveActiveTwaps(121_000);
+
+			expect(hasActiveTwapReservation(42)).toBe(true);
+		});
+
+		it("waits for the next snapshot without queueing a lock request while the market is busy", async () => {
+			await reserveActiveTwap(42);
+			const waiting = holdAssetLockRequests();
+
+			await receiveActiveTwaps(121_000);
+			await receiveActiveTwaps(126_000);
+			expect(hasActiveTwapReservation(42)).toBe(true);
+			expect(waiting).toHaveLength(0);
+
+			installExclusiveLockManager();
+			await receiveActiveTwaps(131_000);
+			expect(hasActiveTwapReservation(42)).toBe(false);
+		});
 	});
 });

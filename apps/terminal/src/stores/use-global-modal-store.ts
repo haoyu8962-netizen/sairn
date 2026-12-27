@@ -414,6 +414,12 @@ export function discardIdlePositionMarketCloseModal(): void {
 	if (session?.phase === "idle") getPositionMarketCloseActions().close(session.sessionId);
 }
 
+/** Close whichever global modal is shown, for the shell that stands in for a dialog whose code did not load. */
+export function closeGlobalModal(): void {
+	discardIdlePositionMarketCloseModal();
+	useGlobalModalStore.setState({ modal: null });
+}
+
 export function discardPositionMarketCloseModal(): void {
 	const session = getPositionMarketCloseModal();
 	if (!session) return;

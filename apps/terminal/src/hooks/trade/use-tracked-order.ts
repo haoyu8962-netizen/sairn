@@ -25,6 +25,7 @@ import {
 	runWithAvailableOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
 import { orderSubmissionFeedbackCause } from "@/lib/trade/order-submission-feedback";
+import { isReservedByActiveTwap } from "@/lib/trade/twap-order-asset-reservation";
 import { getOrderQueueItem, type OrderQueueMetadata, updateOrderQueueItem } from "@/stores/use-order-queue-store";
 import {
 	getPendingOrderActions,
@@ -120,7 +121,12 @@ export function useTrackedOrder(options: UseTrackedOrderOptions = {}) {
 			if (reservationState === "unavailable") {
 				throw orderSubmissionFeedbackCause("coordination-unavailable");
 			}
-			if (reservationState === "conflict") return { state: "blocked" };
+			if (reservationState === "conflict") {
+				if ((!isRiskReducing || options.exclusiveAssetLock) && isReservedByActiveTwap(lease)) {
+					throw orderSubmissionFeedbackCause("active-twap");
+				}
+				return { state: "blocked" };
+			}
 
 			const hasExactPendingIntent = hasPendingOrderIntent(env, user, tracked.intentKey);
 			const hasPendingAsset = hasPendingOrderForAssets(env, user, assetIds);

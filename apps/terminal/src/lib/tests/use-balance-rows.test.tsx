@@ -128,7 +128,7 @@ describe("useBalanceRows", () => {
 		let result = renderHook();
 		expect(result.perpBalances[0]).toMatchObject({
 			total: "15.332055",
-			available: "1.248186",
+			available: "0",
 			transferable: "0",
 			tradeAvailable: "800.000000000000000001",
 		});

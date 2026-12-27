@@ -16,7 +16,7 @@ import {
 } from "@sairn/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_QUOTE_TOKEN, FALLBACK_VALUE_PLACEHOLDER, HL_ALL_DEXS } from "@/config/app";
@@ -603,18 +603,9 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		}
 
 		const live = liveModifyContextRef.current;
-		const currentOrders: Pick<OpenOrder, "coin" | "oid">[] = [];
-		for (const target of execution.orders) {
-			const matches = live.orders.filter((order) => order.coin === target.coin && order.oid === target.oid);
-			if (matches.length !== 1) {
-				throw createValidationErrorCause({ kind: "cancel-block", reason: "orders-changed" });
-			}
-			const currentOrder = matches[0];
-			if (!currentOrder) {
-				throw createValidationErrorCause({ kind: "cancel-block", reason: "orders-changed" });
-			}
-			currentOrders.push(currentOrder);
-		}
+		const currentOrders = live.orders.filter((order) =>
+			execution.orders.some((target) => target.coin === order.coin && target.oid === order.oid),
+		);
 
 		const reason = validateCancelAllConfirmationSnapshot(execution.confirmation, {
 			owner: live.clientKey,
@@ -724,10 +715,6 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 
 		const fresh = ordersToCancel.filter((order) => !sharedCancellingOids.has(order.oid));
 		if (fresh.length === 0) return false;
-		if (nextScope === "all" && fresh.length !== ordersToCancel.length) {
-			reportCancelFeedback({ kind: "cancel-block", reason: "orders-changed" });
-			return false;
-		}
 
 		const cancels = buildOpenOrderCancelActions(fresh, markets.getAssetId);
 		if (!cancels) {
@@ -904,12 +891,17 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 			return;
 		}
 		cancelAllSubmittingRef.current = true;
-		const started = handleCancel([...cancelAllSnapshot.orders], "all", {
+		const started = handleCancel([...openOrders], "all", {
 			onSettled: () => {
 				cancelAllSubmittingRef.current = false;
 			},
 		});
-		if (!started) cancelAllSubmittingRef.current = false;
+		if (started) return;
+		cancelAllSubmittingRef.current = false;
+		const isOnlyPendingOrders =
+			openOrders.length < cancelAllSnapshot.orders.length &&
+			openOrders.every((order) => sharedCancellingOids.has(order.oid));
+		if (isOnlyPendingOrders) reportCancelFeedback({ kind: "cancel-block", reason: "orders-changed" });
 	}
 
 	function handleCancelAllOpenChange(open: boolean) {
@@ -1102,6 +1094,26 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 		setModifyPhaseState("idle");
 	}, [modifyPhase, pendingModifications]);
 
+	const rowHandlersRef = useRef<OrderRowHandlers | null>(null);
+	rowHandlersRef.current = {
+		onToggle: handleToggleOrder,
+		onCancel: handleCancelRow,
+		onSelectMarket: handleSelectMarket,
+		onStartEdit: handleStartEdit,
+		onEditValueChange: handleEditValueChange,
+		onCancelEdit: handleCancelEdit,
+		onConfirmEdit: handleConfirmEdit,
+	};
+	const [rowHandlers] = useState<OrderRowHandlers>(() => ({
+		onToggle: (orderId, value) => rowHandlersRef.current?.onToggle(orderId, value),
+		onCancel: (orders) => rowHandlersRef.current?.onCancel(orders),
+		onSelectMarket: (marketName, side) => rowHandlersRef.current?.onSelectMarket(marketName, side),
+		onStartEdit: (order, field) => rowHandlersRef.current?.onStartEdit(order, field),
+		onEditValueChange: (value) => rowHandlersRef.current?.onEditValueChange(value),
+		onCancelEdit: () => rowHandlersRef.current?.onCancelEdit(),
+		onConfirmEdit: () => rowHandlersRef.current?.onConfirmEdit(),
+	}));
+
 	const hasActiveModification = sessionModifications.some((action) => action.phase !== "unconfirmed");
 	const isModifyLocked = modifyPhase !== "idle" || hasActiveModification;
 	const disableCancelSelected =
@@ -1240,7 +1252,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 								/>
 								<TableBody className={cn(positionsPanelTableBodyClass, "block")}>
 									{displayedOrders.map((order, i) => {
-										const marketInfo = getMarketInfo(order.coin);
+										const marketInfo = order.isTrigger ? getMarketInfo(order.coin) : undefined;
 										const market = markets.getMarket(order.coin);
 										const quoteSymbol = getMarketQuoteToken(market);
 										return (
@@ -1265,7 +1277,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 												editField={
 													modifyPhase === "idle" && editTarget?.order.oid === order.oid ? editTarget.field : null
 												}
-												editValue={editValue}
+												editValue={editTarget?.order.oid === order.oid ? editValue : ""}
 												canResolveEditMarket={canResolveOrderEditMarket(markets, market !== undefined)}
 												editDisabled={
 													isModifyLocked ||
@@ -1277,13 +1289,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 												editErrorId={modifyActionErrorId}
 												cancelDisabled={isModifyLocked || pendingScopes.size > 0 || sharedCancellingOids.has(order.oid)}
 												isEven={i % 2 === 1}
-												onToggle={handleToggleOrder}
-												onCancel={handleCancelRow}
-												onSelectMarket={handleSelectMarket}
-												onStartEdit={handleStartEdit}
-												onEditValueChange={handleEditValueChange}
-												onCancelEdit={handleCancelEdit}
-												onConfirmEdit={handleConfirmEdit}
+												{...rowHandlers}
 											/>
 										);
 									})}
@@ -1408,7 +1414,17 @@ function OrdersTableFooter() {
 	);
 }
 
-interface OrderRowProps {
+interface OrderRowHandlers {
+	onToggle: (orderId: number, value: boolean | "indeterminate") => void;
+	onCancel: (orders: OpenOrder[]) => void;
+	onSelectMarket: (marketName: string, side: Side) => void;
+	onStartEdit: (order: OpenOrder, field: OpenOrderModifyField) => void;
+	onEditValueChange: (value: string) => void;
+	onCancelEdit: () => void;
+	onConfirmEdit: () => void;
+}
+
+interface OrderRowProps extends OrderRowHandlers {
 	order: OpenOrder;
 	displayName: string;
 	szDecimals: number;
@@ -1425,16 +1441,9 @@ interface OrderRowProps {
 	editErrorId?: string;
 	cancelDisabled: boolean;
 	isEven: boolean;
-	onToggle: (orderId: number, value: boolean | "indeterminate") => void;
-	onCancel: (orders: OpenOrder[]) => void;
-	onSelectMarket: (marketName: string, side: Side) => void;
-	onStartEdit: (order: OpenOrder, field: OpenOrderModifyField) => void;
-	onEditValueChange: (value: string) => void;
-	onCancelEdit: () => void;
-	onConfirmEdit: () => void;
 }
 
-function OrderRow({
+const OrderRow = memo(function OrderRow({
 	order,
 	displayName,
 	szDecimals,
@@ -1767,4 +1776,4 @@ function OrderRow({
 			</TableCell>
 		</TableRow>
 	);
-}
+});

@@ -697,6 +697,18 @@ export function useExchange() {
 	return { error: null, isPending: false, mutate: () => undefined, mutateAsync: async () => undefined, reset: () => {} };
 }
 
+export function useTradingGuard() {
+	return {
+		isReady: true,
+		isEnabling: false,
+		needsTrading: false,
+		needsOwnerApproval: false,
+		enableTrading: () => {},
+		guardAction: () => {},
+		error: null,
+	};
+}
+
 export function useTradingStatus() {
 	return { isReady: true, needsTrading: false, status: "ready" };
 }

@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const testState = vi.hoisted(() => ({
+	accountAbstraction: "disabled" as "disabled" | "unifiedAccount" | "portfolioMargin",
 	activeTab: "positions",
 	depositAvailable: true,
 	depositUnavailableReason: null as string | null,
@@ -18,17 +19,16 @@ const testState = vi.hoisted(() => ({
 	preloadLazyComponent: vi.fn(),
 	setPositionsActiveTab: vi.fn(),
 	snapshotsReady: true,
+	spotBalances: [{ coin: "USDC", total: "2" }],
 }));
 
 const accountBalances = {
-	accountAbstraction: "disabled" as const,
 	allDexClearinghouseStates: [],
 	crossMaintenanceMarginUsed: "2",
 	dex: "",
 	marginSummary: { accountValue: "100", totalNtlPos: "0", totalMarginUsed: "0", totalRawUsd: "100" },
 	perpPositions: [],
 	perpSummary: { accountValue: "100", totalMarginUsed: "0", totalNtlPos: "0", totalRawUsd: "100" },
-	spotBalances: [{ total: "2" }],
 	spotAvailableAfterMaintenance: [],
 	withdrawable: "100",
 	hasAllDexsSnapshot: true,
@@ -50,6 +50,8 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 		value === "disabled" || value === "unifiedAccount" || value === "portfolioMargin",
 	useDefaultDexBalances: () => ({
 		...accountBalances,
+		accountAbstraction: testState.accountAbstraction,
+		spotBalances: testState.spotBalances,
 		hasAllDexsSnapshot: testState.snapshotsReady,
 		hasSpotStateSnapshot: testState.snapshotsReady,
 		isLoading: !testState.snapshotsReady,
@@ -58,6 +60,8 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 	}),
 	useSelectedDexBalances: () => ({
 		...accountBalances,
+		accountAbstraction: testState.accountAbstraction,
+		spotBalances: testState.spotBalances,
 		hasAllDexsSnapshot: testState.snapshotsReady,
 		hasSpotStateSnapshot: testState.snapshotsReady,
 		isLoading: !testState.snapshotsReady,
@@ -190,6 +194,8 @@ describe("desktop positions panel shell", () => {
 	let root: Root;
 
 	beforeEach(() => {
+		testState.accountAbstraction = "disabled";
+		testState.spotBalances = [{ coin: "USDC", total: "2" }];
 		testState.activeTab = "positions";
 		testState.depositAvailable = true;
 		testState.depositUnavailableReason = null;
@@ -249,6 +255,35 @@ describe("desktop positions panel shell", () => {
 		testState.activeTab = "positions";
 		render();
 		expect(positionsTab()?.getAttribute("data-pnl-mode")).toBe("priceChange");
+	});
+
+	it.each([
+		{
+			name: "counts the USDC a unified account shares with its perps once",
+			accountAbstraction: "unifiedAccount" as const,
+			spotBalances: [{ coin: "USDC", total: "2" }],
+			label: "Balances(1)",
+		},
+		{
+			name: "counts separate perp and spot USDC twice",
+			accountAbstraction: "disabled" as const,
+			spotBalances: [{ coin: "USDC", total: "2" }],
+			label: "Balances(2)",
+		},
+		{
+			name: "counts the shared USDC of a portfolio margin account that borrowed it",
+			accountAbstraction: "portfolioMargin" as const,
+			spotBalances: [
+				{ coin: "USDC", total: "-19137065" },
+				{ coin: "HYPE", total: "529268" },
+			],
+			label: "Balances(2)",
+		},
+	])("$name", ({ accountAbstraction, spotBalances, label }) => {
+		Object.assign(testState, { accountAbstraction, spotBalances });
+		render();
+
+		expect(container.querySelector('[role="tab"]')?.textContent).toBe(label);
 	});
 
 	it("keeps the canonical seven tabs and their live counts", () => {

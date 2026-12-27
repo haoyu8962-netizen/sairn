@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AgentDraftSlot } from "@/components/agents/order-draft/agent-draft-slot";
 import { ButtonLoading } from "@/components/brand/button-loading";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
+import { LazyDialogErrorBoundary } from "@/components/ui/lazy-dialog-boundary";
 import { LazyDialogHost } from "@/components/ui/lazy-dialog-host";
 import { AGENTS_FEATURES } from "@/config/agents-features";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
@@ -75,7 +76,7 @@ import {
 	useTradingStatus,
 	useUserPositions,
 } from "@/lib/hyperliquid";
-import { createLazyComponent } from "@/lib/lazy";
+import { createRetryableLazyComponent } from "@/lib/lazy";
 import type { MarginMode } from "@/lib/trade/margin-mode";
 import { toBig, toNumber, toNumberOrZero } from "@/lib/trade/numbers";
 import {
@@ -144,7 +145,7 @@ import { TwapOrderSummary } from "./twap-order-summary";
 
 const ORDER_CONFIRMATION_EXIT_MS = 250;
 
-const WalletModal = createLazyComponent(() => import("../components/wallet-modal"), "WalletModal");
+const WalletModal = createRetryableLazyComponent(() => import("../components/wallet-modal"), "WalletModal");
 
 function warmDesktopTradeSettingsModals() {
 	warmTradeSettingsModals("desktop");
@@ -397,6 +398,9 @@ export function TradePanel() {
 	}
 	function handleMaxSlippageModalOpenChange(open: boolean) {
 		setActiveModal(open ? "maxSlippage" : null);
+	}
+	function handleWalletModalOpenChange(open: boolean) {
+		setActiveModal(open ? "wallet" : null);
 	}
 	const sizeInteractionRef = useRef(false);
 	function handleSizeInteractionChange(active: boolean) {
@@ -1044,9 +1048,11 @@ export function TradePanel() {
 						/>
 					)}
 					{activeModal === "wallet" && (
-						<Suspense fallback={null}>
-							<WalletModal open onOpenChange={(open) => setActiveModal(open ? "wallet" : null)} />
-						</Suspense>
+						<LazyDialogErrorBoundary open onOpenChange={handleWalletModalOpenChange} presentation="modal">
+							<Suspense fallback={null}>
+								<WalletModal open onOpenChange={handleWalletModalOpenChange} />
+							</Suspense>
+						</LazyDialogErrorBoundary>
 					)}
 				</>
 			}

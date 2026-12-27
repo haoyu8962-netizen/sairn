@@ -13,16 +13,14 @@ import {
 	getPerpRiskSummaryUsdValue,
 	getPerpRiskSummaryValue,
 	getSpotAccountValueUsdValue,
-	getSpotAvailable,
-	getSpotAvailableValue,
 	getSpotBalanceData,
 	getSpotBalanceRows,
+	getSpotSellAvailableValue,
 	getSpotTransferable,
 	getSpotTransferableValue,
 	getTokenAmountUsdValue,
 	getUnifiedAccountMarginRatioValue,
 	isQuoteBalanceSharedWithPerps,
-	type SpotAvailableAfterMaintenance,
 } from "@/domain/trade/balances";
 import type { SpotBalance } from "@/hooks/trade/use-account-balances";
 
@@ -33,8 +31,6 @@ const usdcBalance: SpotBalance = {
 	hold: "3140.833333",
 	entryNtl: "0",
 };
-
-const maintenanceAvailable: SpotAvailableAfterMaintenance = [[0, "4947.18019669"]];
 
 const settledSpotUsdcBalance: SpotBalance = {
 	coin: "USDC",
@@ -52,25 +48,14 @@ const outcomeBalance: SpotBalance = {
 };
 
 describe("trade balances", () => {
-	it("uses tokenToAvailableAfterMaintenance for spot available balances when present", () => {
-		expect(getSpotAvailableValue(usdcBalance, maintenanceAvailable)).toBe("4947.18019669");
-		expect(getSpotAvailable(usdcBalance, maintenanceAvailable)).toBeCloseTo(4947.18019669);
-	});
-
-	it("falls back to total minus hold for older spot payloads", () => {
-		expect(getSpotAvailableValue(usdcBalance)).toBe("4964.51352969");
-		expect(getSpotAvailable(usdcBalance)).toBeCloseTo(4964.51352969);
-	});
-
-	it("uses settled balance rather than maintenance buying power for spendable funds", () => {
+	it("takes the hold off the total for spendable funds", () => {
 		expect(getAvailableFromTotals("41.17419", "41.17419")).toBe(0);
 		expect(getAvailableFromTotals("41.17419", "21.17419")).toBe(20);
 	});
 
-	it("uses total minus hold for spot transfers even when maintenance buying power differs", () => {
+	it("uses total minus hold for spot balances that can be spent or transferred", () => {
 		expect(getSpotTransferableValue(usdcBalance)).toBe("4964.51352969");
 		expect(getSpotTransferable(usdcBalance)).toBeCloseTo(4964.51352969);
-		expect(getSpotAvailableValue(usdcBalance, maintenanceAvailable)).toBe("4947.18019669");
 	});
 
 	it("does not allow a fully held spot balance to leave the account", () => {
@@ -80,13 +65,13 @@ describe("trade balances", () => {
 		expect(getSpotTransferable(fullyHeld)).toBe(0);
 	});
 
-	it("uses maintenance-adjusted available values in balance rows", () => {
-		const rows = getSpotBalanceRows([usdcBalance], maintenanceAvailable, "disabled");
+	it("uses total minus hold in balance rows", () => {
+		const rows = getSpotBalanceRows([usdcBalance], "disabled");
 
 		expect(rows).toEqual([
 			expect.objectContaining({
 				asset: "USDC",
-				available: "4947.18019669",
+				available: "4964.51352969",
 				total: "8105.34686269",
 			}),
 		]);
@@ -99,10 +84,9 @@ describe("trade balances", () => {
 				totalMarginUsed: "1564.34",
 			},
 			undefined,
-			undefined,
 			"disabled",
 		);
-		const spotRows = getSpotBalanceRows([usdcBalance], maintenanceAvailable, "disabled");
+		const spotRows = getSpotBalanceRows([usdcBalance], "disabled");
 
 		expect(perpRows).toEqual([
 			expect.objectContaining({
@@ -116,7 +100,7 @@ describe("trade balances", () => {
 		expect(spotRows[0]).toMatchObject({
 			asset: "USDC",
 			type: "spot",
-			available: "4947.18019669",
+			available: "4964.51352969",
 			total: "8105.34686269",
 		});
 	});
@@ -128,16 +112,15 @@ describe("trade balances", () => {
 				totalMarginUsed: "1564.34",
 			},
 			[usdcBalance],
-			maintenanceAvailable,
 			"unifiedAccount",
 		);
-		const spotRows = getSpotBalanceRows([usdcBalance], maintenanceAvailable, "unifiedAccount");
+		const spotRows = getSpotBalanceRows([usdcBalance], "unifiedAccount");
 
 		expect(perpRows).toEqual([
 			expect.objectContaining({
 				asset: "USDC",
 				type: "perp",
-				available: "4947.18019669",
+				available: "4964.51352969",
 				total: "8105.34686269",
 			}),
 		]);
@@ -155,7 +138,6 @@ describe("trade balances", () => {
 		const [row] = getPerpBalanceRows(
 			{ accountValue: "15.332055", totalMarginUsed: "14.083869" },
 			[fullyHeld],
-			[[0, "1.248186"]],
 			"unifiedAccount",
 			"0",
 			{ tradeAvailable: "800.000000000000000001" },
@@ -164,7 +146,7 @@ describe("trade balances", () => {
 		expect(row).toMatchObject({
 			asset: "USDC",
 			total: "15.332055",
-			available: "1.248186",
+			available: "0",
 			transferable: "0",
 			tradeAvailable: "800.000000000000000001",
 		});
@@ -175,7 +157,6 @@ describe("trade balances", () => {
 	it("uses the selected standard DEX total account value while keeping withdrawal capacity separate", () => {
 		const [row] = getPerpBalanceRows(
 			{ accountValue: "13104.510288", totalMarginUsed: "4" },
-			undefined,
 			undefined,
 			"disabled",
 			"3",
@@ -208,12 +189,12 @@ describe("trade balances", () => {
 			hold: "1.5",
 			entryNtl: "0",
 		};
-		const perpRows = getPerpBalanceRows(null, [hypeCollateral], [[150, "7.25"]], "portfolioMargin", "0", {
+		const perpRows = getPerpBalanceRows(null, [hypeCollateral], "portfolioMargin", "0", {
 			quoteToken: "HYPE",
 			tokenUsdPrices: { HYPE: "30" },
 			tradeAvailable: "80",
 		});
-		const spotRows = getSpotBalanceRows([hypeCollateral], [[150, "7.25"]], "portfolioMargin", undefined, "HYPE");
+		const spotRows = getSpotBalanceRows([hypeCollateral], "portfolioMargin", undefined, "HYPE");
 
 		expect(perpRows[0]).toMatchObject({ asset: "HYPE", total: "9.5", usdValue: "285", tradeAvailable: "80" });
 		expect(spotRows).toEqual([]);
@@ -262,22 +243,21 @@ describe("trade balances", () => {
 		expect(summary.hasSpotFundsWhenPerpWithdrawableZero).toBe(true);
 	});
 
-	it("keeps unified withdrawable initial-margin constrained while available tracks maintenance", () => {
+	it("reports the unheld unified balance as both available and withdrawable", () => {
 		const summary = getAccountBalanceSummary({
 			accountAbstraction: "unifiedAccount",
 			marginSummary: { accountValue: "0", totalMarginUsed: "0", totalRawUsd: "0" } as never,
 			perpSummary: { accountValue: "0", totalMarginUsed: "0" },
 			withdrawable: "0",
 			spotBalances: [usdcBalance],
-			spotAvailableAfterMaintenance: maintenanceAvailable,
 		});
 
-		expect(summary.available).toBeCloseTo(4947.18019669);
+		expect(summary.available).toBeCloseTo(4964.51352969);
 		expect(summary.withdrawable).toBeCloseTo(4964.51352969);
 		expect(summary.spotUsdcWithdrawable).toBeCloseTo(4964.51352969);
 	});
 
-	it("reports zero unified withdrawable when the L1 holds the full unified margin", () => {
+	it("reports zero unified available and withdrawable when the L1 holds the full unified margin", () => {
 		const fullyHeld: SpotBalance = { coin: "USDC", token: 0, total: "488.239063", hold: "488.239063", entryNtl: "0" };
 		const summary = getAccountBalanceSummary({
 			accountAbstraction: "unifiedAccount",
@@ -285,11 +265,10 @@ describe("trade balances", () => {
 			perpSummary: { accountValue: "0", totalMarginUsed: "0" },
 			withdrawable: "0",
 			spotBalances: [fullyHeld],
-			spotAvailableAfterMaintenance: [[0, "363.646903"]],
 		});
 
 		expect(summary.withdrawable).toBe(0);
-		expect(summary.available).toBeCloseTo(363.646903);
+		expect(summary.available).toBe(0);
 	});
 
 	it("keeps standard accounts separate and fails closed for unresolved modes", () => {
@@ -323,14 +302,13 @@ describe("trade balances", () => {
 		expect(unknown.withdrawable).toBe(0);
 		expect(unknown.spotUsdcAvailable).toBe(0);
 		expect(unknown.hasSpotFundsWhenPerpWithdrawableZero).toBe(false);
-		expect(getPerpBalanceRows({ accountValue: "10" }, undefined, undefined, "dexAbstraction")).toEqual([]);
-		expect(getSpotBalanceRows([settledSpotUsdcBalance], undefined, "unknown")).toEqual([]);
+		expect(getPerpBalanceRows({ accountValue: "10" }, undefined, "dexAbstraction")).toEqual([]);
+		expect(getSpotBalanceRows([settledSpotUsdcBalance], "unknown")).toEqual([]);
 	});
 
 	it("uses the API withdrawable for perp available and derives the open-order hold", () => {
 		const perpRows = getPerpBalanceRows(
 			{ accountValue: "1620.34", totalMarginUsed: "1564.34", totalNtlPos: "7821.7" },
-			undefined,
 			undefined,
 			"disabled",
 			"40",
@@ -351,7 +329,6 @@ describe("trade balances", () => {
 		const perpRows = getPerpBalanceRows(
 			{ accountValue: "60", totalMarginUsed: "50", totalNtlPos: "1000" },
 			undefined,
-			undefined,
 			"disabled",
 			"0",
 		);
@@ -360,7 +337,6 @@ describe("trade balances", () => {
 
 		const withOrders = getPerpBalanceRows(
 			{ accountValue: "200", totalMarginUsed: "50", totalNtlPos: "1000" },
-			undefined,
 			undefined,
 			"disabled",
 			"70",
@@ -372,13 +348,13 @@ describe("trade balances", () => {
 	it("values non-USDC spot balances at the current mid price and an unpriced one at zero, never at entry notional", () => {
 		const hypeBalance: SpotBalance = { coin: "HYPE", token: 150, total: "10", hold: "0", entryNtl: "200" };
 
-		const pricedRows = getSpotBalanceRows([hypeBalance], undefined, "disabled", { HYPE: "30" });
+		const pricedRows = getSpotBalanceRows([hypeBalance], "disabled", { HYPE: "30" });
 		expect(pricedRows[0]).toMatchObject({ asset: "HYPE", usdValue: "300", entryNtl: "200" });
 
-		const unpricedRows = getSpotBalanceRows([hypeBalance], undefined, "disabled");
+		const unpricedRows = getSpotBalanceRows([hypeBalance], "disabled");
 		expect(unpricedRows[0]).toMatchObject({ asset: "HYPE", usdValue: "0", entryNtl: "200" });
 		for (const price of ["0", "-1", "not a price"]) {
-			const rows = getSpotBalanceRows([hypeBalance], undefined, "disabled", { HYPE: price });
+			const rows = getSpotBalanceRows([hypeBalance], "disabled", { HYPE: price });
 			expect(rows[0]).toMatchObject({ asset: "HYPE", usdValue: "0", entryNtl: "200" });
 		}
 
@@ -553,7 +529,6 @@ describe("trade balances", () => {
 				{ coin: "UBTC", token: 1, total: "0.1", hold: "0", entryNtl: "4000" },
 				{ coin: "HYPE", token: 150, total: "10", hold: "0", entryNtl: "200" },
 			],
-			undefined,
 			"disabled",
 			prices,
 		);
@@ -632,7 +607,6 @@ describe("trade balances", () => {
 		const prices = addSpotMarketPriceAliases({ AXL: "2.5", "@301": "0.057843" }, spotMarkets);
 		const rows = getSpotBalanceRows(
 			[{ coin: "AXL", token: 301, total: "10", hold: "0", entryNtl: "0.5" }],
-			undefined,
 			"disabled",
 			prices,
 		);
@@ -642,7 +616,7 @@ describe("trade balances", () => {
 	});
 
 	it("keeps outcome-market balances in account value and display rows", () => {
-		const rows = getSpotBalanceRows([outcomeBalance], undefined, "disabled", { "+42": "8.625" });
+		const rows = getSpotBalanceRows([outcomeBalance], "disabled", { "+42": "8.625" });
 
 		expect(rows).toEqual([
 			expect.objectContaining({
@@ -652,7 +626,7 @@ describe("trade balances", () => {
 				usdValue: "17.25",
 			}),
 		]);
-		expect(getSpotBalanceRows([outcomeBalance], undefined, "disabled")[0]?.usdValue).toBe("0");
+		expect(getSpotBalanceRows([outcomeBalance], "disabled")[0]?.usdValue).toBe("0");
 
 		const summary = getAccountBalanceSummary({
 			accountAbstraction: "unifiedAccount",
@@ -675,17 +649,62 @@ describe("trade balances", () => {
 		).toBeCloseTo(567.680532);
 	});
 
-	it("uses maintenance-adjusted available values for spot order-entry balances", () => {
-		const data = getSpotBalanceData(
-			[usdcBalance],
-			{
-				kind: "spot",
-				tokensInfo: [{ name: "PURR" }, { name: "USDC" }],
-			} as never,
-			maintenanceAvailable,
-		);
+	it("uses total minus hold for spot order-entry balances", () => {
+		const data = getSpotBalanceData([usdcBalance], {
+			kind: "spot",
+			tokensInfo: [{ name: "PURR" }, { name: "USDC" }],
+		} as never);
 
-		expect(data.quoteAvailable).toBeCloseTo(4947.18019669);
+		expect(data.quoteAvailable).toBeCloseTo(4964.51352969);
+	});
+
+	describe("spot sells under portfolio margin", () => {
+		const base = {
+			coin: "HYPE",
+			token: 150,
+			total: "1000",
+			hold: "900",
+			entryNtl: "0",
+			supplied: "800",
+		} as SpotBalance;
+		const quote = {
+			coin: "USDC",
+			token: 0,
+			total: "-5000",
+			hold: "-5000",
+			entryNtl: "0",
+			borrowed: "5000",
+		} as SpotBalance;
+
+		it("allows the debt's worth of supplied tokens when that is more than total minus hold", () => {
+			const input = { accountAbstraction: "portfolioMargin", baseBalance: base, quoteBalance: quote } as const;
+
+			expect(getSpotSellAvailableValue({ ...input, price: 25 })).toBe("204");
+			expect(getSpotSellAvailableValue({ ...input, price: 5 })).toBe("800");
+			expect(getSpotSellAvailableValue({ ...input, price: 100 })).toBe("100");
+		});
+
+		it("keeps an exact lot when the price does not divide the debt evenly", () => {
+			const available = getSpotSellAvailableValue({
+				accountAbstraction: "portfolioMargin",
+				baseBalance: { ...base, total: "100", hold: "99", supplied: "100" } as SpotBalance,
+				quoteBalance: { ...quote, borrowed: "100" } as SpotBalance,
+				price: 3,
+			});
+
+			expect(available).toBe("34");
+		});
+
+		it("keeps total minus hold in every other mode and without a price or a debt", () => {
+			const input = { baseBalance: base, quoteBalance: quote, price: 25 };
+
+			expect(getSpotSellAvailableValue({ ...input, accountAbstraction: "unifiedAccount" })).toBe("100");
+			expect(getSpotSellAvailableValue({ ...input, accountAbstraction: "disabled" })).toBe("100");
+			expect(getSpotSellAvailableValue({ ...input, accountAbstraction: "portfolioMargin", price: 0 })).toBe("100");
+			expect(
+				getSpotSellAvailableValue({ ...input, accountAbstraction: "portfolioMargin", quoteBalance: usdcBalance }),
+			).toBe("100");
+		});
 	});
 });
 
@@ -722,7 +741,7 @@ describe("hide small balances", () => {
 		const purr = { coin: "PURR", token: 1, total: "10", hold: "0", entryNtl: "30" };
 		const hype = { coin: "HYPE", token: 150, total: "2", hold: "0", entryNtl: "30" };
 		const values = (ready: boolean) =>
-			getSpotBalanceRows([purr, hype], undefined, "disabled", { HYPE: "30" }, undefined, ready).map((item) => [
+			getSpotBalanceRows([purr, hype], "disabled", { HYPE: "30" }, undefined, ready).map((item) => [
 				item.asset,
 				item.usdValue,
 			]);

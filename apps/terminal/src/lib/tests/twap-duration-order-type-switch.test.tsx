@@ -2,6 +2,7 @@
 
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -224,6 +225,8 @@ import { useOrderEntryActions } from "@/stores/use-order-entry-store";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+const queryClient = new QueryClient();
+
 function changeInput(input: HTMLInputElement, value: string) {
 	const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
 	setter?.call(input, value);
@@ -238,13 +241,15 @@ describe.each(["desktop", "mobile"] as const)("TWAP duration draft and error lif
 	function Harness({ currentSurface = surface }: { currentSurface?: "desktop" | "mobile" }) {
 		actions = useOrderEntryActions();
 		return (
-			<I18nProvider i18n={i18n}>
-				{currentSurface === "desktop" ? (
-					<TradePanel />
-				) : (
-					<MobileTradeView sizeMode="base" onSizeModeChange={() => {}} />
-				)}
-			</I18nProvider>
+			<QueryClientProvider client={queryClient}>
+				<I18nProvider i18n={i18n}>
+					{currentSurface === "desktop" ? (
+						<TradePanel />
+					) : (
+						<MobileTradeView sizeMode="base" onSizeModeChange={() => {}} />
+					)}
+				</I18nProvider>
+			</QueryClientProvider>
 		);
 	}
 

@@ -6,9 +6,12 @@ import type { UnifiedMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
 import { createI18nRoot } from "./harness/react";
 
 const testState = vi.hoisted(() => ({
+	accountAbstraction: "unifiedAccount" as "unifiedAccount" | "portfolioMargin",
 	maxTradeSzs: [0.31, 0.31] as [number, number],
 	setSize: vi.fn(),
 	setSizeSelection: vi.fn(),
+	spotBalances: [] as unknown[],
+	spotAvailableAfterMaintenance: null as [number, string][] | null,
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
@@ -18,10 +21,10 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 vi.mock("@/hooks/trade/use-account-balances", () => ({
 	isSupportedAccountAbstraction: () => true,
 	useDefaultDexBalances: () => ({
-		accountAbstraction: "ordinary",
+		accountAbstraction: testState.accountAbstraction,
 		isLoading: false,
-		spotBalances: [],
-		spotAvailableAfterMaintenance: null,
+		spotBalances: testState.spotBalances,
+		spotAvailableAfterMaintenance: testState.spotAvailableAfterMaintenance,
 		spotStateStatus: "success",
 		spotStateReceivedAt: 1,
 		perpsAtOpenInterestCap: [],
@@ -68,6 +71,7 @@ vi.mock("@/stores/use-order-entry-store", () => ({
 	useOrderType: () => "market",
 }));
 
+import { assertEntryOrderExecutionAllowed } from "@/domain/trade/order/entry-execution-guard";
 import { useOrderEntryData } from "@/hooks/trade/use-order-entry-data";
 
 const HYPE_MARKET = {
@@ -80,15 +84,35 @@ const HYPE_MARKET = {
 
 type OrderEntry = ReturnType<typeof useOrderEntryData>;
 
+const PURR_MARKET = {
+	kind: "spot",
+	name: "PURR/USDC",
+	pairName: "PURR/USDC",
+	assetId: 10_000,
+	szDecimals: 0,
+	tokensInfo: [{ name: "PURR" }, { name: "USDC" }],
+	markPriceStatus: "success",
+} as UnifiedMarketInfo;
+
 describe("order entry percent basis during a slider gesture", () => {
 	let root: Root;
 	let container: HTMLDivElement;
 	let latest: OrderEntry | null;
 
-	function Probe({ markPx, sizeMode }: { markPx: number; sizeMode: "base" | "quote" }) {
+	function Probe({
+		markPx,
+		sizeMode,
+		market,
+		side,
+	}: {
+		markPx: number;
+		sizeMode: "base" | "quote";
+		market: UnifiedMarketInfo;
+		side: "buy" | "sell";
+	}) {
 		latest = useOrderEntryData({
-			market: HYPE_MARKET,
-			side: "buy",
+			market,
+			side,
 			markPx,
 			sizeMode,
 			sizeInput: "",
@@ -97,15 +121,52 @@ describe("order entry percent basis during a slider gesture", () => {
 		return null;
 	}
 
-	function render(markPx = 86.88, sizeMode: "base" | "quote" = "base") {
-		act(() => root.render(createElement(Probe, { markPx, sizeMode })));
+	function render(
+		markPx = 86.88,
+		sizeMode: "base" | "quote" = "base",
+		market = HYPE_MARKET,
+		side: "buy" | "sell" = "buy",
+	) {
+		act(() => root.render(createElement(Probe, { markPx, sizeMode, market, side })));
 		if (!latest) throw new Error("hook not captured");
 		return latest;
 	}
 
+	function sendSpotOrder(entry: OrderEntry, side: "buy" | "sell", price: string, size: string) {
+		assertEntryOrderExecutionAllowed(
+			{
+				orders: [{ a: 10_000, b: side === "buy", p: price, s: size, r: false, t: { limit: { tif: "Gtc" } } }],
+				grouping: "na",
+			},
+			{
+				active: true,
+				assetId: PURR_MARKET.assetId,
+				szDecimals: PURR_MARKET.szDecimals,
+				availabilityStatus: "success",
+				availabilityReceivedAt: 1,
+				availabilityMaxAgeMs: 60_000,
+				availability: entry.executionAvailability,
+				positionStateReady: true,
+				positionReceivedAt: 1,
+				positionSignedSize: undefined,
+				markPriceStatus: "success",
+				markPx: price,
+				markPriceReceivedAt: 1,
+				executionReferencePx: price,
+				executionPriceReceivedAt: 1,
+				slippageBps: 0,
+				openInterestCapped: false,
+			},
+			2,
+		);
+	}
+
 	beforeEach(() => {
 		latest = null;
+		testState.accountAbstraction = "unifiedAccount";
 		testState.maxTradeSzs = [0.31, 0.31];
+		testState.spotBalances = [];
+		testState.spotAvailableAfterMaintenance = null;
 		testState.setSize.mockClear();
 		testState.setSizeSelection.mockClear();
 		container = document.createElement("div");
@@ -161,5 +222,56 @@ describe("order entry percent basis during a slider gesture", () => {
 		entry = render();
 		act(() => entry.applySizePercent(77));
 		expect(testState.setSize).toHaveBeenLastCalledWith("0.25");
+	});
+
+	it("offers a spot buy only the balance that margin and orders do not hold", () => {
+		testState.spotBalances = [{ coin: "USDC", token: 0, total: "488.239063", hold: "388.239063", entryNtl: "0" }];
+		testState.spotAvailableAfterMaintenance = [[0, "363.646903"]];
+
+		const entry = render(0.5, "base", PURR_MARKET);
+
+		expect(entry.availableBalance).toBe(100);
+		expect(entry.maxSize).toBe(200);
+		expect(entry.executionAvailability).toEqual({ kind: "spot", baseAvailable: "0", quoteAvailable: "100" });
+
+		act(() => entry.applySizePercent(100));
+		expect(testState.setSize).toHaveBeenLastCalledWith("200");
+		expect(() => sendSpotOrder(entry, "buy", "0.5", "200")).not.toThrow();
+		expect(() => sendSpotOrder(entry, "buy", "0.5", "201")).toThrow("Trading availability changed");
+	});
+
+	it("offers a spot sell only the tokens that open orders do not hold", () => {
+		testState.spotBalances = [{ coin: "PURR", token: 1, total: "1000", hold: "900", entryNtl: "0" }];
+		testState.spotAvailableAfterMaintenance = [[1, "700"]];
+
+		const entry = render(25, "base", PURR_MARKET, "sell");
+
+		expect(entry.availableBalance).toBe(100);
+		act(() => entry.applySizePercent(100));
+		expect(testState.setSize).toHaveBeenLastCalledWith("100");
+		expect(() => sendSpotOrder(entry, "sell", "25", "100")).not.toThrow();
+		expect(() => sendSpotOrder(entry, "sell", "25", "101")).toThrow("Trading availability changed");
+	});
+
+	it("lets a portfolio margin sell repay its debt, and refuses that maximum after the price rises", () => {
+		testState.accountAbstraction = "portfolioMargin";
+		testState.spotBalances = [
+			{ coin: "PURR", token: 1, total: "1000", hold: "900", entryNtl: "0", supplied: "800" },
+			{ coin: "USDC", token: 0, total: "-5000", hold: "-5000", entryNtl: "0", borrowed: "5000" },
+		];
+
+		let entry = render(25, "base", PURR_MARKET, "sell");
+		expect(entry.maxSize).toBe(204);
+		act(() => entry.applySizePercent(100));
+		expect(testState.setSize).toHaveBeenLastCalledWith("204");
+		expect(() => sendSpotOrder(entry, "sell", "25", "204")).not.toThrow();
+
+		entry = render(25.2, "base", PURR_MARKET, "sell");
+		expect(entry.availableBalance).toBeLessThan(204);
+		expect(() => sendSpotOrder(entry, "sell", "25.2", "204")).toThrow("Trading availability changed");
+
+		entry = render(25, "base", { ...PURR_MARKET, markPriceStatus: "stale" }, "sell");
+		expect(entry.maxSize).toBe(100);
+		expect(() => sendSpotOrder(entry, "sell", "25", "101")).toThrow("Trading availability changed");
 	});
 });

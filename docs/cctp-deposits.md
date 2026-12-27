@@ -521,6 +521,18 @@ recovery item at this state so a completed automatic deposit cannot block the
 next deposit. The modal uses the same query key, so opening it does not create a
 second network request for the same recovery record.
 
+`forwardState: "FAILED"` is the one forwarding state the terminal acts on
+(2026-12-27). With or without a forward hash it ends tracking as status unknown
+(`CctpForwardFailedError`), tells the user that the USDC has not been credited
+yet, and removes the recovery record. It is never reported as a deposit failure:
+the burn is final and the attested message can still be submitted. This holds
+only while tracking runs: once an answer carries a forward hash without
+`FAILED`, tracking ends as submitted, and a later failure is not seen. Circle's
+[post-mint actions page](https://developers.circle.com/crosschain-transfers/post-mint-actions/how-it-works.md)
+documents the value for its post-mint executor route; whether the HyperCore
+forwarding route returns it has not been observed. Every other value is read
+only for its type.
+
 ### Unreadable intent
 
 If the stored intent fails JSON parsing or validation (including missing or
@@ -762,8 +774,9 @@ it. Only which transaction used it, and how far Circle got, stay unknown. So:
   to that account shows it again under a new presentation ID, while one the user
   closed is never reopened. An outcome whose notification is still on screen
   also takes the dialog's place when the dialog is opened, so no new deposit can
-  start from the dialog before the user has closed the result once. A later
-  deposit's record or hash never replaces an unsettled outcome, so its warning
+  start from the dialog before the user has closed the result once; closing it
+  there also removes that notification (since 2026-12-27; before, it stayed and
+  a language switch raised it again). A later deposit's record or hash never replaces an unsettled outcome, so its warning
   cannot be lost. The kept outcomes live in memory, so a reload before the user
   closes one loses it, as before.
 
@@ -781,11 +794,14 @@ open (tracking pauses in a hidden tab; nothing runs with no page open):
 | Authorization used, log not yet visible | until 600 s of chain time past `validBefore` plus three polls (about 70 minutes after signing) | consumer found, or settled as status unknown |
 | Authorization used, log never returned (RPC drops logs) | same, about 70 minutes after signing | settled as status unknown |
 | Arbitrum RPC failing or timing out on every request | until it answers, at most 30 days | the 30-day age limit (`CCTP_DEPOSIT_TRACKING_MAX_AGE_MS`) prunes the record |
-| Circle never returns a forward hash | at most 30 days | the 30-day age limit |
+| Circle marks the forward as `FAILED`, with or without a hash | one poll | settled as status unknown on the first such answer |
+| Circle never returns a forward hash and never marks the forward as `FAILED` | at most 30 days | the 30-day age limit |
 
-The last two rows were not changed by this work: without an answer from
-Arbitrum the tracker cannot tell whether the authorization was used, and a
-Circle message that never forwards is outside this flow. Records written
+The row for `FAILED` was added on 2026-12-27. The rows for a failing Arbitrum
+RPC and for a missing forward hash were not changed by this work: without an
+answer from Arbitrum the tracker cannot tell whether the authorization was
+used, and a Circle message that never forwards is outside this flow unless
+Circle marks it `FAILED`. Records written
 before 2026-11-19 without an authorization nonce keep the receipt-only
 behaviour.
 

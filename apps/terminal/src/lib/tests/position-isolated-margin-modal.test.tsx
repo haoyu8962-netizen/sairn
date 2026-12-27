@@ -11,8 +11,9 @@ import { PositionIsolatedMarginModal } from "@/components/trade/positions/positi
 import { formatActionFailure } from "@/lib/errors/action-error";
 import { getNumberFormatters } from "@/lib/format";
 import type { Position } from "@/lib/hyperliquid";
-import { getOrderAssetLockName } from "@/lib/trade/order-asset-lock";
+import { getOrderAssetLockName, reserveOrderAssets, runWithOrderAssetLocks } from "@/lib/trade/order-asset-lock";
 import { formatPositionSubmitFeedback } from "@/lib/trade/position-submit-feedback";
+import { getActiveTwapReservationId } from "@/lib/trade/twap-order-asset-reservation";
 import * as queueStore from "@/stores/use-order-queue-store";
 import { createI18nRoot } from "./harness/react";
 
@@ -751,6 +752,27 @@ describe("PositionIsolatedMarginModal", () => {
 
 		expect(testState.updateMargin).not.toHaveBeenCalled();
 		expectDismissedWith("failed", "Another action for this market is already in progress.");
+	});
+
+	it("names a running TWAP as the reason the margin is not changed", async () => {
+		await runWithOrderAssetLocks(
+			{ env: basePositionRef.env, owner: basePositionRef.owner, assetIds: [basePositionRef.assetId] },
+			async (lease) =>
+				reserveOrderAssets(lease, {
+					submissionId: getActiveTwapReservationId(9),
+					intentKey: "running-twap",
+					exclusiveAssetLock: false,
+					isRiskReducing: false,
+					createdAt: Date.now(),
+				}),
+		);
+		renderModal();
+		act(() => setInputValue(getInput(container, "Margin amount"), "1"));
+
+		await act(async () => getButton(container, "Add Margin").click());
+
+		expect(testState.updateMargin).not.toHaveBeenCalled();
+		expectDismissedWith("failed", "A TWAP is active for one of these markets.");
 	});
 
 	it.each([

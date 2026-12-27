@@ -7,11 +7,7 @@ import { FALLBACK_VALUE_PLACEHOLDER } from "@/config/app";
 import { ORDERBOOK_LABELS } from "@/config/orderbook-labels";
 import { getBaseQuoteFromPairName } from "@/domain/market";
 import { isLiveMarkPriceReady } from "@/domain/trade/market-price";
-import {
-	type OrderbookFeedSnapshot,
-	type OrderbookFeedSource,
-	useOrderbookFeed,
-} from "@/hooks/trade/use-orderbook-feed";
+import { type OrderbookFeedSnapshot, useOrderbookFeed } from "@/hooks/trade/use-orderbook-feed";
 import { useOrderbookHover } from "@/hooks/trade/use-orderbook-hover";
 import { useOrderbookLevelPulses } from "@/hooks/trade/use-orderbook-level-pulses";
 import { useOrderbookMidPrice } from "@/hooks/trade/use-orderbook-mid-price";
@@ -22,6 +18,7 @@ import { toBig, toNumber } from "@/lib/trade/numbers";
 import { getOrderTypeForBookPrice } from "@/lib/trade/order-types";
 import {
 	type BookLevel,
+	bookMatchesSource,
 	getDepthPercentage,
 	getL2BookSubscriptionParams,
 	getOrderbookQuoteDecimals,
@@ -31,6 +28,7 @@ import {
 	getSideMaxTotal,
 	getSnapshotPriceDecimals,
 	type L2BookPriceGroupOption,
+	type OrderbookFeedSource,
 	processLevels,
 } from "@/lib/trade/orderbook";
 import {
@@ -64,7 +62,6 @@ import {
 const DEFAULT_LEVEL_COUNT = 12;
 const SPLIT_ORDERBOOK_ROW_GRID_CLASS = "grid-cols-[minmax(0,1fr)_minmax(0,1fr)] px-2 text-2xs";
 const SPLIT_ORDERBOOK_HEADING_ROW_CLASS = "flex min-w-0 items-center justify-between gap-1 px-2";
-const ORDERBOOK_SUBSCRIPTION_KEEP_ALIVE_MS = 10_000;
 const ORDERBOOK_SNAPSHOT_CACHE_TTL_MS = 10_000;
 const ORDERBOOK_SNAPSHOT_CACHE_MAX_KEYS = 12;
 
@@ -72,12 +69,6 @@ type L2BookParams = SubParams<"l2Book">;
 type CachedOrderbookSnapshot = { key: string; data: OrderbookFeedSnapshot; savedAtMonotonic: number };
 
 const orderbookSnapshotCache = new Map<string, CachedOrderbookSnapshot>();
-
-function bookMatchesSource(book: OrderbookFeedSnapshot, source: OrderbookFeedSource): boolean {
-	const isFast = "fast" in book && book.fast === true;
-	if (source === "l2") return !isFast;
-	return isFast === (source === "l2Book-fast");
-}
 
 function getOrderbookSnapshotCacheKey(
 	env: string,
@@ -109,13 +100,17 @@ function getFreshOrderbookSnapshotCache(
 	return snapshot;
 }
 
-function writeOrderbookSnapshotCache(key: string, data: OrderbookFeedSnapshot): CachedOrderbookSnapshot | null {
+function writeOrderbookSnapshotCache(
+	key: string,
+	data: OrderbookFeedSnapshot,
+	receivedAtMonotonic: number,
+): CachedOrderbookSnapshot | null {
 	const previousSnapshot = orderbookSnapshotCache.get(key);
 	if (!Number.isFinite(data.time) || (previousSnapshot && previousSnapshot.data.time > data.time)) {
 		return previousSnapshot ?? null;
 	}
 
-	const snapshot = { key, data, savedAtMonotonic: performance.now() };
+	const snapshot = { key, data, savedAtMonotonic: receivedAtMonotonic };
 	orderbookSnapshotCache.delete(key);
 	orderbookSnapshotCache.set(key, snapshot);
 
@@ -130,27 +125,6 @@ function writeOrderbookSnapshotCache(key: string, data: OrderbookFeedSnapshot): 
 	}
 
 	return snapshot;
-}
-
-function useWarmBoolean(enabled: boolean, keepAliveMs: number) {
-	const [isWarm, setIsWarm] = useState(enabled);
-
-	useEffect(() => {
-		if (enabled) {
-			setIsWarm(true);
-			return;
-		}
-
-		if (keepAliveMs <= 0) {
-			setIsWarm(false);
-			return;
-		}
-
-		const timeout = setTimeout(() => setIsWarm(false), keepAliveMs);
-		return () => clearTimeout(timeout);
-	}, [enabled, keepAliveMs]);
-
-	return enabled || isWarm;
 }
 
 type View = "book" | "trades";
@@ -200,20 +174,18 @@ export function MobileBookView({
 	const priceDecimals = selectedOption?.decimals ?? maxPriceDecimals;
 	const subscriptionParams = useMemo<L2BookParams | null>(() => {
 		if (!name) return null;
-		return getL2BookSubscriptionParams(name, selectedOption, { fast: compact || undefined });
-	}, [compact, name, selectedOption]);
+		return getL2BookSubscriptionParams(name, selectedOption);
+	}, [name, selectedOption]);
 	const isBookViewActive = active && view === "book";
-	const keepSubscriptionWarm = useWarmBoolean(isBookViewActive, ORDERBOOK_SUBSCRIPTION_KEEP_ALIVE_MS);
-	const subscriptionEnabled = keepSubscriptionWarm && !!selectedMarket && !!subscriptionParams;
 
 	const {
 		data: liveBook,
 		isStale,
+		monotonicLastMessageAt: bookReceivedAt,
 		source: bookSource,
 		status: bookStatus,
 	} = useOrderbookFeed({
-		compact: Boolean(compact),
-		enabled: subscriptionEnabled,
+		enabled: isBookViewActive && !!subscriptionParams,
 		shown: isBookViewActive,
 		env,
 		params: subscriptionParams,
@@ -248,8 +220,8 @@ export function MobileBookView({
 
 	useEffect(() => {
 		if (!bookCacheKey || !currentLiveBook) return;
-		writeOrderbookSnapshotCache(bookCacheKey, currentLiveBook);
-	}, [bookCacheKey, currentLiveBook]);
+		writeOrderbookSnapshotCache(bookCacheKey, currentLiveBook, bookReceivedAt ?? performance.now());
+	}, [bookCacheKey, bookReceivedAt, currentLiveBook]);
 
 	const hasBookFailure = bookStatus === "error" || isStale;
 	useEffect(() => {

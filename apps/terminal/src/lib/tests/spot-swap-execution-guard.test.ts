@@ -27,6 +27,7 @@ function state(overrides: Partial<SpotSwapExecutionState> = {}): SpotSwapExecuti
 		bookStatus: "active",
 		bookIsStale: false,
 		bookReceivedAt: 1_000,
+		bookMonotonicReceivedAt: performance.now(),
 		balanceReceivedAt: 1_000,
 		currentBalance: "100",
 		requiredInput: "10.1",
@@ -40,6 +41,21 @@ const params: OrderParameters = { orders: [order], grouping: "na" };
 describe("spot swap SDK execution guard", () => {
 	it("accepts an exact fresh quote", () => {
 		expect(() => assertSpotSwapExecutionAllowed(params, state(), 1_001)).not.toThrow();
+	});
+
+	it("expires a book by whichever clock says it is older", () => {
+		const current = state({ bookReceivedAt: 20_000, bookMonotonicReceivedAt: 20_000, balanceReceivedAt: 20_000 });
+		expect(() => assertSpotSwapExecutionAllowed(params, current, 35_000, 35_000)).not.toThrow();
+		for (const [now, monotonicNow] of [
+			[35_001, 20_000],
+			[27_000, 35_001],
+			[19_999, 20_001],
+		]) {
+			expectExecutionReason(
+				() => assertSpotSwapExecutionAllowed(params, current, now, monotonicNow),
+				"swap-data-unavailable",
+			);
+		}
 	});
 
 	it("expires the balance independently of a just-refreshed book", () => {

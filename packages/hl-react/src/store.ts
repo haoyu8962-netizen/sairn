@@ -337,6 +337,9 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 		queueMicrotask(() => {
 			const subscriptions = store.getState().subscriptions;
 			for (const key of keys) {
+				// `l2` sends only on change: its own wrapper asks for a heartbeat at once, and the answer
+				// makes the retained book current again without a new subscription.
+				if (getSubscriptionMethodForKey(key) === "l2") continue;
 				const runtime = subscriptionRuntime.get(key);
 				if (subscriptions[key]?.isStale !== true || !runtime?.recoverStale || runtime.refCount <= 0) continue;
 				watchdog.arm(key);
@@ -588,7 +591,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 							if (!current || current.isStale) return state;
 							return setSubscriptionEntry(state, key, { ...current, isStale: true });
 						});
-						// The raw l2 wrapper owns its rolling five-second frame deadline.
+						// The raw l2 wrapper owns its first-snapshot deadline and its heartbeat on silence.
 						// Replacing it through generic stale recovery would restart that
 						// deadline forever on a silent reconnect and prevent fast fallback.
 						if (getSubscriptionMethodForKey(key) !== "l2") scheduleStaleRecovery(store);

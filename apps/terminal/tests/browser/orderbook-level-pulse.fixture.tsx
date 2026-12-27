@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { MobileBookView } from "@/components/trade/mobile/mobile-book-view";
 import { OrderbookPanel } from "@/components/trade/orderbook/orderbook-panel";
 import { createI18nRoot } from "@/lib/tests/harness/react";
+import type { OrderbookFeedSource } from "@/lib/trade/orderbook";
 import { messages as englishMessages } from "@/locales/en/messages.po";
 import { messages as chineseMessages } from "@/locales/zh/messages.po";
 import { useAnimateOrderbook, useGlobalSettingsActions } from "@/stores/use-global-settings-store";
@@ -28,7 +29,7 @@ interface SnapshotOptions {
 	bid?: string;
 	size?: string;
 	empty?: "asks" | "bids" | "both";
-	source?: "l2" | "l2Book-fast" | "l2Book-full";
+	source?: OrderbookFeedSource;
 	coin?: string;
 }
 
@@ -42,7 +43,6 @@ declare global {
 	}
 }
 
-let currentView: FixtureOptions["view"] = "desktop";
 let snapshotTime = 0;
 
 function OrderbookPulseFixture() {
@@ -59,7 +59,6 @@ function OrderbookPulseFixture() {
 
 	useEffect(() => {
 		window.configureOrderbookPulse = (next) => {
-			if (next.view) currentView = next.view;
 			setOptions((previous) => ({ ...previous, ...next }));
 		};
 		window.setOrderbookPulsePresentation = (theme, locale, quote) => {
@@ -100,8 +99,7 @@ function OrderbookPulseFixture() {
 	);
 }
 
-window.publishOrderbookPulseSnapshot = ({ ask, bid, size = "1", empty, source, coin = "CLS_HYPE" } = {}) => {
-	const resolvedSource = source ?? (currentView === "compact" ? "l2" : "l2Book-full");
+window.publishOrderbookPulseSnapshot = ({ ask, bid, size = "1", empty, source = "l2", coin = "CLS_HYPE" } = {}) => {
 	const levels: BrowserOrderbookEvent["levels"] = [
 		Array.from({ length: 20 }, (_, rank) => ({ n: 1, px: String(99 - rank), sz: size })),
 		Array.from({ length: 20 }, (_, rank) => ({ n: 1, px: String(101 + rank), sz: size })),
@@ -112,8 +110,8 @@ window.publishOrderbookPulseSnapshot = ({ ask, bid, size = "1", empty, source, c
 	if (empty === "asks" || empty === "both") levels[1] = [];
 	snapshotTime += 1;
 	setBrowserOrderbookEvent(
-		{ coin, ...(resolvedSource === "l2Book-fast" ? { fast: true } : {}), levels, time: snapshotTime },
-		resolvedSource,
+		{ coin, ...(source === "l2Book-fast" ? { fast: true } : {}), levels, time: snapshotTime },
+		source,
 	);
 	return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 };

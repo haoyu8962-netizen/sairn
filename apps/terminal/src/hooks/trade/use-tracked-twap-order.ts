@@ -25,6 +25,7 @@ import {
 import { orderSubmissionFeedbackCause } from "@/lib/trade/order-submission-feedback";
 import {
 	getTwapOrderAssetReservationIntent,
+	isReservedByActiveTwap,
 	promoteTwapReservationToActive,
 } from "@/lib/trade/twap-order-asset-reservation";
 import { updateOrderQueueItem } from "@/stores/use-order-queue-store";
@@ -122,6 +123,10 @@ export function useTrackedTwapOrder(options: UseTrackedTwapOrderOptions = {}) {
 				pendingOrderState === "unavailable"
 			) {
 				throw orderSubmissionFeedbackCause("coordination-unavailable");
+			}
+			const reducingIntentKey = intent.reduceOnly ? reservationIntent.intentKey : undefined;
+			if (reservationState === "conflict" && isReservedByActiveTwap(lease, reducingIntentKey)) {
+				throw orderSubmissionFeedbackCause("active-twap");
 			}
 			if (reservationState === "conflict" || pendingOrderState === "pending" || pendingTwapState === "pending") {
 				return { state: "blocked", reason: "pending" } as const;

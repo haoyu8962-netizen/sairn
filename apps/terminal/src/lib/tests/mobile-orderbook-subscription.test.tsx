@@ -17,6 +17,7 @@ type SubscriptionState = {
 	data?: BookEvent;
 	error?: unknown;
 	isStale: boolean;
+	monotonicLastMessageAt?: number;
 	status: "idle" | "subscribing" | "active" | "error";
 };
 
@@ -253,30 +254,28 @@ describe("mobile orderbook subscription lifecycle", () => {
 		});
 	}
 
-	it("uses the incremental feed only for compact books and isolates its cache identity", () => {
+	it.each([true, false])("reads the incremental feed and never the plain public stream (compact: %s)", (compact) => {
 		setSubscriptionState({
 			data: createBook(mocks.market.name),
 			isStale: false,
 			status: "active",
 		});
-		render({ compact: true });
+		render({ compact });
 
 		expect(latestL2SubscriptionCall().options.enabled).toBe(true);
 		expect(latestL2SubscriptionCall().params).toEqual({ coin: mocks.market.name });
 		expect(latestSubscriptionCall().options.enabled).toBe(false);
 		expect(container.textContent).toContain("101.0");
 
-		setSubscriptionState({
-			data: createBook(mocks.market.name, Date.now(), false),
-			isStale: false,
-			status: "subscribing",
+		act(() => {
+			mocks.l2SubscriptionState = { isStale: false, status: "error", error: new Error("snapshot_timeout") };
+			for (const listener of mocks.l2SubscriptionListeners) listener();
 		});
-		render({ compact: false });
 
-		expect(latestL2SubscriptionCall().options.enabled).toBe(false);
-		expect(latestSubscriptionCall().options.enabled).toBe(true);
-		expect(latestSubscriptionCall().params.fast).toBeUndefined();
-		expect(container.textContent).not.toContain("101.0");
+		expect(latestSubscriptionCall()).toEqual({
+			options: { enabled: true },
+			params: { coin: mocks.market.name, fast: true },
+		});
 	});
 
 	it("shares one split summary across both sides without changing the feed or click behavior", () => {
@@ -313,8 +312,8 @@ describe("mobile orderbook subscription lifecycle", () => {
 			'button[data-orderbook-side="bid"][data-orderbook-rank="1"]',
 		);
 		if (!ask || !bid) throw new Error("Missing split rows");
-		const subscription = latestSubscriptionCall();
-		const listeners = mocks.subscriptionListeners.size;
+		const subscription = latestL2SubscriptionCall();
+		const listeners = mocks.l2SubscriptionListeners.size;
 		expect(ask.disabled).toBe(false);
 		expect(bid.disabled).toBe(false);
 
@@ -350,9 +349,9 @@ describe("mobile orderbook subscription lifecycle", () => {
 			ask.click();
 		});
 		expect(getOrderbookActionsStore().selectedPrice).toBeNull();
-		expect(latestSubscriptionCall()).toEqual(subscription);
-		expect(mocks.subscriptionListeners.size).toBe(listeners);
-		expect(latestL2SubscriptionCall().options.enabled).toBe(false);
+		expect(latestL2SubscriptionCall()).toEqual(subscription);
+		expect(mocks.l2SubscriptionListeners.size).toBe(listeners);
+		expect(latestSubscriptionCall().options.enabled).toBe(false);
 		setSubscriptionState({
 			data: createBook(mocks.market.name, Date.now(), false, 3),
 			isStale: true,
@@ -674,24 +673,16 @@ describe("mobile orderbook subscription lifecycle", () => {
 		expect(mocks.midPriceCoins.at(-1)).toBe(mocks.market.name);
 	});
 
-	it("keeps an inactive book warm for ten seconds and then releases the subscription", () => {
+	it("releases a hidden book at once, so another book of the same coin can subscribe with its own grouping", () => {
 		render({ active: true });
 		expect(latestL2SubscriptionCall().options.enabled).toBe(true);
-		expect(mocks.midPriceCoins.at(-1)).toBeUndefined();
 
-		vi.useFakeTimers();
 		render({ active: false });
-		expect(latestL2SubscriptionCall().options.enabled).toBe(true);
-		expect(mocks.midPriceCoins.at(-1)).toBeUndefined();
-
-		act(() => vi.advanceTimersByTime(9_999));
-		expect(latestL2SubscriptionCall().options.enabled).toBe(true);
-
-		act(() => vi.advanceTimersByTime(1));
 		expect(latestL2SubscriptionCall().options.enabled).toBe(false);
+		expect(latestSubscriptionCall().options.enabled).toBe(false);
 	});
 
-	it("pauses the retry wait immediately when the book is hidden while keeping the fallback warm", () => {
+	it("pauses the retry wait and releases the fallback while the book is hidden", () => {
 		vi.useFakeTimers();
 		render({ active: true });
 		act(() => {
@@ -703,16 +694,13 @@ describe("mobile orderbook subscription lifecycle", () => {
 			for (const listener of mocks.l2SubscriptionListeners) listener();
 		});
 		act(() => vi.advanceTimersByTime(55_000));
+		expect(latestSubscriptionCall().options.enabled).toBe(true);
 		render({ active: false });
-		expect(latestSubscriptionCall().options.enabled).toBe(true);
-
-		act(() => vi.advanceTimersByTime(5_000));
-		expect(latestL2SubscriptionCall().options.enabled).toBe(false);
-		expect(latestSubscriptionCall().options.enabled).toBe(true);
-		act(() => vi.advanceTimersByTime(5_000));
 		expect(latestSubscriptionCall().options.enabled).toBe(false);
 
+		act(() => vi.advanceTimersByTime(60_000));
 		render({ active: true });
+		expect(latestSubscriptionCall().options.enabled).toBe(true);
 		act(() => vi.advanceTimersByTime(4_999));
 		expect(latestL2SubscriptionCall().options.enabled).toBe(false);
 		act(() => vi.advanceTimersByTime(1));
@@ -994,6 +982,23 @@ describe("mobile orderbook subscription lifecycle", () => {
 
 		act(() => vi.advanceTimersByTime(10_001));
 
+		expect(getAskPrice("101.00")).toBeNull();
+	});
+
+	it("dates the cached book from its last receipt, which a heartbeat answer renews without a change", async () => {
+		vi.useFakeTimers();
+		const data = createBook(mocks.market.name);
+		setSubscriptionState({ data, isStale: false, monotonicLastMessageAt: performance.now(), status: "active" });
+		render();
+		act(() => vi.advanceTimersByTime(8_000));
+		setSubscriptionState({ data, isStale: false, monotonicLastMessageAt: performance.now(), status: "active" });
+		render();
+		setSubscriptionState({ data: undefined, isStale: false, status: "subscribing" });
+		render();
+
+		act(() => vi.advanceTimersByTime(9_000));
+		expect(getAskPrice("101.00")).not.toBeNull();
+		act(() => vi.advanceTimersByTime(1_001));
 		expect(getAskPrice("101.00")).toBeNull();
 	});
 

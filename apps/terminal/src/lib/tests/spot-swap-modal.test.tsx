@@ -2,6 +2,7 @@
 
 import { i18n } from "@lingui/core";
 import { ApiRequestError } from "@nktkas/hyperliquid";
+import Big from "big.js";
 import { act, createElement, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -20,7 +21,13 @@ function spotBalanceRejection() {
 
 const mocks = vi.hoisted(() => ({
 	spotTotal: "1000",
+	spotHold: "0",
+	spotAvailableAfterMaintenance: undefined as [number, string][] | undefined,
 	bookLevels: [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]],
+	bookAgeMs: 0,
+	bookFailed: false,
+	bookFetchStatus: "idle",
+	pollListeners: new Set<() => void>(),
 	closeSwap: vi.fn(),
 	opening: "swap:1" as string | null,
 	owner: "0x1111111111111111111111111111111111111111",
@@ -97,8 +104,8 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 	isSupportedAccountAbstraction: () => true,
 	useDefaultDexBalances: () => ({
 		accountAbstraction: "default",
-		spotBalances: [{ coin: "USDC", total: mocks.spotTotal, hold: "0" }],
-		spotAvailableAfterMaintenance: undefined,
+		spotBalances: [{ coin: "USDC", token: 0, total: mocks.spotTotal, hold: mocks.spotHold }],
+		spotAvailableAfterMaintenance: mocks.spotAvailableAfterMaintenance,
 		spotStateStatus: "success",
 		spotStateReceivedAt: Date.now(),
 		isDataStale: false,
@@ -128,6 +135,7 @@ vi.mock("wagmi", async () => (await import("./harness/wallet-session-stage")).wa
 vi.mock("@privy-io/wagmi", async () => (await import("./harness/wallet-session-stage")).privyWagmiMock);
 
 vi.mock("@/lib/hyperliquid", async () => {
+	const { useEffect, useState } = await import("react");
 	const harness = await import("./harness/wallet-session-stage");
 	function useHyperliquid() {
 		const session = harness.useHyperliquidSession();
@@ -146,15 +154,23 @@ vi.mock("@/lib/hyperliquid", async () => {
 				return mocks.sdkOrder(params);
 			},
 		}),
-		useSubscription: () => ({
-			data: {
-				coin: "@107",
-				levels: mocks.bookLevels,
-			},
-			status: "active",
-			isStale: false,
-			lastMessageAt: Date.now(),
-		}),
+		useInfo: () => {
+			const [receivedAt, setReceivedAt] = useState(0);
+			useEffect(() => {
+				const poll = () => setReceivedAt(Date.now() - mocks.bookAgeMs);
+				poll();
+				mocks.pollListeners.add(poll);
+				return () => {
+					mocks.pollListeners.delete(poll);
+				};
+			}, []);
+			return {
+				data: receivedAt === 0 ? undefined : { coin: "@107", levels: mocks.bookLevels },
+				dataUpdatedAt: receivedAt,
+				fetchStatus: mocks.bookFetchStatus,
+				isError: mocks.bookFailed,
+			};
+		},
 	};
 });
 
@@ -214,6 +230,9 @@ describe("SpotSwapModal submission", () => {
 		mocks.modalType = "swap";
 		mocks.owner = "0x1111111111111111111111111111111111111111";
 		mocks.spotTotal = "1000";
+		mocks.spotHold = "0";
+		mocks.spotAvailableAfterMaintenance = undefined;
+		Object.assign(mocks, { bookAgeMs: 0, bookFailed: false, bookFetchStatus: "idle" });
 		mocks.bookLevels = [[{ px: "24.9", sz: "500" }], [{ px: "25", sz: "500" }]];
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -232,6 +251,13 @@ describe("SpotSwapModal submission", () => {
 		}
 		vi.clearAllMocks();
 	});
+
+	function deliverPoll() {
+		expect(mocks.pollListeners.size).toBe(1);
+		act(() => {
+			for (const poll of mocks.pollListeners) poll();
+		});
+	}
 
 	function confirm(): HTMLButtonElement {
 		const button = container.querySelector<HTMLButtonElement>('[data-testid="swap-confirm"]');
@@ -276,6 +302,21 @@ describe("SpotSwapModal submission", () => {
 		act(() => confirm().click());
 		expect(mocks.submitOrder).not.toHaveBeenCalled();
 		expect(container.textContent?.includes("Trading is not available in your region")).toBe(geo.tradeRestricted);
+	});
+
+	it.each([
+		{ name: "keeps quoting through one failed refresh", patch: { bookFailed: true, bookAgeMs: 6_000 }, quoted: true },
+		{ name: "stops quoting a book older than fifteen seconds", patch: { bookAgeMs: 15_001 }, quoted: false },
+		{ name: "stops quoting while the refresh is paused offline", patch: { bookFetchStatus: "paused" }, quoted: false },
+	])("$name", ({ patch, quoted }) => {
+		expect(confirm().disabled).toBe(false);
+		Object.assign(mocks, patch);
+		deliverPoll();
+		const amount = container.querySelector<HTMLInputElement>('input[aria-label="Swap amount"]');
+		if (!amount) throw new Error("Expected the swap amount input");
+		act(() => setInputValue(amount, "101"));
+
+		expect(confirm().disabled).toBe(!quoted);
 	});
 
 	it("shows every warning that applies at once, never only the first", () => {
@@ -348,6 +389,28 @@ describe("SpotSwapModal submission", () => {
 		const expected = getMaxSwapInput(exactBalance, true, DEFAULT_SWAP_SLIPPAGE_BPS, 8);
 		expect(amount?.value).toBe(expected);
 		expect(getMaxSwapInput(Number(exactBalance), true, DEFAULT_SWAP_SLIPPAGE_BPS, 8)).not.toBe(expected);
+	});
+
+	it("offers only the balance that margin and orders do not hold", () => {
+		mocks.spotTotal = "488.239063";
+		mocks.spotHold = "388.239063";
+		mocks.spotAvailableAfterMaintenance = [[0, "363.646903"]];
+		act(() => root.render(createElement(SpotSwapModal, { key: "held" })));
+		const maxButton = [...container.querySelectorAll("button")].find((button) =>
+			button.textContent?.startsWith("Available:"),
+		);
+
+		act(() => maxButton?.click());
+
+		expect(container.querySelector<HTMLInputElement>('input[aria-label="Swap amount"]')?.value).toBe(
+			getMaxSwapInput("100", true, DEFAULT_SWAP_SLIPPAGE_BPS, 8),
+		);
+
+		mocks.submitOrder.mockImplementationOnce(() => new Promise(() => {}));
+		act(() => confirm().click());
+		const params = mocks.submitOrder.mock.calls[0]?.[0];
+		expect(Big(params.orders[0].s).times(params.orders[0].p).lte(100)).toBe(true);
+		expect(() => mocks.executionGuard?.(params)).not.toThrow();
 	});
 
 	it("signs the slippage bound rounded toward the user, the same price that sized the confirmed debit", () => {
@@ -596,6 +659,31 @@ describe("SpotSwapModal submission", () => {
 			expect(mocks.sdkOrder).not.toHaveBeenCalled();
 			expect(getOrderQueueItem(queueId)).toMatchObject({ owner: SESSION_OWNER, status: "failed" });
 			expect(getOrderQueueItem(queueId)?.error).toMatchObject({ code: "identity-changed" });
+		});
+
+		it("submits the reviewed order when the polled book moves while the lock waits", async () => {
+			const reviewed = () => mocks.sdkOrder.mock.calls[0]?.[0].orders[0];
+			const { grant, queueId } = await clickWhileTheLockWaits();
+			mocks.bookLevels = [[{ px: "25.9", sz: "500" }], [{ px: "26", sz: "500" }]];
+			deliverPoll();
+			await settle(grant);
+
+			expect(reviewed()).toMatchObject({ p: "25.25", s: "4" });
+			expect(getOrderQueueItem(queueId)).toMatchObject({ status: "success", outcome: "filled" });
+		});
+
+		it("still refuses the reviewed book once it is older than fifteen seconds", async () => {
+			mocks.bookAgeMs = 14_000;
+			const { grant, queueId } = await clickWhileTheLockWaits();
+			mocks.bookAgeMs = 0;
+			deliverPoll();
+			const later = Date.now() + 1_500;
+			const clock = vi.spyOn(Date, "now").mockImplementation(() => later);
+			onTestFinished(() => clock.mockRestore());
+			await settle(grant);
+
+			expect(mocks.sdkOrder).not.toHaveBeenCalled();
+			expect(getOrderQueueItem(queueId)).toMatchObject({ status: "failed" });
 		});
 
 		it("submits a swap once its lock is granted when the session stayed connected", async () => {

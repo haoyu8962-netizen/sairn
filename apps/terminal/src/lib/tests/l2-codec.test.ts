@@ -210,20 +210,48 @@ describe("incremental l2 processor", () => {
 		expect(onFatalError).not.toHaveBeenCalled();
 	});
 
-	it("fails closed when a non-empty side falls below the six renderable levels", async () => {
+	it("keeps a thin book whose sides hold fewer levels than a full ladder", async () => {
+		const snapshots: L2BookSnapshot[] = [];
+		const onFatalError = vi.fn();
+		const thin: L2BookSnapshot = {
+			coin: "BTC",
+			time: 1,
+			levels: [[{ px: "100", sz: "1", n: 1 }], [{ px: "110", sz: "2", n: 1 }]],
+		};
+		const processor = createL2BookProcessor({
+			coin: "BTC",
+			onSnapshot: (value) => snapshots.push(value),
+			onFatalError,
+			decodeCompressed: async () => ({ c: "BTC", t: 2, l: [[{ p: "90", s: "3" }], []], r: [[], [0]] }),
+		});
+		processor.handle({ s: thin });
+		processor.handle({ c: "thin-delta" });
+		await processor.whenIdle();
+
+		expect(onFatalError).not.toHaveBeenCalled();
+		expect(snapshots.map((value) => value.levels.map((side) => side.map((level) => level.px)))).toEqual([
+			[["100"], ["110"]],
+			[["100", "90"], []],
+		]);
+	});
+
+	it("carries the exchange's own spread of a grouped book through snapshots and deltas", async () => {
+		const snapshots: L2BookSnapshot[] = [];
 		const onFatalError = vi.fn();
 		const processor = createL2BookProcessor({
 			coin: "BTC",
-			onSnapshot: vi.fn(),
+			onSnapshot: (value) => snapshots.push(value),
 			onFatalError,
-			decodeCompressed: async () => ({ c: "BTC", t: 2, l: [[], []], r: [[5], []] }),
 		});
-		processor.handle({ s: snapshot("BTC", 1) });
-		processor.handle({ c: "shallow-book" });
+		const empty = { c: "BTC", l: [[], []], r: [[], []] };
+		processor.handle({ s: { ...snapshot("BTC", 1), spread: "1.0" } });
+		processor.handle({ c: compress({ ...empty, t: 2, s: "0.5" }) });
+		processor.handle({ u: { ...empty, t: 3 } });
+		processor.handle({ u: { ...empty, t: 4, s: "not-a-number" } });
 		await processor.whenIdle();
 
-		expect(onFatalError).toHaveBeenCalledOnce();
-		expect(onFatalError).toHaveBeenCalledWith(expect.objectContaining({ code: "invalid_level_count" }));
+		expect(onFatalError).not.toHaveBeenCalled();
+		expect(snapshots.map((value) => value.spread)).toEqual(["1.0", "0.5", undefined, undefined]);
 	});
 
 	it("filters other-coin snapshots and compressed deltas", async () => {
@@ -303,6 +331,77 @@ describe("incremental l2 processor", () => {
 
 		expect(snapshots.map((value) => value.time)).toEqual([1, 2, 3]);
 		expect(snapshots.at(-1)?.levels[0][0]).toEqual({ px: "100", sz: "3" });
+	});
+
+	it("skips the diff a snapshot already holds, whose removal indexes count in the book before it", async () => {
+		const snapshots: L2BookSnapshot[] = [];
+		const onFatalError = vi.fn();
+		const processor = createL2BookProcessor({
+			coin: "ETH",
+			onSnapshot: (value) => snapshots.push(value),
+			onFatalError,
+		});
+		processor.handle({
+			s: {
+				coin: "ETH",
+				time: 10,
+				levels: [
+					[
+						{ px: "100", sz: "1" },
+						{ px: "99", sz: "2" },
+						{ px: "98", sz: "3" },
+					],
+					[
+						{ px: "101", sz: "1" },
+						{ px: "102", sz: "2" },
+					],
+				],
+			},
+		});
+		processor.handle({ u: { c: "ETH", t: 10, l: [[{ p: "100", s: "1" }], []], r: [[2], [0]] } });
+		processor.handle({ u: { c: "ETH", t: 9, l: [[], []], r: [[0], []] } });
+		processor.handle({ u: { c: "ETH", t: 11, l: [[{ p: "97", s: "4" }], []], r: [[2], []] } });
+		await processor.whenIdle();
+
+		expect(onFatalError).not.toHaveBeenCalled();
+		expect(snapshots.map((value) => value.time)).toEqual([10, 11]);
+		expect(snapshots[1]?.levels[0].map((level) => level.px)).toEqual(["100", "99", "97"]);
+		expect(snapshots[1]?.levels[1].map((level) => level.px)).toEqual(["101", "102"]);
+	});
+
+	it("ignores diffs that arrive before the first snapshot and before the one after a reset", async () => {
+		const snapshots: L2BookSnapshot[] = [];
+		const onFatalError = vi.fn();
+		const processor = createL2BookProcessor({
+			coin: "BTC",
+			onSnapshot: (value) => snapshots.push(value),
+			onFatalError,
+		});
+		const leftover = { u: { c: "BTC", t: 5, l: [[{ p: "100.5", s: "9" }], []], r: [[7], []] } };
+		processor.handle(leftover);
+		await processor.whenIdle();
+		processor.handle({ s: snapshot("BTC", 5) });
+		processor.reset();
+		processor.handle(leftover);
+		await processor.whenIdle();
+		processor.handle({ s: snapshot("BTC", 6) });
+		processor.handle({ u: { c: "BTC", t: 7, l: [[{ p: "100", s: "2" }], []], r: [[], []] } });
+		await processor.whenIdle();
+
+		expect(onFatalError).not.toHaveBeenCalled();
+		expect(snapshots.map((value) => value.time)).toEqual([5, 6, 7]);
+		expect(snapshots.at(-1)?.levels[0][0]).toEqual({ px: "100", sz: "2" });
+	});
+
+	it("still fails closed on a diff older than one already applied", async () => {
+		const onFatalError = vi.fn();
+		const processor = createL2BookProcessor({ coin: "BTC", onSnapshot: vi.fn(), onFatalError });
+		processor.handle({ s: snapshot("BTC", 1) });
+		processor.handle({ u: { c: "BTC", t: 3, l: [[{ p: "100", s: "2" }], []], r: [[], []] } });
+		processor.handle({ u: { c: "BTC", t: 2, l: [[{ p: "100", s: "3" }], []], r: [[], []] } });
+		await processor.whenIdle();
+
+		expect(onFatalError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "non_monotonic_time" }));
 	});
 
 	it("lets a new snapshot supersede old in-flight work", async () => {

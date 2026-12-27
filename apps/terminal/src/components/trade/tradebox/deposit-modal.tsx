@@ -90,7 +90,7 @@ import {
 	markCctpDepositNoticeHandoffDismissed,
 	startCctpDepositNoticeHandoff,
 } from "@/lib/trade/cctp-deposit-notice-handoff";
-import { removeCctpDepositTrackingRecord } from "@/lib/trade/cctp-deposit-tracking";
+import { CctpForwardFailedError, removeCctpDepositTrackingRecord } from "@/lib/trade/cctp-deposit-tracking";
 import {
 	FundsActionFeedbackCause,
 	type FundsActionFeedbackCode,
@@ -346,7 +346,6 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		marginSummary,
 		perpSummary,
 		spotBalances,
-		spotAvailableAfterMaintenance,
 		withdrawable: perpWithdrawable,
 		spotStateStatus,
 		perpStateStatus,
@@ -363,7 +362,6 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		perpSummary,
 		withdrawable: perpWithdrawable,
 		spotBalances,
-		spotAvailableAfterMaintenance,
 	});
 	const fundsActionAvailability = useFundsActionAvailability({
 		accountDataReady: withdrawalBalanceReady,
@@ -1496,6 +1494,16 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		resetDeposit();
 	}
 
+	function describeSettledCctpDeposit(error: Error): string {
+		if (isDefinitiveDepositSourceFailure(error)) {
+			return formatTransferError(error, (descriptor) => t(descriptor), numberFormat);
+		}
+		if (error instanceof CctpForwardFailedError) {
+			return t`Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again.`;
+		}
+		return t`The Arbitrum transaction was submitted, but its final status could not be verified. Check the transaction before retrying.`;
+	}
+
 	function getDepositFailureMessage(): string {
 		if (depositError instanceof UsdcDepositRouteError) {
 			return formatFundsActionFeedback(
@@ -1521,9 +1529,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 
 	function buildSurface(): DepositModalSurface {
 		if (settledCctpDeposit) {
-			const settledFailure = isDefinitiveDepositSourceFailure(settledCctpDeposit.error)
-				? settledCctpDeposit.error
-				: null;
+			const settledFailure = isDefinitiveDepositSourceFailure(settledCctpDeposit.error);
 			return {
 				kind: "status",
 				screen: (
@@ -1533,11 +1539,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 						title={<Trans>Deposit</Trans>}
 						icon={settledFailure ? "error" : "unknown"}
 						heading={settledFailure ? <Trans>Deposit failed</Trans> : <Trans>Deposit status unknown</Trans>}
-						description={
-							settledFailure
-								? formatTransferError(settledFailure, (descriptor) => t(descriptor), numberFormat)
-								: t`The Arbitrum transaction was submitted, but its final status could not be verified. Check the transaction before retrying.`
-						}
+						description={describeSettledCctpDeposit(settledCctpDeposit.error)}
 						txHash={settledCctpDeposit.sourceHash}
 						txChain={depositTxChain}
 						onClose={handleSettledCctpDepositClose}

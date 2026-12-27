@@ -1,3 +1,4 @@
+import { APP_RELEASE_ID } from "@/config/app";
 import { createJsonPostHeaders } from "@/lib/api/payload-hash";
 import {
 	CLIENT_ERROR_REPORT_ENDPOINT,
@@ -18,7 +19,10 @@ const reportedErrors = new WeakSet<object>();
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-export type ReportClientErrorOptions = DistributiveOmit<CreateClientErrorReportOptions, "pathname" | "origin">;
+export type ReportClientErrorOptions = DistributiveOmit<
+	CreateClientErrorReportOptions,
+	"pathname" | "origin" | "release"
+>;
 
 export function installGlobalErrorReporting(): () => void {
 	if (removeGlobalListeners) return removeGlobalListeners;
@@ -53,6 +57,7 @@ export function reportClientError(error: unknown, options: ReportClientErrorOpti
 	const sharedReportOptions = {
 		pathname: window.location.pathname,
 		origin: window.location.origin,
+		release: APP_RELEASE_ID,
 		componentStack: options.componentStack,
 	};
 	let report: ReturnType<typeof createClientErrorReport>;

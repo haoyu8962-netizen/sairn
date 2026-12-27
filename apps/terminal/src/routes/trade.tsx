@@ -12,9 +12,9 @@ export const Route = createFileRoute("/trade")({
 	ssr: false,
 	pendingMinMs: 0,
 	pendingComponent: StartupFallback,
-	beforeLoad: async ({ context, location }) => {
+	beforeLoad: async ({ context }) => {
 		void TradeTerminalPage.preload?.();
-		await bootTradeRoute(context.queryClient, location.pathname);
+		await bootTradeRoute(context.queryClient);
 	},
 	component: TradeTerminalPage,
 });

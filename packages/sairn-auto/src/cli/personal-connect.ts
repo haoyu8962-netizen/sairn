@@ -3,6 +3,10 @@ import type { Access, Scope } from "../personal/contract.ts";
 import { shellLine } from "./command.ts";
 
 export const CLIENTS = ["claude", "desktop", "codex", "chatgpt", "stdio"] as const;
+export function claudeSessionName({ network }: Scope) {
+	return `Sairn · ${network}`;
+}
+
 /** Only network, an opaque profile ID and the access level are carried to a client. */
 export function clientSettings({ network, profileId }: Scope, access: Access) {
 	const args = [
@@ -34,6 +38,8 @@ export function connection(scope: Scope, client: (typeof CLIENTS)[number]) {
 				"--permission-mode",
 				"manual",
 				"--strict-mcp-config",
+				"--name",
+				claudeSessionName(scope),
 				"--mcp-config",
 				json,
 			]);

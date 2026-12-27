@@ -47,7 +47,7 @@ async function linesOf(
 	return lines;
 }
 
-function report(kind: ClientErrorKind) {
+function report(kind: ClientErrorKind, sent: Record<string, unknown> = {}) {
 	const body = {
 		schema: 1,
 		kind,
@@ -56,6 +56,7 @@ function report(kind: ClientErrorKind) {
 		route: "trade",
 		frames: ["asset:10:2"],
 		componentFrames: ["source:20:4"],
+		...sent,
 	};
 	return {
 		rawPath: "/api/client-error-report",
@@ -120,6 +121,19 @@ describe("alert filters on the lines the website's API function writes", () => {
 		const recovered = await linesOf(report("react_recoverable"));
 		expect(recovered).toHaveLength(1);
 		expect(matchedBy(recovered[0])).toEqual([]);
+	});
+
+	it("a page cannot send a word that another alarm looks for", async () => {
+		const words = filters.flatMap(({ pattern }) => [...pattern.matchAll(/"([^"]+)"/g)].map(([, word]) => word));
+		expect(words.filter((word) => word.length <= 8 || !word.includes("_"))).toEqual([]);
+
+		const named = { clientRelease: "cloudfront-2026-12-26-p49", frames: ["asset:DRp9MhCU:1:423764"] };
+		expect((await linesOf(report("react_recoverable", named))).map(matchedBy)).toEqual([[]]);
+		vi.restoreAllMocks();
+		for (const forged of [{ clientRelease: "api_handler_failure" }, { frames: ["asset:api_handler_failure:1:1"] }]) {
+			expect(await linesOf(report("react_recoverable", forged))).toEqual([]);
+			vi.restoreAllMocks();
+		}
 	});
 
 	it("an answered request writes nothing", async () => {

@@ -1,9 +1,8 @@
 import { estimateMarketSlippage, type MarketSlippageEstimate } from "@/domain/trade/order/slippage";
 import { useInfo } from "@/lib/hyperliquid";
 import { type Numeric, toBig } from "@/lib/trade/numbers";
+import { ORDERBOOK_POLL_OPTIONS } from "@/lib/trade/orderbook-poll";
 import type { Side } from "@/lib/trade/types";
-
-const SLIPPAGE_BOOK_REFRESH_MS = 3_000;
 
 export function useMarketSlippageEstimate(
 	coin: string | undefined,
@@ -18,11 +17,9 @@ export function useMarketSlippageEstimate(
 		"l2Book",
 		{ coin: coin ?? "" },
 		{
+			...ORDERBOOK_POLL_OPTIONS,
 			enabled: isActive,
-			staleTime: SLIPPAGE_BOOK_REFRESH_MS,
-			refetchInterval: isActive ? SLIPPAGE_BOOK_REFRESH_MS : false,
-			refetchIntervalInBackground: false,
-			retry: false,
+			refetchInterval: isActive && ORDERBOOK_POLL_OPTIONS.refetchInterval,
 		},
 	);
 

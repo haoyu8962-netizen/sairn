@@ -93,6 +93,8 @@ export interface ClientErrorReport {
 	category: ClientErrorCategory;
 	errorName: ClientErrorName;
 	route: ClientErrorRoute;
+	/** Release of the page that failed; missing from pages older than this field. */
+	clientRelease?: string;
 	frames: string[];
 	componentFrames: string[];
 }
@@ -100,6 +102,7 @@ export interface ClientErrorReport {
 interface CreateClientErrorReportBaseOptions {
 	pathname: string;
 	origin: string;
+	release?: string;
 	componentStack?: string;
 }
 
@@ -149,13 +152,18 @@ const REPORT_KEYS = new Set([
 	"category",
 	"errorName",
 	"route",
+	"clientRelease",
 	"frames",
 	"componentFrames",
 ]);
-const SAFE_FRAME_PATTERN = /^(?:asset|source):[1-9][0-9]{0,6}:[0-9]{1,5}$/;
+// The alarms of `deploy/alerts` look for words with an underscore anywhere in the log line, so nothing a page sends may
+// spell one: a release has no underscore and the eight characters of a file's hash are shorter than any of them.
+const SAFE_RELEASE_PATTERN = /^[A-Za-z0-9.-]{1,64}$/;
+const SAFE_FRAME_PATTERN = /^(?:asset(?::[A-Za-z0-9_-]{8})?|source):[1-9][0-9]{0,6}:[0-9]{1,7}$/;
+const ASSET_HASH_PATTERN = /-([A-Za-z0-9_-]{8})\.m?js$/;
 const ASSET_SOURCE_PATTERN = /^\/assets\/[A-Za-z0-9._~-]{1,180}\.(?:js|mjs)$/;
 const DEVELOPMENT_SOURCE_PATTERN = /^\/src\/[A-Za-z0-9_./@~-]{1,220}\.(?:js|jsx|ts|tsx)$/;
-const STACK_LOCATION_PATTERN = /(https?:\/\/[^\s)]+?|\/(?:assets|src)\/[^\s)]+?):([1-9][0-9]{0,6}):([0-9]{1,5})/g;
+const STACK_LOCATION_PATTERN = /(https?:\/\/[^\s)]+?|\/(?:assets|src)\/[^\s)]+?):([1-9][0-9]{0,6}):([0-9]{1,7})/g;
 
 export function createClientErrorReport(error: unknown, options: CreateClientErrorReportOptions): ClientErrorReport {
 	const details = readErrorDetails(error);
@@ -171,6 +179,7 @@ export function createClientErrorReport(error: unknown, options: CreateClientErr
 		category: classifyError(details.name, details.message),
 		errorName: normalizeErrorName(details.name),
 		route: classifyRoute(options.pathname),
+		...(isSafeRelease(options.release) ? { clientRelease: options.release } : {}),
 		frames: extractSafeFrames(details.stack, options.origin),
 		componentFrames: extractSafeFrames(options.componentStack, options.origin),
 	};
@@ -199,6 +208,7 @@ export function parseClientErrorReport(value: unknown): ClientErrorReport | null
 	if (!isEnumValue(value.category, CLIENT_ERROR_CATEGORY_SET)) return null;
 	if (!isEnumValue(value.errorName, CLIENT_ERROR_NAME_SET)) return null;
 	if (!isEnumValue(value.route, CLIENT_ERROR_ROUTE_SET)) return null;
+	if (value.clientRelease !== undefined && !isSafeRelease(value.clientRelease)) return null;
 	if (!isSafeFrameArray(value.frames) || !isSafeFrameArray(value.componentFrames)) return null;
 
 	return {
@@ -217,6 +227,7 @@ export function parseClientErrorReport(value: unknown): ClientErrorReport | null
 		category: value.category as ClientErrorCategory,
 		errorName: value.errorName as ClientErrorName,
 		route: value.route as ClientErrorRoute,
+		...(value.clientRelease === undefined ? {} : { clientRelease: value.clientRelease }),
 		frames: [...value.frames],
 		componentFrames: [...value.componentFrames],
 	};
@@ -329,7 +340,8 @@ function extractSafeFrames(stack: string | undefined, origin: string): string[] 
 					: null;
 			if (!sourceKind) continue;
 
-			const frame = `${sourceKind}:${line}:${column}`;
+			const hash = sourceKind === "asset" ? url.pathname.match(ASSET_HASH_PATTERN)?.[1] : undefined;
+			const frame = [sourceKind, ...(hash ? [hash] : []), line, column].join(":");
 			if (frames.includes(frame)) continue;
 			frames.push(frame);
 			if (frames.length === CLIENT_ERROR_REPORT_MAX_FRAMES) break;
@@ -344,6 +356,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isEnumValue(value: unknown, values: Set<string>): value is string {
 	return typeof value === "string" && values.has(value);
+}
+
+function isSafeRelease(value: unknown): value is string {
+	return typeof value === "string" && SAFE_RELEASE_PATTERN.test(value);
 }
 
 function isSafeFrameArray(value: unknown): value is string[] {

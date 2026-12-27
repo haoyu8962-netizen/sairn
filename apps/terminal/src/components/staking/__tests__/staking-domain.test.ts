@@ -93,20 +93,24 @@ describe("staking domain", () => {
 		expect(parseStakingSummary({ delegated: "100" })).toBeNull();
 	});
 
-	it("uses maintenance availability for Spot HYPE and otherwise subtracts holds with Big.js", () => {
+	it("subtracts holds from Spot HYPE with Big.js and ignores the distance to liquidation", () => {
+		const collateral = { coin: "HYPE", token: 150, total: "529337.0580260101", hold: "496512.7300120801" };
+		const tokenToAvailableAfterMaintenance = [[150, "179960.06504324"]];
+		expect(parseSpotHypeAvailable({ balances: [collateral], tokenToAvailableAfterMaintenance })).toBe("32824.32801393");
 		expect(
 			parseSpotHypeAvailable({
-				balances: [{ coin: "HYPE", token: 150, total: "10.12345678", hold: "1.00000001", entryNtl: "0" }],
-				tokenToAvailableAfterMaintenance: [[150, "8.5"]],
+				balances: [{ ...collateral, spotHold: "29337.0580260101" }],
+				tokenToAvailableAfterMaintenance,
 			}),
-		).toBe("8.5");
+		).toBe("500000");
 		expect(
 			parseSpotHypeAvailable({
 				balances: [{ coin: "HYPE", token: 150, total: "10.12345678", hold: "1.00000001", entryNtl: "0" }],
 			}),
 		).toBe("9.12345677");
 		expect(parseSpotHypeAvailable({ balances: [] })).toBe("0");
-		expect(parseSpotHypeAvailable({ balances: [{ coin: "HYPE", total: "1", hold: "2" }] })).toBeNull();
+		expect(parseSpotHypeAvailable({ balances: [{ coin: "HYPE", total: "1", hold: "2" }] })).toBe("0");
+		expect(parseSpotHypeAvailable({ balances: [{ coin: "HYPE", total: "1", hold: "-2" }] })).toBeNull();
 	});
 
 	it.each([

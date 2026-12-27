@@ -388,6 +388,7 @@ msgstr "A 到 Z"
 msgid "A trading connection is already being established in another tab. Finish or cancel it there before trying again."
 msgstr "另一个标签页正在建立交易连接。请先在该标签页完成或取消，然后再试。"
 
+#: src/lib/trade/order-submission-feedback.ts
 #: src/lib/trade/position-submit-feedback.ts
 msgid "A TWAP is active for one of these markets."
 msgstr "其中一个市场存在正在执行的 TWAP 委托。"
@@ -1785,6 +1786,11 @@ msgstr "提交前 Circle 费用已变化。请检查更新后的费用并重试�
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Circle fees changed. Review the updated fee, then submit again."
 msgstr "Circle 费用已变化。请检查更新后的费用，然后再次提交。"
+
+#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
+#: src/components/trade/tradebox/deposit-modal.tsx
+msgid "Circle has not completed this transfer. Your USDC has not been credited to Hyperliquid yet. Check the transaction before you deposit again."
+msgstr "Circle 未完成这笔转账，您的 USDC 尚未存入 Hyperliquid。再次存款前请先检查该交易。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -4454,6 +4460,10 @@ msgstr "我了解 {BRAND_NAME} 会使用必要的 Cookie 和浏览器存储来�
 #: src/components/staking/staking-action-modal.tsx
 msgid "Identity epoch"
 msgstr "身份版本"
+
+#: src/components/api-wallet/api-wallet-action-modal.tsx
+msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
+msgstr "如果这个请求是别人发给您的，请停止操作。对方可能通过交易亏光您的全部余额。"
 
 #: src/routes/mobile-agent-sync.tsx
 #~ msgid "If you did not import this yourself, revoke phone access from the master wallet on desktop now."

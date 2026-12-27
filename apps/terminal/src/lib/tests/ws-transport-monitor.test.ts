@@ -395,14 +395,14 @@ describe("WebSocket transport monitor", () => {
 		probeLiveness(socket, 300, onSettle);
 		socket.pong();
 		socket.pong();
-		expect(onSettle).toHaveBeenCalledExactlyOnceWith(true);
+		expect(onSettle).toHaveBeenCalledExactlyOnceWith(true, false);
 		expect(remove).toHaveBeenCalledWith("message", expect.any(Function));
 
 		const timedOut = vi.fn();
 		probeLiveness(socket, 300, timedOut);
 		await vi.advanceTimersByTimeAsync(300);
 		socket.pong();
-		expect(timedOut).toHaveBeenCalledExactlyOnceWith(false);
+		expect(timedOut).toHaveBeenCalledExactlyOnceWith(false, true);
 		expect(remove).toHaveBeenCalledTimes(2);
 	});
 
@@ -416,7 +416,7 @@ describe("WebSocket transport monitor", () => {
 		expect(onSettle).not.toHaveBeenCalled();
 		socket.message('{"channel": "pong"}');
 
-		expect(onSettle).toHaveBeenCalledExactlyOnceWith(true);
+		expect(onSettle).toHaveBeenCalledExactlyOnceWith(true, false);
 	});
 
 	it("declares a socket dead when only error frames that mention pong arrive", async () => {
@@ -428,7 +428,7 @@ describe("WebSocket transport monitor", () => {
 		socket.message('{"channel":"error","data":"pong"}');
 		await vi.advanceTimersByTimeAsync(300);
 
-		expect(onSettle).toHaveBeenCalledExactlyOnceWith(false);
+		expect(onSettle).toHaveBeenCalledExactlyOnceWith(false, false);
 	});
 
 	it("does not probe a quiet socket while the page is hidden or offline", async () => {

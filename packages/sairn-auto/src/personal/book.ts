@@ -8,7 +8,16 @@ import { type JournalEntry, JournalWriter } from "../journal/journal-file.ts";
 import { ACTION_SETTLE_MARGIN_MS, USAGE_WINDOW_MS } from "../limits.ts";
 import { ensure, isRequestId, readIntent, validInput } from "./contract.ts";
 import { increasesRisk, type Plan } from "./plan.ts";
-import { type ActiveProfile, type Profile, readProfile } from "./profile.ts";
+import {
+	type ActiveProfile,
+	type Policy,
+	type Profile,
+	readProfile,
+	type SessionAmounts,
+	sessionPolicy,
+} from "./profile.ts";
+
+const MAX_RISK_ACTIONS = 50;
 
 export interface Attempt {
 	owner: string;
@@ -40,6 +49,7 @@ export class PersonalBook {
 	readonly #history = new Map<string, Attempt>();
 	readonly network: DraftNetwork;
 	#current: Profile | null = null;
+	#sessionPolicy?: Policy;
 	#until: number | null = null;
 	#lastNonce = 0;
 	private constructor(writer: JournalWriter, lock: InstanceLock, network: DraftNetwork) {
@@ -94,7 +104,23 @@ export class PersonalBook {
 		return this.#current;
 	}
 	get active(): ActiveProfile | null {
-		return this.#current && this.#until !== null ? { ...this.#current, approvedUntil: this.#until } : null;
+		if (!this.#current || this.#until === null) return null;
+		return { ...this.#current, policy: this.#sessionPolicy ?? this.#current.policy, approvedUntil: this.#until };
+	}
+	get hasSessionLimits() {
+		return this.#sessionPolicy !== undefined;
+	}
+	/** The foreground operator owns the instance lock. No policy event is written to the journal. */
+	async withSessionLimits(amounts: SessionAmounts, run: () => Promise<void>) {
+		this.check();
+		const active = this.active;
+		requireBook(active && !this.#sessionPolicy && !this.unresolved.length);
+		this.#sessionPolicy = sessionPolicy(active.policy, amounts);
+		try {
+			await run();
+		} finally {
+			this.#sessionPolicy = undefined;
+		}
 	}
 	find(requestId: string) {
 		return this.#current ? this.#history.get(key(this.#current.owner, requestId)) : undefined;
@@ -106,20 +132,16 @@ export class PersonalBook {
 		ensure(this.#lastNonce < now + 1000, "CLOCK", "上次提交时间异常，请先校准时钟。");
 		return Math.max(now, this.#lastNonce + 1);
 	}
-	checkBudget(plan: Plan, charge: string, now: number) {
-		const p = this.active;
-		requireBook(p);
-		ensure(!this.find(plan.intent.requestId), "DUPLICATE", "此编号已经使用。只能按原编号查单。");
-		const risk = increasesRisk(plan.intent);
-		ensure(!risk || this.#lastNonce + 5000 <= now, "TOO_SOON", "新增风险操作之间至少间隔五秒。");
+	// One pass for the operator's estimate or the authoritative preflight, including pending checks for a plan.
+	#rollingUsage(owner: string, now: number, plan?: Plan) {
 		let spent = Big(0),
 			count = 0;
 		for (const attempt of this.#history.values()) {
-			if (attempt.owner !== p.owner) continue;
-			if (pending(attempt.receipt)) {
+			if (attempt.owner !== owner) continue;
+			if (plan && pending(attempt.receipt)) {
 				const same = attempt.plan.intent.market === plan.intent.market;
 				ensure(
-					!risk &&
+					!increasesRisk(plan.intent) &&
 						(!same ||
 							plan.type === "cancel" ||
 							(plan.type === "order" &&
@@ -135,14 +157,35 @@ export class PersonalBook {
 				if (increasesRisk(attempt.plan.intent)) count++;
 			}
 		}
+		return { spent, count };
+	}
+	estimateBudget(maxDaily: string, now: number) {
+		const p = this.active;
+		requireBook(p);
+		const { spent, count } = this.#rollingUsage(p.owner, now);
+		const left = Big(maxDaily).minus(spent);
+		return {
+			spent: spent.toFixed(),
+			remaining: left.gt(0) ? left.toFixed() : "0",
+			remainingActions: Math.max(0, MAX_RISK_ACTIONS - count),
+		};
+	}
+	checkBudget(plan: Plan, charge: string, now: number) {
+		const p = this.active;
+		requireBook(p);
+		ensure(!this.find(plan.intent.requestId), "DUPLICATE", "此编号已经使用。只能按原编号查单。");
+		const risk = increasesRisk(plan.intent);
+		ensure(!risk || this.#lastNonce + 5000 <= now, "TOO_SOON", "新增风险操作之间至少间隔五秒。");
+		const { spent, count } = this.#rollingUsage(p.owner, now, plan);
 		if (risk)
 			ensure(
-				count < 50 && spent.plus(charge).lte(p.policy.maxDaily),
+				count < MAX_RISK_ACTIONS && spent.plus(charge).lte(p.policy.maxDaily),
 				"DAILY_LIMIT",
-				"超过本人 24 小时额度或 50 次新增风险操作上限。撤单和成交不会返还预算。",
+				`超过本人 24 小时额度或 ${MAX_RISK_ACTIONS} 次新增风险操作上限。撤单和成交不会返还预算。`,
 			);
 	}
 	save(event: Event) {
+		if (this.#sessionPolicy) requireBook(event.type === "reserved" || event.type === "receipt");
 		// The shared journal's torn-write reader expects a flat record. Store one bounded JSON string.
 		const entry = this.#writer.append(event.type, { record: JSON.stringify(event.data) });
 		this.#replay(entry);

@@ -175,12 +175,7 @@ describe("getPriceGroupingOptions", () => {
 			nSigFigs: 5,
 			mantissa: 2,
 		});
-		expect(getL2BookSubscriptionParams("BTC", { nSigFigs: 5, mantissa: 5 }, { fast: true })).toEqual({
-			coin: "BTC",
-			fast: true,
-			mantissa: 5,
-			nSigFigs: 5,
-		});
+		expect(getL2BookSubscriptionParams("BTC", { nSigFigs: 4 })).toEqual({ coin: "BTC", nSigFigs: 4 });
 	});
 
 	it("only permits mantissa grouping with five significant figures", () => {

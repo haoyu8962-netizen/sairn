@@ -4,14 +4,16 @@ import { Dropdown, Tabs, TabsContent, TabsList, TabsTrigger } from "@sairn/ui";
 import { useMemo, useRef, useState } from "react";
 import { ORDERBOOK_LABELS } from "@/config/orderbook-labels";
 import { getBaseQuoteFromPairName } from "@/domain/market";
+import { useOrderbookFeed } from "@/hooks/trade/use-orderbook-feed";
 import { useOrderbookHover } from "@/hooks/trade/use-orderbook-hover";
 import { useOrderbookLevelPulses } from "@/hooks/trade/use-orderbook-level-pulses";
 import { useOrderbookMidPrice } from "@/hooks/trade/use-orderbook-mid-price";
 import { szDecimalsToPriceDecimals, useNumberFormat } from "@/lib/format";
-import { useHyperliquid, useSelectedMarketInfo, useSubscription } from "@/lib/hyperliquid";
+import { useHyperliquid, useSelectedMarketInfo } from "@/lib/hyperliquid";
 import { useRenderCommitTrack } from "@/lib/performance/render-profile";
 import { toNumber } from "@/lib/trade/numbers";
 import {
+	bookMatchesSource,
 	getL2BookSubscriptionParams,
 	getPriceGroupingKey,
 	getPriceGroupingOptions,
@@ -64,13 +66,21 @@ export function OrderbookPanel() {
 	const {
 		data: orderbook,
 		isStale: orderbookIsStale,
+		source: orderbookSource,
 		status: orderbookStatus,
-	} = useSubscription("l2Book", subscriptionParams, {
+	} = useOrderbookFeed({
 		enabled: !!selectedMarket?.name,
+		shown: tab === "book",
+		env,
+		params: subscriptionParams,
 	});
 	const { midPx: bboMidPx } = useOrderbookMidPrice(selectedMarket?.name);
 	const hasCurrentSnapshot =
-		orderbookStatus === "active" && !orderbookIsStale && !!orderbook && orderbook.coin === subscriptionParams.coin;
+		orderbookStatus === "active" &&
+		!orderbookIsStale &&
+		!!orderbook &&
+		orderbook.coin === subscriptionParams.coin &&
+		bookMatchesSource(orderbook, orderbookSource);
 	const currentOrderbook = hasCurrentSnapshot ? orderbook : undefined;
 
 	const { baseToken, quoteToken } = useMemo(() => {
@@ -111,7 +121,7 @@ export function OrderbookPanel() {
 	const spreadText = spreadInfo
 		? `${formatNumber(spreadInfo.spread, priceDecimals)} (${formatNumber(spreadInfo.spreadPct, 3)}%)`
 		: "—";
-	const flashResetKey = `${env}:${subscriptionParams.coin}:${getPriceGroupingKey(subscriptionParams)}:l2Book-full`;
+	const flashResetKey = `${env}:${subscriptionParams.coin}:${getPriceGroupingKey(subscriptionParams)}:${orderbookSource}`;
 	const visiblePulseLevels = useMemo(
 		() => [
 			...asks

@@ -76,6 +76,7 @@ const mocks = vi.hoisted(() => ({
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	getOrderSideLabel: vi.fn(() => "Close Short"),
 	markPx: "160",
+	markPxByCoin: {} as Record<string, string>,
 	marketCatalogStatus: "ready" as "ready" | "loading" | "error",
 	modifyError: null as Error | null,
 	modifyOrders: vi.fn(),
@@ -226,8 +227,8 @@ vi.mock("@/lib/hyperliquid", () => ({
 		isLoading: mocks.marketCatalogStatus === "loading",
 	}),
 	useMarketsInfo: () => ({
-		getMarketInfo: () => ({
-			markPx: mocks.markPx,
+		getMarketInfo: (coin: string) => ({
+			markPx: mocks.markPxByCoin[coin] ?? mocks.markPx,
 			markPriceStatus: mocks.markPriceLive ? "success" : undefined,
 			markPriceReceivedAt: mocks.markPriceLive ? Date.now() : undefined,
 		}),
@@ -322,6 +323,7 @@ describe("desktop cancel all orders confirmation", () => {
 		mocks.clientKey = "0x1111111111111111111111111111111111111111";
 		mocks.env = "Mainnet";
 		mocks.markPx = "160";
+		mocks.markPxByCoin = {};
 		mocks.markPriceLive = false;
 		mocks.marketCatalogStatus = "ready";
 		mocks.modifyError = null;
@@ -523,6 +525,67 @@ describe("desktop cancel all orders confirmation", () => {
 		expect(mocks.getOrderSideLabel).toHaveBeenCalledWith("B", true);
 		expect(container.querySelector('button[aria-label="Edit xyz:ORCL order size"]')).not.toBeNull();
 		expect(container.querySelector('button[aria-label="Edit xyz:ORCL trigger price"]')).toBeNull();
+	});
+
+	describe("row renders", () => {
+		const affectedTrigger = { ...triggerOrder, oid: 44, side: "A" } as OpenOrder;
+		const otherTrigger = { ...triggerOrder, coin: "BTC", oid: 45 } as OpenOrder;
+
+		function rowOf(coin: string) {
+			return container.querySelector(`[aria-label="Select order ${coin}"]`)?.closest("tr");
+		}
+
+		it("renders only the trigger row of the market whose mark price changed", () => {
+			mocks.markPriceLive = true;
+			mocks.orders = [order, { ...order, oid: 43 } as OpenOrder, affectedTrigger, otherTrigger];
+			act(() => root.render(<ReviewedOrders />));
+			const otherRowText = rowOf("BTC")?.textContent;
+			mocks.getOrderSideLabel.mockClear();
+
+			mocks.markPxByCoin = { "xyz:ORCL": "200" };
+			act(() => root.render(<ReviewedOrders />));
+
+			expect(mocks.getOrderSideLabel.mock.calls).toEqual([["A", true]]);
+			expect(container.textContent).toContain("-25.5%");
+			expect(rowOf("BTC")?.textContent).toBe(otherRowText);
+		});
+
+		it("renders a row again when its own order changes, and no other row", () => {
+			const other = { ...order, coin: "BTC", oid: 43, side: "A" } as OpenOrder;
+			mocks.orders = [order, other];
+			act(() => root.render(<ReviewedOrders />));
+			mocks.getOrderSideLabel.mockClear();
+
+			mocks.orders = [order, { ...other, sz: "1.250" } as OpenOrder];
+			act(() => root.render(<ReviewedOrders />));
+
+			expect(mocks.getOrderSideLabel.mock.calls).toEqual([["A", true]]);
+			expect(rowOf("BTC")?.textContent).toContain("1.250");
+		});
+
+		it("keeps an open editor working through price updates without rendering the other rows", async () => {
+			mocks.markPriceLive = true;
+			mocks.orders = [{ ...order, side: "A" } as OpenOrder, { ...order, coin: "BTC", oid: 43 } as OpenOrder];
+			act(() => root.render(<ReviewedOrders />));
+			act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]')?.click());
+			const input = container.querySelector<HTMLInputElement>('input[aria-label="Edit xyz:ORCL order size"]');
+			if (!input) throw new Error("Order size editor did not open");
+			mocks.getOrderSideLabel.mockClear();
+
+			act(() => changeInput(input, "1.500"));
+			mocks.markPx = "161";
+			act(() => root.render(<ReviewedOrders />));
+
+			expect(mocks.getOrderSideLabel.mock.calls).toEqual([["A", true]]);
+			expect(input.isConnected).toBe(true);
+			expect(input.value).toBe("1.500");
+
+			await act(async () => {
+				pressKey(input, "Enter");
+				await Promise.resolve();
+			});
+			expect(mocks.modifyOrders.mock.calls[0]?.[0]).toMatchObject({ modifies: [{ oid: 42, order: { s: "1.5" } }] });
+		});
 	});
 
 	it("rewrites the order time in the active language without remounting the row", () => {
@@ -1720,6 +1783,119 @@ describe("desktop cancel all orders confirmation", () => {
 		expect(document.body.textContent).toContain("Open orders changed. Reopen the confirmation and try again.");
 		expect(document.body.textContent).not.toContain("Cancel All Orders");
 		expect(mocks.toastWarning).toHaveBeenCalledWith("Open orders changed. Reopen the confirmation and try again.");
+	});
+
+	describe("cancel all when the open orders change while the dialog is open", () => {
+		const ordersChanged = "Open orders changed. Reopen the confirmation and try again.";
+		const outcomeCancel = { a: 100_000_010, o: 43 };
+
+		function openDialogWith(orders: OpenOrder[]) {
+			mocks.orders = orders;
+			act(() => root.render(<ReviewedOrders />));
+			act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Cancel all orders"]')?.click());
+			expect(document.body.textContent).toContain("Cancel All Orders");
+		}
+
+		function receiveOrders(orders: OpenOrder[]) {
+			mocks.orders = orders;
+			act(() => root.render(<ReviewedOrders />));
+		}
+
+		function confirm() {
+			const button = [...document.body.querySelectorAll<HTMLButtonElement>("button")].find(
+				(candidate) => candidate.textContent?.trim() === "Cancel All",
+			);
+			if (!button) throw new Error("Expected the Cancel All confirm control");
+			act(() => button.click());
+			expect(document.body.textContent).not.toContain("Cancel All Orders");
+		}
+
+		function claimCancellation(oid: number) {
+			act(() => {
+				getPendingTradingActionActions().claimOrderCancellation({
+					env: mocks.env,
+					owner: mocks.clientKey,
+					oids: [oid],
+				});
+			});
+		}
+
+		it("cancels the orders that are left after one filled", () => {
+			openDialogWith([order, outcomeOrder]);
+			receiveOrders([outcomeOrder]);
+			confirm();
+
+			expect(mocks.cancelOrders).toHaveBeenCalledOnce();
+			expect(mocks.cancelOrders.mock.calls[0][0]).toEqual({ cancels: [outcomeCancel] });
+			expect(mocks.toastWarning).not.toHaveBeenCalled();
+		});
+
+		it("sends nothing and says so when every order is gone", () => {
+			openDialogWith([order, outcomeOrder]);
+			receiveOrders([]);
+			confirm();
+
+			expect(mocks.cancelOrders).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).toHaveBeenCalledExactlyOnceWith(ordersChanged);
+		});
+
+		it("still refuses when one order filled and another one appeared", () => {
+			openDialogWith([order, outcomeOrder]);
+			receiveOrders([outcomeOrder, { ...order, oid: 44 } as OpenOrder]);
+			confirm();
+
+			expect(mocks.cancelOrders).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).toHaveBeenCalledExactlyOnceWith(ordersChanged);
+		});
+
+		it("leaves out an order that is already being cancelled", () => {
+			openDialogWith([order, outcomeOrder]);
+			claimCancellation(42);
+			confirm();
+
+			expect(mocks.cancelOrders).toHaveBeenCalledOnce();
+			expect(mocks.cancelOrders.mock.calls[0][0]).toEqual({ cancels: [outcomeCancel] });
+			expect(mocks.toastWarning).not.toHaveBeenCalled();
+		});
+
+		it("says the orders changed when only orders already being cancelled are left", () => {
+			openDialogWith([order, outcomeOrder]);
+			claimCancellation(42);
+			receiveOrders([order]);
+			confirm();
+
+			expect(mocks.cancelOrders).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).toHaveBeenCalledExactlyOnceWith(ordersChanged);
+		});
+
+		it("stays silent when no order left the list and all of them are already being cancelled", () => {
+			openDialogWith([order]);
+			claimCancellation(42);
+			confirm();
+
+			expect(mocks.cancelOrders).not.toHaveBeenCalled();
+			expect(mocks.toastWarning).not.toHaveBeenCalled();
+		});
+
+		it.each(["all", "selected"] as const)(
+			"sends a queued %s cancellation after one of its orders filled, and stops it once none is left",
+			(scope) => {
+				openDialogWith([order, outcomeOrder]);
+				if (scope === "all") confirm();
+				else {
+					act(() => container.querySelector<HTMLElement>('[aria-label="Select all orders"]')?.click());
+					act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Cancel selected orders"]')?.click());
+				}
+				const params = mocks.cancelOrders.mock.calls[0]?.[0];
+				expect(params).toEqual({ cancels: [{ a: 120_001, o: 42 }, outcomeCancel] });
+
+				receiveOrders([outcomeOrder]);
+				expect(() => mocks.cancelGuard?.(params)).not.toThrow();
+
+				receiveOrders([]);
+				expect(() => mocks.cancelGuard?.(params)).toThrow(ordersChanged);
+			},
+		);
 	});
 
 	it("positions batch selection checkboxes with logical inline-start offset for RTL", () => {
