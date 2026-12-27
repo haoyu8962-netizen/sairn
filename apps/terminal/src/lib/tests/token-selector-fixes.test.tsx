@@ -592,6 +592,37 @@ describe("token selector G3a regression suite", () => {
 	});
 
 	// r3 E-01
+	it("marks the selected subcategory with a fill and no outline on phones, and keeps the desktop outline", () => {
+		const subcategoryChips = () => {
+			const chips = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Filter by "]')];
+			return {
+				selected: chips.filter((chip) => chip.getAttribute("aria-pressed") === "true"),
+				resting: chips.filter((chip) => chip.getAttribute("aria-pressed") === "false"),
+			};
+		};
+		const borderColours = (chip: HTMLElement) => [...chip.classList].filter((token) => /(?:^|:)!?border-/.test(token));
+
+		renderHarness({ mobile: true });
+		act(() => latestSelector?.handleScopeSelect("traditional"));
+		act(() => latestSelector?.handleSubcategorySelect("stocks"));
+		const phone = subcategoryChips();
+		expect(phone.selected.map((chip) => chip.textContent)).toEqual(["Stocks"]);
+		expect(phone.resting).toHaveLength(5);
+		for (const chip of [...phone.selected, ...phone.resting]) {
+			expect(chip.classList).toContain("border");
+			expect(borderColours(chip)).toEqual(["border-transparent"]);
+		}
+		expect(phone.selected[0].classList).toContain("bg-fill-press");
+		expect(phone.selected[0].classList).toContain("text-trading-panel-fg");
+		for (const chip of phone.resting) expect(chip.className).not.toMatch(/(?:^|\s)bg-/);
+
+		renderHarness({ mobile: false });
+		const desktop = subcategoryChips();
+		expect(desktop.selected.map((chip) => chip.textContent)).toEqual(["Stocks"]);
+		expect(borderColours(desktop.selected[0])).toEqual(["border-trading-panel-stroke-input"]);
+		expect(desktop.selected[0].classList).toContain("bg-trading-panel-hover");
+	});
+
 	it("avoids false empty states and hides counts while partial catalog scopes are loading or failed", () => {
 		testState.markets = [liveMarket({ name: "BTC", dayNtlVlm: "5000000" })];
 		testState.catalogState = {

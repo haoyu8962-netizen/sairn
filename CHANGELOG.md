@@ -272,6 +272,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Phone account tabs have fewer lines: the filter buttons (also in the phone order book header), Close all, the TWAP
   Terminate button and the Balances buttons no longer have an outline. Filters sit on a light fill and Close all is
   plain red text like Cancel all; sizes, touch areas and behaviour are unchanged.
+- The selected category under the phone market selector's tabs (All, Stocks, Indices and so on) no longer has an
+  outline either; it is marked by its fill. Sizes and touch areas are unchanged, and so is the desktop selector.
 - Phone position cards are shorter: each column shows two lines (market and
   side, size and unit, PNL and return) without the repeated headings, which screen readers still read. Expanded cards
   put the entry, mark and liquidation prices on one line. The phone account cards have one light fill instead of an
