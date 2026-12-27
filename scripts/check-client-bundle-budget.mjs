@@ -368,7 +368,13 @@ const budgets = {
 				// 1,077 and pairing off has 1,003 (main 945).
 				// Raised 2026-12-18 by +827 for Sairn for Agents stage 1 (see the total above): flags on 215,611 minus main
 				// 42098936b's 214,784 (flags off +633: 215,404 minus 214,771), so flags on keeps main's 478.
-				baselineGzipBytes: 206_089,
+				// Raised 2026-12-27 by +840 for the live order book and the audit follow-ups (PR #138), approved by the
+				// operator after the pull-request build read 216,519 (every flag on), 430 over. Paired fixed-identity Node
+				// 22.15.0 builds without .env.local: flags off 216,378 for dfed6051d minus main 80292f1ef's 215,538 (every
+				// flag on +804: 216,489 minus 215,685). The larger increment is used, so flags off keeps main's 551 and
+				// flags on has 440 (main 404). The growth is spread over the desktop startup chunks, the largest part being
+				// global-modals (+166) (docs/terminal-performance-baseline.md).
+				baselineGzipBytes: 206_929,
 				allowedIncreaseBytes: 10_000,
 			},
 		],

@@ -436,6 +436,49 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Desktop runtime re-baseline for the live order book and the audit follow-ups (2026-12-27)
+
+PR #138 moves every order book to the live `l2` feed and fixes the 2026-12-27 audit findings
+(`docs/work-memory/sessions/2026-12-27-orderbook-live-l2.md` and `2026-12-27-audit-followups.md`). Its first
+`Production Builds` run with every flag on failed one budget: the desktop runtime increment read 216,519 against a
+limit of 216,089, 430 bytes over. The same job read 215,775 for PR #126 two days earlier. The operator approved the
+raise on 2026-12-27; the amount is the measured increment below.
+
+Builds: `fix/audit-followups` at `dfed6051d` and `main` at `80292f1ef` (a detached checkout), both with a clean
+`git status` recorded before the first build. Node 22.15.0, pnpm 10.21.0, `pnpm install --frozen-lockfile`, the
+installed chart library, no `apps/terminal/.env.local`, and the command and fixed identity of the reproduction
+protocol. "Off" has `VITE_MOBILE_PAIRING_ENABLED`, `VITE_AGENTS_ENABLED` and `VITE_AGENTS_AUTO_ENABLED` false and "on"
+has all three true, as the two states of `Production Builds`. Each state was built once; the two checkouts were built
+at the same time.
+
+| Metric | `main` off / on | Branch off / on | Increment off / on | Limit |
+| --- | ---: | ---: | ---: | ---: |
+| Client chunks (cycle check) | 488 / 489 | 487 / 488 | -1 / -1 | |
+| All client JS + CSS | 3,826,331 / 3,832,043 | 3,831,022 / 3,836,199 | +4,691 / +4,156 | 3,840,876 |
+| Route preloads only (6 files, diagnostic) | not read / 539,381 | not read / 539,499 | not read / +118 | not gated |
+| Static trade startup (108 assets) | 1,700,771 / 1,703,679 | 1,702,715 / 1,705,522 | +1,944 / +1,843 | 1,712,290 |
+| Mobile runtime increment (17 assets) | 125,322 / 125,323 | 125,631 / 125,617 | +309 / +294 | 126,127 |
+| Desktop runtime increment (34 assets) | 215,538 / 215,685 | 216,378 / 216,489 | +840 / +804 | 216,089 before, 216,929 after |
+| Mobile static + runtime | 1,826,093 / 1,829,002 | 1,828,346 / 1,831,139 | +2,253 / +2,137 | |
+| Desktop static + runtime | 1,916,309 / 1,919,364 | 1,919,093 / 1,922,011 | +2,784 / +2,647 | |
+| `client-root` static closure (`perf:startup`) | not read / 1,320,218 (39 chunks) | not read / 1,321,520 (40 chunks) | not read / +1,302 | not gated |
+| `trade-terminal-page` | 134,832 / 136,348 | 134,832 / 136,350 | 0 / +2 | 137,456 |
+
+Change: the desktop runtime baseline is raised by +840, from 206,089 to 206,929; the allowance stays 10,000. The larger
+increment is used, so the flags-off state keeps the 551 bytes `main` has and the flags-on state has 440 (`main` 404).
+The pull-request build above has 410. A release precheck needs 200 (`docs/agent-handbook.md` §8). No other budget
+changes: each of them passes in both states.
+
+Where the +804 of the flags-on state goes, by chunk name without its hash: `global-modals` +166 (the error boundary that
+lets a dialog whose chunk fails to load be closed or retried), `positions-panel` +135, `orderbook-panel` +122,
+`app-toaster` +81, the four account tabs that load at startup and `trade-panel` between +41 and +49 each, and small
+differences in the rest. Part of it is not new code: removing the order-book warm-up module changed how the bundler
+splits shared modules, so several startup chunks carry one more import. Merging those small modules again through
+`manualChunks` was not done, because it would fix chunk boundaries by hand to save a few hundred bytes.
+
+These are byte measurements, not browser timings. Not run: the flags-off route preloads and `perf:startup`, and a
+build with the release configuration.
+
 ## Total re-baseline before release p46 (2026-12-18)
 
 The p46 release precheck built `main` `cacb6b48e` (the merge of PR #117) in the release worktree
