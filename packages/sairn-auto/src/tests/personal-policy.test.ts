@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { bindAccount } from "../cli/personal-operator.ts";
+import { bindAccount, removeAccount } from "../cli/personal-operator.ts";
 import { askPolicy, describePolicy } from "../cli/personal-policy.ts";
 import { type Prompt, PromptClosedError } from "../cli/prompt.ts";
 import { listAgents } from "../keys/agent-key.ts";
@@ -80,6 +80,32 @@ describe("personal trading limits", () => {
 		expect(f.book.current).toEqual(saved);
 		expect(f.book.active).toBeNull();
 		expect(listAgents(f.directory)).toHaveLength(1);
+		expect(f.submitted).toEqual([]);
+	});
+
+	it("requires verified absence of the pending approval before starting over with new limits", async () => {
+		const f = new Fixture("mainnet", false);
+		f.approved = false;
+		const operator = { book: f.book, directory: f.directory, venue: f.venue };
+		const setup = (limit: string) =>
+			bindAccount({ ...operator, ...input(OWNER, "7", limit, "75", "60", "3", "BIND mainnet") });
+		await expect(setup("25")).rejects.toBeInstanceOf(PromptClosedError);
+		const first = f.book.current;
+		expect(first?.policy.maxOrder).toBe("25");
+		f.agent = listAgents(f.directory)[0];
+		f.approved = true;
+		const disconnect = () => removeAccount({ ...operator, ...input("REMOVED mainnet") });
+		await expect(disconnect()).rejects.toMatchObject({ code: "STILL_APPROVED" });
+		expect(f.book.current).toEqual(first);
+		expect(listAgents(f.directory)).toHaveLength(1);
+		f.approved = false;
+		await disconnect();
+		expect(f.book.current).toBeNull();
+		expect(listAgents(f.directory)).toHaveLength(0);
+		await expect(setup("20")).rejects.toBeInstanceOf(PromptClosedError);
+		expect(f.book.current?.policy.maxOrder).toBe("20");
+		expect(f.book.current?.profileId).not.toBe(first?.profileId);
+		expect(f.book.active).toBeNull();
 		expect(f.submitted).toEqual([]);
 	});
 
