@@ -14,9 +14,9 @@ export const Route = createFileRoute("/builders-perp/$dex")({
 	ssr: false,
 	pendingMinMs: 0,
 	pendingComponent: StartupFallback,
-	beforeLoad: ({ context, location }) => {
+	beforeLoad: ({ context }) => {
 		void TradeTerminalPage.preload?.();
-		bootTradeRoute(context.queryClient, location.pathname);
+		bootTradeRoute(context.queryClient);
 	},
 	head: ({ params }) =>
 		buildPageHead({

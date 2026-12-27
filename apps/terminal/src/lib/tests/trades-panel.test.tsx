@@ -34,16 +34,22 @@ const mocks = vi.hoisted(() => ({
 	},
 }));
 
+function recordSubscription(method: string, enabled: boolean) {
+	useEffect(() => {
+		if (enabled) mocks.subscriptionMethods.push(method);
+	}, [enabled, method]);
+	return mocks.result;
+}
+
 vi.mock("@/lib/hyperliquid", () => ({
+	canUseL2Decompression: () => true,
 	getExplorerTxUrl: (hash: string) => `https://example.test/tx/${hash}`,
 	useHyperliquid: () => ({ env: "Mainnet" }),
 	useSelectedMarketInfo: () => ({ data: mocks.market }),
-	useSubscription: (method: string) => {
-		useEffect(() => {
-			mocks.subscriptionMethods.push(method);
-		}, [method]);
-		return mocks.result;
-	},
+	useL2BookSubscription: (_params: unknown, options: { enabled?: boolean }) =>
+		recordSubscription("l2", options.enabled !== false),
+	useSubscription: (method: string, _params: unknown, options?: { enabled?: boolean }) =>
+		recordSubscription(method, options?.enabled !== false),
 }));
 
 vi.mock("@/lib/performance/render-profile", () => ({
@@ -124,7 +130,7 @@ describe("TradesPanel", () => {
 			),
 		);
 
-		expect(mocks.subscriptionMethods.filter((method) => method === "l2Book")).toHaveLength(1);
+		expect(mocks.subscriptionMethods.filter((method) => method.startsWith("l2"))).toEqual(["l2"]);
 		expect(mocks.subscriptionMethods.filter((method) => method === "trades")).toHaveLength(1);
 		expect(
 			container.querySelector('[data-slot="trades-pending"]')?.closest('[role="tabpanel"]')?.hasAttribute("hidden"),

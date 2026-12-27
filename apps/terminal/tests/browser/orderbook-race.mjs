@@ -1,5 +1,5 @@
-// Order book first-frame race on a cold load: when the grid and the panel mount, when the pooled
-// l2Book socket opens, when the subscription is sent and confirmed, when the first snapshot arrives
+// Order book first-frame race on a cold load: when the grid and the panel mount, when the socket of
+// the book feed (the shared one for `l2`, a pooled one for `l2Book`) opens, when the subscription is sent and confirmed, when the first snapshot arrives
 // and when the first priced rows are in the DOM. CDP monotonic timestamps are aligned to the page's
 // time origin through the handshake event's wall time.
 // Usage: node apps/terminal/tests/browser/orderbook-race.mjs <origin> [runs] [path]
@@ -50,10 +50,10 @@ function summarize(events, sockets, toPage, toPageWall) {
 		if (event.kind === "sent") {
 			const type = event.text.match(/"type":"([A-Za-z0-9]+)"/)?.[1];
 			if (type && socket.subscriptions.length < 12) socket.subscriptions.push(`${type}@${toPage(event.mono)}`);
-			if (event.text.includes('"type":"l2Book"') && socket.l2Sent === undefined) socket.l2Sent = toPage(event.mono);
+			if (/"type":"l2(Book)?"/.test(event.text) && socket.l2Sent === undefined) socket.l2Sent = toPage(event.mono);
 		} else {
-			if (event.text.includes("subscriptionResponse") && event.text.includes("l2Book") && socket.l2Ack === undefined) socket.l2Ack = toPage(event.mono);
-			if (event.text.includes('"channel":"l2Book"') && socket.firstL2 === undefined) socket.firstL2 = { at: toPage(event.mono), bytes: event.bytes };
+			if (event.text.includes("subscriptionResponse") && /"type":"l2(Book)?"/.test(event.text) && socket.l2Ack === undefined) socket.l2Ack = toPage(event.mono);
+			if (/"channel":"l2(Book)?"/.test(event.text) && socket.firstL2 === undefined) socket.firstL2 = { at: toPage(event.mono), bytes: event.bytes };
 		}
 	}
 	return [...bySocket.values()];

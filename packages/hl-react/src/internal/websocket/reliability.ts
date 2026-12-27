@@ -52,9 +52,9 @@ export const WS_RELIABILITY_LIMITS = {
 	},
 	staleness: {
 		checkIntervalMs: 5_000,
-		// Public l2Book snapshots arrive around every 5s by default. The
-		// incremental l2 channel and l2Book fast mode arrive around every 0.5s.
-		// Allow several missed snapshots before recovery.
+		// The incremental l2 channel and l2Book fast mode arrive around every 0.5s while the book
+		// changes; a quiet l2 book is renewed by its heartbeat. Plain l2Book has no dependable
+		// interval (18s on Mainnet on 2026-12-27), so no displayed book reads it (ADR 0003).
 		l2BookFastThresholdMs: 3_000,
 		perMethodThresholdMs: {
 			l2: 3_000,

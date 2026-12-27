@@ -99,6 +99,7 @@ function activateLocale(locale: "en" | "zh") {
 }
 
 vi.mock("@/lib/hyperliquid", () => ({
+	canUseL2Decompression: () => true,
 	getExplorerTxUrl: (hash: string) => `https://example.test/tx/${hash}`,
 	useHyperliquid: () => ({ clientKey: "disconnected", env: "Mainnet" }),
 	useMarkets: () => ({ builderPerp: [], getToken: () => ({ index: 0 }) }),
@@ -107,6 +108,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 	useSelectedMarketInfo: () => ({
 		data: { kind: "perp", markPx: "70", name: "HYPE", pairName: "HYPE-USDC", szDecimals: 2 },
 	}),
+	useL2BookSubscription: () => ({ data: undefined, error: null, status: "idle" }),
 	useSubscription: () => ({ data: undefined, error: null, status: "idle" }),
 	useInfo: () => ({ data: undefined, dataUpdatedAt: 0, isSuccess: false, isFetchedAfterMount: false }),
 }));

@@ -71,7 +71,6 @@ const element = document.getElementById("root");
 if (!element) throw new Error("Missing fixture root");
 const root = createI18nRoot(element);
 document.body.style.margin = "0";
-let currentView: FixtureOptions["view"] = "desktop";
 let snapshotTime = 0;
 
 function OrderbookLayoutFixture({ view, height, width, sizeMode = "base", bookView = "book" }: FixtureOptions) {
@@ -96,7 +95,6 @@ function OrderbookLayoutFixture({ view, height, width, sizeMode = "base", bookVi
 
 window.setOrderbookLayoutFixture = (options) => {
 	const { view, depth = 20, pending = false, locale = "en", pairName = "CLS_HYPE-USDC" } = options;
-	currentView = view;
 	i18n.loadAndActivate({ locale, messages: catalogs[locale] });
 	document.documentElement.lang = locale;
 	document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
@@ -124,18 +122,12 @@ window.publishOrderbookHoverSnapshot = ({ ask, bid, size = "1", sizes = [] } = {
 	if (bid) levels[0].unshift({ n: 1, px: bid, sz: size });
 	if (ask) levels[1].unshift({ n: 1, px: ask, sz: size });
 	snapshotTime += 1;
-	setBrowserOrderbookEvent(
-		{ coin: "CLS_HYPE", levels, time: snapshotTime },
-		currentView === "compact" ? "l2" : "l2Book-full",
-	);
+	setBrowserOrderbookEvent({ coin: "CLS_HYPE", levels, time: snapshotTime }, "l2");
 	return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 };
 window.publishOrderbookLevels = (levels) => {
 	snapshotTime += 1;
-	setBrowserOrderbookEvent(
-		{ coin: "CLS_HYPE", levels, time: snapshotTime },
-		currentView === "compact" ? "l2" : "l2Book-full",
-	);
+	setBrowserOrderbookEvent({ coin: "CLS_HYPE", levels, time: snapshotTime }, "l2");
 	return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 };
 window.setOrderbookHoverUnavailable = setBrowserOrderbookUnavailable;

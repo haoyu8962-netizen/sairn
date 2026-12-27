@@ -6,8 +6,8 @@ function BuildersPerpLayout() {
 }
 
 export const Route = createFileRoute("/builders-perp")({
-	beforeLoad: ({ context, location }) => {
-		bootTradeRoute(context.queryClient, location.pathname);
+	beforeLoad: ({ context }) => {
+		bootTradeRoute(context.queryClient);
 	},
 	component: BuildersPerpLayout,
 });

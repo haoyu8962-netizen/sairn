@@ -40,7 +40,7 @@ Only create helpers when logic is reused, complex, or significantly improves rea
 
 ## hl-react Subscriptions
 
-- Use `useSubscription(method, params)` for real-time data (the order book goes through the app's feed hook and the shared `l2Book` transport pool)
+- Use `useSubscription(method, params)` for real-time data (the order book goes through the app's `useOrderbookFeed`: the `l2` feed, with the pooled `l2Book` + `fast` stream as fallback)
 - Use `useInfo(method, params)` for one-time fetches
 - Use `useExchange(method, options)` for signed mutations
 - Process data in `lib/`, not components

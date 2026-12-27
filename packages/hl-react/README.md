@@ -128,7 +128,7 @@ Key helpers: `infoKey(method, params, env)` (default) and `infoPersistedKey(meth
 
 ### `useSubscription` — WebSocket streams
 
-Wraps `SubscriptionClient` methods. The `registries/subscription.ts` config decides whether a stream accumulates into a ring buffer (e.g. `trades`, `userFills`, `userFundings`, `orderUpdates`) or replaces state (`l2Book`, `allMids`).
+Wraps `SubscriptionClient` methods. The `registries/subscription.ts` config decides whether a stream accumulates into a ring buffer (e.g. `trades`, `userFills`, `userFundings`, `orderUpdates`) or replaces state (`l2Book`, `allMids`). A displayed order book uses `useL2BookSubscription` instead (the incremental `l2` channel): plain `l2Book` has no dependable interval ([ADR 0003](../../docs/adr/0003-orderbook-transport-isolation.md), 2026-12-27).
 
 ```ts
 const { data, status } = useSubscription("trades", { coin: "BTC" });

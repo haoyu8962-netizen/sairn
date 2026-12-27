@@ -8,6 +8,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends
+  the stream they used only about every 18 seconds, so prices stood still and the book then went blank for a moment,
+  again and again. Every order book now uses the live stream the phone's compact book already used, with 20 levels per
+  side. A market that does not trade keeps its book on screen, and it is back almost at once when you return to the page.
+- Fixed the phone's compact order book sometimes dropping to five levels for a minute right after it opened or after
+  a grouping change, and a rare mix of two price groupings when the connection took more than five seconds to open.
+- Swap quotes refresh every 3 seconds instead of waiting for that slow stream, and the quote you confirm no longer
+  changes while the order is being sent.
 - Phone position cards: tapping the left part of the expand arrow on 375 to 430px phones no longer opens Share PNL.
 - AI Trading now rejects invalid dates, missing time zones, future history start times and order book
   or account timestamps too far ahead of the server. Account estimates identify partial totals when prices are missing.

@@ -1,6 +1,6 @@
 import type { PositionMarketCloseRef } from "@/components/trade/positions/position-dialog-types";
 import { usePositionMarketCloseActions } from "@/stores/use-global-modal-store";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
 	ORDER_FEE_RATE_MAKER,
 	ORDER_FEE_RATE_SPOT_MAKER,
@@ -9,9 +9,9 @@ import {
 } from "@/config/trade";
 import {
 	useGeoRestriction as useFixtureGeoRestriction,
+	useInfo as useFixtureInfo,
 	useMarkets as useFixtureMarkets,
 	useMarketsInfo as useFixtureMarketsInfo,
-	useSubscription as useFixtureSubscription,
 } from "./account-tables.browser";
 
 export * from "../../src/lib/hyperliquid/index";
@@ -32,7 +32,7 @@ export * from "../../src/hooks/trade/use-order-history";
 export * from "../../src/hooks/trade/use-funding-history";
 export * from "../../src/hooks/trade/use-user-funding";
 export * from "../../src/hooks/trade/use-history-csv-export";
-export { OWNER, getFixtureDefaultBalances, useWalletSession, useHyperliquid, useHyperliquidOptional, useMarkets, useSelectedMarketInfo, useUserPositions, useInfo, useExchange, useTradingStatus, useLegalStatus, useTermsAcceptance, classifyLegalStatusError, getAccountLedgerRefreshKey, getExplorerTxUrl, getInfoClient, getSubscriptionClient, useAccountOverview, useDepositAvailability, useFundsActionAvailability, useMarketNavigation, usePositionCloseAllAction, useTwapCancel, useTwapHistory, useTwapSliceFills, useTwapFillHistoryCsv, useUserFills, useTradeHistory, useHistoricalOrders, useOrderHistory, useFundingHistory, useUserFunding, useFundingHistoryCsvExport, useHistoricalOrdersCsvExport, useUserFillsCsvExport } from "./account-tables.browser";
+export { OWNER, getFixtureDefaultBalances, useWalletSession, useHyperliquid, useHyperliquidOptional, useMarkets, useSelectedMarketInfo, useUserPositions, useSubscription, useExchange, useTradingStatus, useLegalStatus, useTermsAcceptance, classifyLegalStatusError, getAccountLedgerRefreshKey, getExplorerTxUrl, getInfoClient, getSubscriptionClient, useAccountOverview, useDepositAvailability, useFundsActionAvailability, useMarketNavigation, usePositionCloseAllAction, useTwapCancel, useTwapHistory, useTwapSliceFills, useTwapFillHistoryCsv, useUserFills, useTradeHistory, useHistoricalOrders, useOrderHistory, useFundingHistory, useUserFunding, useFundingHistoryCsvExport, useHistoricalOrdersCsvExport, useUserFillsCsvExport } from "./account-tables.browser";
 
 /** Opens the real Market Close confirmation session (the account-tables fixture only needs a no-op). */
 export function usePositionMarketCloseAction() {
@@ -116,23 +116,31 @@ Object.assign(window, {
 	},
 });
 
-export function useSubscription(method: string, params?: { coin?: string }) {
+export function useInfo(method?: string, params?: { coin?: string }) {
 	const askDepth = useSyncExternalStore(subscribeSwapBook, getSwapAskDepth);
-	if (method === "l2Book" && params?.coin === SWAP_BOOK_COIN) {
-		const now = Date.now();
-		return {
-			data: {
-				coin: SWAP_BOOK_COIN,
-				time: now,
-				levels: [[{ px: "34.55", sz: "500", n: 3 }], [{ px: "34.57", sz: askDepth, n: 3 }]],
-			},
-			status: "active",
-			isStale: false,
-			error: null,
-			lastMessageAt: now,
-		};
-	}
-	return useFixtureSubscription(method);
+	const info = useFixtureInfo(method);
+	const isSwapBook = method === "l2Book" && params?.coin === SWAP_BOOK_COIN;
+	const [receivedAt, setReceivedAt] = useState(0);
+	useEffect(() => {
+		if (!isSwapBook) return;
+		const poll = () => setReceivedAt(Date.now());
+		poll();
+		const timer = setInterval(poll, 3_000);
+		return () => clearInterval(timer);
+	}, [isSwapBook]);
+	if (!isSwapBook || receivedAt === 0) return info;
+	return {
+		...info,
+		data: {
+			coin: SWAP_BOOK_COIN,
+			time: receivedAt,
+			levels: [[{ px: "34.55", sz: "500", n: 3 }], [{ px: "34.57", sz: askDepth, n: 3 }]],
+		},
+		dataUpdatedAt: receivedAt,
+		fetchStatus: "idle",
+		isSuccess: true,
+		status: "success",
+	};
 }
 
 /** `?geo=restricted` puts the fixture in a restricted region, for the Spot Swap warning combinations. */

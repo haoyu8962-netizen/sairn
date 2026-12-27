@@ -1,7 +1,7 @@
 import { isRedirect } from "@tanstack/react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const testState = vi.hoisted(() => ({ bootstrap: vi.fn(), bootOrderbook: vi.fn(), marketName: "BTC" }));
+const testState = vi.hoisted(() => ({ bootstrap: vi.fn(), marketName: "BTC" }));
 const queryClient = {};
 
 vi.mock("@/stores/use-market-store", () => ({
@@ -13,7 +13,6 @@ vi.mock("@/config/seo", () => ({ ROUTE_SEO: { TRADE: {} } }));
 vi.mock("@/lib/hyperliquid/markets/market-catalog-bootstrap", () => ({
 	startMarketCatalogBootstrap: testState.bootstrap,
 }));
-vi.mock("@/lib/trade/orderbook-boot", () => ({ bootOrderbook: testState.bootOrderbook }));
 vi.mock("@/lib/lazy", () => ({
 	createLazyComponent: () => Object.assign(() => null, { preload: vi.fn(async () => undefined) }),
 	preloadLazyComponents: async () => undefined,
@@ -44,7 +43,6 @@ describe("home route boot contract", () => {
 	beforeEach(() => {
 		testState.marketName = "BTC";
 		testState.bootstrap.mockClear();
-		testState.bootOrderbook.mockClear();
 		for (const route of [TradeRoute, PerpRoute, SpotRoute, BuildersPerpIndexRoute, BuildersPerpDexRoute]) {
 			vi.mocked((route.options.component as { preload: () => Promise<void> }).preload).mockClear();
 		}
@@ -92,7 +90,6 @@ describe("home route boot contract", () => {
 			location: { pathname: "/trade/BTC" },
 		});
 		expect(testState.bootstrap).toHaveBeenCalledTimes(2);
-		expect(testState.bootOrderbook).toHaveBeenCalledWith("/trade/BTC");
 		expect((TradeRoute.options.component as { preload: () => Promise<void> }).preload).toHaveBeenCalledOnce();
 	});
 
@@ -110,7 +107,6 @@ describe("home route boot contract", () => {
 		}
 
 		expect(testState.bootstrap).toHaveBeenCalledTimes(5);
-		expect(testState.bootOrderbook).toHaveBeenCalledTimes(5);
 		for (const route of [PerpRoute, SpotRoute, BuildersPerpIndexRoute, BuildersPerpDexRoute]) {
 			expect(route.options.pendingMinMs).toBe(0);
 			expect(route.options.pendingComponent).toBe(StartupFallback);

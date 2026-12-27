@@ -135,7 +135,7 @@ describe("orderbook level pulse hook", () => {
 	) {
 		return {
 			active: true,
-			identity: "mainnet:HYPE:native:l2Book-full",
+			identity: "mainnet:HYPE:native:l2",
 			snapshot,
 			viewKey: "both:12:12",
 			visibleLevels: visible(snapshot),

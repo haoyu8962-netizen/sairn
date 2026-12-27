@@ -1138,9 +1138,10 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   waits for the old socket's `close`; without room the shared socket waits for
   the next free slot (repeated recovery requests meanwhile become one open) and
   gets it before a new pooled connection, which fails fast as before. The budget
-  bounds this page only, not other tabs on the same IP. The phone layout does not warm a full-depth
-  order-book connection at startup (`lib/trade/orderbook-boot.ts`), because its
-  trade page reads the compact book. The official terminal tells the user to
+  bounds this page only, not other tabs on the same IP. Every displayed order
+  book reads the incremental `l2` feed on the shared socket, so a page opens a
+  pooled connection only while a book is on its five-level fallback, and no
+  route warms one (ADR 0003, 2026-12-27). The official terminal tells the user to
   close other tabs when the server refuses a connection with a reason starting
   `Cannot open more than`; this terminal does not recognise that reason yet,
   and a notice for it is a new category of passive data notice that

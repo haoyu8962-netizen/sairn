@@ -155,3 +155,11 @@ SDK 0.33.3 的 `fastAssetCtxs` 把每帧接在同一个 Promise 链上解压，�
 - 第二轮审查（同日，Codex 三路对抗审查，无 P0/P1，4 项 P2、2 项 P3，经主会话逐条核对成立）后的修正：连接池保存并取消旧探测、只探测已打开的连接、`fastAssetCtxs` 连续失败 3 次后会话内停用（已被第三轮的按 transport 锁存取代）、上下文给价按 10 秒过期、`pong` 改为解析短帧、平时探测的应答时限放宽到 5 秒；上文各节已按修正后的行为改写。新增与修改的测试：`l2-book-transport-pool-resume`（超时前离开又回来时新探测有完整时限、握手中的连接不探测、连接因其他原因移除时取消探测）、`fast-asset-ctxs-decode-failures`（新文件：解码器接到真实 store 上连续失败，断言服务器只收到 3 次订阅、之后停用；解出一帧后重新计数）、`use-markets-info-subscriptions`（上下文订阅改用 10 秒阈值、频道过期时不是 `success`、perp/现货/builder 各用自己频道的接收时间、会话内停用后改用紧凑频道上下文、普通错误不停用）、`ws-transport-monitor`（错误帧里的 `pong` 不算、平时探测用 5 秒而回到前台用 2.5 秒、探测结算一次且结束后移除监听器）、`compact-asset-ctxs`（客户端把断线订阅器传给 `fastAssetCtxs`）、`visibility`（退订时移除 `resume` 监听器）。第二轮变异 19 处，18 处被抓到；未被抓到的一处是「对同一连接开始新探测时先取消旧探测」：按现有事件流，两次探测之间必然经过一次隐藏或离线，那时已经取消，所以这处变异与原代码等价，保留这行只作防御。
 - 第三轮（同日，Codex 复审 8.3，无 P0/P1，3 项 P2、2 项 P3，均落在第二轮的失败计数上）：按主会话裁定去掉计数，换成上一节写的按 transport 锁存与 hook 内一次性回退。第二轮里「会话内停用」相关的测试与开关已删除。新增与修改的测试：`fast-asset-ctxs-decode-failures`（改写：坏帧、监听器异常、积压超限各自锁死该 transport；接真实 store 时 transport 只收到一次订阅、本地重试间隔递增；锁存不影响另一条 transport；同一 transport 上另一条订阅仍成功解码时锁存不被清除）、`markets-info-fast-price-fallback`（新文件，真实 `useSub` 与 store：快价报错后上下文订阅重订一次、新快照到达后行价格恢复 `success`、之后不再重订，快价不再订阅）、`use-markets-info-subscriptions`（删去掩盖空窗的模拟测试，改为「第一次报错即停止订阅快价」）、`ws-transport-monitor`（错误帧之后立即断言尚未结算；只有错误帧时按超时判死）、`l2-book-transport-pool-resume`（CLOSING/CLOSED 的连接不探测）。第三轮变异 11 处全部被抓到。`compact-asset-ctxs.test.ts` 用 `--sequence.shuffle` 跑三次均通过，用例不再依赖顺序。
 - 未做：真机验证（积压帧与可见事件的先后顺序、心跳应答在蜂窝网络上的往返时间、上下文频道在 10 秒阈值下是否误判过期）、真实浏览器里的 `resume` 行为、构建与包体测量。
+
+## 补记（2026-12-27）：订单簿改读 `l2` 之后
+
+所有显示的订单簿改用共享连接上的增量 `l2`（[ADR 0003 2026-12-27 补记](0003-orderbook-transport-isolation.md)），本 ADR 里有三处随之变化：
+
+- **回到前台时，`l2` 由它自己的心跳负责。** store 的 `recoverFreshSnapshots` 跳过 `l2` 键：`useL2BookSubscription` 在页面可见时立即发一次心跳，有应答就继续使用原来的簿，没有应答再按「整条连接静默则重连，否则改用备用流」处理。原先两处都会处理，安静市场的簿要重新订阅、等新快照。隐藏超过 3 秒后回来，占位仍会显示到应答到达为止（一次往返），新鲜度规则没有改变。
+- **`probeLiveness` 多报一个事实。** 回调为 `onSettle(alive, silent)`，`silent` 表示探测期间连接上没有收到任何帧。只有 `silent` 时才由 `l2` 触发共享连接重连。「存活只认 `pong`」不变。
+- **「手机布局不预热全深度订单簿」（上文补记第五节）不再适用**：桌面也不预热了，`lib/trade/orderbook-boot.ts` 已删除。连接池现在只服务五档备用流，平时一个标签页只开共享连接这一条。
