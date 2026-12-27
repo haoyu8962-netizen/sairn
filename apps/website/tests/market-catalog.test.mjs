@@ -262,14 +262,14 @@ test("the single-page conditions: a missing snapshot row, missing facts, an unso
 			...input.registry.filter((entry) => entry.coin !== "xyz:TSM"),
 			{ ...tsm, sourceUrl: "not a url" },
 			{ coin: "xyz:NOTLISTED", name: "Gone", referent: "x", sourceUrl: "https://docs.trade.xyz/x", readOn: "2026-11-28", batch: 2 },
-			{ coin: "io:EWY", name: "No category", referent: "x", sourceUrl: "https://docs.entropy.io/x", readOn: "2026-11-28", unit: { code: "usd-per-share" }, batch: 1 },
+			{ coin: "mkts:BVIV", name: "No category", referent: "x", sourceUrl: "https://docs.markets.xyz/x", readOn: "2026-11-28", unit: { code: "usd-per-share" }, batch: 1 },
 		],
 	});
 	assert.equal(catalog.eligibility("xyz:TSM", "en", NOW).reason, "market-ineligible");
 	assert.deepEqual(catalog.byCoin.get("xyz:TSM").registrationProblems, ["sourceUrl"]);
 	assert.equal(catalog.eligibility("xyz:NOTLISTED", "en", NOW).reason, "market-missing");
-	assert.deepEqual(catalog.byCoin.get("io:EWY").missingFacts, ["category"]);
-	assert.equal(catalog.eligibility("io:EWY", "en", NOW).reason, "market-ineligible");
+	assert.deepEqual(catalog.byCoin.get("mkts:BVIV").missingFacts, ["category"]);
+	assert.equal(catalog.eligibility("mkts:BVIV", "en", NOW).reason, "market-ineligible");
 	const open = batchTwoOpen();
 	assert.equal(open.eligibility("xyz:TSM", "en", NOW).eligible, true);
 	assert.equal(open.eligibility("xyz:TSM", "ja", NOW).reason, "batch-closed");
