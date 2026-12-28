@@ -51,7 +51,7 @@ interface AvatarProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps
 	alt?: string;
 	initials?: string;
 	status?: AvatarStatus;
-	/** Class for the image being shown, by its URL, so it follows a fallback source. */
+	/** Class for the image being shown once it has loaded, by its URL, so it follows a fallback source. */
 	getImageClassName?: (src: string) => string | undefined;
 }
 
@@ -64,6 +64,7 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 		);
 		const [imgIndex, setImgIndex] = React.useState(0);
 		const [imgError, setImgError] = React.useState(false);
+		const [loadedSrc, setLoadedSrc] = React.useState<string>();
 		React.useEffect(() => {
 			void src;
 			void fallbackKey;
@@ -72,6 +73,7 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 		}, [src, fallbackKey]);
 		const imageSrc = imageSources[imgIndex];
 		const showImage = imageSrc && !imgError;
+		const loadedClassName = imageSrc && getImageClassName?.(imageSrc);
 		const showInitials = !showImage && initials;
 		const showIcon = !showImage && !initials;
 		const handleImageError = () => {
@@ -89,7 +91,8 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 						<img
 							src={imageSrc}
 							alt={alt || ""}
-							className={cn("size-full object-cover", getImageClassName?.(imageSrc))}
+							className={cn("size-full object-cover", loadedSrc === imageSrc && loadedClassName)}
+							onLoad={loadedClassName ? () => setLoadedSrc(imageSrc) : undefined}
 							onError={handleImageError}
 						/>
 					)}

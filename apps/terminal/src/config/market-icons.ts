@@ -2,7 +2,7 @@ export type MarketIconPlate = "light" | "dark";
 
 /**
  * HIP-3 markets the icon source has no file for, and the market whose icon they take: another dex's market on the
- * same underlying. Each pair was reviewed by its description, price and annotation; a ticker alone is no evidence
+ * same underlying, listed or not. Each pair was reviewed by its description, price and annotation; a ticker alone is no evidence
  * (docs/market-icons.md owns the review and the pairs left out).
  */
 export const SHARED_HIP3_ICON_MARKETS: ReadonlyMap<string, string> = new Map([
@@ -26,7 +26,9 @@ export const SHARED_HIP3_ICON_MARKETS: ReadonlyMap<string, string> = new Map([
 	["para:SMCI", "xyz:SMCI"],
 	["para:TTWO", "xyz:TTWO"],
 	["xyz:AVGO", "para:AVGO"],
+	["xyz:COPPER", "flx:COPPER"],
 	["xyz:OPENAI", "io:OAI"],
+	["xyz:XBI", "vntl:BIOTECH"],
 ]);
 
 const LIGHT_PLATE_ICONS = [

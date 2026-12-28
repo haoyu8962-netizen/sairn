@@ -1230,8 +1230,13 @@ test.describe("phone market selector icons", () => {
 		test(`loads each market's icon file on its plate, ${theme}`, async ({ browser }) => {
 			const { context, page } = await openFixture(browser, 390, 844);
 			try {
-				await page.route("https://app.hyperliquid.xyz/coins/**", (route) => {
+				let releaseEth = () => {};
+				const ethHeld = new Promise<void>((resolve) => {
+					releaseEth = resolve;
+				});
+				await page.route("https://app.hyperliquid.xyz/coins/**", async (route) => {
 					const file = decodeURIComponent(new URL(route.request().url()).pathname).slice("/coins/".length, -".svg".length);
+					if (file === "ETH") await ethHeld;
 					return ICON_FILES.includes(file)
 						? route.fulfill({
 								contentType: "image/svg+xml",
@@ -1264,15 +1269,19 @@ test.describe("phone market selector icons", () => {
 							}),
 						),
 					);
-				await expect.poll(readIcons).toEqual({
-					ETH: { file: "ETH.svg", loaded: true, plate: LIGHT_PLATE },
+				const settled = {
 					S: { file: "S.svg", loaded: true, plate: DARK_PLATE },
 					BTC: { file: "BTC.svg", loaded: true, plate: NO_PLATE },
 					kPEPE: { file: "PEPE.svg", loaded: true, plate: NO_PLATE },
 					"io:NVDA": { file: "xyz:NVDA.svg", loaded: true, plate: NO_PLATE },
 					IO: null,
 					"@1121": { file: "CC_spot.svg", loaded: true, plate: NO_PLATE },
-				});
+				};
+				await expect.poll(readIcons).toEqual({ ...settled, ETH: { file: "ETH.svg", loaded: false, plate: NO_PLATE } });
+				releaseEth();
+				await expect
+					.poll(readIcons)
+					.toEqual({ ...settled, ETH: { file: "ETH.svg", loaded: true, plate: LIGHT_PLATE } });
 			} finally {
 				await context.close();
 			}

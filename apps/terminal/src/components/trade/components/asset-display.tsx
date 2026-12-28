@@ -39,7 +39,7 @@ function getBuilderBaseIconUrl(coin: string): string | undefined {
 	if (!coin.includes(BUILDER_DEX_SEPARATOR)) return undefined;
 	const base = coin.split(BUILDER_DEX_SEPARATOR).pop();
 	if (!base || base === coin) return undefined;
-	return getIconUrlFromMarketName(base, "perp");
+	return getIconUrlFromMarketName(base, "builderPerp");
 }
 
 function uniqueUrls(urls: (string | undefined)[]): string[] {

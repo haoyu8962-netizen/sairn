@@ -5,7 +5,7 @@ import { categoryMapping, type MarketCategory, NO_SPOT_PREFIX_ASSETS } from "@/c
 import { PERP_MARKET_NAME_SEPARATOR, SPOT_MARKET_NAME_SEPARATOR } from "./display";
 import type { MarketKind } from "./types";
 
-/** `kPEPE` is 1000 PEPE: the icon source files it under `PEPE`. Dex prefixes are lower case, so `km:X` never matches. */
+/** `kPEPE` on the main dex is 1000 PEPE: the icon source files it under `PEPE`. A HIP-3 `kX` need not be 1000 X. */
 const THOUSAND_UNIT_PREFIX = /^k(?=[A-Z])/;
 
 export function getIconUrlFromPair(tokenName: string, kind?: MarketKind) {
@@ -29,7 +29,8 @@ export function getIconUrlFromMarketName(tokenName: string, kind?: MarketKind) {
 		}
 		return `${TOKEN_ICON_BASE_URL}/${tokenName}_spot.svg`;
 	}
-	return `${TOKEN_ICON_BASE_URL}/${tokenName.replace(THOUSAND_UNIT_PREFIX, "")}.svg`;
+	const file = kind === "perp" ? tokenName.replace(THOUSAND_UNIT_PREFIX, "") : tokenName;
+	return `${TOKEN_ICON_BASE_URL}/${file}.svg`;
 }
 
 export function getSharedIconUrl(coin: string): string | undefined {
