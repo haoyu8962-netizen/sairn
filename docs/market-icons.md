@@ -32,14 +32,14 @@ Reviewed 2026-12-28:
 
 ## Plates
 
-Some files are transparent artwork in one dark or one light colour and vanish on one of the two themes. `MARKET_ICON_PLATES` gives them the background the official terminal gives them, the same in both themes: 26 on white (`bg-market-icon-plate-light`), 16 on its dark base (`bg-market-icon-plate-dark`). The plate belongs to the icon file, so it follows a fallback to another file, and it is drawn once that file has loaded, so neither letters nor a slow download show an empty disc. The official table also colours `FET` and `ZEN`; both files bring their own background, so they are left out.
+Some files are transparent artwork in one dark or one light colour and vanish on one of the two themes. `MARKET_ICON_PLATES` gives them the background the official terminal gives them, the same in both themes: 26 on white (`bg-market-icon-plate-light`), 16 on its dark base (`bg-market-icon-plate-dark`). The plate belongs to the icon file, so it follows a fallback to another file, and it is drawn once that file has loaded, again each time the icon changes, so neither letters nor a slow download show an empty disc. The official table also colours `FET` and `ZEN`; both files bring their own background, so they are left out.
 
-A scan on 2026-12-28 of the icon files the listed markets use (504, of which 501 could be rasterized) found no other transparent icon that is hard to see on `#0f1a1f`. On white, the transparent icons outside the table are coloured marks (for example `HYPE`, `LUNC`, `WLFI`) and were left as they are.
+A scan on 2026-12-28 of the icon files the listed markets use (504, of which 501 could be rasterized) found no other transparent icon that is hard to see on `#0f1a1f`. The two files borrowed from delisted markets, `flx:COPPER` and `vntl:BIOTECH`, joined after that scan (506 files in all) and are opaque discs. On white, the transparent icons outside the table are coloured marks (for example `HYPE`, `LUNC`, `WLFI`) and were left as they are.
 
 ## Not covered
 
 - On 2026-12-28, 54 HIP-3 markets, 160 spot pairs and `PEOPLE` have no usable icon and show letters. Adding company logos by hand is part of the open trademark question in the [website plan](website-plan.md).
-- `Avatar` does not retry after a network error while it stays mounted, and the service worker stores the icon host's cross-origin answers without being able to read them (opaque responses), so an icon added later appears one visit late.
+- `Avatar` does not retry after a network error while it stays mounted, and the service worker stores the icon host's cross-origin answers without being able to read them (opaque responses), so an icon added later can stay hidden behind a stored answer until a background refresh succeeds and the icon is requested again.
 
 ## Re-sync
 

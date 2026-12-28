@@ -55,6 +55,27 @@ interface AvatarProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps
 	getImageClassName?: (src: string) => string | undefined;
 }
 
+interface AvatarImageProps {
+	src: string;
+	alt: string;
+	loadedClassName: string | undefined;
+	onError: () => void;
+}
+
+/** Keyed by its URL, so every source starts out as not loaded, one shown before included. */
+function AvatarImage({ src, alt, loadedClassName, onError }: AvatarImageProps) {
+	const [loaded, setLoaded] = React.useState(false);
+	return (
+		<img
+			src={src}
+			alt={alt}
+			className={cn("size-full object-cover", loaded && loadedClassName)}
+			onLoad={() => setLoaded(true)}
+			onError={onError}
+		/>
+	);
+}
+
 const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 	({ className, size: sizeProp, src, fallbackSrcs, alt, initials, status, getImageClassName, ...props }, ref) => {
 		const size = sizeProp ?? DEFAULT_SIZE;
@@ -64,7 +85,6 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 		);
 		const [imgIndex, setImgIndex] = React.useState(0);
 		const [imgError, setImgError] = React.useState(false);
-		const [loadedSrc, setLoadedSrc] = React.useState<string>();
 		React.useEffect(() => {
 			void src;
 			void fallbackKey;
@@ -73,7 +93,6 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 		}, [src, fallbackKey]);
 		const imageSrc = imageSources[imgIndex];
 		const showImage = imageSrc && !imgError;
-		const loadedClassName = imageSrc && getImageClassName?.(imageSrc);
 		const showInitials = !showImage && initials;
 		const showIcon = !showImage && !initials;
 		const handleImageError = () => {
@@ -88,11 +107,11 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 			<div className={cn(avatarVariants({ size, className }))} ref={ref} {...props}>
 				<div className="size-full rounded-full overflow-hidden flex items-center justify-center">
 					{showImage && (
-						<img
+						<AvatarImage
+							key={imageSrc}
 							src={imageSrc}
 							alt={alt || ""}
-							className={cn("size-full object-cover", loadedSrc === imageSrc && loadedClassName)}
-							onLoad={loadedClassName ? () => setLoadedSrc(imageSrc) : undefined}
+							loadedClassName={getImageClassName?.(imageSrc)}
 							onError={handleImageError}
 						/>
 					)}

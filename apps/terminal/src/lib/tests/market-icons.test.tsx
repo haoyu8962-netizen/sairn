@@ -194,6 +194,24 @@ describe("asset display icons", () => {
 		expect(icon()).toEqual({ src: `${BASE}/BTC.svg`, plate: undefined });
 	});
 
+	it("waits for the file again when an icon comes back after another icon or after letters", () => {
+		const loadEth = () => {
+			render("ETH");
+			expect(icon()).toEqual({ src: `${BASE}/ETH.svg`, plate: undefined });
+			settleIcon("load");
+			expect(icon()?.plate).toBe("bg-market-icon-plate-light");
+		};
+		loadEth();
+		render("BTC");
+		settleIcon("load");
+		loadEth();
+		render("io:SMH");
+		settleIcon("error");
+		settleIcon("error");
+		expect(icon()).toBeNull();
+		loadEth();
+	});
+
 	it("tries a market's own icon before the shared one, then shows letters", () => {
 		render("io:NVDA");
 		expect(icon()?.src).toBe(`${BASE}/io:NVDA.svg`);
