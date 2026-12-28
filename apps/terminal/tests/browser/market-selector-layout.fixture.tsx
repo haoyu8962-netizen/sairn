@@ -10,6 +10,7 @@ import {
 	shouldHideMobileQuoteSuffix,
 } from "@/components/trade/mobile/mobile-token-selector-view";
 import type { NumberFormatLocale } from "@/config/i18n";
+import { getIconUrlFromMarketName } from "@/domain/market";
 import { useNumberFormat } from "@/lib/format";
 import { createI18nRoot } from "@/lib/tests/harness/react";
 import { getTradePriceDecimals } from "@/lib/trade/trades";
@@ -46,7 +47,7 @@ export interface BarMarket {
 
 export interface ListMarket {
 	name: string;
-	kind: "perp" | "spot";
+	kind: "perp" | "spot" | "builderPerp";
 	pairName: string;
 	szDecimals: number;
 	markPx: string;
@@ -170,6 +171,7 @@ function toMarketRow(market: ListMarket): MarketRow {
 		return {
 			...base,
 			kind: "spot",
+			iconUrl: getIconUrlFromMarketName(baseName, "spot"),
 			circulatingSupply: "1000000000",
 			tokensInfo: [
 				{ name: baseName, displayName: baseName, szDecimals: market.szDecimals },
@@ -177,7 +179,13 @@ function toMarketRow(market: ListMarket): MarketRow {
 			],
 		} as unknown as MarketRow;
 	}
-	return { ...base, kind: "perp", maxLeverage: market.maxLeverage ?? 3 } as unknown as MarketRow;
+	return {
+		...base,
+		kind: market.kind,
+		...(market.kind === "builderPerp" ? { dex: market.name.split(":")[0] } : null),
+		iconUrl: getIconUrlFromMarketName(market.name, market.kind),
+		maxLeverage: market.maxLeverage ?? 3,
+	} as unknown as MarketRow;
 }
 
 function countSheetCloseRequest(open: boolean) {

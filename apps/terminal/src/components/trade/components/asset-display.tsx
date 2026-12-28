@@ -1,6 +1,6 @@
 import { Avatar } from "@sairn/ui";
 import type { ReactNode } from "react";
-import { BUILDER_DEX_SEPARATOR, getIconUrlFromMarketName } from "@/domain/market";
+import { BUILDER_DEX_SEPARATOR, getIconUrlFromMarketName, getMarketIconPlate, getSharedIconUrl } from "@/domain/market";
 import { cn } from "@/lib/cn";
 import type { SpotToken, UnifiedMarket } from "@/lib/hyperliquid/markets";
 import { getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
@@ -56,7 +56,24 @@ function resolveIconUrls(
 		? getIconUrlFromMarketName(coin, "builderPerp")
 		: undefined;
 	const baseBuilderIcon = getBuilderBaseIconUrl(market?.name ?? coin);
-	return uniqueUrls([iconUrlOverride, market?.iconUrl, token?.iconUrl, namespacedBuilderIcon, baseBuilderIcon]);
+	return uniqueUrls([
+		iconUrlOverride,
+		market?.iconUrl,
+		token?.iconUrl,
+		namespacedBuilderIcon,
+		getSharedIconUrl(market?.name ?? coin),
+		baseBuilderIcon,
+	]);
+}
+
+const ICON_PLATE_CLASS = {
+	light: "bg-market-icon-plate-light",
+	dark: "bg-market-icon-plate-dark",
+} as const;
+
+function getIconPlateClass(iconUrl: string): string | undefined {
+	const plate = getMarketIconPlate(iconUrl);
+	return plate && ICON_PLATE_CLASS[plate];
 }
 
 function getFallbackText(name: string): string {
@@ -95,6 +112,7 @@ export function AssetDisplay({
 			fallbackSrcs={fallbackIconUrls}
 			alt={name}
 			initials={fallbackText}
+			getImageClassName={getIconPlateClass}
 		/>
 	);
 

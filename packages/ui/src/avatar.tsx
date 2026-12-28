@@ -51,10 +51,12 @@ interface AvatarProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps
 	alt?: string;
 	initials?: string;
 	status?: AvatarStatus;
+	/** Class for the image being shown, by its URL, so it follows a fallback source. */
+	getImageClassName?: (src: string) => string | undefined;
 }
 
 const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
-	({ className, size: sizeProp, src, fallbackSrcs, alt, initials, status, ...props }, ref) => {
+	({ className, size: sizeProp, src, fallbackSrcs, alt, initials, status, getImageClassName, ...props }, ref) => {
 		const size = sizeProp ?? DEFAULT_SIZE;
 		const fallbackKey = fallbackSrcs?.join("\0") ?? "";
 		const imageSources = Array.from(
@@ -84,7 +86,12 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 			<div className={cn(avatarVariants({ size, className }))} ref={ref} {...props}>
 				<div className="size-full rounded-full overflow-hidden flex items-center justify-center">
 					{showImage && (
-						<img src={imageSrc} alt={alt || ""} className="size-full object-cover" onError={handleImageError} />
+						<img
+							src={imageSrc}
+							alt={alt || ""}
+							className={cn("size-full object-cover", getImageClassName?.(imageSrc))}
+							onError={handleImageError}
+						/>
 					)}
 					{showInitials && (
 						<div

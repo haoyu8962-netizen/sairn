@@ -24,6 +24,8 @@ export type { ExchangeScope } from "./scope";
 export {
 	getIconUrlFromMarketName,
 	getIconUrlFromPair,
+	getMarketIconPlate,
+	getSharedIconUrl,
 	getTokenTransferDecimals,
 	isTokenInCategory,
 	type MarketCategory,

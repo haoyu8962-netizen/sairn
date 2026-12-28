@@ -8,6 +8,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- More markets show their icon: kPEPE, kSHIB, kBONK, kLUNC, kFLOKI and kNEIRO, and 21 HIP-3 markets such as io:NVDA,
+  which now use the icon of another deployer's market on the same company or fund. Icons that were hard to see on one
+  of the themes, such as ETH, XRP and NEAR in dark, now have a background. The spot market LZCC is now called CC, as
+  on Hyperliquid, and its address is `/trade/CC/USDC`.
 - The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends
   the stream they used only about every 18 seconds, so prices stood still and the book then went blank for a moment,
   again and again. Every order book now uses the live stream the phone's compact book already used, with 20 levels per

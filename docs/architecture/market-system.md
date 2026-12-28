@@ -658,9 +658,7 @@ When switching market types, select a sensible default:
 
 ### Market Icon Display
 
-- **Perp**: Token icon (e.g., BTC icon)
-- **Spot**: Base token icon (e.g., HYPE for HYPE/USDC)
-- **HIP-3**: Base token icon extracted from `dex:COIN` format
+See [market icons](../market-icons.md) for the file names, the shared HIP-3 icons and the plates.
 
 ---
 

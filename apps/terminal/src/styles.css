@@ -125,6 +125,10 @@
   --color-restricted: #aa112f;
   --color-on-restricted: #ffffff;
 
+  /* ---- Plates behind transparent market icons (same in both themes; config/market-icons.ts) ---- */
+  --color-market-icon-plate-light: #ffffff;
+  --color-market-icon-plate-dark: #0d171c;
+
   /* ---- Container query sizes ----
      Narrowest phone position card (its content box) that lays the header out on one row
      (Market, Size, PNL); narrower cards keep two rows. Measured in every interface language
