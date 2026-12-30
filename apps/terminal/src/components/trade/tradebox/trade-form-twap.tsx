@@ -122,6 +122,7 @@ export function TradeFormTwap({
 	const priceFieldClass = cn(priceFrameClass, compact && compactFrameClass, desktop && "h-9");
 	const priceTextClass = cn(priceLabelClass, (compact || desktop) && compactPriceLabelClass);
 	const fieldInputClass = cn(inputClass, compact && compactInputClass, desktop && "h-8");
+	const priceInputClass = cn(fieldInputClass, mobileSafe && "min-w-15");
 	const quoteUnitClass = compact || desktop ? "trade-card-label-full" : undefined;
 
 	const optionProps = {
@@ -264,7 +265,7 @@ export function TradeFormTwap({
 							aria-invalid={triggerPriceInvalid || undefined}
 							aria-describedby={triggerPriceErrorMessage ? triggerErrorId : undefined}
 							onChange={(e) => setTwapTriggerPrice(e.target.value)}
-							className={fieldInputClass}
+							className={priceInputClass}
 							disabled={priceFieldsDisabled || !advancedEnabled}
 							mobileSafe={mobileSafe}
 						/>
@@ -316,7 +317,7 @@ export function TradeFormTwap({
 						aria-invalid={stopPriceInvalid || undefined}
 						aria-describedby={stopPriceErrorMessage ? stopErrorId : undefined}
 						onChange={(e) => setTwapStopPrice(e.target.value)}
-						className={fieldInputClass}
+						className={priceInputClass}
 						disabled={priceFieldsDisabled || !advancedEnabled}
 						mobileSafe={mobileSafe}
 					/>

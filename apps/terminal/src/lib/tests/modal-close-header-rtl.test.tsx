@@ -360,7 +360,7 @@ describe("Modal close button and ModalHeader RTL/LTR alignment", () => {
 		const tpslModal = readSrc("components/trade/positions/position-tpsl-modal.tsx");
 		expect(tpslModal).not.toMatch(/<ModalHeader[^>]*\bpr-/);
 		expect(tpslModal).toContain(
-			'className="pe-4 max-[1000px]:gap-1 max-[1000px]:border-b-0 max-[1000px]:pt-7 max-[1000px]:pb-0"',
+			'className="pe-4 max-[1000px]:gap-1 max-[1000px]:border-b-0 max-[1000px]:pt-7 max-[1000px]:pb-2"',
 		);
 
 		const isolatedModal = readSrc("components/trade/positions/position-isolated-margin-modal.tsx");

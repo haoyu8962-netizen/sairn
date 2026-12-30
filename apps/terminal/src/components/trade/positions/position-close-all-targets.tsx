@@ -13,7 +13,10 @@ export function PositionCloseAllTargets({ targets }: Props) {
 	const { t } = useLingui();
 	const markets = useMarkets();
 	return (
-		<ul aria-label={t`Positions to close`} className="max-h-44 space-y-2 overflow-y-auto text-xs">
+		<ul
+			aria-label={t`Positions to close`}
+			className="max-h-44 space-y-2 overflow-y-auto text-xs max-[1000px]:scroll-end-line"
+		>
 			{targets.map((target) => {
 				const details = getPositionCloseAllTargetDetails(target);
 				const market = markets.getMarket(target.coin);

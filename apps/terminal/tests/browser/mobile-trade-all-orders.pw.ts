@@ -1204,3 +1204,114 @@ test("keeps a mobile Limit draft and the margin mode through hot switches across
 	await setMarginMode(page, "cross");
 	await expect(page.getByRole("button", { name: "Cross", exact: true })).toBeVisible();
 });
+
+/** Runs in the page: every filled text field whose value is wider than the room its own padding leaves. */
+function readCutValues(form: Element) {
+	const cut: string[] = [];
+	for (const input of form.querySelectorAll<HTMLInputElement>("input:not([type=checkbox], [type=range], [type=hidden])")) {
+		if (!input.value || !input.checkVisibility() || input.offsetWidth <= 1) continue;
+		const style = getComputedStyle(input);
+		const text = document.createElement("span");
+		text.textContent = input.value;
+		text.style.cssText = `position:fixed;white-space:pre;font:${style.font};font-variant-numeric:${style.fontVariantNumeric};letter-spacing:${style.letterSpacing}`;
+		document.body.append(text);
+		const needed = text.getBoundingClientRect().width;
+		text.remove();
+		const inset = [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth];
+		const room = input.getBoundingClientRect().width - inset.reduce((sum, part) => sum + Number.parseFloat(part), 0);
+		if (needed > room + 0.05) cut.push(`${input.value} needs ${needed.toFixed(1)} of ${room.toFixed(1)}px`);
+	}
+	return cut;
+}
+
+for (const { order, fill } of [
+	{
+		order: "Stop Limit",
+		fill: async (form: Locator) => {
+			await form.getByRole("textbox", { name: "Trigger Price" }).fill("104235");
+			await form.getByRole("textbox", { name: "Price" }).last().fill("104235");
+		},
+	},
+	{
+		order: "TWAP",
+		fill: async (form: Locator) => {
+			await form.getByRole("checkbox", { name: "Advanced Settings" }).check();
+			for (const input of await form.locator('[data-slot="trade-twap-advanced"] input').all()) await input.fill("104235");
+		},
+	},
+	{
+		order: "Limit",
+		fill: async (form: Locator) => {
+			await form.getByRole("textbox", { name: "Price" }).first().fill("104235");
+			await form.getByRole("checkbox", { name: "Take Profit / Stop Loss" }).check();
+			await form.getByRole("textbox", { name: "Take Profit", exact: true }).fill("115000");
+			await form.getByRole("textbox", { name: "Stop Loss", exact: true }).fill("99500");
+		},
+	},
+]) {
+	test(`shows six-digit ${order} prices whole at 320px in every language`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 852 });
+		await openFixture(page, "?quiet-audit&lang=en");
+		await page.evaluate(() => {
+			const fixture = window.__orderEntryFixture;
+			fixture?.setMarkPx("104000");
+			fixture?.setAvailableBalance(1_000_000);
+			fixture?.setMaxTradeSize(1_000);
+		});
+		const form = page.locator("[data-fixture-form]");
+		await selectOrder(page, order);
+		await fill(form);
+		const filled = await form.evaluate(
+			(node) => [...node.querySelectorAll("input")].filter((input) => /^(104235|115000|99500)$/.test(input.value)).length,
+		);
+		expect(filled).toBeGreaterThanOrEqual(2);
+		const problems: string[] = [];
+		for (const locale of Object.keys(phoneSideLabels)) {
+			await activateLocale(page, locale);
+			for (const problem of await form.evaluate(readCutValues)) problems.push(`${locale}: ${problem}`);
+		}
+		expect(problems).toEqual([]);
+	});
+}
+
+test("lines up the controls of the phone leverage and max slippage sheets", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await openFixture(page, "?quiet-audit&lang=en");
+	const form = page.locator("[data-fixture-form]");
+	const dialog = page.getByRole("dialog");
+	const controls = async (selector: string) => {
+		await expect(dialog).toBeVisible();
+		await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+		return dialog.locator(selector).evaluateAll((nodes) =>
+			nodes.map((node) => {
+				const { left, right, width, height } = node.getBoundingClientRect();
+				return { left, right, width, height, radius: getComputedStyle(node).borderTopLeftRadius };
+			}),
+		);
+	};
+
+	for (const width of [320, 393]) {
+		await page.setViewportSize({ width, height: 852 });
+		await form.getByRole("button", { name: /^\d+x$/ }).first().click();
+		const [cancel, confirm] = (await controls("button")).slice(-2);
+		expect(cancel?.width, `${width}px leverage`).toBeCloseTo(confirm?.width ?? 0, 0);
+		expect(cancel?.right, `${width}px leverage`).toBeCloseTo((confirm?.left ?? 0) - 12, 0);
+		await page.keyboard.press("Escape");
+		await expect(dialog).toHaveCount(0);
+
+		await form.locator("button", { hasText: "%" }).last().click();
+		const [field] = await controls('input[inputmode="decimal"]');
+		const button = (await controls("button")).find((box) => box.width > 100);
+		expect(field, `${width}px max slippage`).toEqual({
+			left: button?.left,
+			right: button?.right,
+			width: button?.width,
+			height: 44,
+			radius: "10px",
+		});
+		expect(button?.height, `${width}px max slippage`).toBe(44);
+		expect(button?.radius, `${width}px max slippage`).toBe("10px");
+		await page.keyboard.press("Escape");
+		await expect(dialog).toHaveCount(0);
+	}
+});

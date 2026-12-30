@@ -185,7 +185,7 @@ export function LegalAcceptanceModal({
 					aria-hidden="true"
 				/>
 
-				<div className="flex flex-col gap-3.5 min-h-12 overflow-y-auto min-[1001px]:gap-[18px]">
+				<div className="flex min-h-12 flex-col gap-3.5 overflow-y-auto max-[1000px]:scroll-end-line min-[1001px]:gap-[18px]">
 					<ModalHeader divider={false} className="gap-[5px] p-0 min-[1001px]:gap-1.5">
 						<ModalTitle className="text-[17px] leading-[1.35] font-bold text-market-close-fg text-pretty">
 							<Trans>Terms of Use, Privacy Policy, and Cookie Policy</Trans>
@@ -260,9 +260,9 @@ export function LegalAcceptanceModal({
 					</ModalContent>
 				</div>
 
-				<ModalFooter className="grid shrink-0 grid-cols-1 gap-2 p-0 min-[1001px]:grid-cols-2 min-[1001px]:gap-2.5">
+				<ModalFooter className="grid shrink-0 grid-cols-1 gap-2 p-0 max-[1000px]:landscape:grid-cols-2 min-[1001px]:grid-cols-2 min-[1001px]:gap-2.5">
 					{isMobile ? [acceptButton, declineButton] : [declineButton, acceptButton]}
-					<div className="grid text-center min-[1001px]:col-span-2">
+					<div className="grid text-center max-[1000px]:landscape:col-span-2 min-[1001px]:col-span-2">
 						<p
 							key={acceptanceError ? "failure" : "placeholder"}
 							role={acceptanceError ? "alert" : undefined}

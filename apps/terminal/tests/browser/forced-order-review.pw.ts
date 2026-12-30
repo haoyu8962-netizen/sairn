@@ -78,3 +78,59 @@ for (const viewport of VIEWPORTS) {
 		});
 	}
 }
+
+test("forced review shows every row without scrolling on a 375x667 phone", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	const problems: string[] = [];
+	for (const locale of LOCALES) {
+		await page.goto(`/forced-order-review.html?locale=${locale}&kind=perp`);
+		await expect(page.getByRole("dialog")).toBeVisible();
+		await page.waitForTimeout(350);
+		const reading = await read(page, 13);
+		if (reading.rowCount !== 13) problems.push(`${locale}: ${reading.rowCount} rows`);
+		if (reading.hidden.length > 0) problems.push(`${locale}: ${reading.hidden.join("; ")}`);
+		if (!reading.confirmVisible) problems.push(`${locale}: the confirm button leaves the screen`);
+	}
+	expect(problems).toEqual([]);
+});
+
+/** 1000px is still a phone sheet, but Tailwind's `max-[1000px]:` ends below it. */
+test("forced review keeps its confirm button on screen in short windows up to 1000px wide", async ({
+	page,
+}) => {
+	const sizes: [number, number][] = [
+		[999, 420],
+		[1000, 420],
+		[320, 480],
+	];
+	for (const [width, height] of sizes) {
+		await page.setViewportSize({ width, height });
+		await page.goto("/forced-order-review.html?locale=en&kind=perp");
+		await expect(page.getByRole("dialog")).toBeVisible();
+		await page.waitForTimeout(350);
+		expect((await read(page, 1)).confirmVisible, `${width}x${height}`).toBe(true);
+	}
+});
+
+test("a line under the rows shows while more rows are below, and only then", async ({ page }) => {
+	const rows = page.getByTestId("order-confirmation-rows");
+	const readEdge = async () => {
+		const box = await rows.boundingBox();
+		if (!box) throw new Error("Missing rows");
+		return page.screenshot({ clip: { x: box.x + 40, y: box.y + box.height - 1, width: 40, height: 1 } });
+	};
+	const open = async (viewport: { width: number; height: number }) => {
+		await page.setViewportSize(viewport);
+		await page.goto("/forced-order-review.html?locale=en&kind=perp");
+		await expect(rows).toBeVisible();
+		await page.waitForTimeout(350);
+		await page.addStyleTag({ content: '[data-testid="order-confirmation-rows"] > * { visibility: hidden }' });
+	};
+	await open({ width: 320, height: 568 });
+	const above = await readEdge();
+	await rows.evaluate((list) => list.scrollTo(0, list.scrollHeight));
+	const end = await readEdge();
+	expect(above.equals(end)).toBe(false);
+	await open({ width: 393, height: 852 });
+	expect(end.equals(await readEdge())).toBe(true);
+});

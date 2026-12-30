@@ -42,7 +42,10 @@ describe("PositionCloseSummary", () => {
 		const section = container.querySelector<HTMLElement>('[data-testid="close-summary"]');
 		const rowContainer = section?.firstElementChild;
 		expect(rowContainer?.className).toContain("flex-wrap");
-		expect(rowContainer?.className).toContain("justify-between");
+		const margins = [...(rowContainer?.children ?? [])].map(
+			(item) => item.className.match(/(?<=^|\s)(?:ms|me)-auto/g)?.join(" ") ?? null,
+		);
+		expect(margins).toEqual(["me-auto", "me-auto", null, "ms-auto"]);
 
 		const spans = [...(section?.querySelectorAll("span") ?? [])];
 		expect(spans).toHaveLength(8);

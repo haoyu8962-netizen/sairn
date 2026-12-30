@@ -472,7 +472,7 @@ describe("PositionLimitCloseModal", () => {
 		});
 		const titleRow = container.querySelector("h2")?.parentElement;
 		expect(titleRow?.children).toHaveLength(1);
-		expect(titleRow?.className).toContain("max-[1000px]:pe-10");
+		expect(titleRow?.className).not.toContain("pe-10");
 		expect(container.querySelector('[data-testid="position-limit-close-summary"]')?.textContent).toContain("2.5000");
 	});
 

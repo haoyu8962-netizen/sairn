@@ -40,7 +40,7 @@ export function MobileTradePriceField({
 				{label}
 				{unitLabel ? <span className="trade-card-label-full"> ({unitLabel})</span> : null}
 			</span>
-			<div className="min-w-0 flex-1">
+			<div className="min-w-15 flex-1">
 				<PriceInput
 					{...props}
 					aria-label={props["aria-label"] ?? accessibleLabel}
@@ -49,7 +49,7 @@ export function MobileTradePriceField({
 					midPrice={midPrice}
 					mobileSafe
 					onMidClick={undefined}
-					className="h-7 bg-transparent ps-0 text-right text-base font-semibold tabular-nums text-trading-panel-fg"
+					className="h-7 bg-transparent px-0 text-right text-base font-semibold tabular-nums text-trading-panel-fg"
 					disabled={disabled}
 					szDecimals={szDecimals}
 				/>

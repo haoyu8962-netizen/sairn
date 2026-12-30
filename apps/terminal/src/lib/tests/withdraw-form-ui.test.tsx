@@ -239,11 +239,12 @@ describe("WithdrawForm UI", () => {
 	it("shows the exact external owner destination read-only with a persistent label", async () => {
 		const destination = "0x1111111111111111111111111111111111111111";
 		await renderForm({ destination, destinationRequired: false });
-		const input = container.querySelector<HTMLInputElement>('input[aria-label="Destination address"]');
-		expect(input?.value).toBe(destination);
-		expect(input?.readOnly).toBe(true);
-		expect(input?.dir).toBe("ltr");
-		expect(container.querySelector(`label[for="${input?.id}"]`)?.textContent).toBe("Destination address");
+		expect(container.querySelector('input[aria-label="Destination address"]')).toBeNull();
+		const address = container.querySelector<HTMLElement>('[data-slot="withdraw-destination"]');
+		expect(address?.textContent).toBe(destination);
+		expect(address?.dir).toBe("ltr");
+		expect(address?.firstElementChild?.className).toContain("break-all");
+		expect(address?.previousElementSibling?.textContent).toBe("Destination address");
 	});
 
 	it("shows a visible focus style on the amount field container in normal and error states", async () => {

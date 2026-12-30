@@ -2,9 +2,11 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { findLayoutIntegrityIssues } from "./layout-integrity";
 
 /**
- * The phone TP/SL dialog, laid out with account data in every interface language (docs/layout-integrity.md, 手机弹窗表单).
- * The options next to each other keep clear of each other and stay in their place when one is ticked, every field row
- * shares the same edges, the dialog has one scroller between its title and its buttons, and nothing is cut off.
+ * Phone dialogs over the position list, laid out with account data in every interface language (docs/layout-integrity.md,
+ * 手机弹窗表单). In the TP/SL dialog the options next to each other keep clear of each other and stay in their place when
+ * one is ticked, every field row shares the same edges, the dialog has one scroller between its title and its buttons,
+ * and nothing is cut off. The other dialogs are read for the same kind of defect: a title over the figures below it, a
+ * control past the content column, buttons of one row with different widths, corners that differ from field to field.
  */
 
 const LOCALES = ["en", "zh", "zh-TW", "ja", "ko", "vi", "id", "hi", "es", "pt", "fr", "tr", "ru", "ar"] as const;
@@ -29,13 +31,18 @@ const CARD = '[data-panel="mobileAccount"] :is(article, [data-account-card])';
 const TP_SL_TRIGGER = /TP\/SL|止盈止损|停利\/停損/;
 const MIN_TARGET = 44;
 
-async function openTpSl(page: Page, locale: string, theme: "light" | "dark" = "light") {
-	await page.goto(`/locale-dialogs.html?locale=${locale}&theme=${theme}`);
+async function openPositions(page: Page, locale: string) {
+	await page.goto(`/locale-dialogs.html?locale=${locale}&theme=light`);
 	await expect(page.locator("html")).toHaveAttribute("lang", locale);
 	const collapsed = page.locator(`${CARD} button[aria-expanded="false"]`);
 	await expect(page.locator(CARD).first()).toBeVisible();
 	while ((await collapsed.count()) > 0) await collapsed.first().click({ position: { x: 8, y: 8 } });
-	const trigger = page.locator(CARD).first().getByRole("button", { name: TP_SL_TRIGGER });
+	return page.locator(CARD);
+}
+
+async function openTpSl(page: Page, locale: string) {
+	const cards = await openPositions(page, locale);
+	const trigger = cards.first().getByRole("button", { name: TP_SL_TRIGGER });
 	await expect(trigger).toHaveCount(1);
 	await trigger.click();
 	const dialog = page.getByRole("dialog");
@@ -144,6 +151,11 @@ function readForm(dialog: Element, minTarget: number) {
 	const radii = new Set(fields.map((field) => getComputedStyle(field.frame).borderTopLeftRadius));
 	if (radii.size > 1) problems.push(`fields have corners of ${[...radii].join(" and ")}`);
 	const rtl = getComputedStyle(dialog).direction === "rtl";
+	for (const { input } of fields) {
+		const { textAlign, direction } = getComputedStyle(input);
+		const side = textAlign === "start" ? (direction === "rtl" ? "right" : "left") : textAlign;
+		if (side !== (rtl ? "right" : "left")) problems.push(`field «${name(input)}» is aligned to the ${side}`);
+	}
 	for (const { control } of options) {
 		const edge = rtl ? box(control).right : box(control).left;
 		if (!(rtl ? rights : lefts).some((column) => near(column, edge))) problems.push(`an option starts at ${edge.toFixed(1)}`);
@@ -211,3 +223,87 @@ for (const locale of LOCALES) {
 		expect(problems).toEqual([]);
 	});
 }
+
+/** Runs in the page: the Market Close dialog, whose title, figures and option share one content column. */
+function readMarketClose(dialog: Element) {
+	const problems: string[] = [];
+	const box = (element: Element) => element.getBoundingClientRect();
+	const text = (element: Element) => {
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		return range.getBoundingClientRect();
+	};
+	const [title, symbol] = dialog.querySelector("h2")?.children ?? [];
+	const summary = dialog.querySelector('[data-testid="position-market-close-summary"]')?.firstElementChild;
+	const option = [...dialog.querySelectorAll("label")].find((label) => label.querySelector('[role="checkbox"]'));
+	if (!title || !symbol || !summary || !option) throw new Error("The dialog is not the Market Close dialog");
+	const column = box(summary);
+	const rtl = getComputedStyle(dialog).direction === "rtl";
+	if (symbol.scrollWidth > symbol.clientWidth) problems.push(`the symbol is cut to ${symbol.clientWidth}px`);
+	const overlap = Math.max(text(title).bottom, box(symbol).bottom) - column.top;
+	if (overlap > 0) problems.push(`the title reaches ${overlap.toFixed(1)}px into the figures`);
+	const { left, right } = box(option);
+	if (left < column.left - 0.6 || right > column.right + 0.6) {
+		problems.push(`the option spans ${left.toFixed(1)}–${right.toFixed(1)}`);
+	}
+	const figures = [...summary.children];
+	const last = figures.at(-1);
+	if (figures.length !== 4 || !last) throw new Error("The summary has no four figures");
+	for (const span of [...last.children].map(text)) {
+		const gap = rtl ? span.left - column.left : column.right - span.right;
+		if (Math.abs(gap) > 1) problems.push(`the estimated PnL ends ${gap.toFixed(1)}px from the column`);
+	}
+	return problems;
+}
+
+for (const locale of LOCALES) {
+	test(`the phone position actions and the Market Close dialog stay in line in ${locale}`, async ({ page }) => {
+		const problems: string[] = [];
+		await page.setViewportSize(PHONES[0]);
+		const cards = await openPositions(page, locale);
+		await settle(page);
+		for (const { width, height } of [PHONES[0], OTHER_PHONES[0]]) {
+			await page.setViewportSize({ width, height });
+			const boxes = await cards
+				.first()
+				.getByRole("button")
+				.evaluateAll((nodes) => nodes.slice(-3).map((node) => node.getBoundingClientRect().toJSON()));
+			const tops = boxes.map((box) => Math.round(box.top));
+			if (new Set(tops).size !== 1) problems.push(`${width}: the actions start at ${tops.join(", ")}`);
+			if (boxes.some((box) => box.left < 14 || box.right > width - 14)) problems.push(`${width}: an action leaves the card`);
+			if (boxes.some((box) => box.height !== MIN_TARGET)) problems.push(`${width}: an action is not ${MIN_TARGET}px tall`);
+		}
+
+		const dialog = page.getByRole("dialog");
+		// The fixture keeps one Market Close session per page load, so it opens the position with the longest symbol.
+		await page.setViewportSize(PHONES[0]);
+		await cards.nth(2).getByRole("button").nth(-2).click();
+		await expect(dialog).toBeVisible();
+		for (const viewport of PHONES) {
+			await page.setViewportSize(viewport);
+			await settle(page);
+			for (const problem of await dialog.evaluate(readMarketClose)) {
+				problems.push(`${viewport.width}, market close: ${problem}`);
+			}
+		}
+		expect(problems).toEqual([]);
+	});
+}
+
+test("the phone isolated margin dialog gives its controls one corner size", async ({ page }) => {
+	await page.setViewportSize(PHONES[1]);
+	const cards = await openPositions(page, "en");
+	await cards.getByRole("button", { name: /^Adjust isolated margin/ }).first().click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByRole("tablist")).toHaveCount(2);
+	await settle(page);
+	const radii = await dialog.evaluate((element) => {
+		const segments = [...element.querySelectorAll('[role="tablist"], [role="tablist"] > *')];
+		const buttons = [...element.querySelectorAll("button:not([role=tab])")].slice(-2);
+		const field = element.querySelector('input[inputmode="decimal"]');
+		if (!field) throw new Error("The dialog has no amount field");
+		return [...segments, ...buttons, field].map((control) => getComputedStyle(control).borderTopLeftRadius);
+	});
+	expect(radii.length).toBeGreaterThanOrEqual(9);
+	expect([...new Set(radii)]).toEqual(["10px"]);
+});

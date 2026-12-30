@@ -233,7 +233,9 @@ export function MobileAccountView({ className }: MobileAccountViewProps) {
 					) : null}
 					{showsSecondaryFundsActions ? (
 						<div className="space-y-2">
-							{depositNotice ? <output className="text-center text-xs text-fg-muted">{depositNotice}</output> : null}
+							{depositNotice ? (
+								<output className="block text-center text-xs text-fg-muted">{depositNotice}</output>
+							) : null}
 							<div className="grid grid-cols-2 gap-2">
 								<Tooltip content={depositNotice} side="top">
 									<span className="inline-flex w-full">

@@ -338,9 +338,9 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 			closeLabel={t`Close`}
 		>
 			<PositionCloseDialogHeader>
-				<div className="flex min-w-0 items-center max-[1000px]:pe-10">
+				<div className="flex min-w-0 items-center">
 					<ModalTitle className="flex h-6 min-w-0 items-baseline gap-1.5 text-[17px] leading-6 font-bold text-market-close-fg min-[1001px]:h-auto min-[1001px]:text-[18px] min-[1001px]:leading-[25px]">
-						<span>{t`Limit Close`}</span>
+						<span className="shrink-0">{t`Limit Close`}</span>
 						<span className="truncate text-[13px] font-medium text-market-close-muted min-[1001px]:hidden">
 							{sizeSymbol}
 						</span>

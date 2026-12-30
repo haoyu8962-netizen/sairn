@@ -382,7 +382,11 @@ function FramedTpSlRow({
 		!displayError && pnl !== null ? (
 			<span
 				data-slot="trade-tpsl-pnl"
-				className={cn("min-w-0 max-w-full text-2xs font-semibold tabular-nums [overflow-wrap:anywhere]", pnlToneClass)}
+				className={cn(
+					"min-w-0 max-w-full text-2xs font-semibold tabular-nums [overflow-wrap:anywhere]",
+					mobileSafe && "leading-tight",
+					pnlToneClass,
+				)}
 				title={t`Estimated PnL after trigger`}
 			>
 				<span className="sr-only">{t`Estimated PnL after trigger`}: </span>≈ <bdi dir="ltr">{formatPnlValue(pnl)}</bdi>
@@ -394,6 +398,7 @@ function FramedTpSlRow({
 			<div
 				className={cn(
 					"grid w-full min-w-0 gap-x-1.5 gap-y-1",
+					mobileSafe && "gap-x-1",
 					returnInput ? "grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" : "grid-cols-1",
 				)}
 			>
@@ -412,6 +417,7 @@ function FramedTpSlRow({
 					data-slot="trade-tpsl-input-frame"
 					className={cn(
 						framedFrameClass,
+						mobileSafe && "px-1",
 						!disabled &&
 							"hover:not-data-disabled:border-trading-panel-stroke-control hover:not-data-disabled:bg-transparent focus-within:border-trading-panel-focus focus-within:bg-transparent",
 						!!error &&
@@ -438,6 +444,7 @@ function FramedTpSlRow({
 						data-slot="trade-tpsl-input-frame"
 						className={cn(
 							framedFrameClass,
+							mobileSafe && "px-1",
 							!returnDisabled &&
 								"hover:not-data-disabled:border-trading-panel-stroke-control hover:not-data-disabled:bg-transparent focus-within:border-trading-panel-focus focus-within:bg-transparent",
 							!!returnError &&

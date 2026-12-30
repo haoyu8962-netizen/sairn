@@ -11,6 +11,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.
+- Phone dialogs no longer hide what you need to read. The order confirmation shows all its rows on a 375 × 667 phone, the
+  terms dialog keeps both required options reachable in landscape, and a line marks any list that continues below.
+- Prices with six digits stay whole in the phone's order form at 320px, and Withdraw shows the full destination address.
+- Tidied phone controls that were out of line: the figures and title of Market Close and Limit Close, the position card
+  actions, the leverage and max slippage buttons, the settings switches, and notices that sat against a button.
 - The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends
   the stream they used only about every 18 seconds, so prices stood still and the book then went blank for a moment,
   again and again. Every order book now uses the live stream the phone's compact book already used, with 20 levels per

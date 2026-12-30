@@ -1400,7 +1400,7 @@ function PositionTpSlForm({
 		>
 			<PositionHeader coin={positionRef.coin} isLong={isLong} />
 
-			<div className="max-[1000px]:relative max-[1000px]:min-h-0 max-[1000px]:overflow-y-auto min-[1001px]:contents">
+			<div className="relative min-h-0 overflow-y-auto min-[1001px]:contents">
 				<ModalContent className="max-[1000px]:pt-1 max-[1000px]:pb-0">
 					<div className="space-y-2 py-3 text-xs max-[1000px]:pt-1 max-[1000px]:pb-2">
 						<InfoRow
@@ -1565,7 +1565,7 @@ function PositionTpSlForm({
 									onMaxClick={() => setSizeInput(toBig(size)?.toFixed(positionRef.szDecimals, 0) ?? "")}
 									suffix={sizeSymbol}
 									mobileSafe
-									className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal text-right font-semibold tabular-nums max-[1000px]:text-start"
+									className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal text-right font-semibold tabular-nums max-[1000px]:text-start max-[1000px]:rtl:text-right"
 									disabled={isSubmitting}
 								/>
 								<div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_64px] items-center gap-2">
@@ -1621,7 +1621,7 @@ function PositionTpSlForm({
 										}}
 										min={0}
 										mobileSafe
-										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums"
+										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums max-[1000px]:rtl:text-right"
 										disabled={isSubmitting || !hasTp}
 									/>
 									{tpLimitError ? (
@@ -1645,7 +1645,7 @@ function PositionTpSlForm({
 										}}
 										min={0}
 										mobileSafe
-										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums"
+										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums max-[1000px]:rtl:text-right"
 										disabled={isSubmitting || !hasSl}
 									/>
 									{slLimitError ? (

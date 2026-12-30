@@ -762,8 +762,8 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 				) : (
 					<div className="space-y-4">
 						<div className="flex items-center justify-between gap-3 text-sm">
-							<span className="text-fg-muted">{t`Network`}</span>
-							<span>Hyperliquid (HyperCore)</span>
+							<span className="shrink-0 text-fg-muted">{t`Network`}</span>
+							<span className="text-end">Hyperliquid (HyperCore)</span>
 						</div>
 						{!hasWalletAccess && !isResolving && walletSessionMode !== "agent-only" && (
 							<div className="flex items-center gap-2 rounded-8 border border-stroke-warning-weak bg-warning-soft p-2.5 text-xs text-warning">
