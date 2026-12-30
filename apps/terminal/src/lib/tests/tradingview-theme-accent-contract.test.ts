@@ -155,6 +155,18 @@ const ON_FILL_ROLES = [
 
 const PINNED_ROLES = [...TEXT_ACCENT_ROLES, ...Object.keys(FILL_ROLES), ...ON_FILL_ROLES];
 
+const MARKED_BY_ACTIVE_TEXT_COLOUR: Record<string, string> = {
+	".button.isInteractive.isActive": "header radios, filled by the theme; the drawing lock button changes its icon",
+	".button.isDisabled.isActive":
+		"disabled header button, left unfilled because the library places a fill only on interactive ones",
+	".value.selected": "label inside a header interval radio, filled by the theme",
+	".button.isTransparent.isActive .icon": "active drawing tool, filled by the theme",
+	".tv-favorited-drawings-toolbar__widget.i-active": "starred drawing tool, filled by the theme",
+	".item": "bottom date-range toolbar, disabled in this terminal (timeframes_toolbar)",
+	".slider .inner": "bottom date-range toolbar, disabled in this terminal (timeframes_toolbar)",
+	".saveString": "layout save button, disabled in this terminal (header_saveload)",
+};
+
 function readThemeBlocks(source: string) {
 	const blocks = new Map<Theme, Map<string, string[]>>();
 	for (const match of source.matchAll(/^(?::root,\n)?html\.theme-(dark|light) \{\n([\s\S]*?)^\}/gm)) {
@@ -177,6 +189,15 @@ function contrast(foreground: string, background: string) {
 	const a = luminance(foreground);
 	const b = luminance(background);
 	return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+function paintOver(rgba: string, surface: string) {
+	const [red, green, blue, alpha] = (rgba.match(/[\d.]+/g) ?? []).map(Number);
+	const channels = [red, green, blue].map((channel, index) => {
+		const base = Number.parseInt(surface.slice(1 + index * 2, 3 + index * 2), 16);
+		return Math.round(channel * alpha + base * (1 - alpha));
+	});
+	return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
 describe.each(STYLESHEETS)("TradingView theme accent in %s", (file) => {
@@ -211,6 +232,20 @@ describe.each(STYLESHEETS)("TradingView theme accent in %s", (file) => {
 		it(`fills accent surfaces with the ${theme} --action states and draws --on-action on them`, () => {
 			for (const [role, state] of Object.entries(FILL_ROLES)) expect(value(role), role).toBe(action[state]);
 			for (const role of ON_FILL_ROLES) expect(value(role), role).toBe(action.on);
+		});
+
+		it(`sets a selected toolbar control apart from a hovered one in the ${theme} theme`, () => {
+			const surface = theme === "dark" ? value("--tv-app-bg") : value("--tv-bg");
+			const [hover, selected, selectedHover] = [
+				"--tv-color-toolbar-button-background-hover",
+				"--tv-color-toolbar-toggle-button-background-active",
+				"--tv-color-toolbar-toggle-button-background-active-hover",
+			].map((role) => paintOver(value(role), surface));
+			expect(contrast(selected, surface)).toBeGreaterThanOrEqual(1.3);
+			expect(contrast(selected, surface)).toBeGreaterThan(contrast(hover, surface) * 1.15);
+			expect(contrast(selectedHover, surface)).toBeGreaterThan(contrast(selected, surface));
+			for (const fill of [selected, selectedHover])
+				expect(contrast(action.rest, fill), fill).toBeGreaterThanOrEqual(4.5);
 		});
 
 		it(`keeps the library's red and green button text and gives accent buttons --on-action in the ${theme} theme`, () => {
@@ -260,5 +295,24 @@ describe.skipIf(!existsSync(LIBRARY_BUNDLES))("TradingView library accent covera
 			}
 		}
 		expect([...unreviewed].sort()).toEqual([]);
+	});
+
+	it("knows every control the library marks with the active toolbar text colour, which is neutral here", () => {
+		const controls = new Set<string>();
+		for (const file of readdirSync(LIBRARY_BUNDLES).filter((name) => name.endsWith(".css"))) {
+			const css = readFileSync(resolve(LIBRARY_BUNDLES, file), "utf8");
+			for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+				if (!/var\(--(?:tv|themed)-color-toolbar-button-text-active,/.test(body)) continue;
+				for (const selector of selectors.split(",")) {
+					controls.add(
+						selector
+							.trim()
+							.replace(/^html\.theme-\w+ /, "")
+							.replace(/-[\w-]{8}(?=[.\s]|$)/g, ""),
+					);
+				}
+			}
+		}
+		expect([...controls].sort()).toEqual(Object.keys(MARKED_BY_ACTIVE_TEXT_COLOUR).sort());
 	});
 });

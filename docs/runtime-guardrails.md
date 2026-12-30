@@ -829,6 +829,24 @@ mobile regressions.
   falls back to its blue and is neither set nor on the reviewed list in
   ADR 0060. `--chart-accent` still feeds the custom-theme palette and is not
   this accent.
+- A neutral accent cannot mark a selection by itself. The library shows three
+  selected states by text colour alone: the header radios (intervals and
+  starred chart types), the active tool in the drawing toolbar and the active
+  tool in the starred drawing-tools bar. Both stylesheets therefore paint the
+  library's own hover plate of these controls with
+  `--tv-color-toolbar-toggle-button-background-active` (15% of `--action`, the
+  fill its magnet and lock toggles already use) and its `-hover` value under
+  the pointer. The fill adds no width or weight, so choosing an interval moves
+  no button. The rules select roles, `i-active` and unhashed class prefixes,
+  never a hashed class. `chart-theme-colors` pins the rules,
+  `tradingview-theme-accent-contract` compares the composited fills and fails
+  when a library upgrade marks another control with that text colour, and
+  neither renders a chart: after every library upgrade, or a change to these
+  rules, also run
+  `node apps/terminal/tests/browser/chart-selected-state-probe.mjs <origin>`
+  against a running server. A selector that matches nothing passes every
+  stylesheet test, which is how the earlier `[data-ht-active="true"]` rule
+  stayed unnoticed (issue #145).
 - Keep the single theme-aware TradingView stylesheet used by runtime theme
   switching; changing CSS URLs on theme changes would require rebuilding the
   iframe.

@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The chart now shows which interval is selected. The selected interval, starred chart type and active drawing tool have
+  a filled background in both themes; before, only a barely different text colour marked them.
 - The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends
   the stream they used only about every 18 seconds, so prices stood still and the book then went blank for a moment,
   again and again. Every order book now uses the live stream the phone's compact book already used, with 20 levels per
