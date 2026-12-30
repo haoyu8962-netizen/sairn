@@ -11,6 +11,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.
+  Its messages wait until you let go of the amount slider, so the slider stays under your finger.
 - Phone dialogs no longer hide what you need to read. The order confirmation shows all its rows on a 375 × 667 phone, the
   terms dialog keeps both required options reachable in landscape, and a line marks any list that continues below.
 - Prices with six digits stay whole in the phone's order form at 320px, and Withdraw shows the full destination address.

@@ -537,6 +537,8 @@ function PositionTpSlModalBody({ open, position, isMobile, onOpenChange, onSubmi
 	);
 }
 
+type PositionTpSlFormErrors = Record<"tp" | "sl" | "size" | "tpLimit" | "slLimit" | "plan", string | null>;
+
 interface HeldTpSlForm {
 	position: Position;
 	currentTpSlInfo: TpSlOrderInfo | undefined;
@@ -630,6 +632,7 @@ function PositionTpSlForm({
 	const [isWorkflowSubmitting, setIsWorkflowSubmitting] = useState(false);
 	const amountInteractionSnapshotRef = useRef<{ identity: string; sizeInput: string } | null>(null);
 	const [slippageWarningHeld, setSlippageWarningHeld] = useState<boolean | null>(null);
+	const [heldErrors, setHeldErrors] = useState<PositionTpSlFormErrors | null>(null);
 	const [closedSlippageWarning, setClosedSlippageWarning] = useState<boolean | null>(null);
 	const amountErrorId = useId();
 	const tpLimitInputId = useId();
@@ -1070,6 +1073,14 @@ function PositionTpSlForm({
 		updatePlan.errors.length > 0 && !sizeError && !tpLimitError && !slLimitError
 			? t`Enter a valid TP/SL order configuration.`
 			: null;
+	const shownErrors = heldErrors ?? {
+		tp: tpError,
+		sl: slError,
+		size: sizeError,
+		tpLimit: tpLimitError,
+		slLimit: slLimitError,
+		plan: planError,
+	};
 
 	function canEditConfiguredAmount(): boolean {
 		if (!amountEditingRef.current.available || workflowSubmittingRef.current) return false;
@@ -1090,6 +1101,7 @@ function PositionTpSlForm({
 
 	function handleAmountPercentStart() {
 		setSlippageWarningHeld(showSlippageWarning);
+		setHeldErrors(shownErrors);
 		if (!canEditConfiguredAmount()) return;
 		const current = amountEditingRef.current;
 		amountInteractionSnapshotRef.current = { identity: current.identity, sizeInput: current.sizeInput };
@@ -1098,6 +1110,7 @@ function PositionTpSlForm({
 	function handleAmountPercentEnd() {
 		amountInteractionSnapshotRef.current = null;
 		setSlippageWarningHeld(null);
+		setHeldErrors(null);
 	}
 
 	function isAmountGestureActive() {
@@ -1384,7 +1397,7 @@ function PositionTpSlForm({
 			onCheckedChange={handleExecutionModeChange}
 			disabled={isSubmitting}
 			label={t`Limit execution`}
-			className="items-center gap-2 max-[1000px]:min-h-11"
+			className="items-center gap-2 max-[1001px]:min-h-11"
 			controlClassName="size-5 !rounded-[5px] border-market-close-stroke-control bg-modal transition-all duration-[120ms] focus-visible:border-market-close-focus data-checked:border-market-close-control data-checked:bg-market-close-control"
 			indicatorClassName="text-market-close-on-control [&>svg]:size-3"
 			labelClassName="text-[13px] font-normal text-market-close-muted"
@@ -1401,8 +1414,8 @@ function PositionTpSlForm({
 			<PositionHeader coin={positionRef.coin} isLong={isLong} />
 
 			<div className="relative min-h-0 overflow-y-auto min-[1001px]:contents">
-				<ModalContent className="max-[1000px]:pt-1 max-[1000px]:pb-0">
-					<div className="space-y-2 py-3 text-xs max-[1000px]:pt-1 max-[1000px]:pb-2">
+				<ModalContent className="max-[1001px]:pt-1 max-[1001px]:pb-0">
+					<div className="space-y-2 py-3 text-xs max-[1001px]:pt-1 max-[1001px]:pb-2">
 						<InfoRow
 							className="p-0"
 							label={t`Size`}
@@ -1461,7 +1474,7 @@ function PositionTpSlForm({
 					</div>
 				</ModalContent>
 
-				<div className="px-4 pb-4 max-[1000px]:pt-2 max-[1000px]:pb-3 min-[1001px]:relative min-[1001px]:min-h-0 min-[1001px]:overflow-y-auto">
+				<div className="px-4 pb-4 max-[1001px]:pt-2 max-[1001px]:pb-3 min-[1001px]:relative min-[1001px]:min-h-0 min-[1001px]:overflow-y-auto">
 					<TpSlSection
 						disabled={isSubmitting}
 						side={side}
@@ -1472,8 +1485,8 @@ function PositionTpSlForm({
 						slPrice={slDisplayPrice}
 						onTpPriceChange={(value) => handlePriceChange("tp", value)}
 						onSlPriceChange={(value) => handlePriceChange("sl", value)}
-						tpError={tpError}
-						slError={slError}
+						tpError={shownErrors.tp}
+						slError={shownErrors.sl}
 						quickPercentMode="roe"
 						leverage={leverage}
 						triggerValidationPrice={markPx}
@@ -1501,7 +1514,7 @@ function PositionTpSlForm({
 						}}
 					/>
 
-					<div className="mt-4 space-y-3 border-t border-market-close-stroke-card pt-4 max-[1000px]:mt-3 max-[1000px]:space-y-2 max-[1000px]:pt-1">
+					<div className="mt-4 space-y-3 border-t border-market-close-stroke-card pt-4 max-[1001px]:mt-3 max-[1001px]:space-y-2 max-[1001px]:pt-1">
 						<fieldset
 							aria-label={t`TP/SL size scope`}
 							className="hidden grid-cols-2 overflow-hidden rounded-[10px] border border-market-close-stroke-card min-[1001px]:grid"
@@ -1554,7 +1567,7 @@ function PositionTpSlForm({
 							<div>
 								<NumberInput
 									aria-label={t`Configured TP/SL amount`}
-									aria-describedby={sizeError ? amountErrorId : undefined}
+									aria-describedby={shownErrors.size ? amountErrorId : undefined}
 									value={sizeInput}
 									onChange={(event) => {
 										setSizeInput(event.target.value);
@@ -1565,7 +1578,7 @@ function PositionTpSlForm({
 									onMaxClick={() => setSizeInput(toBig(size)?.toFixed(positionRef.szDecimals, 0) ?? "")}
 									suffix={sizeSymbol}
 									mobileSafe
-									className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal text-right font-semibold tabular-nums max-[1000px]:text-start max-[1000px]:rtl:text-right"
+									className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal text-right font-semibold tabular-nums max-[1001px]:text-start max-[1001px]:rtl:text-right"
 									disabled={isSubmitting}
 								/>
 								<div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_64px] items-center gap-2">
@@ -1579,7 +1592,7 @@ function PositionTpSlForm({
 										interactionIdentity={amountInteractionIdentity}
 										ariaLabel={t`Size (%)`}
 										ariaInvalid={!partialSizeValid}
-										ariaDescribedBy={sizeError ? amountErrorId : undefined}
+										ariaDescribedBy={shownErrors.size ? amountErrorId : undefined}
 										disabled={!amountEditingAvailable}
 									/>
 									<SizePercentInput
@@ -1588,15 +1601,15 @@ function PositionTpSlForm({
 										onPercentChange={handleAmountPercentChange}
 										ariaLabel={t`Size (%)`}
 										ariaInvalid={!partialSizeValid}
-										ariaDescribedBy={sizeError ? amountErrorId : undefined}
+										ariaDescribedBy={shownErrors.size ? amountErrorId : undefined}
 										disabled={!amountEditingAvailable}
 										mobileSafe
 										frameClassName="h-8 w-16 shrink-0 px-2"
 									/>
 								</div>
-								{sizeError ? (
+								{shownErrors.size ? (
 									<p id={amountErrorId} className="mt-1 text-xs text-error">
-										{sizeError}
+										{shownErrors.size}
 									</p>
 								) : null}
 							</div>
@@ -1613,7 +1626,7 @@ function PositionTpSlForm({
 									<NumberInput
 										id={tpLimitInputId}
 										aria-label={t`Take profit limit price`}
-										aria-describedby={tpLimitError ? tpLimitErrorId : undefined}
+										aria-describedby={shownErrors.tpLimit ? tpLimitErrorId : undefined}
 										placeholder={t`Take profit limit`}
 										value={tpLimitPriceInput}
 										onChange={(event) => {
@@ -1621,12 +1634,12 @@ function PositionTpSlForm({
 										}}
 										min={0}
 										mobileSafe
-										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums max-[1000px]:rtl:text-right"
+										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums max-[1001px]:rtl:text-right"
 										disabled={isSubmitting || !hasTp}
 									/>
-									{tpLimitError ? (
+									{shownErrors.tpLimit ? (
 										<p id={tpLimitErrorId} className="mt-1 text-xs text-error">
-											{tpLimitError}
+											{shownErrors.tpLimit}
 										</p>
 									) : null}
 								</div>
@@ -1637,7 +1650,7 @@ function PositionTpSlForm({
 									<NumberInput
 										id={slLimitInputId}
 										aria-label={t`Stop loss limit price`}
-										aria-describedby={slLimitError ? slLimitErrorId : undefined}
+										aria-describedby={shownErrors.slLimit ? slLimitErrorId : undefined}
 										placeholder={t`Stop loss limit`}
 										value={slLimitPriceInput}
 										onChange={(event) => {
@@ -1645,19 +1658,19 @@ function PositionTpSlForm({
 										}}
 										min={0}
 										mobileSafe
-										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums max-[1000px]:rtl:text-right"
+										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums max-[1001px]:rtl:text-right"
 										disabled={isSubmitting || !hasSl}
 									/>
-									{slLimitError ? (
+									{shownErrors.slLimit ? (
 										<p id={slLimitErrorId} className="mt-1 text-xs text-error">
-											{slLimitError}
+											{shownErrors.slLimit}
 										</p>
 									) : null}
 								</div>
 							</div>
 						) : null}
 
-						{planError ? <p className="text-xs text-error">{planError}</p> : null}
+						{shownErrors.plan ? <p className="text-xs text-error">{shownErrors.plan}</p> : null}
 						<p className="text-2xs leading-relaxed text-market-close-subtle">
 							{t`By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price.`}
 						</p>
@@ -1682,14 +1695,14 @@ function PositionTpSlForm({
 				</div>
 			</div>
 
-			<ModalFooter className="max-[1000px]:grid max-[1000px]:grid-cols-2 max-[1000px]:gap-2 max-[1000px]:border-t max-[1000px]:border-stroke-weak max-[1000px]:pt-3">
+			<ModalFooter className="max-[1001px]:grid max-[1001px]:grid-cols-2 max-[1001px]:gap-2 max-[1001px]:border-t max-[1001px]:border-stroke-weak max-[1001px]:pt-3">
 				<Button
 					size="sm"
 					variant="ghost"
 					intent="neutral"
 					onClick={() => handleOpenChange(false)}
 					disabled={isSubmitting}
-					className="max-[1000px]:min-h-11 max-[1000px]:rounded-[10px] max-[1000px]:border max-[1000px]:border-market-close-stroke-input max-[1000px]:text-market-close-fg"
+					className="max-[1001px]:min-h-11 max-[1001px]:rounded-[10px] max-[1001px]:border max-[1001px]:border-market-close-stroke-input max-[1001px]:text-market-close-fg"
 				>
 					{t`Cancel`}
 				</Button>
@@ -1697,8 +1710,8 @@ function PositionTpSlForm({
 					onClick={handleSubmit}
 					isActivationLocked={isAmountGestureActive}
 					disabled={!canSubmit}
-					containerClassName="max-[1000px]:w-full"
-					className="min-w-24 max-[1000px]:min-h-11 max-[1000px]:w-full max-[1000px]:rounded-[10px]"
+					containerClassName="max-[1001px]:w-full"
+					className="min-w-24 max-[1001px]:min-h-11 max-[1001px]:w-full max-[1001px]:rounded-[10px]"
 				>
 					{t`Confirm`}
 				</TradingActionButton>
@@ -1721,20 +1734,20 @@ function PositionTpSlStatus({ open, isMobile, position, message, loading = false
 	return (
 		<PositionRiskDialogShell open={open} onOpenChange={onClose} isMobile={isMobile} dismissible>
 			<PositionHeader coin={position.coin} isLong={position.isLong} />
-			<ModalContent className="max-[1000px]:px-4 max-[1000px]:pt-3">
+			<ModalContent className="max-[1001px]:px-4 max-[1001px]:pt-3">
 				{message ? (
 					<div className="flex min-h-28 items-center justify-center text-sm text-fg-muted">{message}</div>
 				) : (
 					<DataPendingState loading={loading} />
 				)}
 			</ModalContent>
-			<ModalFooter className="max-[1000px]:px-4 max-[1000px]:pt-0 max-[1000px]:pb-4">
+			<ModalFooter className="max-[1001px]:px-4 max-[1001px]:pt-0 max-[1001px]:pb-4">
 				<Button
 					size="sm"
 					variant="ghost"
 					intent="neutral"
 					onClick={() => onClose(false)}
-					className="max-[1000px]:min-h-11 max-[1000px]:w-full max-[1000px]:rounded-[10px] max-[1000px]:border max-[1000px]:border-market-close-stroke-input"
+					className="max-[1001px]:min-h-11 max-[1001px]:w-full max-[1001px]:rounded-[10px] max-[1001px]:border max-[1001px]:border-market-close-stroke-input"
 				>
 					{t`Close`}
 				</Button>
@@ -1746,7 +1759,7 @@ function PositionTpSlStatus({ open, isMobile, position, message, loading = false
 function PositionHeader({ coin, isLong }: { coin: string; isLong: boolean }) {
 	const { t } = useLingui();
 	return (
-		<ModalHeader className="pe-4 max-[1000px]:gap-1 max-[1000px]:border-b-0 max-[1000px]:pt-7 max-[1000px]:pb-2">
+		<ModalHeader className="pe-4 max-[1001px]:gap-1 max-[1001px]:border-b-0 max-[1001px]:pt-7 max-[1001px]:pb-2">
 			<ModalTitle>{t`Manage TP/SL`}</ModalTitle>
 			<div className="flex items-center gap-1.5">
 				<span

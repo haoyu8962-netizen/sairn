@@ -108,8 +108,8 @@ describe("TradeFormScale Mid controls", () => {
 		for (const input of inputs) {
 			expect(input.classList.contains("h-7")).toBe(true);
 			expect(input.closest(".h-8")).not.toBeNull();
-			expect(input.classList.contains("max-[1000px]:text-base")).toBe(true);
-			expect(input.classList.contains("max-[1000px]:leading-5")).toBe(true);
+			expect(input.classList.contains("max-[1001px]:text-base")).toBe(true);
+			expect(input.classList.contains("max-[1001px]:leading-5")).toBe(true);
 			expect(input.disabled).toBe(false);
 		}
 		const midButtons = [...container.querySelectorAll<HTMLButtonElement>("button")];

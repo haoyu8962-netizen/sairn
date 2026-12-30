@@ -26,7 +26,7 @@ export function PositionRiskDialogShell({
 			showClose={false}
 			showHandle={isMobile && dismissible}
 			handleClassName="top-2 h-1 w-9 !rounded-[2px] bg-market-close-stroke-input"
-			className="font-market-close max-[1000px]:max-h-[calc(100dvh-1rem)] max-[1000px]:!rounded-t-[18px] max-[1000px]:!bg-modal max-[1000px]:!shadow-none"
+			className="font-market-close max-[1001px]:max-h-[calc(100dvh-1rem)] max-[1001px]:!rounded-t-[18px] max-[1001px]:!bg-modal max-[1001px]:!shadow-none"
 		>
 			{children}
 		</AdaptiveModal>

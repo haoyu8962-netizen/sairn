@@ -51,7 +51,7 @@ export function AccountModeModal({ open, onOpenChange, ...formProps }: Props) {
 				size="sm"
 				showClose
 				closeLabel={t`Close`}
-				className="max-h-[min(90dvh,42rem)] font-market-close max-[1000px]:max-h-[calc(100dvh-1rem)]"
+				className="max-h-[min(90dvh,42rem)] font-market-close max-[1001px]:max-h-[calc(100dvh-1rem)]"
 			>
 				<ModalHeader>
 					<ModalTitle>
@@ -150,7 +150,7 @@ export function AccountModeForm({
 		<>
 			<ModalContent
 				aria-busy={isBusy}
-				className={cn("space-y-3 overflow-y-auto max-[1000px]:scroll-end-line", mobileLayout && "px-4 pt-3 pb-3")}
+				className={cn("space-y-3 overflow-y-auto max-[1001px]:scroll-end-line", mobileLayout && "px-4 pt-3 pb-3")}
 			>
 				<div className="space-y-2">
 					{accountModeOptions.map((option) => {
@@ -251,7 +251,7 @@ export function AccountModeForm({
 			<div
 				className={cn(
 					"space-y-2 text-xs text-trading-panel-muted",
-					mobileLayout ? "mx-4 mb-4" : "mx-5 mb-5 max-[1000px]:mx-4 max-[1000px]:mb-4",
+					mobileLayout ? "mx-4 mb-4" : "mx-5 mb-5 max-[1001px]:mx-4 max-[1001px]:mb-4",
 				)}
 			>
 				{!portfolioMarginActivationEnabled && currentMode !== "portfolioMargin" ? (

@@ -129,7 +129,7 @@ describe("MobileTradeSizeControl", () => {
 
 		const percentInput = getInput(container, "Order size percentage");
 		expect(percentInput.value).toBe("81");
-		expect(percentInput.className).toContain("max-[1000px]:text-base");
+		expect(percentInput.className).toContain("max-[1001px]:text-base");
 		expect(percentInput.parentElement?.className).toContain("w-20");
 		expect(percentInput.nextElementSibling?.textContent).toBe("%");
 

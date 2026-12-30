@@ -56,7 +56,7 @@
 
 样式按 [对话框内容块](../.claude/rules/style-ui-guide.md) 的 notice 层级：`rounded-16 border border-stroke-warning-weak bg-warning-soft p-3 text-xs text-warning`，图标为 `WarningIcon`（`text-icon-warning`，`aria-hidden`）。不设 `aria-live` 或 `role`：仓位价值在门槛附近随标记价变化时提示可能出现又消失，反复播报只会打扰。不显示金额或杠杆数字。
 
-手势期间的保持：`TradeSizeSlider` 在指针按下时调用 `onPercentInteractionStart`，此时弹窗记下提示当前是否显示（`slippageWarningHeld`），渲染用 `slippageWarningHeld ?? 实时结果`；`onPercentInteractionEnd` 清除记录。`TradeSlider` 在松开、`pointercancel`、Esc、编辑上下文变化、卸载以及 [滑杆手势](slider-interactions.md) 列出的其余取消路径上都会调用它，所以保持不会遗留到手势之后。键盘调整与百分比输入框不开始手势，不保持。保持与数量编辑是否可用无关：即使 `canEditConfiguredAmount` 拒绝这次拖动的数量回调，滑杆仍在指针下，版面照样固定。只保持有无，不像下单面板那样再固定测得的高度：提示高度只随文案（切换语言除外，手势期间不变）和容器宽度变化，而容器宽度变化会让滑杆宽度变化并取消手势。
+手势期间的保持（2026-12-31 起表单的校验提示用同样的做法，见 [滑杆手势](slider-interactions.md)）：`TradeSizeSlider` 在指针按下时调用 `onPercentInteractionStart`，此时弹窗记下提示当前是否显示（`slippageWarningHeld`），渲染用 `slippageWarningHeld ?? 实时结果`；`onPercentInteractionEnd` 清除记录。`TradeSlider` 在松开、`pointercancel`、Esc、编辑上下文变化、卸载以及 [滑杆手势](slider-interactions.md) 列出的其余取消路径上都会调用它，所以保持不会遗留到手势之后。键盘调整与百分比输入框不开始手势，不保持。保持与数量编辑是否可用无关：即使 `canEditConfiguredAmount` 拒绝这次拖动的数量回调，滑杆仍在指针下，版面照样固定。只保持有无，不像下单面板那样再固定测得的高度：提示高度只随文案（切换语言除外，手势期间不变）和容器宽度变化，而容器宽度变化会让滑杆宽度变化并取消手势。
 
 关闭期间的保持：弹窗外壳关闭有两种情况，一是会话结束后 `open` 变为 `false`、组件再保留 250 ms 跑退出动画，二是点击确认后 `isSubmitted` 让外壳立即关闭、组件留到提交结束。外壳第一次以关闭状态渲染时，弹窗记下提示当时的有无（`closedSlippageWarning`，已含手势保持的结果），之后渲染只用这个记录：关闭前还在加载、退出期间才成功返回的分档表不会让提示出现，关闭前已显示、退出期间刷新失败也不会让它消失。组件按会话 id 挂载，关闭后不会在同一实例里重新打开，所以记录不需要清除。关闭时滑杆被禁用而结束手势、清除手势保持，也不影响已记下的有无。这只是展示状态，提交判断与负载不读它。
 

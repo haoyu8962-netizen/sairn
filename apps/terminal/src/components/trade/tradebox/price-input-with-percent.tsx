@@ -41,8 +41,8 @@ interface Props {
 
 function getMobileShortcutClassName(ownRow: boolean): string {
 	return ownRow
-		? "max-[1000px]:relative max-[1000px]:h-8 max-[1000px]:rounded-16 max-[1000px]:bg-fill-weak max-[1000px]:after:absolute max-[1000px]:after:inset-x-0 max-[1000px]:after:-inset-y-1.5"
-		: "max-[1000px]:min-h-11 max-[1000px]:min-w-11 max-[1000px]:px-2";
+		? "max-[1001px]:relative max-[1001px]:h-8 max-[1001px]:rounded-16 max-[1001px]:bg-fill-weak max-[1001px]:after:absolute max-[1001px]:after:inset-x-0 max-[1001px]:after:-inset-y-1.5"
+		: "max-[1001px]:min-h-11 max-[1001px]:min-w-11 max-[1001px]:px-2";
 }
 
 export function PriceInputWithPercent({
@@ -68,7 +68,7 @@ export function PriceInputWithPercent({
 	const errorId = `${priceInputId}-error`;
 	const inputFrameClassName = cn(
 		"rounded-8 flex min-w-0 items-center overflow-hidden border bg-background transition-[border-color,box-shadow]",
-		mobileTouchSafe && "max-[1000px]:rounded-20",
+		mobileTouchSafe && "max-[1001px]:rounded-20",
 		error
 			? "border-stroke-error-strong ring-[2px] ring-stroke-error-strong/20"
 			: "border-stroke-weak focus-within:border-stroke-focus focus-within:ring-[2px] focus-within:ring-stroke-focus/20",
@@ -87,7 +87,7 @@ export function PriceInputWithPercent({
 				onChange={(e) => onChange(normalizeDecimalInputEvent(e).target.value)}
 				className={cn(
 					"min-w-0 flex-1 border-0 bg-transparent tabular-nums focus-visible:border-transparent focus-visible:ring-0",
-					mobileTouchSafe && "max-[1000px]:h-11",
+					mobileTouchSafe && "max-[1001px]:h-11",
 				)}
 				mobileSafe={mobileTouchSafe}
 				disabled={disabled}
@@ -100,7 +100,7 @@ export function PriceInputWithPercent({
 			className={cn(
 				"flex shrink-0 items-center gap-0.5",
 				linkedReturnInput && "flex-wrap gap-1.5",
-				linkedReturnInput && mobileTouchSafe && "max-[1000px]:grid max-[1000px]:grid-cols-4 max-[1000px]:gap-2",
+				linkedReturnInput && mobileTouchSafe && "max-[1001px]:grid max-[1001px]:grid-cols-4 max-[1001px]:gap-2",
 			)}
 		>
 			{percentOptions.map((p) => (
@@ -143,7 +143,7 @@ export function PriceInputWithPercent({
 					<div
 						className={cn(
 							"grid min-w-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2",
-							mobileTouchSafe && "max-[1000px]:grid-cols-2",
+							mobileTouchSafe && "max-[1001px]:grid-cols-2",
 						)}
 					>
 						{priceInput}
@@ -159,7 +159,7 @@ export function PriceInputWithPercent({
 								onChange={(event) => linkedReturnInput.onChange(normalizeDecimalInputEvent(event).target.value)}
 								className={cn(
 									"min-w-0 flex-1 border-0 bg-transparent tabular-nums focus-visible:border-transparent focus-visible:ring-0",
-									mobileTouchSafe && "max-[1000px]:h-11",
+									mobileTouchSafe && "max-[1001px]:h-11",
 								)}
 								mobileSafe={mobileTouchSafe}
 								disabled={disabled}
@@ -170,7 +170,7 @@ export function PriceInputWithPercent({
 								disabled={disabled}
 								className={cn(
 									"shrink-0 whitespace-nowrap border-l border-stroke-weak/40 px-2 text-xs font-semibold text-fg transition-colors hover:bg-fill-weak disabled:cursor-default disabled:opacity-50",
-									mobileTouchSafe && "max-[1000px]:min-h-11 max-[1000px]:min-w-11",
+									mobileTouchSafe && "max-[1001px]:min-h-11 max-[1001px]:min-w-11",
 								)}
 								aria-label={t`Toggle profit and loss unit`}
 								aria-pressed={linkedReturnInput.unitLabel === "%"}
@@ -194,7 +194,7 @@ export function PriceInputWithPercent({
 						onChange={(e) => onChange(normalizeDecimalInputEvent(e).target.value)}
 						className={cn(
 							"min-w-0 flex-1 border-0 bg-transparent tabular-nums focus-visible:border-transparent focus-visible:ring-0",
-							mobileTouchSafe && "max-[1000px]:h-11",
+							mobileTouchSafe && "max-[1001px]:h-11",
 						)}
 						mobileSafe={mobileTouchSafe}
 						disabled={disabled}

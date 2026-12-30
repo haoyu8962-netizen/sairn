@@ -191,7 +191,12 @@ The position TP/SL dialog does the same for the large-slippage notice below its 
 slider: the notice follows live position value and the tier table, and the centred modal
 and the bottom drawer would move the slider row when it toggles, so the dialog keeps the
 notice's presence from interaction start to interaction end
-(`docs/position-tpsl-slippage-warning.md`).
+(`docs/position-tpsl-slippage-warning.md`). Since 2026-12-31 it holds all validation
+messages of the form the same way (amount, trigger, limit price and plan), because a
+drag to zero showed the amount message and lifted the slider by 20px on a 430x932
+phone. Validation, `aria-invalid` on the amount and the Confirm state stay live;
+`mobile-form-layout.pw.ts` reads the slider's position every animation frame of such a
+drag at 393x852, 430x932 and 1000x900 with protocol-injected mouse events.
 
 The leverage editor's max position row (`docs/leverage-position-limit.md`) meets the
 same rule by construction instead of by holding: whether it is mounted depends only on

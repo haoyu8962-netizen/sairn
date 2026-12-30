@@ -89,7 +89,7 @@ export function OrderConfirmationModal({
 			<ModalContent className="flex min-h-0 flex-col gap-4 px-4 pt-5 pb-0 min-[1001px]:min-h-auto min-[1001px]:gap-5 min-[1001px]:px-6">
 				<dl
 					data-testid="order-confirmation-rows"
-					className="flex min-h-0 flex-col gap-3.5 overflow-y-auto text-2sm leading-5 max-[1000px]:scroll-end-line min-[1001px]:max-h-[46dvh]"
+					className="flex min-h-0 flex-col gap-3.5 overflow-y-auto text-2sm leading-5 max-[1001px]:scroll-end-line min-[1001px]:max-h-[46dvh]"
 				>
 					{rows.map((row) => (
 						<div key={row.key} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">

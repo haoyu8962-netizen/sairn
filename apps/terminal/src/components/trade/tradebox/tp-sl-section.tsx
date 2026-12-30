@@ -220,7 +220,7 @@ export function TpSlSection({
 	}
 
 	return (
-		<div className={cn("min-w-0 space-y-4 py-1", mobileTouchSafe && "max-[1000px]:space-y-3")}>
+		<div className={cn("min-w-0 space-y-4 py-1", mobileTouchSafe && "max-[1001px]:space-y-3")}>
 			<PriceInputWithPercent
 				label={t`Take Profit`}
 				icon={TrendUpIcon}
@@ -277,7 +277,7 @@ export function TpSlSection({
 				<div
 					className={cn(
 						"rounded-8 space-y-2 border border-stroke-weak/40 bg-surface p-2.5",
-						mobileTouchSafe && "max-[1000px]:rounded-20",
+						mobileTouchSafe && "max-[1001px]:rounded-20",
 					)}
 				>
 					<div className="flex min-w-0 items-center justify-between gap-2">

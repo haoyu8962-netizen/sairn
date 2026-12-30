@@ -175,8 +175,8 @@ describe("TradeFormTwap trigger and stop prices", () => {
 		for (const input of inputs) {
 			expect(input.classList.contains(layout.inputClass)).toBe(true);
 			expect(input.parentElement?.classList.contains(layout.frameClass)).toBe(true);
-			expect(input.classList.contains("max-[1000px]:text-base")).toBe(layout.compact);
-			expect(input.classList.contains("max-[1000px]:leading-5")).toBe(layout.compact);
+			expect(input.classList.contains("max-[1001px]:text-base")).toBe(layout.compact);
+			expect(input.classList.contains("max-[1001px]:leading-5")).toBe(layout.compact);
 			expect(input.disabled).toBe(false);
 		}
 		expect(inputs.map((input) => input.value)).toEqual(["0", "30", "105.5", "110"]);

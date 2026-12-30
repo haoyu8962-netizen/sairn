@@ -15,7 +15,7 @@ export function PositionCloseAllTargets({ targets }: Props) {
 	return (
 		<ul
 			aria-label={t`Positions to close`}
-			className="max-h-44 space-y-2 overflow-y-auto text-xs max-[1000px]:scroll-end-line"
+			className="max-h-44 space-y-2 overflow-y-auto text-xs max-[1001px]:scroll-end-line"
 		>
 			{targets.map((target) => {
 				const details = getPositionCloseAllTargetDetails(target);

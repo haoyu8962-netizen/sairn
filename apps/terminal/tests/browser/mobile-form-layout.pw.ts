@@ -19,6 +19,8 @@ const OTHER_PHONES = [
 	{ width: 375, height: 667 },
 	{ width: 430, height: 932 },
 	{ width: 844, height: 390 },
+	// The widest window that still gets the sheet: `max-[1000px]:` ends just below it, `max-[1001px]:` covers it.
+	{ width: 1000, height: 390 },
 ];
 const EVERY_PHONE_LOCALES: readonly string[] = ["en", "zh", "ru", "ar"];
 const STATES = [
@@ -221,6 +223,65 @@ for (const locale of LOCALES) {
 			}
 		}
 		expect(problems).toEqual([]);
+	});
+}
+
+for (const viewport of [PHONES[1], OTHER_PHONES[1], { width: 1000, height: 900 }]) {
+	test(`the phone TP/SL amount slider stays under the pointer down to zero at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+		await page.setViewportSize(viewport);
+		const dialog = await openTpSl(page, "en");
+		await setOption(dialog.getByRole("checkbox").nth(0), true);
+		await settle(page);
+		const slider = dialog.locator("[data-trade-slider-control]");
+		const percent = slider.locator("input[type=range]");
+		const message = dialog.getByText(/^Amount must be greater than zero/);
+		await slider.scrollIntoViewIfNeeded();
+
+		/** Drags to each share of the track with the button held and returns every position the slider was painted at. */
+		const drag = async (stops: readonly { share: number; value: RegExp }[]) => {
+			const box = await slider.boundingBox();
+			const thumb = await slider.locator("[data-trade-slider-thumb]").boundingBox();
+			if (!box || !thumb) throw new Error("The slider is not visible");
+			const y = box.y + box.height / 2;
+			await slider.evaluate((element) => {
+				const tops = new Set<number>();
+				const read = () => {
+					tops.add(Math.round(element.getBoundingClientRect().top * 10) / 10);
+					frame = requestAnimationFrame(read);
+				};
+				let frame = requestAnimationFrame(read);
+				(window as unknown as { stopReading: () => number[] }).stopReading = () => {
+					cancelAnimationFrame(frame);
+					return [...tops];
+				};
+			});
+			await page.mouse.move(thumb.x + thumb.width / 2, y);
+			await page.mouse.down();
+			for (const { share, value } of stops) {
+				await page.mouse.move(box.x + box.width * share, y, { steps: 5 });
+				await expect(percent).toHaveValue(value);
+				await settle(page);
+			}
+			const tops = await page.evaluate(() => (window as unknown as { stopReading: () => number[] }).stopReading());
+			const shown = await message.isVisible();
+			await page.mouse.up();
+			await settle(page);
+			return { positions: tops.length, shown };
+		};
+
+		const [left, right] = [-0.02, 0.5];
+		const down = await drag([
+			{ share: right, value: /^[1-9]\d?$/ },
+			{ share: left, value: /^0$/ },
+			{ share: right, value: /^[1-9]\d?$/ },
+			{ share: left, value: /^0$/ },
+		]);
+		expect(down).toEqual({ positions: 1, shown: false });
+		await expect(message).toBeVisible();
+
+		const up = await drag([{ share: right, value: /^[1-9]\d?$/ }]);
+		expect(up).toEqual({ positions: 1, shown: true });
+		await expect(message).toHaveCount(0);
 	});
 }
 

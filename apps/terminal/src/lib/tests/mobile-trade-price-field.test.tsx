@@ -77,7 +77,7 @@ describe("MobileTradePriceField", () => {
 
 		const input = container.querySelector<HTMLInputElement>('input[aria-label="Limit price"]');
 		expect(input).not.toBeNull();
-		expect(input?.className).toContain("max-[1000px]:text-base");
+		expect(input?.className).toContain("max-[1001px]:text-base");
 		expect(input?.className).not.toContain("pr-20");
 		expect(container.textContent).toContain("Limit Price (USDC)");
 

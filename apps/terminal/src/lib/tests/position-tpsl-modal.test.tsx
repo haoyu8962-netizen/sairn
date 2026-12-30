@@ -634,8 +634,8 @@ describe("PositionTpSlModal live data", () => {
 		expect(dialog?.dataset.presentation).toBe("drawer");
 		expect(dialog?.dataset.dismissible).toBe("true");
 		expect(dialog?.dataset.showHandle).toBe("true");
-		expect(getButton(container, "Cancel").className).toContain("max-[1000px]:min-h-11");
-		expect(getButton(container, "Confirm").className).toContain("max-[1000px]:min-h-11");
+		expect(getButton(container, "Cancel").className).toContain("max-[1001px]:min-h-11");
+		expect(getButton(container, "Confirm").className).toContain("max-[1001px]:min-h-11");
 
 		testState.isMobile = false;
 		act(() => {
@@ -996,6 +996,36 @@ describe("PositionTpSlModal live data", () => {
 		expect(getInput(container, "Take Profit").value).toBe("27601");
 		expect(testState.placeOrder).not.toHaveBeenCalled();
 		expect(testState.cancelOrders).not.toHaveBeenCalled();
+	});
+
+	it("holds the form's messages for the length of an amount gesture and keeps validating underneath", () => {
+		renderModal();
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+		act(() => getInput(container, "Configure amount").click());
+		const message = "Amount must be greater than zero";
+		const confirm = getButton(container, "Confirm");
+		const amount = getInput(container, "Configured TP/SL amount");
+
+		act(() => testState.amountSliderProps?.onPercentInteractionStart?.(100));
+		act(() => testState.amountSliderProps?.onPercentChange(0));
+		expect(amount.value).toBe("0.000");
+		expect(confirm.disabled).toBe(true);
+		expect(testState.amountSliderProps?.ariaInvalid).toBe(true);
+		expect(testState.amountSliderProps?.ariaDescribedBy).toBeUndefined();
+		expect(container.textContent).not.toContain(message);
+		act(() => testState.amountSliderProps?.onPercentCommit(0, { reason: "drag", event: new Event("pointerup") }));
+		act(() => testState.amountSliderProps?.onPercentInteractionEnd?.());
+		expect(container.textContent).toContain(message);
+		expect(testState.amountSliderProps?.ariaDescribedBy).toBeDefined();
+
+		act(() => testState.amountSliderProps?.onPercentInteractionStart?.(0));
+		act(() => testState.amountSliderProps?.onPercentChange(50));
+		expect(confirm.disabled).toBe(false);
+		expect(container.textContent).toContain(message);
+		act(() => testState.amountSliderProps?.onPercentCommit(50, { reason: "drag", event: new Event("pointerup") }));
+		act(() => testState.amountSliderProps?.onPercentInteractionEnd?.());
+		expect(container.textContent).not.toContain(message);
+		expect(testState.placeOrder).not.toHaveBeenCalled();
 	});
 
 	it("ignores confirmation until a quantity gesture ends without greying the button", async () => {
