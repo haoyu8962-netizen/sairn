@@ -56,6 +56,7 @@ export interface ListMarket {
 	openInterest: string;
 	maxLeverage?: number;
 	quoteToken?: string;
+	tokenId?: string;
 }
 
 export interface FixtureOptions {
@@ -174,7 +175,7 @@ function toMarketRow(market: ListMarket): MarketRow {
 			iconUrl: getIconUrlFromMarketName(baseName, "spot"),
 			circulatingSupply: "1000000000",
 			tokensInfo: [
-				{ name: baseName, displayName: baseName, szDecimals: market.szDecimals },
+				{ name: baseName, displayName: baseName, szDecimals: market.szDecimals, tokenId: market.tokenId },
 				{ name: quoteName, displayName: quoteName, szDecimals: 6 },
 			],
 		} as unknown as MarketRow;

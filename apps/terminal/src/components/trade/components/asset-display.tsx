@@ -1,6 +1,13 @@
 import { Avatar } from "@sairn/ui";
 import type { ReactNode } from "react";
-import { BUILDER_DEX_SEPARATOR, getIconUrlFromMarketName, getMarketIconPlate, getSharedIconUrl } from "@/domain/market";
+import {
+	BUILDER_DEX_SEPARATOR,
+	getIconUrlFromMarketName,
+	getLocalIconUrl,
+	getMarketIconPlate,
+	getSharedIconUrl,
+	getSharedSpotIconUrl,
+} from "@/domain/market";
 import { cn } from "@/lib/cn";
 import type { SpotToken, UnifiedMarket } from "@/lib/hyperliquid/markets";
 import { getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
@@ -55,14 +62,17 @@ function resolveIconUrls(
 	const namespacedBuilderIcon = coin.includes(BUILDER_DEX_SEPARATOR)
 		? getIconUrlFromMarketName(coin, "builderPerp")
 		: undefined;
-	const baseBuilderIcon = getBuilderBaseIconUrl(market?.name ?? coin);
+	const marketName = market?.name ?? coin;
+	const spotToken = market?.kind === "spot" ? market.tokensInfo[0] : token;
 	return uniqueUrls([
 		iconUrlOverride,
 		market?.iconUrl,
 		token?.iconUrl,
 		namespacedBuilderIcon,
-		getSharedIconUrl(market?.name ?? coin),
-		baseBuilderIcon,
+		getSharedIconUrl(marketName),
+		spotToken && getSharedSpotIconUrl(spotToken.tokenId),
+		getLocalIconUrl(marketName),
+		getBuilderBaseIconUrl(marketName),
 	]);
 }
 

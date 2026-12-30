@@ -1,12 +1,25 @@
 /** @vitest-environment jsdom */
 
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { MetaResponse, PerpDexsResponse, SpotMetaResponse } from "@nktkas/hyperliquid";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssetDisplay } from "@/components/trade/components/asset-display";
-import { MARKET_ICON_PLATES, SHARED_HIP3_ICON_MARKETS } from "@/config/market-icons";
-import { getIconUrlFromMarketName, getMarketIconPlate, getSharedIconUrl } from "@/domain/market";
+import {
+	LOCAL_MARKET_ICONS,
+	MARKET_ICON_PLATES,
+	SHARED_HIP3_ICON_MARKETS,
+	SHARED_SPOT_TOKEN_ICONS,
+} from "@/config/market-icons";
+import {
+	getIconUrlFromMarketName,
+	getLocalIconUrl,
+	getMarketIconPlate,
+	getSharedIconUrl,
+	getSharedSpotIconUrl,
+} from "@/domain/market";
 import { useMarkets } from "@/lib/hyperliquid/markets/use-markets";
 import { createI18nRoot } from "./harness/react";
 
@@ -39,6 +52,44 @@ const REVIEWED_SHARED_ICONS = [
 	"xyz:XBI vntl:BIOTECH",
 ];
 
+/** The reviewed spot tokens, written out the same way: name, token id, the coin it wraps. */
+const REVIEWED_SPOT_TOKENS = [
+	["XMR2", "0x5f0c311fab64ce729122ed14d39c7332", "XMR"],
+	["HXMR", "0x700beac50c950503f401d218e52014e7", "XMR"],
+	["ZXMR", "0x8d791fd4abb0e197e0c4a718fddd64d3", "XMR"],
+	["XMRN", "0x31df97a61018272e68e73cbb8ddfe9de", "XMR"],
+	["FXRP", "0x7624bce759ceb7eb1579fb18839d5fa6", "XRP"],
+	["CFX0", "0x0ca8f537b3278090678f07d4d3b1fd98", "CFX"],
+] as const;
+
+/** The reviewed local icons: ticker discs, one drawing and one company mark, by file. */
+const REVIEWED_LOCAL_ICONS = {
+	"arm.svg": ["xyz:ARM"],
+	"bloom-energy.svg": ["xyz:BE"],
+	"bot.svg": ["xyz:BOT"],
+	"bviv.svg": ["mkts:BVIV"],
+	"ewt.svg": ["xyz:EWT"],
+	"gdx.svg": ["para:GDX"],
+	"giga.svg": ["xyz:GIGADEV"],
+	"igv.svg": ["para:IGV"],
+	"klsh.svg": ["io:KLSH"],
+	"krak.svg": ["io:KRAK"],
+	"kstr.svg": ["xyz:KSTR"],
+	"mrna.svg": ["xyz:MRNA"],
+	"natural-gas.svg": ["xyz:NATGAS"],
+	"nvdl.svg": ["io:NVDL"],
+	"poly.svg": ["io:POLY"],
+	"purr.svg": ["xyz:PURRDAT"],
+	"qcom.svg": ["xyz:QCOM"],
+	"smh.svg": ["para:SMH"],
+	"urnm.svg": ["xyz:URNM"],
+	"us10y.svg": ["para:10Y"],
+	"us2y.svg": ["para:2Y"],
+	"us30y.svg": ["para:30Y"],
+};
+
+const LOCAL_ICON_DIR = resolve(__dirname, "../../../public/coins");
+
 /** The official terminal's icon backgrounds, in the order of its bundle of 2026-12-28 (`config-Q6dDRcUb.js`). */
 const OFFICIAL_ICON_BACKGROUNDS = {
 	light:
@@ -56,30 +107,41 @@ vi.mock("@/lib/hyperliquid/markets/use-markets", async (importOriginal) => {
 			marginTables: [],
 			collateralToken: 0,
 		}) as unknown as MetaResponse;
-	const token = (name: string, index: number) => ({
+	const token = (name: string, index: number, tokenId = `0x${index.toString(16).padStart(32, "0")}`) => ({
 		name,
 		index,
 		szDecimals: 2,
 		weiDecimals: 6,
-		tokenId: `0x${index.toString(16).padStart(32, "0")}`,
+		tokenId,
 		isCanonical: false,
 		evmContract: null,
 		fullName: null,
 		deployerTradingFeeShare: "0",
 	});
-	const main = meta(["ETH", "S", "kPEPE", "BTC"]);
+	const main = meta(["ETH", "S", "kPEPE", "BTC", "ZXMR"]);
 	const catalog = actual.createMarkets({
 		env: "Mainnet",
 		perpMeta: main,
 		spotMeta: {
-			tokens: [token("USDC", 0), token("LZCC", 1255), token("kTOKEN", 7)],
+			tokens: [
+				token("USDC", 0),
+				token("LZCC", 1255),
+				token("kTOKEN", 7),
+				token("XMR2", 1400),
+				token("ZXMR", 1500, "0x8d791fd4abb0e197e0c4a718fddd64d3"),
+				token("XMR2", 1333, "0x5f0c311fab64ce729122ed14d39c7332"),
+				token("XMR1", 404),
+			],
 			universe: [
 				{ name: "@1121", tokens: [1255, 0], index: 1121, isCanonical: false },
 				{ name: "@7", tokens: [7, 0], index: 7, isCanonical: false },
+				{ name: "@1189", tokens: [1333, 0], index: 1189, isCanonical: false },
+				{ name: "@1400", tokens: [1400, 0], index: 1400, isCanonical: false },
+				{ name: "@260", tokens: [404, 0], index: 260, isCanonical: false },
 			],
 		} as SpotMetaResponse,
-		allPerpMetas: [main, meta(["io:NVDA", "io:ANTH", "io:ETH", "io:SMH", "io:kETH"])],
-		perpDexs: [null, { name: "io" }] as unknown as PerpDexsResponse,
+		allPerpMetas: [main, meta(["io:NVDA", "io:ANTH", "io:ETH", "io:SMH", "io:kETH"]), meta(["xyz:NATGAS"])],
+		perpDexs: [null, { name: "io" }, { name: "xyz" }] as unknown as PerpDexsResponse,
 		isLoading: false,
 		error: null,
 	});
@@ -131,6 +193,48 @@ describe("shared HIP-3 icons", () => {
 	});
 });
 
+describe("shared spot icons", () => {
+	it("holds exactly the reviewed token ids", () => {
+		expect([...SHARED_SPOT_TOKEN_ICONS]).toEqual(REVIEWED_SPOT_TOKENS.map(([, tokenId, coin]) => [tokenId, coin]));
+	});
+
+	it("goes by the token id, never by a name", () => {
+		expect(getSharedSpotIconUrl("0x5f0c311fab64ce729122ed14d39c7332")).toBe(`${BASE}/XMR.svg`);
+		expect(getSharedSpotIconUrl("XMR2")).toBeUndefined();
+	});
+});
+
+describe("local icons", () => {
+	it("holds exactly the reviewed markets, and every file it keeps is used", () => {
+		const markets = Object.entries(REVIEWED_LOCAL_ICONS).flatMap(([file, names]) => names.map((name) => [name, file]));
+		expect(Object.fromEntries(LOCAL_MARKET_ICONS)).toEqual(Object.fromEntries(markets));
+		expect(readdirSync(LOCAL_ICON_DIR).sort()).toEqual(["USDC.svg", ...Object.keys(REVIEWED_LOCAL_ICONS)].sort());
+		expect(getLocalIconUrl("xyz:NATGAS")).toBe("/coins/natural-gas.svg");
+	});
+
+	it("never doubles a shared icon", () => {
+		expect([...LOCAL_MARKET_ICONS.keys()].filter((market) => SHARED_HIP3_ICON_MARKETS.has(market))).toEqual([]);
+	});
+
+	it("draws each SVG as one full disc of plain shapes", () => {
+		for (const file of Object.keys(REVIEWED_LOCAL_ICONS)) {
+			const svg = new DOMParser().parseFromString(readFileSync(resolve(LOCAL_ICON_DIR, file), "utf8"), "image/svg+xml");
+			const elements = [...svg.querySelectorAll("*")];
+			const attributes = new Set(elements.flatMap((element) => element.getAttributeNames()));
+			expect(elements[0].getAttribute("viewBox"), file).toBe("0 0 56 56");
+			expect(elements[1].outerHTML, file).toMatch(/<circle[^>]* cx="28" cy="28" r="28" fill="#[0-9a-f]{6}"/);
+			expect(
+				elements.filter(({ localName }) => !["svg", "g", "circle", "path"].includes(localName)),
+				file,
+			).toEqual([]);
+			expect(
+				[...attributes].filter((name) => !/^(xmlns|viewBox|cx|cy|r|d|fill|stroke|stroke-width|transform)$/.test(name)),
+				file,
+			).toEqual([]);
+		}
+	});
+});
+
 describe("market icon plates", () => {
 	it("reads the plate from the icon file, not from the market", () => {
 		expect(getMarketIconPlate(`${BASE}/ETH.svg`)).toBe("light");
@@ -165,8 +269,8 @@ describe("asset display icons", () => {
 		container.remove();
 	});
 
-	function render(coin: string) {
-		act(() => root.render(<AssetDisplay coin={coin} hideName />));
+	function render(coin: string, isToken = false) {
+		act(() => root.render(<AssetDisplay coin={coin} isToken={isToken} hideName />));
 	}
 
 	function icon() {
@@ -222,6 +326,37 @@ describe("asset display icons", () => {
 		settleIcon("error");
 		expect(icon()).toBeNull();
 		expect(container.textContent).toBe("NV");
+	});
+
+	it("draws a wrapped coin's icon for a reviewed token only", () => {
+		render("@1189");
+		expect(icon()?.src).toBe(`${BASE}/XMR2_spot.svg`);
+		settleIcon("error");
+		expect(icon()?.src).toBe(`${BASE}/XMR.svg`);
+		render("@260");
+		expect(icon()?.src).toBe(`${BASE}/XMR1_spot.svg`);
+		settleIcon("error");
+		expect(icon()).toBeNull();
+		render("ZXMR", true);
+		expect(icon()?.src).toBe(`${BASE}/ZXMR_spot.svg`);
+		settleIcon("error");
+		expect(icon()?.src).toBe(`${BASE}/XMR.svg`);
+	});
+
+	it("borrows nothing for another token of the same name", () => {
+		render("@1400");
+		expect(icon()?.src).toBe(`${BASE}/XMR2_spot.svg`);
+		settleIcon("error");
+		expect(icon()).toBeNull();
+	});
+
+	it("draws the local icon only after the market's own, and before the bare ticker", () => {
+		render("xyz:NATGAS");
+		expect(icon()?.src).toBe(`${BASE}/xyz:NATGAS.svg`);
+		settleIcon("error");
+		expect(icon()?.src).toBe("/coins/natural-gas.svg");
+		settleIcon("error");
+		expect(icon()?.src).toBe(`${BASE}/NATGAS.svg`);
 	});
 
 	it("never reads a HIP-3 k name as a thousand units of the main-dex coin", () => {

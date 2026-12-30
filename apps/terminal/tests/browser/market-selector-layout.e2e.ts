@@ -1203,7 +1203,7 @@ test.describe("phone market bar price stays a text target", () => {
  * an SVG for a file it has, and its application page with status 200 for a file it does not have.
  */
 test.describe("phone market selector icons", () => {
-	const ICON_FILES = ["ETH", "S", "BTC", "PEPE", "xyz:NVDA", "CC_spot"];
+	const ICON_FILES = ["ETH", "S", "BTC", "PEPE", "xyz:NVDA", "CC_spot", "XMR"];
 	const LIGHT_PLATE = "rgb(255, 255, 255)";
 	const DARK_PLATE = "rgb(13, 23, 28)";
 	const NO_PLATE = "rgba(0, 0, 0, 0)";
@@ -1215,14 +1215,19 @@ test.describe("phone market selector icons", () => {
 		["io:NVDA", "builderPerp", "NVDA-USDC"],
 		["io:SMH", "builderPerp", "SMH-USDC"],
 		["@1121", "spot", "CC/USDC"],
-	].map(([name, kind, pairName], index) => ({
+		["@1189", "spot", "XMR2/USDC", "0x5f0c311fab64ce729122ed14d39c7332"],
+		["@260", "spot", "XMR1/USDC", "0x00000000000000000000000000000001"],
+		["xyz:NATGAS", "builderPerp", "NATGAS-USDC"],
+		["xyz:GIGADEV", "builderPerp", "GIGADEV-USDC"],
+	].map(([name, kind, pairName, tokenId], index) => ({
 		name,
 		kind,
 		pairName,
+		tokenId,
 		szDecimals: 2,
 		markPx: "10",
 		prevDayPx: "9",
-		dayNtlVlm: String(9_000_000 - index * 1_000_000),
+		dayNtlVlm: String(12_000_000 - index * 1_000_000),
 		openInterest: "1000",
 	}));
 
@@ -1273,9 +1278,13 @@ test.describe("phone market selector icons", () => {
 					S: { file: "S.svg", loaded: true, plate: DARK_PLATE },
 					BTC: { file: "BTC.svg", loaded: true, plate: NO_PLATE },
 					kPEPE: { file: "PEPE.svg", loaded: true, plate: NO_PLATE },
-					"io:NVDA": { file: "xyz:NVDA.svg", loaded: true, plate: NO_PLATE },
-					IO: null,
-					"@1121": { file: "CC_spot.svg", loaded: true, plate: NO_PLATE },
+					NVDA: { file: "xyz:NVDA.svg", loaded: true, plate: NO_PLATE },
+					SM: null,
+					"CC/USDC": { file: "CC_spot.svg", loaded: true, plate: NO_PLATE },
+					"XMR2/USDC": { file: "XMR.svg", loaded: true, plate: NO_PLATE },
+					XM: null,
+					NATGAS: { file: "natural-gas.svg", loaded: true, plate: NO_PLATE },
+					GIGADEV: { file: "giga.svg", loaded: true, plate: NO_PLATE },
 				};
 				await expect.poll(readIcons).toEqual({ ...settled, ETH: { file: "ETH.svg", loaded: false, plate: NO_PLATE } });
 				releaseEth();
