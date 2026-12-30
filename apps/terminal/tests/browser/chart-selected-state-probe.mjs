@@ -128,8 +128,10 @@ async function checkIntervals(page, frame, label, theme, phone) {
 		await (phone ? button.tap() : button.click());
 		await page.waitForTimeout(400);
 		if (!phone) {
-			const hovered = (await readControls(page, INTERVALS)).find((control) => control.selected);
-			check(`${label}: ${value} under the pointer`, isPainted(hovered, PAINT[theme].selectedHover), hovered);
+			checkSelected(`${label}: ${value} under the pointer`, theme, await readControls(page, INTERVALS), {
+				name: value,
+				fill: PAINT[theme].selectedHover,
+			});
 			await park(page);
 		}
 		const after = await readControls(page, INTERVALS);
@@ -147,14 +149,10 @@ async function checkIntervals(page, frame, label, theme, phone) {
 	const hovering = await readControls(page, INTERVALS);
 	check(
 		`${label}: an unselected interval under the pointer stays lighter than the selected one`,
-		isPainted(
-			hovering.find((control) => control.name === "5"),
-			PAINT[theme].hover,
-		) &&
-			isPainted(
-				hovering.find((control) => control.selected),
-				PAINT[theme].selected,
-			),
+		hovering.every((control) => {
+			if (control.name === "5") return !control.selected && isPainted(control, PAINT[theme].hover);
+			return isPainted(control, control.selected ? PAINT[theme].selected : PAINT[theme].canvas);
+		}) && hovering.filter((control) => control.selected).length === 1,
 		hovering,
 	);
 	await capture(page, `${label}-hover-other`, 80);
