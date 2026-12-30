@@ -998,7 +998,23 @@ describe("PositionTpSlModal live data", () => {
 		expect(testState.cancelOrders).not.toHaveBeenCalled();
 	});
 
-	it("holds the form's messages for the length of an amount gesture and keeps validating underneath", () => {
+	it("shows the amount message while the pointer is still down on desktop", () => {
+		renderModal();
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+		act(() => getInput(container, "Configure amount").click());
+		const message = "Amount must be greater than zero";
+
+		act(() => testState.amountSliderProps?.onPercentInteractionStart?.(100));
+		act(() => testState.amountSliderProps?.onPercentChange(0));
+		expect(container.textContent).toContain(message);
+		expect(testState.amountSliderProps?.ariaDescribedBy).toBeDefined();
+		act(() => testState.amountSliderProps?.onPercentChange(50));
+		expect(container.textContent).not.toContain(message);
+		expect(testState.amountSliderProps?.ariaDescribedBy).toBeUndefined();
+	});
+
+	it("holds the phone form's messages for the length of an amount gesture and keeps validating underneath", () => {
+		testState.isMobile = true;
 		renderModal();
 		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
 		act(() => getInput(container, "Configure amount").click());

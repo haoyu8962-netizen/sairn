@@ -31,6 +31,7 @@ const STATES = [
 ] as const;
 const CARD = '[data-panel="mobileAccount"] :is(article, [data-account-card])';
 const TP_SL_TRIGGER = /TP\/SL|止盈止损|停利\/停損/;
+const DESKTOP_TP_SL_TRIGGER = /^(?:Edit TP\/SL(?: for BTC-USDC)?|(?:(?:Add|Edit) )?TP\/SL for BTC)$/;
 const MIN_TARGET = 44;
 
 async function openPositions(page: Page, locale: string) {
@@ -284,6 +285,33 @@ for (const viewport of [PHONES[1], OTHER_PHONES[1], { width: 1000, height: 900 }
 		await expect(message).toHaveCount(0);
 	});
 }
+
+test("the desktop TP/SL dialog names an empty amount while the pointer is still down", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/locale-dialogs.html?locale=en&theme=light");
+	await page.locator('[data-panel="accountTable"]').getByRole("button", { name: DESKTOP_TP_SL_TRIGGER }).first().click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toBeVisible();
+	await settle(page);
+	await setOption(dialog.getByRole("checkbox").nth(0), true);
+	await settle(page);
+	const slider = dialog.locator("[data-trade-slider-control]");
+	const percent = slider.locator("input[type=range]");
+	const message = dialog.getByText(/^Amount must be greater than zero/);
+	const box = await slider.boundingBox();
+	if (!box) throw new Error("The slider is not visible");
+	const y = box.y + box.height / 2;
+
+	await page.mouse.move(box.x + box.width / 2, y);
+	await page.mouse.down();
+	await page.mouse.move(box.x - 5, y, { steps: 5 });
+	await expect(percent).toHaveValue("0");
+	await expect(message).toBeVisible();
+	await page.mouse.move(box.x + box.width / 2, y, { steps: 5 });
+	await expect(percent).toHaveValue(/^[1-9]\d?$/);
+	await expect(message).toHaveCount(0);
+	await page.mouse.up();
+});
 
 /** Runs in the page: the Market Close dialog, whose title, figures and option share one content column. */
 function readMarketClose(dialog: Element) {
