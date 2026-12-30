@@ -14,7 +14,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Its messages wait until you let go of the amount slider, so the slider stays under your finger.
 - Phone dialogs no longer hide what you need to read. The order confirmation shows all its rows on a 375 × 667 phone, the
   terms dialog keeps both required options reachable in landscape, and a line marks any list that continues below.
-- Prices with six digits stay whole in the phone's order form at 320px, and Withdraw shows the full destination address.
+- Prices with six digits stay whole in the phone's order form at 320px, and Withdraw shows the full destination address on phones.
 - Tidied phone controls that were out of line: the figures and title of Market Close and Limit Close, the position card
   actions, the leverage and max slippage buttons, the settings switches, and notices that sat against a button.
 - The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends

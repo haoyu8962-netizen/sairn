@@ -10,7 +10,7 @@
   "summary": "运营方在 iPhone 上看到管理 TP/SL 弹窗的两个勾选框挤在一起。量得两个 inline-flex 标签排到同一行且间距为 0，表单在 320×568 只剩 251px 可滚动高度，弹窗外层多出 176px 空滚动。修成两栏选项、统一边线、唯一滚动区（Issue #146，提交 26309762e）。随后对手机其他弹窗与表单做同类排查并逐条复核（Issue #147）：条款弹窗横屏盖住第二个必选勾选框、订单确认藏行、提款地址被切断、320px 六位数价格被切断等，全部只改手机布局。新增 mobile-form-layout 浏览器套件并补四个既有套件；新断言在修复前的源码上失败。读数只有 macOS Chromium 手机模拟与脚本点击，没有真机、Safari 或 Android。没有推送、开 PR 或发布。",
   "thread": null,
   "baseCommit": "9fa3f5d33",
-  "commits": ["26309762e", "26fbc88ed"],
+  "commits": ["26309762e", "26fbc88ed", "a8868f050"],
   "sources": [
     { "path": "apps/terminal/src/components/trade/positions/position-tpsl-modal.tsx" },
     { "path": "apps/terminal/src/components/trade/tradebox/order-confirmation-modal.tsx" },
@@ -72,6 +72,7 @@
   - 恰好 1000px 宽时 TP/SL 的触发价输入框高 30px、两栏不对齐。`max-[1001px]:` 正好是 `min-[1001px]:` 的补集，TP/SL 及四个相关弹窗、手机输入框字号改用它。
   - `docs/layout-integrity.md` 说新断言在基线上都失败，与本记录不符，已写明例外。
   - 新用例在 `26fbc88ed` 的源码上失败（英文几何一条、滑杆三条），修改后 `mobile-form-layout` 32 条通过，终端全量 Vitest 15113 条通过、1 条跳过、0 失败；桌面 1440×900（英文浅色）13 种弹窗状态与基线逐像素相同，1001×700（阿拉伯文深色）只有已知的 TP/SL 圆角差异。修改后重跑的浏览器套件：`mobile-trade-all-orders` 205、`account-actions` 111、`position-close-all` 85、`locale-dialogs` 24、`connection-dialog-shift` 名称含 `legal` 的 102，全部通过；`account-tables` 与 `account-control-stability` 没有重跑。
+- **第二轮对抗审查（GPT‑6.3，轻度，只读，`a8868f050`）：8.5/10，要求修改。** 确认了滑杆、取消、关闭重开、盈亏金额模式与 999、1000、1001px 三个宽度；只有一条意见，成立：外部钱包提款的只读地址在桌面也被换成了普通文本，不能再用 Tab 聚焦和全选复制，超出了「只改手机」的范围。之前的桌面对比只看外观，没有查键盘，所以漏掉了。改为只有手机布局用可换行文本，桌面恢复基线的只读输入框；新增的桌面用例（浏览器一条、单测一条）在 `a8868f050` 的源码上失败，修改后通过。桌面提款弹窗在 1440×900（英文浅色、阿拉伯文深色）与 1001×700（俄文浅色、英文深色）静止和全选两种状态都与基线逐像素相同（一次性脚本）。修改后终端全量 Vitest 15115 条通过、1 条跳过、0 失败，`account-actions` 112 条通过；其他浏览器套件没有重跑。
 - **没有验证。** 真机 iPhone 与 Android、Safari、Firefox、输入法弹出时的布局。`scroll-end-line` 在 WebKit 里没有看过。`docs/layout-integrity.md`「手机弹窗表单」列出了没有自动测试的位置。
 
 ## 后续与替代关系

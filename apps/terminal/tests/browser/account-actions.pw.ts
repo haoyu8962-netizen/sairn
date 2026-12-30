@@ -1681,3 +1681,23 @@ test("shows the whole read-only withdrawal address inside its box on phones", as
 		}
 	}
 });
+
+test("keeps the read-only withdrawal address a field the keyboard can reach and copy on desktop", async ({ page }) => {
+	for (const width of [1001, 1440]) {
+		await page.setViewportSize({ width, height: 852 });
+		await page.goto("/account-actions.html?surface=funds");
+		await page.getByRole("button", { name: "Toggle email" }).click();
+		await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+		await waitForDialogTransition(page);
+		const dialog = page.getByRole("dialog");
+		const address = dialog.getByRole("textbox", { name: "Destination address", exact: true });
+		await expect(address).toHaveValue(/^0x[0-9a-fA-F]{40}$/);
+		await expect(address).toHaveJSProperty("readOnly", true);
+		await dialog.getByRole("button", { name: /^Max/ }).focus();
+		await page.keyboard.press("Tab");
+		await expect(address, `Tab at ${width}px`).toBeFocused();
+		await page.keyboard.press("ControlOrMeta+a");
+		const selected = await address.evaluate((node: HTMLInputElement) => [node.selectionStart, node.selectionEnd]);
+		expect(selected, `selection at ${width}px`).toEqual([0, 42]);
+	}
+});

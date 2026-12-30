@@ -23,6 +23,7 @@ interface Props {
 	onDestinationChange: (value: string) => void;
 	destinationRequired: boolean;
 	destinationError: string | null;
+	isMobile: boolean;
 	available: string;
 	maxAmount: string;
 	route: WithdrawalRoute;
@@ -52,6 +53,7 @@ export function WithdrawForm({
 	onDestinationChange,
 	destinationRequired,
 	destinationError,
+	isMobile,
 	maxAmount,
 	route,
 	routingStatus,
@@ -78,6 +80,7 @@ export function WithdrawForm({
 	const amountErrorId = useId();
 	const destinationErrorId = useId();
 	const destinationInputId = useId();
+	const showsDestinationText = isMobile && !destinationRequired;
 	const maximumAmount = floorToString(maxAmount, USDC_TRANSFER_DECIMALS);
 	const netReceived = validation.valid ? getWithdrawalNetReceived(amount, routeFee) : null;
 	const minimumAmount = getMinimumWithdrawal(route, routeFee);
@@ -216,48 +219,50 @@ export function WithdrawForm({
 			</div>
 
 			<div>
-				{destinationRequired ? (
-					<label htmlFor={destinationInputId} className={DESTINATION_LABEL_CLASS}>
-						<Trans>Destination address</Trans>
-					</label>
+				{showsDestinationText ? (
+					<>
+						<p className={DESTINATION_LABEL_CLASS}>
+							<Trans>Destination address</Trans>
+						</p>
+						<div
+							data-slot="withdraw-destination"
+							dir="ltr"
+							className={cn(
+								"flex min-h-11 items-center rounded-20 border border-market-close-stroke-input bg-modal px-3 py-1 font-mono text-xs font-semibold tabular-nums text-market-close-fg",
+								destinationError && "border-market-close-danger",
+							)}
+						>
+							<span className={cn("min-w-0 break-all", !destination && "text-market-close-muted")}>
+								{destination || "0x…"}
+							</span>
+						</div>
+					</>
 				) : (
-					<p className={DESTINATION_LABEL_CLASS}>
-						<Trans>Destination address</Trans>
-					</p>
-				)}
-				{destinationRequired ? (
-					<TextInput
-						id={destinationInputId}
-						aria-label={translate`Destination address`}
-						aria-describedby={destinationError ? destinationErrorId : undefined}
-						aria-invalid={destinationError ? true : undefined}
-						placeholder="0x…"
-						value={destination}
-						onChange={(e) => onDestinationChange(e.target.value)}
-						dir="ltr"
-						autoCapitalize="none"
-						autoComplete="off"
-						spellCheck={false}
-						disabled={isPending}
-						className={cn(
-							"min-h-11 !rounded-[10px] !border-market-close-stroke-input !bg-modal px-3 py-0 font-mono tabular-nums focus-within:!outline-market-close-focus",
-							destinationError && "!border-market-close-danger focus-within:!outline-market-close-danger",
-						)}
-						inputClassName="text-base leading-5 font-semibold text-market-close-fg placeholder:text-market-close-muted min-[1001px]:text-2sm min-[1001px]:leading-[18px]"
-					/>
-				) : (
-					<div
-						data-slot="withdraw-destination"
-						dir="ltr"
-						className={cn(
-							"flex min-h-11 items-center rounded-20 border border-market-close-stroke-input bg-modal px-3 py-1 font-mono text-xs font-semibold tabular-nums text-market-close-fg min-[1001px]:text-2sm",
-							destinationError && "border-market-close-danger",
-						)}
-					>
-						<span className={cn("min-w-0 break-all", !destination && "text-market-close-muted")}>
-							{destination || "0x…"}
-						</span>
-					</div>
+					<>
+						<label htmlFor={destinationInputId} className={DESTINATION_LABEL_CLASS}>
+							<Trans>Destination address</Trans>
+						</label>
+						<TextInput
+							id={destinationInputId}
+							readOnly={!destinationRequired}
+							aria-label={translate`Destination address`}
+							aria-describedby={destinationError ? destinationErrorId : undefined}
+							aria-invalid={destinationError ? true : undefined}
+							placeholder="0x…"
+							value={destination}
+							onChange={(e) => onDestinationChange(e.target.value)}
+							dir="ltr"
+							autoCapitalize="none"
+							autoComplete="off"
+							spellCheck={false}
+							disabled={isPending}
+							className={cn(
+								"min-h-11 !rounded-[10px] !border-market-close-stroke-input !bg-modal px-3 py-0 font-mono tabular-nums focus-within:!outline-market-close-focus",
+								destinationError && "!border-market-close-danger focus-within:!outline-market-close-danger",
+							)}
+							inputClassName="text-base leading-5 font-semibold text-market-close-fg placeholder:text-market-close-muted min-[1001px]:text-2sm min-[1001px]:leading-[18px]"
+						/>
+					</>
 				)}
 				<p
 					id={destinationErrorId}
