@@ -322,8 +322,8 @@ describe("ticker discs", () => {
 	});
 
 	it("draws wide characters smaller, so a ticker stays inside the disc", () => {
-		expect(["WWB", "MGW", "WWWW", "HHH", "代币名"].map((ticker) => getTickerDiscText(ticker).fontSize)).toEqual([
-			18, 19, 12, 22, 16,
+		expect(["WWB", "MGW", "WWWW", "HHH", "代币名", "@@@"].map((ticker) => getTickerDiscText(ticker).fontSize)).toEqual([
+			18, 19, 12, 22, 16, 16,
 		]);
 	});
 });

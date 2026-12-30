@@ -61,11 +61,11 @@ export function getLocalIconUrl(marketOrTokenId: string): string | undefined {
 const TICKER_DISC_FONT_SIZES = [30, 30, 25, 22, 15];
 const TICKER_DISC_TEXT_WIDTH = 48;
 
-/** Upper bounds of IBM Plex Sans 600 advances, in em; a character outside printable ASCII counts as a full em. */
+/** Upper bounds of IBM Plex Sans 600 advances, in em; anything but a letter, a digit or a hyphen counts as a full em. */
 function getDiscCharacterWidth(character: string): number {
 	if (character === "W") return 0.95;
 	if (character === "M") return 0.82;
-	return /^[ -~]$/.test(character) ? 0.72 : 1;
+	return /^[0-9A-Z-]$/.test(character) ? 0.72 : 1;
 }
 
 /** A ticker of up to four characters is drawn whole. A longer one shows two: `AAPLX` cut to `AAPL` would name another asset. */
