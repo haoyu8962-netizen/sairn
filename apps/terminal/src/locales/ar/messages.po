@@ -9101,6 +9101,7 @@ msgid "Stop loss {stopLossPrice}"
 msgstr "وقف الخسارة {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "حد وقف الخسارة"
 
@@ -9432,6 +9433,7 @@ msgstr "جني الأرباح {takeProfitPrice}، وقف الخسارة {stopLos
 msgid "Take Profit / Stop Loss"
 msgstr "جني الأرباح / وقف الخسارة"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Take profit limit"
 msgstr "حد جني الأرباح"

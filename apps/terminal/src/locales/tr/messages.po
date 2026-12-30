@@ -8094,6 +8094,7 @@ msgid "Stop loss {stopLossPrice}"
 msgstr "Zarar durdur {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "Zarar durdur limit"
 
@@ -8377,6 +8378,7 @@ msgstr "Kâr al {takeProfitPrice}, zarar durdur {stopLossPrice}"
 msgid "Take Profit / Stop Loss"
 msgstr "Kâr al / Zarar durdur"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Take profit limit"
 msgstr "Kâr al limit"

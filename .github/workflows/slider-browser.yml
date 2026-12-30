@@ -157,6 +157,12 @@ jobs:
           --config tests/browser/low-risk-layout.playwright.config.ts
           --fully-parallel --shard=${{ matrix.shard }}/4
 
+      - name: Run phone dialog form layout regressions
+        run: >-
+          pnpm --dir apps/terminal exec playwright test
+          --config tests/browser/mobile-form-layout.playwright.config.ts
+          --fully-parallel --shard=${{ matrix.shard }}/4
+
   selector-connection-layout:
     # The phone market selector and connection dialog suites, moved out of the browser job on 2026-12-26 because
     # they took about 10.5 of the fourth shard's 32 minutes. Same trigger, runner and setup as the browser job; both

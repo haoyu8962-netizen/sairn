@@ -9101,6 +9101,7 @@ msgid "Stop loss {stopLossPrice}"
 msgstr "Stop Loss {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "Stop Loss límite"
 
@@ -9432,6 +9433,7 @@ msgstr "Take Profit {takeProfitPrice}, Stop Loss {stopLossPrice}"
 msgid "Take Profit / Stop Loss"
 msgstr "Tomar ganancia / Stop Loss"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Take profit limit"
 msgstr "Take Profit límite"

@@ -8094,6 +8094,7 @@ msgid "Stop loss {stopLossPrice}"
 msgstr "Cắt lỗ {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "Cắt lỗ giới hạn"
 
@@ -8377,6 +8378,7 @@ msgstr "Chốt lời {takeProfitPrice}, cắt lỗ {stopLossPrice}"
 msgid "Take Profit / Stop Loss"
 msgstr "Chốt lời / Cắt lỗ"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Take profit limit"
 msgstr "Chốt lời giới hạn"

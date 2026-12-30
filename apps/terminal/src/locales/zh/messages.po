@@ -9101,6 +9101,7 @@ msgid "Stop loss {stopLossPrice}"
 msgstr "止损 {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "止损限价"
 
@@ -9432,6 +9433,7 @@ msgstr "止盈 {takeProfitPrice}，止损 {stopLossPrice}"
 msgid "Take Profit / Stop Loss"
 msgstr "止盈 / 止损"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Take profit limit"
 msgstr "止盈限价"

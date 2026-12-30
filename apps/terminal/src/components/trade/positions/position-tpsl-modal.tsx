@@ -9,6 +9,7 @@ import {
 import { Button, Checkbox, ModalContent, ModalFooter, ModalHeader, ModalTitle } from "@sairn/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { DataPendingState } from "@/components/ui/data-pending-state";
+import { FieldLabel } from "@/components/ui/field-label";
 import { InfoRow } from "@/components/ui/info-row";
 import { NumberInput } from "@/components/ui/number-input";
 import { HL_ALL_DEXS } from "@/config/app";
@@ -631,6 +632,8 @@ function PositionTpSlForm({
 	const [slippageWarningHeld, setSlippageWarningHeld] = useState<boolean | null>(null);
 	const [closedSlippageWarning, setClosedSlippageWarning] = useState<boolean | null>(null);
 	const amountErrorId = useId();
+	const tpLimitInputId = useId();
+	const slLimitInputId = useId();
 	const tpLimitErrorId = useId();
 	const slLimitErrorId = useId();
 
@@ -1375,6 +1378,19 @@ function PositionTpSlForm({
 		{ signDisplay: "exceptZero" },
 	);
 
+	const limitExecutionOption = (
+		<Checkbox
+			checked={isLimitExecution}
+			onCheckedChange={handleExecutionModeChange}
+			disabled={isSubmitting}
+			label={t`Limit execution`}
+			className="items-center gap-2 max-[1000px]:min-h-11"
+			controlClassName="size-5 !rounded-[5px] border-market-close-stroke-control bg-modal transition-all duration-[120ms] focus-visible:border-market-close-focus data-checked:border-market-close-control data-checked:bg-market-close-control"
+			indicatorClassName="text-market-close-on-control [&>svg]:size-3"
+			labelClassName="text-[13px] font-normal text-market-close-muted"
+		/>
+	);
+
 	return (
 		<PositionRiskDialogShell
 			open={dialogOpen}
@@ -1384,285 +1400,289 @@ function PositionTpSlForm({
 		>
 			<PositionHeader coin={positionRef.coin} isLong={isLong} />
 
-			<ModalContent className="max-[1000px]:px-4 max-[1000px]:pt-3 max-[1000px]:pb-0">
-				<div className="space-y-2 py-3 text-xs">
-					<InfoRow
-						className="p-0"
-						label={t`Size`}
-						value={<bdi dir="ltr">{formatToken(size, { decimals: positionRef.szDecimals, symbol: sizeSymbol })}</bdi>}
-						valueClassName="font-medium"
-					/>
-					<InfoRow
-						className="p-0"
-						label={t`Entry Price`}
-						value={
-							<bdi dir="ltr">
-								{formatPrice(positionValuesCurrent ? entryPx : undefined, {
-									szDecimals: positionRef.szDecimals,
-									style: priceStyle,
-								})}
-							</bdi>
-						}
-						valueClassName="font-medium"
-					/>
-					<InfoRow
-						className="p-0"
-						label={t`Mark Price`}
-						value={
-							<bdi dir="ltr">{formatPrice(markPx, { szDecimals: positionRef.szDecimals, style: priceStyle })}</bdi>
-						}
-						valueClassName={cn("font-medium", markReady ? "text-warning" : "text-fg-muted")}
-					/>
-					<InfoRow
-						className="p-0"
-						label={t`Liquidation Price`}
-						value={
-							<bdi dir="ltr">
-								{formatPrice(positionValuesCurrent ? position.liquidationPx : undefined, {
-									szDecimals: positionRef.szDecimals,
-									style: priceStyle,
-								})}
-							</bdi>
-						}
-						valueClassName="font-medium"
-					/>
-					<InfoRow
-						className="p-0 border-t border-stroke-weak pt-3"
-						label={t`Unrealized P&L`}
-						value={
-							<>
-								<bdi dir="ltr">{unrealizedPnlDisplay}</bdi>
-								{positionValuesCurrent && (
-									<span className="ms-1 font-normal text-fg-muted">
-										(<bdi dir="ltr">{formatPercent(roe, 1)}</bdi>)
-									</span>
-								)}
-							</>
-						}
-						valueClassName={cn("font-semibold", positionValuesCurrent && getValueColorClass(unrealizedPnl))}
-					/>
-				</div>
-			</ModalContent>
-
-			<div className="min-h-0 overflow-y-auto px-4 pb-4 max-[1000px]:pt-4">
-				<TpSlSection
-					disabled={isSubmitting}
-					side={side}
-					referencePrice={entryPx}
-					size={effectiveOrderSize}
-					szDecimals={positionRef.szDecimals}
-					tpPrice={tpDisplayPrice}
-					slPrice={slDisplayPrice}
-					onTpPriceChange={(value) => handlePriceChange("tp", value)}
-					onSlPriceChange={(value) => handlePriceChange("sl", value)}
-					tpError={tpError}
-					slError={slError}
-					quickPercentMode="roe"
-					leverage={leverage}
-					triggerValidationPrice={markPx}
-					mobileTouchSafe
-					preserveFinancialPrecision
-					quoteSymbol={quoteSymbol}
-					pnlCollateralSymbol={collateralSymbol}
-					linkedReturnInputs={{
-						unitLabel: returnUnitLabel,
-						onUnitToggle: handleReturnUnitToggle,
-						tp: {
-							ariaLabel: t`Take profit return`,
-							placeholder: t`Profit`,
-							value: getLinkedReturnValue("tp"),
-							onChange: (value) => handleLinkedReturnChange("tp", value),
-							onBlur: () => handleLinkedReturnBlur("tp"),
-						},
-						sl: {
-							ariaLabel: t`Stop loss return`,
-							placeholder: t`Loss`,
-							value: getLinkedReturnValue("sl"),
-							onChange: (value) => handleLinkedReturnChange("sl", value),
-							onBlur: () => handleLinkedReturnBlur("sl"),
-						},
-					}}
-				/>
-
-				<div className="mt-4 space-y-3 border-t border-market-close-stroke-card pt-4">
-					<fieldset
-						aria-label={t`TP/SL size scope`}
-						className="hidden grid-cols-2 overflow-hidden rounded-[10px] border border-market-close-stroke-card min-[1001px]:grid"
-					>
-						<button
-							type="button"
-							aria-pressed={!configureAmount}
-							onClick={() => setConfigureAmount(false)}
-							disabled={isSubmitting}
-							className={cn(
-								"min-h-9 px-3 text-xs font-semibold transition-colors duration-150",
-								!configureAmount
-									? "bg-market-close-control text-market-close-on-control"
-									: "bg-modal text-market-close-muted hover:bg-market-close-hover",
-							)}
-						>
-							{t`Whole position`}
-						</button>
-						<button
-							type="button"
-							aria-pressed={configureAmount}
-							onClick={() => setConfigureAmount(true)}
-							disabled={isSubmitting}
-							className={cn(
-								"min-h-9 border-l border-market-close-stroke-card px-3 text-xs font-semibold transition-colors duration-150",
-								configureAmount
-									? "bg-market-close-control text-market-close-on-control"
-									: "bg-modal text-market-close-muted hover:bg-market-close-hover",
-							)}
-						>
-							{t`Partial amount`}
-						</button>
-					</fieldset>
-
-					<Checkbox
-						checked={configureAmount}
-						onCheckedChange={(checked) => setConfigureAmount(checked === true)}
-						disabled={isSubmitting}
-						label={t`Configure amount`}
-						className="items-center gap-2 min-[1001px]:hidden"
-						controlClassName="size-5 !rounded-[5px] border-market-close-stroke-control bg-modal transition-all duration-[120ms] focus-visible:border-market-close-focus data-checked:border-market-close-control data-checked:bg-market-close-control"
-						indicatorClassName="text-market-close-on-control [&>svg]:size-3"
-						labelClassName="text-[13px] font-normal text-market-close-muted"
-					/>
-
-					{configureAmount ? (
-						<div>
-							<NumberInput
-								aria-label={t`Configured TP/SL amount`}
-								aria-describedby={sizeError ? amountErrorId : undefined}
-								value={sizeInput}
-								onChange={(event) => {
-									setSizeInput(event.target.value);
-								}}
-								maxAllowedDecimals={positionRef.szDecimals}
-								min={0}
-								maxLabel={t`Max`}
-								onMaxClick={() => setSizeInput(toBig(size)?.toFixed(positionRef.szDecimals, 0) ?? "")}
-								suffix={sizeSymbol}
-								mobileSafe
-								className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal text-right font-semibold tabular-nums"
-								disabled={isSubmitting}
-							/>
-							<div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_64px] items-center gap-2">
-								<TradeSizeSlider
-									value={amountPercent}
-									onPercentChange={handleAmountPercentChange}
-									onPercentCommit={handleAmountPercentCommit}
-									onPercentCancel={handleAmountPercentCancel}
-									onPercentInteractionStart={handleAmountPercentStart}
-									onPercentInteractionEnd={handleAmountPercentEnd}
-									interactionIdentity={amountInteractionIdentity}
-									ariaLabel={t`Size (%)`}
-									ariaInvalid={!partialSizeValid}
-									ariaDescribedBy={sizeError ? amountErrorId : undefined}
-									disabled={!amountEditingAvailable}
-								/>
-								<SizePercentInput
-									value={amountPercent}
-									interactionIdentity={amountInteractionIdentity}
-									onPercentChange={handleAmountPercentChange}
-									ariaLabel={t`Size (%)`}
-									ariaInvalid={!partialSizeValid}
-									ariaDescribedBy={sizeError ? amountErrorId : undefined}
-									disabled={!amountEditingAvailable}
-									mobileSafe
-									frameClassName="h-8 w-16 shrink-0 px-2"
-								/>
-							</div>
-							{sizeError ? (
-								<p id={amountErrorId} className="mt-1 text-xs text-error">
-									{sizeError}
-								</p>
-							) : null}
-						</div>
-					) : null}
-
-					<Checkbox
-						checked={isLimitExecution}
-						onCheckedChange={handleExecutionModeChange}
-						disabled={isSubmitting}
-						label={t`Limit execution`}
-						className="items-center gap-2"
-						controlClassName="size-5 !rounded-[5px] border-market-close-stroke-control bg-modal transition-all duration-[120ms] focus-visible:border-market-close-focus data-checked:border-market-close-control data-checked:bg-market-close-control"
-						indicatorClassName="text-market-close-on-control [&>svg]:size-3"
-						labelClassName="text-[13px] font-normal text-market-close-muted"
-					/>
-
-					{isLimitExecution ? (
-						<div className="grid grid-cols-2 gap-2">
-							<div>
-								<NumberInput
-									aria-label={t`Take profit limit price`}
-									aria-describedby={tpLimitError ? tpLimitErrorId : undefined}
-									placeholder={t`Take profit limit`}
-									value={tpLimitPriceInput}
-									onChange={(event) => {
-										setTpLimitPriceInput(event.target.value);
-									}}
-									min={0}
-									mobileSafe
-									className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums"
-									disabled={isSubmitting || !hasTp}
-								/>
-								{tpLimitError ? (
-									<p id={tpLimitErrorId} className="mt-1 text-xs text-error">
-										{tpLimitError}
-									</p>
-								) : null}
-							</div>
-							<div>
-								<NumberInput
-									aria-label={t`Stop loss limit price`}
-									aria-describedby={slLimitError ? slLimitErrorId : undefined}
-									placeholder={t`Stop loss limit`}
-									value={slLimitPriceInput}
-									onChange={(event) => {
-										setSlLimitPriceInput(event.target.value);
-									}}
-									min={0}
-									mobileSafe
-									className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums"
-									disabled={isSubmitting || !hasSl}
-								/>
-								{slLimitError ? (
-									<p id={slLimitErrorId} className="mt-1 text-xs text-error">
-										{slLimitError}
-									</p>
-								) : null}
-							</div>
-						</div>
-					) : null}
-
-					{planError ? <p className="text-xs text-error">{planError}</p> : null}
-					<p className="text-2xs leading-relaxed text-market-close-subtle">
-						{t`By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price.`}
-					</p>
-					{showSlippageWarning ? (
-						<div
-							data-testid="position-tpsl-slippage-warning"
-							className="flex items-start gap-2 rounded-16 border border-stroke-warning-weak bg-warning-soft p-3 text-xs text-warning"
-						>
-							<WarningIcon aria-hidden="true" weight="fill" className="mt-0.5 size-3.5 shrink-0 text-icon-warning" />
-							<p className="leading-relaxed">
-								{t`A market TP/SL may fill with large slippage because of this position's size. To reduce slippage, use limit execution with a limit price, or configure a smaller amount.`}
-							</p>
-						</div>
-					) : null}
-				</div>
-
-				{guardMessage && (
-					<div className="mt-3 px-2 py-1.5 rounded-8 bg-warning-soft border border-stroke-warning-weak text-xs text-warning">
-						{guardMessage}
+			<div className="max-[1000px]:relative max-[1000px]:min-h-0 max-[1000px]:overflow-y-auto min-[1001px]:contents">
+				<ModalContent className="max-[1000px]:pt-1 max-[1000px]:pb-0">
+					<div className="space-y-2 py-3 text-xs max-[1000px]:pt-1 max-[1000px]:pb-2">
+						<InfoRow
+							className="p-0"
+							label={t`Size`}
+							value={<bdi dir="ltr">{formatToken(size, { decimals: positionRef.szDecimals, symbol: sizeSymbol })}</bdi>}
+							valueClassName="font-medium"
+						/>
+						<InfoRow
+							className="p-0"
+							label={t`Entry Price`}
+							value={
+								<bdi dir="ltr">
+									{formatPrice(positionValuesCurrent ? entryPx : undefined, {
+										szDecimals: positionRef.szDecimals,
+										style: priceStyle,
+									})}
+								</bdi>
+							}
+							valueClassName="font-medium"
+						/>
+						<InfoRow
+							className="p-0"
+							label={t`Mark Price`}
+							value={
+								<bdi dir="ltr">{formatPrice(markPx, { szDecimals: positionRef.szDecimals, style: priceStyle })}</bdi>
+							}
+							valueClassName={cn("font-medium", markReady ? "text-warning" : "text-fg-muted")}
+						/>
+						<InfoRow
+							className="p-0"
+							label={t`Liquidation Price`}
+							value={
+								<bdi dir="ltr">
+									{formatPrice(positionValuesCurrent ? position.liquidationPx : undefined, {
+										szDecimals: positionRef.szDecimals,
+										style: priceStyle,
+									})}
+								</bdi>
+							}
+							valueClassName="font-medium"
+						/>
+						<InfoRow
+							className="p-0 border-t border-stroke-weak pt-3"
+							label={t`Unrealized P&L`}
+							value={
+								<>
+									<bdi dir="ltr">{unrealizedPnlDisplay}</bdi>
+									{positionValuesCurrent && (
+										<span className="ms-1 font-normal text-fg-muted">
+											(<bdi dir="ltr">{formatPercent(roe, 1)}</bdi>)
+										</span>
+									)}
+								</>
+							}
+							valueClassName={cn("font-semibold", positionValuesCurrent && getValueColorClass(unrealizedPnl))}
+						/>
 					</div>
-				)}
+				</ModalContent>
+
+				<div className="px-4 pb-4 max-[1000px]:pt-2 max-[1000px]:pb-3 min-[1001px]:relative min-[1001px]:min-h-0 min-[1001px]:overflow-y-auto">
+					<TpSlSection
+						disabled={isSubmitting}
+						side={side}
+						referencePrice={entryPx}
+						size={effectiveOrderSize}
+						szDecimals={positionRef.szDecimals}
+						tpPrice={tpDisplayPrice}
+						slPrice={slDisplayPrice}
+						onTpPriceChange={(value) => handlePriceChange("tp", value)}
+						onSlPriceChange={(value) => handlePriceChange("sl", value)}
+						tpError={tpError}
+						slError={slError}
+						quickPercentMode="roe"
+						leverage={leverage}
+						triggerValidationPrice={markPx}
+						mobileTouchSafe
+						preserveFinancialPrecision
+						quoteSymbol={quoteSymbol}
+						pnlCollateralSymbol={collateralSymbol}
+						linkedReturnInputs={{
+							unitLabel: returnUnitLabel,
+							onUnitToggle: handleReturnUnitToggle,
+							tp: {
+								ariaLabel: t`Take profit return`,
+								placeholder: t`Profit`,
+								value: getLinkedReturnValue("tp"),
+								onChange: (value) => handleLinkedReturnChange("tp", value),
+								onBlur: () => handleLinkedReturnBlur("tp"),
+							},
+							sl: {
+								ariaLabel: t`Stop loss return`,
+								placeholder: t`Loss`,
+								value: getLinkedReturnValue("sl"),
+								onChange: (value) => handleLinkedReturnChange("sl", value),
+								onBlur: () => handleLinkedReturnBlur("sl"),
+							},
+						}}
+					/>
+
+					<div className="mt-4 space-y-3 border-t border-market-close-stroke-card pt-4 max-[1000px]:mt-3 max-[1000px]:space-y-2 max-[1000px]:pt-1">
+						<fieldset
+							aria-label={t`TP/SL size scope`}
+							className="hidden grid-cols-2 overflow-hidden rounded-[10px] border border-market-close-stroke-card min-[1001px]:grid"
+						>
+							<button
+								type="button"
+								aria-pressed={!configureAmount}
+								onClick={() => setConfigureAmount(false)}
+								disabled={isSubmitting}
+								className={cn(
+									"min-h-9 px-3 text-xs font-semibold transition-colors duration-150",
+									!configureAmount
+										? "bg-market-close-control text-market-close-on-control"
+										: "bg-modal text-market-close-muted hover:bg-market-close-hover",
+								)}
+							>
+								{t`Whole position`}
+							</button>
+							<button
+								type="button"
+								aria-pressed={configureAmount}
+								onClick={() => setConfigureAmount(true)}
+								disabled={isSubmitting}
+								className={cn(
+									"min-h-9 border-l border-market-close-stroke-card px-3 text-xs font-semibold transition-colors duration-150",
+									configureAmount
+										? "bg-market-close-control text-market-close-on-control"
+										: "bg-modal text-market-close-muted hover:bg-market-close-hover",
+								)}
+							>
+								{t`Partial amount`}
+							</button>
+						</fieldset>
+
+						<div className="grid grid-cols-2 justify-items-start gap-x-2 min-[1001px]:hidden">
+							<Checkbox
+								checked={configureAmount}
+								onCheckedChange={(checked) => setConfigureAmount(checked === true)}
+								disabled={isSubmitting}
+								label={t`Configure amount`}
+								className="me-1 min-h-11 items-center gap-2"
+								controlClassName="size-5 !rounded-[5px] border-market-close-stroke-control bg-modal transition-all duration-[120ms] focus-visible:border-market-close-focus data-checked:border-market-close-control data-checked:bg-market-close-control"
+								indicatorClassName="text-market-close-on-control [&>svg]:size-3"
+								labelClassName="text-[13px] font-normal text-market-close-muted"
+							/>
+							{isMobile ? limitExecutionOption : null}
+						</div>
+
+						{configureAmount ? (
+							<div>
+								<NumberInput
+									aria-label={t`Configured TP/SL amount`}
+									aria-describedby={sizeError ? amountErrorId : undefined}
+									value={sizeInput}
+									onChange={(event) => {
+										setSizeInput(event.target.value);
+									}}
+									maxAllowedDecimals={positionRef.szDecimals}
+									min={0}
+									maxLabel={t`Max`}
+									onMaxClick={() => setSizeInput(toBig(size)?.toFixed(positionRef.szDecimals, 0) ?? "")}
+									suffix={sizeSymbol}
+									mobileSafe
+									className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal text-right font-semibold tabular-nums max-[1000px]:text-start"
+									disabled={isSubmitting}
+								/>
+								<div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_64px] items-center gap-2">
+									<TradeSizeSlider
+										value={amountPercent}
+										onPercentChange={handleAmountPercentChange}
+										onPercentCommit={handleAmountPercentCommit}
+										onPercentCancel={handleAmountPercentCancel}
+										onPercentInteractionStart={handleAmountPercentStart}
+										onPercentInteractionEnd={handleAmountPercentEnd}
+										interactionIdentity={amountInteractionIdentity}
+										ariaLabel={t`Size (%)`}
+										ariaInvalid={!partialSizeValid}
+										ariaDescribedBy={sizeError ? amountErrorId : undefined}
+										disabled={!amountEditingAvailable}
+									/>
+									<SizePercentInput
+										value={amountPercent}
+										interactionIdentity={amountInteractionIdentity}
+										onPercentChange={handleAmountPercentChange}
+										ariaLabel={t`Size (%)`}
+										ariaInvalid={!partialSizeValid}
+										ariaDescribedBy={sizeError ? amountErrorId : undefined}
+										disabled={!amountEditingAvailable}
+										mobileSafe
+										frameClassName="h-8 w-16 shrink-0 px-2"
+									/>
+								</div>
+								{sizeError ? (
+									<p id={amountErrorId} className="mt-1 text-xs text-error">
+										{sizeError}
+									</p>
+								) : null}
+							</div>
+						) : null}
+
+						{isMobile ? null : limitExecutionOption}
+
+						{isLimitExecution ? (
+							<div className="grid grid-cols-2 gap-2">
+								<div>
+									<FieldLabel htmlFor={tpLimitInputId} className="mb-1.5 block min-[1001px]:hidden">
+										{t`Take profit limit`}
+									</FieldLabel>
+									<NumberInput
+										id={tpLimitInputId}
+										aria-label={t`Take profit limit price`}
+										aria-describedby={tpLimitError ? tpLimitErrorId : undefined}
+										placeholder={t`Take profit limit`}
+										value={tpLimitPriceInput}
+										onChange={(event) => {
+											setTpLimitPriceInput(event.target.value);
+										}}
+										min={0}
+										mobileSafe
+										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums"
+										disabled={isSubmitting || !hasTp}
+									/>
+									{tpLimitError ? (
+										<p id={tpLimitErrorId} className="mt-1 text-xs text-error">
+											{tpLimitError}
+										</p>
+									) : null}
+								</div>
+								<div>
+									<FieldLabel htmlFor={slLimitInputId} className="mb-1.5 block min-[1001px]:hidden">
+										{t`Stop loss limit`}
+									</FieldLabel>
+									<NumberInput
+										id={slLimitInputId}
+										aria-label={t`Stop loss limit price`}
+										aria-describedby={slLimitError ? slLimitErrorId : undefined}
+										placeholder={t`Stop loss limit`}
+										value={slLimitPriceInput}
+										onChange={(event) => {
+											setSlLimitPriceInput(event.target.value);
+										}}
+										min={0}
+										mobileSafe
+										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums"
+										disabled={isSubmitting || !hasSl}
+									/>
+									{slLimitError ? (
+										<p id={slLimitErrorId} className="mt-1 text-xs text-error">
+											{slLimitError}
+										</p>
+									) : null}
+								</div>
+							</div>
+						) : null}
+
+						{planError ? <p className="text-xs text-error">{planError}</p> : null}
+						<p className="text-2xs leading-relaxed text-market-close-subtle">
+							{t`By default, TP/SL applies to the whole position and submits a market order when mark price reaches the trigger. Configure an amount to keep a fixed size, or select limit execution to submit at your limit price.`}
+						</p>
+						{showSlippageWarning ? (
+							<div
+								data-testid="position-tpsl-slippage-warning"
+								className="flex items-start gap-2 rounded-16 border border-stroke-warning-weak bg-warning-soft p-3 text-xs text-warning"
+							>
+								<WarningIcon aria-hidden="true" weight="fill" className="mt-0.5 size-3.5 shrink-0 text-icon-warning" />
+								<p className="leading-relaxed">
+									{t`A market TP/SL may fill with large slippage because of this position's size. To reduce slippage, use limit execution with a limit price, or configure a smaller amount.`}
+								</p>
+							</div>
+						) : null}
+					</div>
+
+					{guardMessage && (
+						<div className="mt-3 px-2 py-1.5 rounded-8 bg-warning-soft border border-stroke-warning-weak text-xs text-warning">
+							{guardMessage}
+						</div>
+					)}
+				</div>
 			</div>
 
-			<ModalFooter className="max-[1000px]:grid max-[1000px]:grid-cols-2 max-[1000px]:gap-2 max-[1000px]:px-4 max-[1000px]:pt-0 max-[1000px]:pb-4">
+			<ModalFooter className="max-[1000px]:grid max-[1000px]:grid-cols-2 max-[1000px]:gap-2 max-[1000px]:border-t max-[1000px]:border-stroke-weak max-[1000px]:pt-3">
 				<Button
 					size="sm"
 					variant="ghost"
@@ -1726,7 +1746,7 @@ function PositionTpSlStatus({ open, isMobile, position, message, loading = false
 function PositionHeader({ coin, isLong }: { coin: string; isLong: boolean }) {
 	const { t } = useLingui();
 	return (
-		<ModalHeader className="pe-4 max-[1000px]:gap-1 max-[1000px]:border-b-0 max-[1000px]:pt-7 max-[1000px]:pb-0">
+		<ModalHeader className="pe-4 max-[1000px]:gap-1 max-[1000px]:border-b-0 max-[1000px]:pt-7 max-[1000px]:pb-2">
 			<ModalTitle>{t`Manage TP/SL`}</ModalTitle>
 			<div className="flex items-center gap-1.5">
 				<span

@@ -39,6 +39,12 @@ interface Props {
 	formatPnlValue?: (value: FinancialDisplayValue) => string;
 }
 
+function getMobileShortcutClassName(ownRow: boolean): string {
+	return ownRow
+		? "max-[1000px]:relative max-[1000px]:h-8 max-[1000px]:rounded-16 max-[1000px]:bg-fill-weak max-[1000px]:after:absolute max-[1000px]:after:inset-x-0 max-[1000px]:after:-inset-y-1.5"
+		: "max-[1000px]:min-h-11 max-[1000px]:min-w-11 max-[1000px]:px-2";
+}
+
 export function PriceInputWithPercent({
 	label,
 	icon: Icon,
@@ -62,6 +68,7 @@ export function PriceInputWithPercent({
 	const errorId = `${priceInputId}-error`;
 	const inputFrameClassName = cn(
 		"rounded-8 flex min-w-0 items-center overflow-hidden border bg-background transition-[border-color,box-shadow]",
+		mobileTouchSafe && "max-[1000px]:rounded-20",
 		error
 			? "border-stroke-error-strong ring-[2px] ring-stroke-error-strong/20"
 			: "border-stroke-weak focus-within:border-stroke-focus focus-within:ring-[2px] focus-within:ring-stroke-focus/20",
@@ -89,7 +96,13 @@ export function PriceInputWithPercent({
 	);
 
 	const quickOptions = (
-		<div className={cn("flex shrink-0 items-center gap-0.5", linkedReturnInput && "flex-wrap gap-1.5")}>
+		<div
+			className={cn(
+				"flex shrink-0 items-center gap-0.5",
+				linkedReturnInput && "flex-wrap gap-1.5",
+				linkedReturnInput && mobileTouchSafe && "max-[1000px]:grid max-[1000px]:grid-cols-4 max-[1000px]:gap-2",
+			)}
+		>
 			{percentOptions.map((p) => (
 				<button
 					key={p}
@@ -98,7 +111,7 @@ export function PriceInputWithPercent({
 					disabled={disabled || quickPercentDisabled || !isPositive(referencePrice) || isPercentDisabled?.(p)}
 					className={cn(
 						"rounded-xs px-1.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:bg-fill-weak hover:text-fg disabled:opacity-50",
-						mobileTouchSafe && "max-[1000px]:min-h-11 max-[1000px]:min-w-11 max-[1000px]:px-2",
+						mobileTouchSafe && getMobileShortcutClassName(linkedReturnInput !== undefined),
 					)}
 					aria-label={t`Set to ${p}%`}
 				>
@@ -127,7 +140,12 @@ export function PriceInputWithPercent({
 			</div>
 			{linkedReturnInput ? (
 				<>
-					<div className="grid min-w-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2">
+					<div
+						className={cn(
+							"grid min-w-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2",
+							mobileTouchSafe && "max-[1000px]:grid-cols-2",
+						)}
+					>
 						{priceInput}
 						<div className={inputFrameClassName}>
 							<Input
@@ -152,7 +170,7 @@ export function PriceInputWithPercent({
 								disabled={disabled}
 								className={cn(
 									"shrink-0 whitespace-nowrap border-l border-stroke-weak/40 px-2 text-xs font-semibold text-fg transition-colors hover:bg-fill-weak disabled:cursor-default disabled:opacity-50",
-									mobileTouchSafe && "max-[1000px]:min-h-11",
+									mobileTouchSafe && "max-[1000px]:min-h-11 max-[1000px]:min-w-11",
 								)}
 								aria-label={t`Toggle profit and loss unit`}
 								aria-pressed={linkedReturnInput.unitLabel === "%"}
