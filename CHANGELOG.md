@@ -15,6 +15,10 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - More markets show an icon instead of letters: natural gas, US Treasury yields, funds such as EWT and GDX, stocks such as Arm and
   Qualcomm, and spot tokens that wrap Monero, XRP and Conflux. Most of these stocks and funds show their ticker on a coloured disc.
   The Terms of Use now say that names and marks are shown only to identify a market and imply no affiliation or endorsement.
+- More real icons: tokenised stocks such as AAPL, GOOGL and TSLAX, Unit and other wrapped tokens, markets on companies such as
+  Anduril, Kalshi, Kraken, Polymarket, Unity, Tencent and MercadoLibre, and projects such as Derive, Lisk, Kite, HyBridge,
+  Pearl and ConstitutionDAO. A market that still has no icon shows its ticker on a coloured disc instead of two grey letters.
+- Icons that failed to load while you were offline load again when the connection returns.
 - The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends
   the stream they used only about every 18 seconds, so prices stood still and the book then went blank for a moment,
   again and again. Every order book now uses the live stream the phone's compact book already used, with 20 levels per

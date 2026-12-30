@@ -51,9 +51,30 @@ export function getSharedSpotIconUrl(tokenId: string): string | undefined {
 	return coin && getIconUrlFromMarketName(coin, "perp");
 }
 
-export function getLocalIconUrl(coin: string): string | undefined {
-	const file = LOCAL_MARKET_ICONS.get(coin);
+/** By market name, or by token id for a spot token. */
+export function getLocalIconUrl(marketOrTokenId: string): string | undefined {
+	const file = LOCAL_MARKET_ICONS.get(marketOrTokenId);
 	return file && `${LOCAL_ICON_BASE_URL}/${file}`;
+}
+
+/** Font size on the 56-unit disc, by the number of characters. */
+const TICKER_DISC_FONT_SIZES = [30, 30, 25, 22, 15];
+const TICKER_DISC_TEXT_WIDTH = 48;
+
+/** Upper bounds of IBM Plex Sans 600 advances, in em; a character outside printable ASCII counts as a full em. */
+function getDiscCharacterWidth(character: string): number {
+	if (character === "W") return 0.95;
+	if (character === "M") return 0.82;
+	return /^[ -~]$/.test(character) ? 0.72 : 1;
+}
+
+/** A ticker of up to four characters is drawn whole. A longer one shows two: `AAPLX` cut to `AAPL` would name another asset. */
+export function getTickerDiscText(ticker: string): { text: string; fontSize: number } {
+	const characters = Array.from(ticker.toUpperCase());
+	const shown = characters.length < TICKER_DISC_FONT_SIZES.length ? characters : characters.slice(0, 2);
+	const width = shown.reduce((sum, character) => sum + getDiscCharacterWidth(character), 0);
+	const fontSize = Math.min(TICKER_DISC_FONT_SIZES[shown.length], Math.floor(TICKER_DISC_TEXT_WIDTH / width));
+	return { text: shown.join(""), fontSize };
 }
 
 export function getMarketIconPlate(iconUrl: string): MarketIconPlate | undefined {

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import type { MetaResponse, PerpDexsResponse, SpotMetaResponse } from "@nktkas/hyperliquid";
 import { act } from "react";
@@ -19,6 +19,7 @@ import {
 	getMarketIconPlate,
 	getSharedIconUrl,
 	getSharedSpotIconUrl,
+	getTickerDiscText,
 } from "@/domain/market";
 import { useMarkets } from "@/lib/hyperliquid/markets/use-markets";
 import { createI18nRoot } from "./harness/react";
@@ -29,22 +30,31 @@ const BASE = "https://app.hyperliquid.xyz/coins";
 const REVIEWED_SHARED_ICONS = [
 	"io:AAPL xyz:AAPL",
 	"io:AMD xyz:AMD",
+	"io:ANDURIL xyz:ANDURIL",
 	"io:CRCL xyz:CRCL",
 	"io:DRAM xyz:DRAM",
 	"io:EWY xyz:EWY",
 	"io:GOOGL xyz:GOOGL",
 	"io:INTC xyz:INTC",
+	"io:KLSH xyz:KALSHI",
+	"io:KRAK xyz:KRAKEN",
 	"io:META xyz:META",
 	"io:MSFT xyz:MSFT",
 	"io:MU xyz:MU",
 	"io:NVDA xyz:NVDA",
+	"io:POLY xyz:POLY",
 	"io:SKHX xyz:SKHX",
 	"io:SOXL xyz:SOXL",
 	"io:SOXS xyz:SOXS",
+	"io:TCNT xyz:TENCENT",
 	"io:TSLA xyz:TSLA",
+	"io:U xyz:U",
 	"para:ANTH xyz:ANT",
 	"para:CRWD xyz:CRWD",
+	"para:DRV DRV_spot",
+	"para:MELI xyz:MELI",
 	"para:SMCI xyz:SMCI",
+	"para:TREAD TREAD_spot",
 	"para:TTWO xyz:TTWO",
 	"xyz:AVGO para:AVGO",
 	"xyz:COPPER flx:COPPER",
@@ -52,7 +62,7 @@ const REVIEWED_SHARED_ICONS = [
 	"xyz:XBI vntl:BIOTECH",
 ];
 
-/** The reviewed spot tokens, written out the same way: name, token id, the coin it wraps. */
+/** The reviewed spot tokens, written out the same way: name, token id, the icon file of what it wraps. */
 const REVIEWED_SPOT_TOKENS = [
 	["XMR2", "0x5f0c311fab64ce729122ed14d39c7332", "XMR"],
 	["HXMR", "0x700beac50c950503f401d218e52014e7", "XMR"],
@@ -60,10 +70,30 @@ const REVIEWED_SPOT_TOKENS = [
 	["XMRN", "0x31df97a61018272e68e73cbb8ddfe9de", "XMR"],
 	["FXRP", "0x7624bce759ceb7eb1579fb18839d5fa6", "XRP"],
 	["CFX0", "0x0ca8f537b3278090678f07d4d3b1fd98", "CFX"],
+	["UWLD", "0x571aa6d5261fb8f28e21a9cdb2e1c646", "WLD"],
+	["UMEGA", "0xc99926509a189b40651055a15d3be621", "MEGA"],
+	["USPYX", "0xc0fe8a28e4fbcfb7c6cb298c8ae0f206", "SPYX_spot"],
+	["SNDKX", "0xd6fc84b5c7f00265d3e588e9ee51461d", "xyz:SNDK"],
+	["SPCXX", "0x4df2209d38900d02e1608942cf7700a6", "xyz:SPCX"],
+	["TSLAX", "0x4706026f1122523ec826f7f5b4c9b1a0", "xyz:TSLA"],
+	["AAPLX", "0xc7fe8485e778ce51cf9df81a1c84bfea", "xyz:AAPL"],
+	["CRCLX", "0xaa7154840546392c529f4aaa40fb292b", "xyz:CRCL"],
+	["CRCL", "0x8b92defb1901e6be9384d365c4f306a4", "xyz:CRCL"],
+	["GOOGL", "0xba48f5724be19bf0b127bb4c7fbeb9db", "xyz:GOOGL"],
+	["AAPL", "0xec340db435d4d90899e97655cb8e71f5", "xyz:AAPL"],
+	["BNB1", "0xf574f3e097a19ad8f184141d669d2514", "BNB"],
+	["HOOD", "0xe101753dcfea619a512111d3ae54a592", "xyz:HOOD"],
+	["AMZN", "0xd35b9bc1770c7bdda96f65cf0f76d4d5", "xyz:AMZN"],
+	["META", "0x555659a2a856d42399cdde096eb998e9", "xyz:META"],
+	["MSFT", "0xf5559ee90ac19c61eb6379eb3b3dade8", "xyz:MSFT"],
+	["ORCL", "0x92de6e7ea04b168f6acc93d18f3becce", "xyz:ORCL"],
+	["AVGO", "0xeba4707b8cce42965026c6863faca7d4", "para:AVGO"],
+	["MU", "0x5e28c011d22a86d0787301fc8512fb00", "xyz:MU"],
+	["SPCX", "0x7d12581c6783aed7cd320d5460077063", "xyz:SPCX"],
 ] as const;
 
-/** The reviewed local icons: ticker discs, one drawing and one company mark, by file. */
-const REVIEWED_LOCAL_ICONS = {
+/** The reviewed local icons this repository drew: ticker discs, one drawing and one company mark, by file. */
+const REVIEWED_LOCAL_DRAWINGS = {
 	"arm.svg": ["xyz:ARM"],
 	"bloom-energy.svg": ["xyz:BE"],
 	"bot.svg": ["xyz:BOT"],
@@ -72,13 +102,10 @@ const REVIEWED_LOCAL_ICONS = {
 	"gdx.svg": ["para:GDX"],
 	"giga.svg": ["xyz:GIGADEV"],
 	"igv.svg": ["para:IGV"],
-	"klsh.svg": ["io:KLSH"],
-	"krak.svg": ["io:KRAK"],
 	"kstr.svg": ["xyz:KSTR"],
 	"mrna.svg": ["xyz:MRNA"],
 	"natural-gas.svg": ["xyz:NATGAS"],
 	"nvdl.svg": ["io:NVDL"],
-	"poly.svg": ["io:POLY"],
 	"purr.svg": ["xyz:PURRDAT"],
 	"qcom.svg": ["xyz:QCOM"],
 	"smh.svg": ["para:SMH"],
@@ -86,6 +113,21 @@ const REVIEWED_LOCAL_ICONS = {
 	"us10y.svg": ["para:10Y"],
 	"us2y.svg": ["para:2Y"],
 	"us30y.svg": ["para:30Y"],
+};
+
+/** Projects' own icons, by file: the market, or the spot token's id. */
+const REVIEWED_PROJECT_ICONS = {
+	"constitutiondao.webp": "PEOPLE",
+	"heyanon.webp": "0x5b56ac883c628df1fe24d463b3ac82ac",
+	"hybra.webp": "0xa2fbfbcf015a5f5d766bf3b469063be8",
+	"hybridge.webp": "0xc196d2b7598991bd0425fc959bc1a40f",
+	"hyperwave.webp": "0x0a036982bc089f1f9da1a664a698948d",
+	"kite.webp": "0x1ea14af5f4e13431ceda398ec7823441",
+	"kittenswap.webp": "0x3bd699153fef2806ffe90f3175d916db",
+	"lisk.svg": "0x772eafcad4949799f23ad7098081094e",
+	"mog.webp": "0xe839668425f85cc7d6ed2fb1edee3e88",
+	"pearl.webp": "io:PRL",
+	"usduc.webp": "0xc263817e2b4140ee3f6d94e036bcf4a7",
 };
 
 const LOCAL_ICON_DIR = resolve(__dirname, "../../../public/coins");
@@ -131,6 +173,9 @@ vi.mock("@/lib/hyperliquid/markets/use-markets", async (importOriginal) => {
 				token("ZXMR", 1500, "0x8d791fd4abb0e197e0c4a718fddd64d3"),
 				token("XMR2", 1333, "0x5f0c311fab64ce729122ed14d39c7332"),
 				token("XMR1", 404),
+				token("BRIDGE", 1600, "0xc196d2b7598991bd0425fc959bc1a40f"),
+				token("BRIDGE", 1601),
+				token("AAPL", 413, "0xec340db435d4d90899e97655cb8e71f5"),
 			],
 			universe: [
 				{ name: "@1121", tokens: [1255, 0], index: 1121, isCanonical: false },
@@ -138,6 +183,9 @@ vi.mock("@/lib/hyperliquid/markets/use-markets", async (importOriginal) => {
 				{ name: "@1189", tokens: [1333, 0], index: 1189, isCanonical: false },
 				{ name: "@1400", tokens: [1400, 0], index: 1400, isCanonical: false },
 				{ name: "@260", tokens: [404, 0], index: 260, isCanonical: false },
+				{ name: "@219", tokens: [1600, 0], index: 219, isCanonical: false },
+				{ name: "@1601", tokens: [1601, 0], index: 1601, isCanonical: false },
+				{ name: "@268", tokens: [413, 0], index: 268, isCanonical: false },
 			],
 		} as SpotMetaResponse,
 		allPerpMetas: [main, meta(["io:NVDA", "io:ANTH", "io:ETH", "io:SMH", "io:kETH"]), meta(["xyz:NATGAS"])],
@@ -178,7 +226,7 @@ describe("shared HIP-3 icons", () => {
 		expect([...SHARED_HIP3_ICON_MARKETS].map((pair) => pair.join(" "))).toEqual(REVIEWED_SHARED_ICONS);
 	});
 
-	it("pairs each market with one on another dex that has its own icon", () => {
+	it("pairs each market with another source file, of another dex or of a spot token", () => {
 		for (const [market, donor] of SHARED_HIP3_ICON_MARKETS) {
 			expect(donor.split(":")[0], market).not.toBe(market.split(":")[0]);
 			expect(SHARED_HIP3_ICON_MARKETS.has(donor), donor).toBe(false);
@@ -206,18 +254,40 @@ describe("shared spot icons", () => {
 
 describe("local icons", () => {
 	it("holds exactly the reviewed markets, and every file it keeps is used", () => {
-		const markets = Object.entries(REVIEWED_LOCAL_ICONS).flatMap(([file, names]) => names.map((name) => [name, file]));
+		const reviewed = { ...REVIEWED_LOCAL_DRAWINGS, ...REVIEWED_PROJECT_ICONS };
+		const markets = Object.entries(reviewed).flatMap(([file, names]) => [names].flat().map((name) => [name, file]));
 		expect(Object.fromEntries(LOCAL_MARKET_ICONS)).toEqual(Object.fromEntries(markets));
-		expect(readdirSync(LOCAL_ICON_DIR).sort()).toEqual(["USDC.svg", ...Object.keys(REVIEWED_LOCAL_ICONS)].sort());
+		expect(readdirSync(LOCAL_ICON_DIR).sort()).toEqual(
+			["USDC.svg", "web3icons-LICENSE.txt", ...Object.keys(reviewed)].sort(),
+		);
 		expect(getLocalIconUrl("xyz:NATGAS")).toBe("/coins/natural-gas.svg");
 	});
 
-	it("never doubles a shared icon", () => {
-		expect([...LOCAL_MARKET_ICONS.keys()].filter((market) => SHARED_HIP3_ICON_MARKETS.has(market))).toEqual([]);
+	it("keeps every project icon small", () => {
+		for (const file of Object.keys(REVIEWED_PROJECT_ICONS)) {
+			expect(statSync(resolve(LOCAL_ICON_DIR, file)).size, file).toBeLessThan(5_000);
+		}
 	});
 
-	it("draws each SVG as one full disc of plain shapes", () => {
-		for (const file of Object.keys(REVIEWED_LOCAL_ICONS)) {
+	it("keeps scripts and outside references out of every SVG", () => {
+		for (const file of readdirSync(LOCAL_ICON_DIR).filter((name) => name.endsWith(".svg"))) {
+			const source = readFileSync(resolve(LOCAL_ICON_DIR, file), "utf8");
+			const svg = new DOMParser().parseFromString(source, "image/svg+xml");
+			expect(svg.documentElement.localName, file).toBe("svg");
+			expect(source, file).not.toMatch(/<(script|foreignObject|image|use|style)|\son\w+=|href=|url\((?!#)/i);
+		}
+	});
+
+	it("never doubles a shared icon", () => {
+		expect(
+			[...LOCAL_MARKET_ICONS.keys()].filter(
+				(key) => SHARED_HIP3_ICON_MARKETS.has(key) || SHARED_SPOT_TOKEN_ICONS.has(key),
+			),
+		).toEqual([]);
+	});
+
+	it("draws each of its own SVGs as one full disc of plain shapes", () => {
+		for (const file of Object.keys(REVIEWED_LOCAL_DRAWINGS)) {
 			const svg = new DOMParser().parseFromString(readFileSync(resolve(LOCAL_ICON_DIR, file), "utf8"), "image/svg+xml");
 			const elements = [...svg.querySelectorAll("*")];
 			const attributes = new Set(elements.flatMap((element) => element.getAttributeNames()));
@@ -232,6 +302,29 @@ describe("local icons", () => {
 				file,
 			).toEqual([]);
 		}
+	});
+});
+
+describe("ticker discs", () => {
+	it("draws up to four characters whole, and two of a longer ticker", () => {
+		expect(["U", "FI", "PRL", "IONQ", "AAPLX", "PEAR-71", "kX", ""].map((ticker) => getTickerDiscText(ticker))).toEqual(
+			[
+				{ text: "U", fontSize: 30 },
+				{ text: "FI", fontSize: 25 },
+				{ text: "PRL", fontSize: 22 },
+				{ text: "IONQ", fontSize: 15 },
+				{ text: "AA", fontSize: 25 },
+				{ text: "PE", fontSize: 25 },
+				{ text: "KX", fontSize: 25 },
+				{ text: "", fontSize: 30 },
+			],
+		);
+	});
+
+	it("draws wide characters smaller, so a ticker stays inside the disc", () => {
+		expect(["WWB", "MGW", "WWWW", "HHH", "代币名"].map((ticker) => getTickerDiscText(ticker).fontSize)).toEqual([
+			18, 19, 12, 22, 16,
+		]);
 	});
 });
 
@@ -278,6 +371,11 @@ describe("asset display icons", () => {
 		return image && { src: image.getAttribute("src"), plate: image.className.match(/bg-\S+/)?.[0] };
 	}
 
+	function disc() {
+		const drawing = container.querySelector("svg[role='img']");
+		return drawing && { label: drawing.getAttribute("aria-label"), text: drawing.textContent };
+	}
+
 	function settleIcon(outcome: "load" | "error") {
 		act(() => {
 			container.querySelector("img")?.dispatchEvent(new Event(outcome));
@@ -298,7 +396,7 @@ describe("asset display icons", () => {
 		expect(icon()).toEqual({ src: `${BASE}/BTC.svg`, plate: undefined });
 	});
 
-	it("waits for the file again when an icon comes back after another icon or after letters", () => {
+	it("waits for the file again when an icon comes back after another icon or after the disc", () => {
 		const loadEth = () => {
 			render("ETH");
 			expect(icon()).toEqual({ src: `${BASE}/ETH.svg`, plate: undefined });
@@ -316,7 +414,7 @@ describe("asset display icons", () => {
 		loadEth();
 	});
 
-	it("tries a market's own icon before the shared one, then shows letters", () => {
+	it("tries a market's own icon before the shared one, then draws its ticker", () => {
 		render("io:NVDA");
 		expect(icon()?.src).toBe(`${BASE}/io:NVDA.svg`);
 		settleIcon("error");
@@ -325,7 +423,32 @@ describe("asset display icons", () => {
 		expect(icon()?.src).toBe(`${BASE}/NVDA.svg`);
 		settleIcon("error");
 		expect(icon()).toBeNull();
-		expect(container.textContent).toBe("NV");
+		expect(disc()).toEqual({ label: "NVDA", text: "NVDA" });
+	});
+
+	it("names the disc by the market's ticker, whatever the name beside it", () => {
+		render("@260");
+		settleIcon("error");
+		expect(disc()).toEqual({ label: "XMR1/USDC", text: "XMR1" });
+		render("para:ANDURIL");
+		settleIcon("error");
+		settleIcon("error");
+		expect(disc()).toEqual({ label: "para:ANDURIL", text: "AN" });
+	});
+
+	it("asks for the icon again when the network returns, only after every file failed", () => {
+		render("io:SMH");
+		settleIcon("error");
+		act(() => window.dispatchEvent(new Event("online")));
+		expect(icon()?.src).toBe(`${BASE}/SMH.svg`);
+		settleIcon("error");
+		expect(disc()?.text).toBe("SMH");
+		act(() => window.dispatchEvent(new Event("online")));
+		expect(icon()?.src).toBe(`${BASE}/io:SMH.svg`);
+		settleIcon("load");
+		act(() => window.dispatchEvent(new Event("online")));
+		expect(icon()?.src).toBe(`${BASE}/io:SMH.svg`);
+		expect(disc()).toBeNull();
 	});
 
 	it("draws a wrapped coin's icon for a reviewed token only", () => {
@@ -341,6 +464,18 @@ describe("asset display icons", () => {
 		expect(icon()?.src).toBe(`${BASE}/ZXMR_spot.svg`);
 		settleIcon("error");
 		expect(icon()?.src).toBe(`${BASE}/XMR.svg`);
+	});
+
+	it("draws a project's icon and a company's icon for the reviewed token id only", () => {
+		render("@219");
+		settleIcon("error");
+		expect(icon()?.src).toBe("/coins/hybridge.webp");
+		render("@1601");
+		settleIcon("error");
+		expect(icon()).toBeNull();
+		render("@268");
+		settleIcon("error");
+		expect(icon()?.src).toBe(`${BASE}/xyz:AAPL.svg`);
 	});
 
 	it("borrows nothing for another token of the same name", () => {
