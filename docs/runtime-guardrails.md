@@ -838,13 +838,15 @@ mobile regressions.
   fill its magnet and lock toggles already use) and its `-hover` value under
   the pointer. The fill adds no width or weight, so choosing an interval moves
   no button. The rules select roles, `i-active` and unhashed class prefixes,
-  never a hashed class. `chart-theme-colors` pins the rules,
+  never a hashed class. `chart-theme-colors` pins the rules, and
   `tradingview-theme-accent-contract` compares the composited fills and fails
-  when a library upgrade marks another control with that text colour, and
-  neither renders a chart: after every library upgrade, or a change to these
-  rules, also run
+  when the set of library selectors that read the active text colour changes.
+  It does not see a new control that reuses one of the listed selectors or
+  takes that colour through another variable. Neither test renders a chart:
+  after every library upgrade, or a change to these rules, also run
   `node apps/terminal/tests/browser/chart-selected-state-probe.mjs <origin>`
-  against a running server. A selector that matches nothing passes every
+  against a running server. It reads one screenshot pixel of each control's
+  plate, in Chromium only. A selector that matches nothing passes every
   stylesheet test, which is how the earlier `[data-ht-active="true"]` rule
   stayed unnoticed (issue #145).
 - Keep the single theme-aware TradingView stylesheet used by runtime theme

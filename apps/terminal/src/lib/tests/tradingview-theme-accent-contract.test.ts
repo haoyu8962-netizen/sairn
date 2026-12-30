@@ -302,7 +302,7 @@ describe.skipIf(!existsSync(LIBRARY_BUNDLES))("TradingView library accent covera
 		for (const file of readdirSync(LIBRARY_BUNDLES).filter((name) => name.endsWith(".css"))) {
 			const css = readFileSync(resolve(LIBRARY_BUNDLES, file), "utf8");
 			for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-				if (!/var\(--(?:tv|themed)-color-toolbar-button-text-active,/.test(body)) continue;
+				if (!/var\(\s*--(?:tv|themed)-color-toolbar-button-text-active\s*[,)]/.test(body)) continue;
 				for (const selector of selectors.split(",")) {
 					controls.add(
 						selector
