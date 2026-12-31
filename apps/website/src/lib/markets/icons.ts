@@ -17,7 +17,10 @@ function assertCoin(coin: string): void {
 	if (!COIN_PATTERN.test(coin)) throw new Error(`${JSON.stringify(coin)} is not a perp coin name the icon mapping understands`);
 }
 
-/** Source URL of a perp market's icon, as the terminal builds it. */
+/**
+ * Source URL of a perp market's own icon. The terminal also drops the `k` of thousand-unit coins and shares icons
+ * between some HIP-3 markets (docs/market-icons.md); the site does neither.
+ */
 export function marketIconSourceUrl(coin: string): string {
 	assertCoin(coin);
 	return `${MARKET_ICON_SOURCE_BASE_URL}/${coin}.svg`;

@@ -37,6 +37,7 @@ export const SPOT_TOKEN_DISPLAY_NAMES: Readonly<Record<SpotTokenNetwork, readonl
 		[451, "UAVAX", "AVAX"],
 		[513, "ONEAR", "NEAR"],
 		[842, "HNIL", "NIL"],
+		[1255, "LZCC", "CC"],
 	],
 	Testnet: [
 		[1129, "UNIT", "BTC"],

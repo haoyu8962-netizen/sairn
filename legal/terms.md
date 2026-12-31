@@ -1,6 +1,6 @@
 # Sairn - Terms of Use
 
-**Last Updated:** October 1, 2026
+**Last Updated:** December 28, 2026
 
 These Terms of Use ("Terms") govern your access to and use of the Sairn website-hosted
 trading interface available at [https://app.sairn.ai](https://app.sairn.ai), together with
@@ -296,7 +296,9 @@ You may not copy, modify, distribute, sell, license, or reverse engineer protect
 of the Interface except where applicable law or an applicable open-source license expressly
 permits it. Open-source components remain subject to their respective licenses. Hyperliquid,
 wallet-provider, deployer, token, and third-party names and marks belong to their respective
-owners.
+owners. The Interface shows them only to identify a market, token, or service. Their display
+does not mean that an owner is affiliated with, sponsors, or endorses Sairn or that market,
+token, or service.
 
 If you provide feedback, you grant Sairn a worldwide, perpetual, irrevocable, transferable,
 sublicensable, royalty-free right to use it without restriction or compensation. Send

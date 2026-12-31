@@ -89,11 +89,11 @@ async function setSafeArea(page: Page, left: number, right: number) {
 	);
 }
 
-async function waitForSheet(page: Page) {
+async function waitForSheet(page: Page, rows = 3) {
 	const popup = page.locator('[data-slot="drawer-popup"]');
 	await expect(popup).toBeVisible();
 	await expect.poll(() => popup.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
-	await expect(page.locator('[role="listbox"] li')).toHaveCount(3);
+	await expect(page.locator('[role="listbox"] li')).toHaveCount(rows);
 }
 
 function readSheet(page: Page, left: number, right: number) {
@@ -1191,6 +1191,106 @@ test.describe("phone market bar price stays a text target", () => {
 						expect(await page.evaluate(() => getSelection()?.toString()), `${label} drag`).toBe(geometry.text);
 					}
 				}
+			} finally {
+				await context.close();
+			}
+		});
+	}
+});
+
+/**
+ * Market icons in the phone sheet (docs/market-icons.md). The icon host is answered here the way it answers for real:
+ * an SVG for a file it has, and its application page with status 200 for a file it does not have.
+ */
+test.describe("phone market selector icons", () => {
+	const ICON_FILES = ["ETH", "S", "BTC", "PEPE", "xyz:NVDA", "CC_spot", "XMR"];
+	const LIGHT_PLATE = "rgb(255, 255, 255)";
+	const DARK_PLATE = "rgb(13, 23, 28)";
+	const NO_PLATE = "rgba(0, 0, 0, 0)";
+	const ICON_MARKETS = [
+		["ETH", "perp", "ETH-USDC"],
+		["S", "perp", "S-USDC"],
+		["BTC", "perp", "BTC-USDC"],
+		["kPEPE", "perp", "kPEPE-USDC"],
+		["io:NVDA", "builderPerp", "NVDA-USDC"],
+		["io:SMH", "builderPerp", "SMH-USDC"],
+		["@1121", "spot", "CC/USDC"],
+		["@1189", "spot", "XMR2/USDC", "0x5f0c311fab64ce729122ed14d39c7332"],
+		["@260", "spot", "XMR1/USDC", "0x00000000000000000000000000000001"],
+		["xyz:NATGAS", "builderPerp", "NATGAS-USDC"],
+		["xyz:GIGADEV", "builderPerp", "GIGADEV-USDC"],
+	].map(([name, kind, pairName, tokenId], index) => ({
+		name,
+		kind,
+		pairName,
+		tokenId,
+		szDecimals: 2,
+		markPx: "10",
+		prevDayPx: "9",
+		dayNtlVlm: String(12_000_000 - index * 1_000_000),
+		openInterest: "1000",
+	}));
+
+	for (const theme of ["light", "dark"] as const) {
+		test(`loads each market's icon file on its plate, ${theme}`, async ({ browser }) => {
+			const { context, page } = await openFixture(browser, 390, 844);
+			try {
+				let releaseEth = () => {};
+				const ethHeld = new Promise<void>((resolve) => {
+					releaseEth = resolve;
+				});
+				await page.route("https://app.hyperliquid.xyz/coins/**", async (route) => {
+					const file = decodeURIComponent(new URL(route.request().url()).pathname).slice("/coins/".length, -".svg".length);
+					if (file === "ETH") await ethHeld;
+					return ICON_FILES.includes(file)
+						? route.fulfill({
+								contentType: "image/svg+xml",
+								body: '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56"><circle cx="28" cy="28" r="9" fill="#808080"/></svg>',
+							})
+						: route.fulfill({ contentType: "text/html", body: "<!doctype html><title>app</title>" });
+				});
+				await page.evaluate(
+					({ markets, nextTheme }) =>
+						window.renderMarketSelectorFixture({ surface: "sheet", markets: markets as never, theme: nextTheme }),
+					{ markets: ICON_MARKETS, nextTheme: theme },
+				);
+				await waitForSheet(page, ICON_MARKETS.length);
+				const readIcons = () =>
+					page.evaluate(() =>
+						Object.fromEntries(
+							[...document.querySelectorAll<HTMLElement>('[role="listbox"] .rounded-full.overflow-hidden')].map((disc) => {
+								const image = disc.querySelector("img");
+								const label = image?.alt || disc.textContent || "";
+								return [
+									label,
+									image
+										? {
+												file: decodeURIComponent(image.src.split("/coins/")[1]),
+												loaded: image.complete && image.naturalWidth > 0,
+												plate: getComputedStyle(image).backgroundColor,
+											}
+										: null,
+								];
+							}),
+						),
+					);
+				const settled = {
+					S: { file: "S.svg", loaded: true, plate: DARK_PLATE },
+					BTC: { file: "BTC.svg", loaded: true, plate: NO_PLATE },
+					kPEPE: { file: "PEPE.svg", loaded: true, plate: NO_PLATE },
+					NVDA: { file: "xyz:NVDA.svg", loaded: true, plate: NO_PLATE },
+					SM: null,
+					"CC/USDC": { file: "CC_spot.svg", loaded: true, plate: NO_PLATE },
+					"XMR2/USDC": { file: "XMR.svg", loaded: true, plate: NO_PLATE },
+					XM: null,
+					NATGAS: { file: "natural-gas.svg", loaded: true, plate: NO_PLATE },
+					GIGADEV: { file: "giga.svg", loaded: true, plate: NO_PLATE },
+				};
+				await expect.poll(readIcons).toEqual({ ...settled, ETH: { file: "ETH.svg", loaded: false, plate: NO_PLATE } });
+				releaseEth();
+				await expect
+					.poll(readIcons)
+					.toEqual({ ...settled, ETH: { file: "ETH.svg", loaded: true, plate: LIGHT_PLATE } });
 			} finally {
 				await context.close();
 			}
