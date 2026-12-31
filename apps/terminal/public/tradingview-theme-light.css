@@ -644,8 +644,22 @@ body,
 	height: 14px !important;
 }
 
-[data-ht-active="true"] {
-	font-weight: 600 !important;
+/* The library marks these three selected states by text colour alone, and the accent is neutral (ADR 0060). */
+.layout__area--top [role="radio"][aria-checked="true"]::before,
+.tv-favorited-drawings-toolbar__widget.i-active::before {
+	content: "";
+}
+
+.layout__area--top [role="radio"][aria-checked="true"]::before,
+.tv-favorited-drawings-toolbar__widget.i-active::before,
+.layout__area--left [class*="isTransparent-"][class*="isActive-"] [class*="bg-"] {
+	background-color: var(--tv-color-toolbar-toggle-button-background-active) !important;
+}
+
+.layout__area--top [role="radio"][aria-checked="true"]:hover::before,
+.tv-favorited-drawings-toolbar__widget.i-active:hover::before,
+.layout__area--left [class*="isTransparent-"][class*="isActive-"]:hover [class*="bg-"] {
+	background-color: var(--tv-color-toolbar-toggle-button-background-active-hover) !important;
 }
 
 .layout__area--left {

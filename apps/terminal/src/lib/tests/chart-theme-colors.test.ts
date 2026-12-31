@@ -48,6 +48,13 @@ const RAISED_VARIABLES = [
 
 const FLOATING_SURFACE_SELECTOR_PARTS = ["data-dialog-name", "menuWrap-", "common-tooltip"];
 
+const SELECTED_CONTROLS = [
+	{ control: '.layout__area--top [role="radio"][aria-checked="true"]', fill: "::before" },
+	{ control: ".tv-favorited-drawings-toolbar__widget.i-active", fill: "::before" },
+	{ control: '.layout__area--left [class*="isTransparent-"][class*="isActive-"]', fill: ' [class*="bg-"]' },
+];
+const SELECTED_FILL = "--tv-color-toolbar-toggle-button-background-active";
+
 const SEARCH_INPUT_SELECTORS = [
 	'[class*="search"] input',
 	'[class*="Search"] input',
@@ -189,6 +196,30 @@ describe("chart theme colors", () => {
 				{
 					selectors: ['html.theme-dark .theme-white [class*="common-tooltip__body-"]'],
 					declarations: [["border", "0 !important"]],
+				},
+			]);
+		}
+	});
+
+	it("fills the selected controls the library marks by text colour alone, at rest and under the pointer", () => {
+		for (const sheet of TRADINGVIEW_THEME_SHEETS) {
+			const rules = sheet.rules.filter((rule) =>
+				rule.selectors.some((selector) => SELECTED_CONTROLS.some(({ control }) => selector.startsWith(control))),
+			);
+			expect(rules).toEqual([
+				{
+					selectors: SELECTED_CONTROLS.filter(({ fill }) => fill === "::before").map(
+						({ control, fill }) => control + fill,
+					),
+					declarations: [["content", '""']],
+				},
+				{
+					selectors: SELECTED_CONTROLS.map(({ control, fill }) => control + fill),
+					declarations: [["background-color", `var(${SELECTED_FILL}) !important`]],
+				},
+				{
+					selectors: SELECTED_CONTROLS.map(({ control, fill }) => `${control}:hover${fill}`),
+					declarations: [["background-color", `var(${SELECTED_FILL}-hover) !important`]],
 				},
 			]);
 		}
