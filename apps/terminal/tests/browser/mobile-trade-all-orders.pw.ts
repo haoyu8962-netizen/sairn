@@ -1249,7 +1249,10 @@ function readLooseSummaryValues(summary: Element) {
 	return { rows: rows.length, loose };
 }
 
-/** Runs in the page: every filled text field whose value is wider than the room its own padding leaves. */
+/**
+ * Runs in the page: every filled text field whose value is wider than the room its own padding leaves. A digit counts as a
+ * whole number of pixels, as Linux draws it (10px at 16px, against 9.6px on macOS), so both read the same shortage.
+ */
 function readCutValues(form: Element) {
 	const cut: string[] = [];
 	for (const input of form.querySelectorAll<HTMLInputElement>("input:not([type=checkbox], [type=range], [type=hidden])")) {
@@ -1259,8 +1262,11 @@ function readCutValues(form: Element) {
 		text.textContent = input.value;
 		text.style.cssText = `position:fixed;white-space:pre;font:${style.font};font-variant-numeric:${style.fontVariantNumeric};letter-spacing:${style.letterSpacing}`;
 		document.body.append(text);
-		const needed = text.getBoundingClientRect().width;
+		const drawn = text.getBoundingClientRect().width;
+		text.textContent = "0";
+		const digit = text.getBoundingClientRect().width;
 		text.remove();
+		const needed = drawn + (input.value.match(/\d/g)?.length ?? 0) * (Math.ceil(digit - 0.05) - digit);
 		const inset = [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth];
 		const room = input.getBoundingClientRect().width - inset.reduce((sum, part) => sum + Number.parseFloat(part), 0);
 		if (needed > room + 0.05) cut.push(`${input.value} needs ${needed.toFixed(1)} of ${room.toFixed(1)}px`);

@@ -79,6 +79,11 @@
   - 浏览器：`mobile-form-layout` 37、`mobile-trade-all-orders` 208、`position-close-all` 85、`account-actions` 112、`locale-dialogs` 24、`order-type-locales` 5、`trade-cta-real-panel` 5、`market-selector-layout` 74、`connection-dialog-shift` 238，全部通过。
   - 随后 `main` 又合入市场图标（`39a22d1c7`），没有冲突；更新后的结果以 PR 上的 CI 为准。
 - **合并前复核（三个只读检查者，各由另一个检查者反驳；只读代码，没有运行测试）。** 生产代码没有发现缺陷。确认的都是文字写宽了，已改：`AGENTS.md` 与 `docs/layout-integrity.md` 把逐仓保证金写成 14 种语言（实际只在英文、393px 比较圆角）；`CHANGELOG.md` 没有写明提款地址只限外部钱包、长币名的数量在 320px 仍要滚动。
+- **PR #151 第一轮 CI（`ddd48f620`）有两项失败，都是真的。**
+  - `Terminal browser regressions (2/4)`：`mobile-trade-all-orders.pw.ts` 的五条「六位数完整」用例在 Linux 失败。Linux 的 Chromium 把 16px 的数字按整像素画，每个 10px（macOS 9.6px），六位数需要 60px；320px 宽时附带 TP/SL 的价格框只有 57.8px，葡语（分批单另有俄语）的数量框只有 59.5px。本机读数因此漏掉了它。
+  - 改源码：下单列在 12.4375rem 及以下时，框的左右内边距从 8px 收到 6px；手机 TP/SL 的价格列加 4.5rem 下限，40% / 60% 的比例不变。
+  - 改测试：数字一律按整像素计宽，macOS 与 Linux 得到同样的结论。新测试在旧源码上于 macOS 也失败 5 条，位置与 CI 一致（分批单的俄语除外）；改后五条都通过。macOS 上按 Linux 的数字宽度算，320px 的余量是 TP/SL 价格框 2.0px、葡语数量框 2.4px。看过葡、英、阿、俄四种语言在 320px 的限价（带 TP/SL）与分批单截图（浅色）。
+  - `Build terminal (pairing true)`：客户端总体积超过预算，见下一节。
 - **没有验证。** 真机 iPhone 与 Android、Safari、Firefox、输入法弹出时的布局，以及真人拖动滑杆。
 
 ## 后续与替代关系

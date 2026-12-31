@@ -400,6 +400,7 @@ function FramedTpSlRow({
 					"grid w-full min-w-0 gap-x-1.5 gap-y-1",
 					mobileSafe && "gap-x-1",
 					returnInput ? "grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" : "grid-cols-1",
+					returnInput && mobileSafe && "grid-cols-[minmax(4.5rem,0.8fr)_minmax(0,1.2fr)]",
 				)}
 			>
 				<label htmlFor={inputId} className="min-w-0 text-2xs leading-tight text-trading-panel-subtle">
