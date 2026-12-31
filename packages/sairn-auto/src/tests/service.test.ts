@@ -1,5 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as views from "../account-view.ts";
 import { foundOrderAnswer, stopAnswer } from "../answers.ts";
 import { Service } from "../service.ts";
 import { ANSWER_TIMEOUT_MS } from "../socket/protocol.ts";
@@ -170,6 +171,27 @@ describe("a question about an order", () => {
 });
 
 describe("a look at the account", () => {
+	async function holdOverview({ exchange }: Bench, ask: ReturnType<typeof serve>["ask"], at: "spotMeta" | "balances") {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const delay = async <T>(read: Promise<T>) => {
+			const value = await read;
+			await held;
+			return value;
+		};
+		const meta = exchange.readSpotMeta.bind(exchange);
+		const balances = exchange.readBalances.bind(exchange);
+		if (at === "spotMeta") exchange.readSpotMeta = (signal) => delay(meta(signal));
+		else exchange.readBalances = (user, signal) => delay(balances(user, signal));
+		const old = ask({ type: "get-account" });
+		await new Promise(setImmediate);
+		exchange.readSpotMeta = meta;
+		exchange.readBalances = balances;
+		return { old, release };
+	}
+
 	it("shows balances, prices and what is held back", async () => {
 		const bench = await startBench();
 		bench.exchange.balances.set(TOKEN.HYPE, { total: "3.5", hold: "1" });
@@ -227,6 +249,100 @@ describe("a look at the account", () => {
 		expect(await ask({ type: "get-account" })).toMatchObject({ isError: false });
 	});
 
+	it.each(["spotMeta", "balances"] as const)(
+		"drops an old overview held at %s even if the read ignores cancellation",
+		async (at) => {
+			const bench = await startBench();
+			const { ask, place } = serve(bench);
+			await place({ requestId: "a" });
+			const { exchange } = bench;
+			const { old, release } = await holdOverview(bench, ask, at);
+
+			const refused = await place({ requestId: "a", notional: "101" });
+			expect(refused.data.code).toBe("REQUEST_ID_REUSED");
+			const shared = ask({ type: "get-account" });
+			const sale = await place({ requestId: "b", side: "sell", notional: undefined, size: "3.95" });
+			expect(sale.isError).toBe(false);
+
+			// The old read ends while a fresh one is pending. It must neither spend more nor clear the new one.
+			exchange.readFaults.set("spotMeta", "silent");
+			const fresh = ask({ type: "get-account" });
+			await new Promise(setImmediate);
+			const asked = exchange.reads.length;
+			release();
+			expect(await old).toMatchObject({ isError: true, data: { code: "DATA_UNAVAILABLE" } });
+			expect(await shared).toEqual(await old);
+			const same = ask({ type: "get-account" });
+			await new Promise(setImmediate);
+			expect(exchange.reads).toHaveLength(asked);
+			bench.clock.advance(5_000);
+			expect(await same).toEqual(await fresh);
+		},
+	);
+
+	it.each([0, 4])("never delivers a stale success after the sale (balance delayed by %i microtasks)", async (delay) => {
+		const bench = await startBench();
+		const { ask, place } = serve(bench);
+		await place({ requestId: "a" });
+		const { old, release } = await holdOverview(bench, ask, "balances");
+		const events: string[] = [];
+		const arrived = old.then((reply) => {
+			if (reply.isError) expect(reply.data.code).toBe("DATA_UNAVAILABLE");
+			else events.push("balance");
+		});
+		// Finish the read in the same turn as the sell, on either side of the last await in the service.
+		function deliver(remaining: number) {
+			if (remaining === 0) release();
+			else queueMicrotask(() => deliver(remaining - 1));
+		}
+		bench.exchange.onPlace = () => deliver(delay);
+		const sale = await place({ requestId: "b", side: "sell", notional: undefined, size: "3.95" });
+		expect(sale.isError).toBe(false);
+		events.push("sale");
+		await arrived;
+		expect(events.at(-1)).toBe("sale");
+	});
+
+	it("does not start another batch when the market list arrives after the read deadline", async () => {
+		const bench = await startBench();
+		const { ask } = serve(bench);
+		const { old, release } = await holdOverview(bench, ask, "spotMeta");
+		bench.clock.advance(5_000);
+		expect(await old).toMatchObject({ isError: true, data: { code: "DATA_UNAVAILABLE" } });
+		const asked = bench.exchange.reads.length;
+		release();
+		await new Promise(setImmediate);
+		expect(bench.exchange.reads).toHaveLength(asked);
+		expect(await ask({ type: "get-account" })).toMatchObject({ isError: false });
+	});
+
+	it.each(["lookup", "repeat", "another order"])("refreshes balances when %s settles a late fill", async (via) => {
+		const bench = await startBench();
+		const { exchange } = bench;
+		const { ask, place } = serve(bench);
+		const delayed: Parameters<typeof exchange.placeSpotIoc>[0][] = [];
+		exchange.onPlace = (order) => delayed.push(order);
+		exchange.placeFault = "request-lost";
+		expect(await place({ requestId: "a" })).toMatchObject({ data: { order: { state: "unknown" } } });
+		exchange.onPlace = null;
+		const { old, release } = await holdOverview(bench, ask, "balances");
+
+		// The original request reaches the fake venue after the overview read the balance.
+		await exchange.placeSpotIoc(delayed[0], new AbortController().signal);
+		if (via === "another order") {
+			expect(await place({ requestId: "b", notional: "1200" })).toMatchObject({ data: { code: "ORDER_LIMIT" } });
+		} else {
+			const answer =
+				via === "lookup" ? await ask({ type: "get-order", requestId: "a" }) : await place({ requestId: "a" });
+			expect(answer.data.order).toMatchObject({ state: "executed" });
+		}
+		const fresh = ask({ type: "get-account" });
+		release();
+		expect((await fresh).data.markets).toContainEqual(expect.objectContaining({ id: HYPE, total: "3.957228" }));
+		expect(await old).toMatchObject({ isError: true, data: { code: "DATA_UNAVAILABLE" } });
+		expect(exchange.orders).toHaveLength(1);
+	});
+
 	it("is taken anew after an order, although one from before it is still under way", async () => {
 		const bench = await startBench();
 		const { ask, place } = serve(bench);
@@ -240,7 +356,7 @@ describe("a look at the account", () => {
 		const fresh = await ask({ type: "get-account" });
 		expect(fresh.data.markets).toContainEqual(expect.objectContaining({ id: HYPE, total: "0.007228" }));
 
-		// The one from before ends while the next is under way, and does not take its place.
+		// The old deadline must not interrupt a later read or its sharing.
 		bench.clock.advance(1_000);
 		bench.exchange.readFaults.set("spotMeta", "silent");
 		const next = ask({ type: "get-account" });
@@ -253,6 +369,66 @@ describe("a look at the account", () => {
 		expect(countOf()).toBe(asked);
 		bench.clock.advance(1_000);
 		expect(await next).toEqual(await same);
+	});
+
+	it("drops an already computed balance if an order settles before the service receives it", async () => {
+		const bench = await startBench();
+		const { ask, place } = serve(bench);
+		const before = await views.readAccountView(bench.exchange, bench.clock, ACCOUNT);
+		let deliver = () => {};
+		const delayed = new Promise<views.AccountView>((resolve) => {
+			deliver = () => resolve(before);
+		});
+		const read = vi.spyOn(views, "readAccountView").mockReturnValueOnce(delayed);
+		const old = ask({ type: "get-account" });
+		read.mockRestore();
+
+		expect((await place({ requestId: "a" })).isError).toBe(false);
+		deliver();
+		expect(await old).toMatchObject({ isError: true, data: { code: "DATA_UNAVAILABLE" } });
+	});
+
+	it("keeps sharing a pending balance when the order never left the executor", async () => {
+		const bench = await startBench();
+		const { ask, place } = serve(bench);
+		const { old, release } = await holdOverview(bench, ask, "balances");
+		bench.exchange.placeFault = "not-sent";
+		expect(await place({ requestId: "a" })).toMatchObject({ data: { code: "NOT_SENT" } });
+
+		const reads = bench.exchange.reads.length;
+		const joined = ask({ type: "get-account" });
+		release();
+		expect(await old).toMatchObject({ isError: false });
+		expect(await joined).toEqual(await old);
+		expect(bench.exchange.reads).toHaveLength(reads);
+	});
+
+	it("shares a refresh started at invalidation, before the old waiters unwind", async () => {
+		const bench = await startBench();
+		const { ask, place } = serve(bench);
+		const { old, release } = await holdOverview(bench, ask, "spotMeta");
+		const refreshes: ReturnType<typeof holdOverview>[] = [];
+		bench.executor.untilOrderChange.addEventListener(
+			"abort",
+			() => {
+				refreshes.push(holdOverview(bench, ask, "balances"));
+			},
+			{ once: true },
+		);
+
+		expect((await place({ requestId: "a" })).isError).toBe(false);
+		expect(refreshes).toHaveLength(1);
+		const refresh = await refreshes[0];
+		release();
+		expect(await old).toMatchObject({ data: { code: "DATA_UNAVAILABLE" } });
+		const reads = bench.exchange.reads.length;
+		const joined = ask({ type: "get-account" });
+		refresh.release();
+		const answer = await refresh.old;
+		expect(answer.isError).toBe(false);
+		expect(answer.data.markets).toContainEqual(expect.objectContaining({ id: HYPE, total: "3.957228" }));
+		expect(await joined).toEqual(answer);
+		expect(bench.exchange.reads).toHaveLength(reads);
 	});
 
 	it("is not taken anew for an order that was sent before", async () => {

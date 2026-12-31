@@ -130,6 +130,7 @@ function judgeFound(order: SendingRecord, found: FoundOrder): OutcomeRecord | St
 		return isEmpty || (filledSize === null && averagePrice === null) ? rejected : "inconclusive";
 	}
 	if (state === "canceled" && isEmpty) return rejected;
+	if (state === "canceled" && filledSize !== null && isSameDecimal(filledSize, order.size)) return "inconclusive";
 	const isExecuted = state === "filled" || (state === "canceled" && filledSize !== null);
 	const fill = isExecuted ? readFill(order, found) : null;
 	return fill ? { type: "executed", data: { cloid, attempt, by, oid, ...fill } } : "inconclusive";

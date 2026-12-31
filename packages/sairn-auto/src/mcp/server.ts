@@ -107,7 +107,8 @@ export function createServer(tools: ExecutorTools): McpServer {
 		"get_order",
 		{
 			title: "查一笔订单",
-			description: "按编号查一笔订单的结果。结果不明时会再问一次交易所。",
+			description:
+				"按编号查一笔订单的结果。结果不明时，如执行器空闲且请求余量足够，就向交易所复查这一笔。余量不足时返回本机记录，稍后用原编号再查。",
 			inputSchema: REQUEST,
 			annotations: READ_ONLY,
 		},

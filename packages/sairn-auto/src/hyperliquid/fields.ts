@@ -35,6 +35,13 @@ export function readInteger(value: unknown): number {
 	return value;
 }
 
+/** A price or size used for arithmetic. Reject zero as well as malformed or negative input. */
+export function readPositiveDecimal(value: unknown): string {
+	const text = readText(value).trim();
+	if (!readBoundedDecimal(text)?.gt(0)) throw new UnreadableAnswerError("a positive decimal");
+	return text;
+}
+
 /** Decimal text as the exchange sent it. */
 export function readDecimal(value: unknown): string {
 	const text = readText(value);

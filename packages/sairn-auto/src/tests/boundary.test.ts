@@ -61,6 +61,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 		"USDC_TOKEN_INDEX",
 	],
 	"@sairn/hl-core/order-link": ["DRAFT_SPOT_PAIRS", "isDraftMarket"],
+	"@sairn/hl-core/order-status": ["isUnknownOrderResponse", "orderStatusGroup"],
 	"@sairn/hl-core/rounding": [
 		"convertQuoteToSize",
 		"formatLimitPriceForOrder",

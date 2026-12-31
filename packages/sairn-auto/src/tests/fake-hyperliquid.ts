@@ -182,8 +182,15 @@ export class FakeHyperliquid {
 				return new Array(exchange.openOrders).fill({ coin: "@1035" });
 			case "userFillsByTime": {
 				const { fills } = await exchange.readActivity(account, Number(startTime), signal);
-				return fills.map(({ size: sz, price: px, side, cloid, ...fill }) => {
-					const known = { ...fill, sz, px, side: side === "buy" ? "B" : "A", dir: side === "buy" ? "Buy" : "Sell" };
+				return fills.map(({ size: sz, price: px, side, cloid, ...fill }, index) => {
+					const known = {
+						...fill,
+						tid: index + 1,
+						sz,
+						px,
+						side: side === "buy" ? "B" : "A",
+						dir: side === "buy" ? "Buy" : "Sell",
+					};
 					return cloid === null ? known : { ...known, cloid };
 				});
 			}
@@ -218,6 +225,13 @@ export class FakeHyperliquid {
 			timestamp: this.exchange.now(),
 			origSz: originalSize,
 			tif: "Ioc",
+			triggerCondition: "N/A",
+			triggerPx: "0.0",
+			isTrigger: false,
+			isPositionTpsl: false,
+			reduceOnly: false,
+			children: [],
+			orderType: "Limit",
 			cloid,
 		};
 		const status = ORDER_STATUS[state] ?? state;

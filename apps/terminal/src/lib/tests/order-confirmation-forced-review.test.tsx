@@ -1658,6 +1658,7 @@ describe("forced order review through the real dialog and submit path", () => {
 				for (const [answer, code] of [
 					[{ status: "order", order: { order: { oid: 1 }, status: "filled", statusTimestamp: 1 } }, "ai-draft-used"],
 					[{ status: "error" }, "ai-draft-unchecked"],
+					[{ status: "unknownOid", order: { order: { oid: 1 }, status: "filled" } }, "ai-draft-unchecked"],
 				] as const) {
 					holdDraft();
 					const forced = prepareAgentDraftSubmit(hookValue.getSessionIdentity);

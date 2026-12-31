@@ -463,6 +463,15 @@ describe("get_history", () => {
 });
 
 describe("get_order_status", () => {
+	test("a no-record answer that also carries an order is unreadable", async () => {
+		const order = { order: frontendOrder(), status: "filled", statusTimestamp: NOW };
+		const session = await connect({ routes: { orderStatus: () => ({ status: "unknownOid", order }) } });
+		expect((await callError(session, "get_order_status", { account: ACCOUNT, id: "77" })).code).toBe(
+			"UPSTREAM_INVALID",
+		);
+		await session.close();
+	});
+
 	test("an ID the exchange has no record of is unknown, and a draft is never said to be not submitted", async () => {
 		const session = await connect();
 		const draft = await callOk(session, "get_order_status", {
@@ -604,6 +613,7 @@ describe("get_order_status", () => {
 	test.each([
 		["another market", { coin: "ETH" }],
 		["the other side", { side: "A" }],
+		["a different client ID", { cloid: "0x53410100bbbbbbbbbbbbbbbbbbbbbbbb" }],
 	])("a fill of this order number on %s is UPSTREAM_INVALID", async (_, overrides) => {
 		const session = await connect({
 			routes: {

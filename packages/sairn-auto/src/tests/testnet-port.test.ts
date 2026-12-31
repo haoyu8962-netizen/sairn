@@ -1,6 +1,8 @@
 import { ExchangeClient } from "@nktkas/hyperliquid";
+import type { OrderStatusResponse } from "@nktkas/hyperliquid/api/info";
+import type { OrderStatus } from "@sairn/hl-core/order-status";
 import { privateKeyToAccount } from "viem/accounts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import type { SpotIocOrder } from "../exchange-port.ts";
 import { NoAnswerError, type Post } from "../hyperliquid/http.ts";
 import { TestnetPort } from "../hyperliquid/testnet-port.ts";
@@ -107,6 +109,8 @@ describe("an order on testnet", () => {
 		const others = [
 			answered({ filled: { ...FILLED, cloid: `0x53410200${"b".repeat(24)}` } }),
 			answered({ filled: FILLED }, { filled: FILLED }),
+			answered({ error: " " }),
+			answered({ error: "" }),
 			answered({ filled: FILLED, error: "both" }),
 			answered({ error: "both", filled: FILLED }),
 			answered({ resting: { oid: 77 } }),
@@ -156,6 +160,13 @@ describe("looking an order up", () => {
 		oid: 77,
 		origSz: "1.5",
 		tif: "Ioc",
+		triggerCondition: "N/A",
+		triggerPx: "0.0",
+		isTrigger: false,
+		isPositionTpsl: false,
+		reduceOnly: false,
+		children: [],
+		orderType: "Limit",
 		cloid: CLOID,
 	};
 	const lookUp = (order: unknown, status: unknown = "filled") => {
@@ -186,6 +197,8 @@ describe("looking an order up", () => {
 	});
 
 	it("tells the final states apart and calls the ones it does not know `other`", async () => {
+		type ProcessingStatus = Extract<OrderStatusResponse, { status: "order" }>["order"]["status"];
+		expectTypeOf<OrderStatus>().toEqualTypeOf<ProcessingStatus>();
 		const states = {
 			filled: "filled",
 			open: "open",
@@ -198,9 +211,30 @@ describe("looking an order up", () => {
 			insufficientSpotBalanceRejected: "rejected",
 			triggered: "other",
 			somethingNew: "other",
+			somethingNewRejected: "other",
+			somethingNewCanceled: "other",
 		};
 		for (const [status, state] of Object.entries(states)) {
 			expect(await lookUp(record, status)).toMatchObject({ order: { state } });
+		}
+	});
+
+	it.each(["filled", "rejected", "canceled"])("does not close an impossible %s record", async (state) => {
+		for (const change of [
+			{ sz: "2" },
+			{ sz: "-0.5" },
+			{ tif: "Gtc" },
+			{ tif: undefined },
+			{ isTrigger: true },
+			{ triggerCondition: "Price above 25" },
+			{ triggerPx: "1" },
+			{ triggerPx: undefined },
+			{ reduceOnly: true },
+			{ isPositionTpsl: true },
+			{ children: [{}] },
+			{ orderType: "Stop Market" },
+		]) {
+			expect(await lookUp({ ...record, ...change }, state)).toMatchObject({ order: { state: "other" } });
 		}
 	});
 
@@ -211,7 +245,13 @@ describe("looking an order up", () => {
 		await expect(lookUp({ ...record, sz: 1 })).rejects.toThrow();
 		await expect(lookUp(record, null)).rejects.toThrow();
 		const found = { order: record, status: "filled" };
-		for (const orderStatus of [null, {}, { status: "order" }, { status: "found", order: found }]) {
+		for (const orderStatus of [
+			null,
+			{},
+			{ status: "order" },
+			{ status: "found", order: found },
+			{ status: "unknownOid", order: found },
+		]) {
 			await expect(portWith({ orderStatus }).port.findOrder(ACCOUNT, CLOID, signal)).rejects.toThrow();
 		}
 	});
@@ -227,7 +267,15 @@ describe("how much is asked", () => {
 			borrowLendUserState: { tokenToState: [] },
 			clearinghouseState: { assetPositions: [] },
 			openOrders: [],
-			userFillsByTime: new Array(200).fill({ coin: "@1", side: "B", sz: "1", px: "1", time: 1 }),
+			userFillsByTime: Array.from({ length: 200 }, (_, tid) => ({
+				oid: 1,
+				tid,
+				coin: "@1",
+				side: "B",
+				sz: "1",
+				px: "1",
+				time: 1,
+			})),
 			exchange: answered({ filled: FILLED }),
 		};
 		const { port } = portWith(answers);
@@ -249,6 +297,18 @@ describe("reading the market and the account", () => {
 	it("reads the exchange's time", async () => {
 		expect(await portWith({ exchangeStatus: { time: 5, specialStatuses: null } }).port.readTime(signal)).toBe(5);
 		await expect(portWith({ exchangeStatus: { time: "5" } }).port.readTime(signal)).rejects.toThrow();
+	});
+
+	it("keeps a cancelled market list out of the cache even when it still arrives", async () => {
+		const answers = { spotMeta: { tokens: [], universe: [] } };
+		const { port, asked } = portWith(answers);
+		const old = new AbortController();
+		const pending = port.readSpotMeta(old.signal);
+		old.abort();
+		await expect(pending).rejects.toThrow();
+		answers.spotMeta = { tokens: [], universe: [] };
+		expect(await port.readSpotMeta(signal)).toBe(answers.spotMeta);
+		expect(asked).toHaveLength(2);
 	});
 
 	it("asks for the list of markets again only after ten minutes", async () => {
@@ -294,6 +354,20 @@ describe("reading the market and the account", () => {
 		}
 	});
 
+	it("rejects ambiguous marks and invalid top levels before they can set the price band", async () => {
+		const mark = { coin: "@1035", markPx: "25" };
+		const best = { px: "24.9", sz: "1", n: 1 };
+		const read = (marks: unknown[], bid: unknown, extra: unknown[] = []) => {
+			const l2Book = { coin: mark.coin, time: 9, levels: [[bid], [], ...extra] };
+			return portWith({ spotMetaAndAssetCtxs: [{}, marks], l2Book }).port.readMarkets([mark.coin], signal);
+		};
+		await expect(read([mark, { ...mark, markPx: "30" }], best)).rejects.toThrow();
+		await expect(read([mark], best, [[]])).rejects.toThrow();
+		for (const change of [{ sz: "0" }, { n: 0 }, { n: undefined }, { px: "-1" }]) {
+			await expect(read([mark], { ...best, ...change })).rejects.toThrow();
+		}
+	});
+
 	it("reads the balances of tokens and leaves out what is none", async () => {
 		const usdc = { coin: "USDC", token: 0, total: "10.5", hold: "1", entryNtl: "0" };
 		const outcomes = ["+1230", "o1230"].map((coin) => ({ coin, total: "3", hold: "0", entryNtl: "1" }));
@@ -333,13 +407,21 @@ describe("reading the market and the account", () => {
 		await expect(endOf({ extraAgents: [{ ...named, validUntil: null }] })).rejects.toThrow();
 	});
 
-	it("asks only once whom an agent belongs to, but every time whether it is still listed", async () => {
+	it("never accepts conflicting expiry records for the same agent", async () => {
+		const { port } = portWith({ ...permitted, extraAgents: [named, { ...named, address: AGENT, validUntil: 1 }] });
+		await expect(port.readAgentEnd(ACCOUNT, AGENT, signal)).rejects.toThrow();
+		await expect(port.readApproval(ACCOUNT, AGENT, signal)).rejects.toThrow();
+	});
+
+	it("verifies ownership on every buy and only checks the listed expiry for a sell", async () => {
 		const { port, asked } = portWith(permitted);
-		await port.readAgentEnd(ACCOUNT, AGENT, signal);
-		await port.readAgentEnd(ACCOUNT, AGENT, signal);
+		expect(await port.readAgentEnd(ACCOUNT, AGENT, signal, "verify")).toBe(99);
+		expect(await port.readAgentEnd(ACCOUNT, AGENT, signal, "verify")).toBe(99);
+		expect(await port.readAgentEnd(AGENT, AGENT, signal, "verify")).toBeNull();
+		expect(await port.readAgentEnd(ACCOUNT, AGENT, signal, "expiry")).toBe(99);
 		const types = asked.map(({ body }) => body.type);
-		expect(types.filter((type) => type === "userRole")).toHaveLength(1);
-		expect(types.filter((type) => type === "extraAgents")).toHaveLength(2);
+		expect(types.filter((type) => type === "userRole")).toHaveLength(3);
+		expect(types.filter((type) => type === "extraAgents")).toHaveLength(4);
 	});
 
 	it("tells whose agent it is, whether it is listed and which others are, for a person who authorizes it", async () => {
@@ -367,25 +449,80 @@ describe("reading the market and the account", () => {
 	});
 
 	it("reads open orders and fills, and leaves out what the exchange converted itself", async () => {
-		const fill = { cloid: CLOID, coin: "@1035", side: "B", sz: "2", px: "25", time: 7, dir: "Buy" };
-		const external = { ...fill, cloid: undefined, side: "A", dir: "Sell" };
+		const fill = { oid: 4, tid: 1, cloid: CLOID, coin: "@1035", side: "B", sz: "2", px: "25", time: 7, dir: "Buy" };
+		const external = { ...fill, tid: 2, cloid: undefined, side: "A", dir: "Sell" };
 		const dust = { ...external, dir: "Spot Dust Conversion" };
 		const { port, asked } = portWith({ openOrders: [{}, {}], userFillsByTime: [fill, external, dust] });
-		const known = { coin: "@1035", size: "2", price: "25", time: 7 };
+		const known = { oid: 4, coin: "@1035", size: "2", price: "25", time: 7 };
 		expect(await port.readActivity(ACCOUNT, 5, signal)).toEqual({
 			openOrders: 2,
 			fills: [
-				{ ...known, cloid: CLOID, side: "buy" },
-				{ ...known, cloid: null, side: "sell" },
+				{ ...known, tid: 1, cloid: CLOID, side: "buy" },
+				{ ...known, tid: 2, cloid: null, side: "sell" },
 			],
 		});
 		expect(asked[1].body).toEqual({ type: "userFillsByTime", user: ACCOUNT, startTime: 5 });
 		const read = (fills: unknown[]) => {
 			return portWith({ openOrders: [], userFillsByTime: fills }).port.readActivity(ACCOUNT, 5, signal);
 		};
-		expect((await read(new Array(1_999).fill(fill))).fills).toHaveLength(1_999);
+		expect((await read(Array.from({ length: 1_999 }, (_, tid) => ({ ...fill, tid })))).fills).toHaveLength(1_999);
 		await expect(read(new Array(2_000).fill(fill))).rejects.toThrow("complete list");
 		await expect(read([{ ...fill, side: "C" }])).rejects.toThrow();
+	});
+
+	it("does not admit contradictory or incomplete activity as credit against the daily limit", async () => {
+		const fill = { oid: 11, tid: 20, cloid: CLOID, coin: "@1035", side: "B", sz: "2", px: "25", time: 7, dir: "Buy" };
+		const read = (...fills: unknown[]) =>
+			portWith({ openOrders: [], userFillsByTime: fills }).port.readActivity(ACCOUNT, 5, signal);
+		const invalid = [
+			{ sz: "-2" },
+			{ px: "-25" },
+			{ sz: "0" },
+			{ px: "0" },
+			{ time: 4 },
+			{ oid: -1 },
+			{ oid: undefined },
+			{ tid: -1 },
+			{ tid: undefined },
+			{ cloid: "wrong" },
+			{ coin: "" },
+		];
+		for (const change of invalid) await expect(read({ ...fill, ...change })).rejects.toThrow();
+		await expect(read(fill, fill)).rejects.toThrow();
+		expect((await read(fill, { ...fill, tid: 21 })).fills).toHaveLength(2);
+	});
+
+	it("reserves the longest list until it knows the length and only for the original minute", async () => {
+		const { port, clock } = portWith({ openOrders: [], userFillsByTime: [] });
+		// Twelve empty lists and their open orders cost 480. The next pair may cost another 140.
+		for (let i = 0; i < 12; i++) await port.readActivity(ACCOUNT, 5, signal);
+		expect(port.waitForCapacity()).toBe(0);
+		const pending = port.readActivity(ACCOUNT, 5, signal);
+		expect(port.waitForCapacity()).toBe(60_000);
+		clock.advance(1_000);
+		await pending;
+		expect(port.waitForCapacity()).toBe(0);
+	});
+
+	it.each([new Error("response lost"), null])("keeps the full allowance for a missing list (%s)", async (answer) => {
+		const { port, clock } = portWith({ openOrders: [], userFillsByTime: answer });
+		for (let i = 0; i < 5; i++) await expect(port.readActivity(ACCOUNT, 5, signal)).rejects.toThrow();
+		expect(port.waitForCapacity()).toBe(60_000);
+		clock.advance(59_999);
+		expect(port.waitForCapacity()).toBe(1);
+		clock.advance(1);
+		expect(port.waitForCapacity()).toBe(0);
+	});
+
+	it("counts a list of fills also when the question beside it fails", async () => {
+		const fills = new Array(1_999).fill({});
+		const { port } = portWith({ openOrders: "broken", userFillsByTime: fills });
+		// Without the 100 for the fills it would take 15 of them, at 40 each, to come above 590.
+		for (let count = 0; count < 5; count += 1) {
+			expect(port.waitForCapacity()).toBe(0);
+			await expect(port.readActivity(ACCOUNT, 5, signal)).rejects.toThrow();
+		}
+		expect(port.waitForCapacity()).toBeGreaterThan(0);
 	});
 
 	it("names everything the account has besides spot coins", async () => {

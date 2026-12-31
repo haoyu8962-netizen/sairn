@@ -6,7 +6,6 @@ import type { OrderAttempt } from "../journal/ledger.ts";
 import { type Limits, MIN_BUY_INTERVAL_MS, MIN_BUY_USD, MIN_SELL_USD } from "../limits.ts";
 import { refuse } from "../refusal.ts";
 import type { OrderRequest } from "../request.ts";
-import { addUncountedBuys } from "./activity.ts";
 import type { SpotMarket } from "./market.ts";
 import { type ReferencePrices, resolveLimitPrice } from "./price.ts";
 import { readUsage } from "./usage.ts";
@@ -61,7 +60,7 @@ function checkBuyLimits(notional: Big, { limits, orders, fills, now, wallNow }: 
 	if (notional.gt(limits.maxOrderUsd)) {
 		refuse("ORDER_LIMIT", { notional: notional.toFixed(), limit: limits.maxOrderUsd });
 	}
-	const usage = addUncountedBuys(readUsage(orders, now, wallNow), fills, orders);
+	const usage = readUsage(orders, now, wallNow, fills);
 	if (usage.spentUsd.plus(notional).gt(limits.maxDailyBuyUsd)) {
 		refuse("DAILY_LIMIT", {
 			notional: notional.toFixed(),

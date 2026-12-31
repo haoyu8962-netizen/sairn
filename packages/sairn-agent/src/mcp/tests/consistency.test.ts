@@ -551,6 +551,25 @@ describe("get_order_status when the fills run ahead of the order's record", () =
 		expect(JSON.stringify(result.content)).toContain("UPSTREAM_INVALID");
 	});
 
+	test("checking by exchange number cannot merge records from two different client IDs", async () => {
+		const changed = { ...filled, order: frontendOrder({ sz: "0", cloid: `0x${"bc".repeat(16)}` }) };
+		let reads = 0;
+		const session = await connect({
+			routes: {
+				orderStatus: () => ({ status: "order", order: reads++ === 0 ? first : changed }),
+				userFills: () => [one, two],
+			},
+		});
+		const result = await session.client.callTool({
+			name: "get_order_status",
+			arguments: { account: ACCOUNT, id: "77" },
+		});
+		expect(reads).toBe(2);
+		expect(result.isError).toBe(true);
+		expect(JSON.stringify(result.content)).toContain("UPSTREAM_INVALID");
+		await session.close();
+	});
+
 	test("another order's trades may change or be unreadable in both answers", async () => {
 		const foreign = fill({ oid: 78, tid: 9 });
 		const result = await statusOfTwoReads(

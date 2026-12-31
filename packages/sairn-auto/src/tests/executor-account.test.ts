@@ -5,7 +5,16 @@ import { ACCOUNT, agent, Bench, DAY, HOUR, resultOf, startBench } from "./harnes
 
 /** A trade that did not go through the executor. */
 function tradeOf(bench: Bench, change: Partial<AccountFill> = {}): AccountFill {
-	return { cloid: null, coin: "@1035", side: "buy", size: "2.0", price: "25", time: bench.exchange.now(), ...change };
+	return {
+		oid: 9123,
+		cloid: null,
+		coin: "@1035",
+		side: "buy",
+		size: "2.0",
+		price: "25",
+		time: bench.exchange.now(),
+		...change,
+	};
 }
 
 describe("a trade that the journal does not know", () => {
@@ -48,6 +57,68 @@ describe("a trade that the journal does not know", () => {
 		expect(resultOf(await bench.buy())).toBe("executed");
 	});
 
+	it.each([-1, 0])("does not silently accept a late fill (%i ms) across review and restart", async (offset) => {
+		const bench = await startBench();
+		bench.clock.advance(2_000);
+		const first = tradeOf(bench, { tid: 1 });
+		bench.exchange.otherFills.push(first);
+		expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+		expect(bench.executor.status().otherTrades).not.toHaveProperty("evidence");
+		bench.executor.acceptOtherTrades(first.time);
+		await bench.open();
+		bench.exchange.otherFills.push({ ...first, tid: 2, time: first.time + offset });
+		expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+		expect(bench.executor.status().otherTrades?.count).toBe(2);
+		bench.executor.acceptOtherTrades(first.time);
+		await bench.open();
+		bench.exchange.otherFills.reverse();
+		expect(resultOf(await bench.buy())).toBe("executed");
+		expect(bench.exchange.orders).toHaveLength(1);
+	});
+
+	it("does not explain two exchange IDs with one manually settled order", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		expect(resultOf(await bench.buy("100", { requestId: "missing" }))).toBe("unknown");
+		const { found, request } = bench.exchange.orders[0];
+		bench.exchange.hidesOrders = true;
+		const fill = tradeOf(bench, {
+			cloid: request.cloid,
+			oid: found.oid,
+			coin: found.coin,
+			size: "0.0001",
+			price: "95000",
+		});
+		bench.clock.advance(21_000);
+		expect(
+			await bench.executor.settleByHand({ requestId: "missing", verdict: "executed", reason: "checked" }),
+		).toMatchObject({ order: { state: "executed", oid: null } });
+		bench.exchange.otherFills.push(fill, { ...fill, oid: fill.oid + 1 });
+		expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+	});
+
+	it.each([
+		[5000, "executed"],
+		[5001, "OTHER_TRADES"],
+	] as const)("checks a fill %i ms after the action expired", async (delay, result) => {
+		const bench = await startBench();
+		expect(resultOf(await bench.buy())).toBe("executed");
+		const { found, request } = bench.exchange.orders[0];
+		bench.exchange.hidesOrders = true;
+		bench.clock.advance(21_000);
+		bench.exchange.otherFills.push(
+			tradeOf(bench, {
+				cloid: request.cloid,
+				oid: found.oid,
+				coin: found.coin,
+				size: "0.0001",
+				price: "95000",
+				time: request.expiresAfter + delay,
+			}),
+		);
+		expect(resultOf(await bench.buy())).toBe(result);
+	});
+
 	it("is one also under an ID like the executor's own, and its buys then count for a day", async () => {
 		const bench = await startBench();
 		const cloid = `0x53410200${"c".repeat(24)}`;
@@ -74,6 +145,99 @@ describe("a trade that the journal does not know", () => {
 		expect(bench.executor.status().otherTrades?.coin).toBe("x".repeat(64));
 		bench.executor.acceptOtherTrades(bench.exchange.otherFills[0].time);
 		expect(await bench.buy("501")).toMatchObject({ refusal: { code: "DAILY_LIMIT", detail: { used: "2500" } } });
+	});
+
+	it.each([{ coin: "@1035" }, { side: "sell" }, { oid: 789123 }, { size: "0.00105" }, { price: "96000" }] as const)(
+		"does not let a known client ID explain a conflicting fill %o",
+		async (change) => {
+			const bench = await startBench();
+			expect(resultOf(await bench.buy())).toBe("executed");
+			const { found, request } = bench.exchange.orders[0];
+			bench.exchange.hidesOrders = true;
+			bench.exchange.otherFills.push(
+				tradeOf(bench, {
+					coin: found.coin,
+					side: found.side,
+					oid: found.oid,
+					cloid: request.cloid,
+					size: "0.00001",
+					price: "95000",
+					...change,
+				}),
+			);
+			expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+			expect(bench.exchange.orders).toHaveLength(1);
+			await bench.open();
+			expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+			expect(resultOf(await bench.sell())).toBe("executed");
+		},
+	);
+
+	it("does not attribute a fill from before this order's lifetime, even for an identical ID", async () => {
+		const bench = await startBench();
+		bench.clock.advance(30_000);
+		expect(resultOf(await bench.buy())).toBe("executed");
+		const { found, request } = bench.exchange.orders[0];
+		bench.exchange.hidesOrders = true;
+		bench.exchange.otherFills.push(
+			tradeOf(bench, {
+				coin: found.coin,
+				oid: found.oid,
+				cloid: request.cloid,
+				size: "0.00001",
+				price: "95000",
+				time: request.sentAt - 25_000,
+			}),
+		);
+		expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+		expect(bench.exchange.orders).toHaveLength(1);
+	});
+
+	it.each([true, false])(
+		"checks split fills together, including ones the person has seen (newest first: %s)",
+		async (newestFirst) => {
+			const bench = await startBench();
+			expect(resultOf(await bench.buy())).toBe("executed");
+			const { found, request } = bench.exchange.orders[0];
+			bench.exchange.hidesOrders = true;
+			const fill = tradeOf(bench, {
+				oid: found.oid,
+				cloid: request.cloid,
+				coin: found.coin,
+				size: "0.00052",
+				price: "95000",
+			});
+			bench.exchange.otherFills.push(fill, fill);
+			expect(resultOf(await bench.buy())).toBe("executed");
+			const extra = { ...fill, size: "0.00001", time: bench.exchange.now() };
+			bench.exchange.otherFills.push(extra);
+			if (newestFirst) bench.exchange.otherFills.reverse();
+			expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+			bench.executor.acceptOtherTrades(extra.time);
+			const later = { ...extra, time: bench.exchange.now() };
+			bench.exchange.otherFills.unshift(later);
+			expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+			expect(bench.executor.status().otherTrades?.time).toBe(later.time);
+		},
+	);
+
+	it("never advances the person's review past the exchange clock on a future fill", async () => {
+		const bench = await startBench();
+		bench.exchange.otherFills.push(tradeOf(bench, { time: bench.exchange.now() + DAY }));
+		expect(resultOf(await bench.buy())).toBe("DATA_UNAVAILABLE");
+		expect(bench.executor.status().otherTrades).toBeNull();
+		expect(bench.exchange.orders).toHaveLength(0);
+	});
+
+	it("counts another exchange order even if it reused a buy's client ID after review", async () => {
+		const bench = await startBench();
+		expect(resultOf(await bench.buy())).toBe("executed");
+		const { cloid } = bench.exchange.orders[0].request;
+		const extra = tradeOf(bench, { cloid, oid: 789123, size: "115" });
+		bench.exchange.otherFills.push(extra);
+		expect(resultOf(await bench.buy())).toBe("OTHER_TRADES");
+		bench.executor.acceptOtherTrades(extra.time);
+		expect(await bench.buy("50")).toMatchObject({ refusal: { code: "DAILY_LIMIT", detail: { used: "2973.8" } } });
 	});
 
 	it("counts among the buys of a day as one order, however many fills it had", async () => {
@@ -186,6 +350,18 @@ describe("a key that the exchange does not list any more", () => {
 		expect(bench.entryTypes).not.toContain("stopped");
 	});
 
+	it("does not treat a sale's expiry check as evidence that the owner matches again", async () => {
+		const bench = await startBench();
+		const end = bench.exchange.permissions.agentValidUntil;
+		bench.exchange.permissions.agentValidUntil = null;
+		expect(resultOf(await bench.buy())).toBe("NOT_AUTHORIZED");
+		bench.exchange.permissions.agentValidUntil = end;
+		expect(resultOf(await bench.sell())).toBe("executed");
+		expect(buyingOf(bench)).toBe("approval-gone");
+		expect(resultOf(await bench.buy())).toBe("executed");
+		expect(buyingOf(bench)).toBe("allowed");
+	});
+
 	it("is told also when only the answer to an order says so", async () => {
 		const bench = await startBench();
 		bench.exchange.readFaults.set("permissions", "fails");
@@ -245,6 +421,27 @@ describe("a key that the exchange does not list any more", () => {
 });
 
 describe("the questions that one order asks", () => {
+	it("keeps a five-second buy interval when both wall and exchange time move backwards", async () => {
+		const bench = await startBench();
+		expect(resultOf(await bench.buy())).toBe("executed");
+		bench.clock.shiftWall(-8000);
+		bench.clock.advance(1);
+		const send = () =>
+			bench.executor.submit({
+				requestId: "second",
+				side: "buy",
+				market: "spot:BTC/USDC",
+				notional: "100",
+			});
+		expect(await send()).toMatchObject({
+			refusal: { code: "TOO_FREQUENT", detail: { rule: "interval" }, retryAfterMs: 4999 },
+		});
+		expect(bench.executor.status().usage.intervalRemainingMs).toBe(4999);
+		expect(bench.exchange.orders).toHaveLength(1);
+		bench.clock.advance(4999);
+		expect(resultOf(await send())).toBe("executed");
+	});
+
 	it("are not begun for a buy while the exchange would stop answering", async () => {
 		const bench = await startBench();
 		bench.exchange.capacityWait = 7_000;
@@ -311,6 +508,32 @@ describe("asking what became of a request", () => {
 		bench.exchange.reads.length = 0;
 		expect(await bench.executor.findOrder("x")).toMatchObject({ state: "executed" });
 		expect(bench.exchange.reads).toEqual([]);
+	});
+
+	it("only refreshes the requested order when several results are unknown", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "request-lost";
+		expect(resultOf(await bench.sell("0.001", { requestId: "missing-a" }))).toBe("unknown");
+		bench.clock.advance(21_000);
+		bench.exchange.placeFault = "request-lost";
+		expect(resultOf(await bench.sell("0.001", { requestId: "missing-b" }))).toBe("unknown");
+		bench.exchange.reads.length = 0;
+		expect(await bench.executor.findOrder("missing-a")).toMatchObject({ state: "unknown" });
+		expect(bench.exchange.reads).toEqual(["order"]);
+	});
+
+	it("returns the unresolved journal entry without spending the sale reserve on polling", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("unknown");
+		bench.exchange.capacityWait = 1_000;
+		bench.exchange.reads.length = 0;
+		expect(await bench.executor.findOrder("x")).toMatchObject({ state: "unknown" });
+		expect(resultOf(await bench.buy("100", { requestId: "x" }))).toBe("unknown");
+		expect(bench.exchange.reads).toEqual([]);
+		bench.exchange.capacityWait = 0;
+		expect(await bench.executor.findOrder("x")).toMatchObject({ state: "executed" });
+		expect(bench.exchange.reads).toEqual(["order"]);
 	});
 
 	it("tells what the journal knows once the executor is closed", async () => {

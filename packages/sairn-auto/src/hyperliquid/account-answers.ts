@@ -1,9 +1,18 @@
 import { readBoundedDecimal } from "@sairn/hl-core/decimal";
 import type { AccountFill, NamedAgent, OtherHolding, TokenBalance } from "../exchange-port.ts";
-import { readDecimal, readFlag, readInteger, readList, readObject, readText, UnreadableAnswerError } from "./fields.ts";
+import {
+	readDecimal,
+	readFlag,
+	readInteger,
+	readList,
+	readObject,
+	readPositiveDecimal,
+	readText,
+	UnreadableAnswerError,
+} from "./fields.ts";
 
 /** The most fills one answer holds; a list of that length may not be all of them. */
-const MAX_FILLS = 2_000;
+export const MAX_FILLS = 2_000;
 
 /** What the exchange itself does with leftovers too small to sell. */
 const DUST_CONVERSION = "Spot Dust Conversion";
@@ -47,6 +56,15 @@ export function readAgents(value: unknown): ListedAgent[] {
 	return agents.filter(({ address }) => address !== NO_AGENT);
 }
 
+/** For a reader that takes one expiry per address: a list with an address twice has no single answer. */
+export function readDistinctAgents(value: unknown): ListedAgent[] {
+	const agents = readAgents(value);
+	if (new Set(agents.map(({ address }) => address)).size !== agents.length) {
+		throw new UnreadableAnswerError("one expiry per agent");
+	}
+	return agents;
+}
+
 /** The account that an address is an agent of; null when it is none. */
 export function readOwner(value: unknown): string | null {
 	const { role, data } = readObject(value);
@@ -58,19 +76,37 @@ function readSide(value: unknown): AccountFill["side"] {
 	return value === "B" ? "buy" : "sell";
 }
 
-export function readFills(value: unknown): AccountFill[] {
-	const entries = readList(value).map(readObject);
+export function readFills(value: unknown, startTime: number): AccountFill[] {
+	const entries = readList(value);
 	if (entries.length >= MAX_FILLS) throw new UnreadableAnswerError("a complete list of fills");
-	return entries
-		.filter(({ dir }) => dir !== DUST_CONVERSION)
-		.map(({ cloid, coin, side, sz, px, time }) => ({
-			cloid: cloid === undefined || cloid === null ? null : readText(cloid),
-			coin: readText(coin),
-			side: readSide(side),
-			size: readDecimal(sz),
-			price: readDecimal(px),
-			time: readInteger(time),
-		}));
+	const seen = new Set<string>();
+	const fills: AccountFill[] = [];
+	for (const entry of entries) {
+		const row = readObject(entry);
+		if (row.dir === DUST_CONVERSION) continue;
+		const oid = readInteger(row.oid);
+		const tid = readInteger(row.tid);
+		const time = readInteger(row.time);
+		const coin = readText(row.coin);
+		const cloid = row.cloid == null ? null : readText(row.cloid).toLowerCase();
+		const id = `${oid}:${tid}`;
+		if (oid < 0 || tid < 0 || time < startTime || coin.trim() === "" || seen.has(id)) {
+			throw new UnreadableAnswerError("a distinct fill in the requested window");
+		}
+		if (cloid !== null && !/^0x[0-9a-f]{32}$/.test(cloid)) throw new UnreadableAnswerError("a client order ID");
+		seen.add(id);
+		fills.push({
+			oid,
+			tid,
+			cloid,
+			coin,
+			side: readSide(row.side),
+			size: readPositiveDecimal(row.sz),
+			price: readPositiveDecimal(row.px),
+			time,
+		});
+	}
+	return fills;
 }
 
 function isPositive(value: unknown): boolean {

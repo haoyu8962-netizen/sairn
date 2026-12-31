@@ -630,6 +630,7 @@ const LONGEST: { [Type in RecordType]: JournalRecords[Type] } = {
 	shortened: { validUntil: Number.MAX_SAFE_INTEGER },
 	stopped: { by: "executor", reason: LONG_TEXT },
 	"other-trades": {
+		evidence: "1".repeat(64),
 		count: Number.MAX_SAFE_INTEGER,
 		coin: "x".repeat(64),
 		side: "sell",
@@ -691,6 +692,20 @@ describe("a record of every type", () => {
 });
 
 describe("replaying the journal", () => {
+	it("reads old reviews, requires a distinct snapshot for a repeated timestamp and rejects malformed evidence", () => {
+		const row = { ...LONGEST["other-trades"], time: 4 };
+		const old = { count: row.count, coin: row.coin, side: row.side, size: row.size, price: row.price, time: row.time };
+		const first: Step[] = [...START, ["other-trades", old], ["trades-accepted", { through: old.time }]];
+		expect(replay(...first).otherTrades).toBeNull();
+		expect(() => replay(...first, ["other-trades", old])).toThrow();
+		expect(readRecord("other-trades", { ...old, evidence: "broken" })).toBeNull();
+		expect(readRecord("other-trades", { ...old, extra: 1 })).toBeNull();
+		const known: Step[] = [...first, ["other-trades", row], ["trades-accepted", { through: row.time }]];
+		expect(replay(...known).otherTrades).toBeNull();
+		expect(() => replay(...known, ["other-trades", row])).toThrow();
+		expect(replay(...known, ["other-trades", { ...row, evidence: "0".repeat(64) }]).otherTrades).toEqual(old);
+	});
+
 	it("allows exactly the outcomes that can follow each other", () => {
 		const outcomes: Step[] = [
 			["not-sent", { ...KEY, reason: "" }],

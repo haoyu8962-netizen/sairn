@@ -61,10 +61,18 @@ const NO_DRAFT_RECORD =
 const NO_FILLS: FillSummary = { averagePrice: null, fees: [], fillsComplete: true, fillsSize: null };
 
 interface SeenFills {
+	/** Some records omit the client ID. Those that name it must agree, even on lookups by number. */
+	cloid: string | null;
 	/** This order's fills by trade ID. */
 	own: Map<number, Fill>;
 	/** The order number each trade ID was read with, this order's and others', unreadable fills included. */
 	owners: Map<number, number>;
+}
+
+function checkClientId(seen: SeenFills, cloid: string | null): void {
+	if (cloid === null) return;
+	if (seen.cloid !== null && seen.cloid !== cloid) throw upstreamInvalid("order status");
+	seen.cloid = cloid;
 }
 
 /**
@@ -86,6 +94,7 @@ function collectFills(seen: SeenFills, fills: AccountList<Fill>, order: Frontend
 	for (const fill of fills.records) {
 		if (fill.oid !== order.oid) continue;
 		if (fill.coin !== order.coin || fill.side !== order.side) throw upstreamInvalid("fill history");
+		checkClientId(seen, fill.cloid);
 		const earlier = seen.own.get(fill.tid);
 		if (earlier !== undefined && !sameFill(earlier, fill)) throw upstreamInvalid("fill history");
 		seen.own.set(fill.tid, fill);
@@ -223,9 +232,10 @@ export const getOrderStatus: ToolDefinition = {
 			};
 		}
 		const book = await context.markets.book(context.scope);
-		const seen: SeenFills = { own: new Map(), owners: new Map() };
+		const seen: SeenFills = { cloid: null, own: new Map(), owners: new Map() };
 		const judge = async (record: HistoricalOrder) => {
 			checkIdentity(record.order, kind, query);
+			checkClientId(seen, record.order.cloid);
 			const progress = orderProgress(record);
 			const filledSize = progress.filledSize === null ? null : Big(progress.filledSize);
 			if (seen.own.size === 0 && progress.state !== "unknown" && filledSize?.gt(0) !== true) {

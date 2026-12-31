@@ -1,4 +1,4 @@
-import { ageOf, type LocalClock, type Moment, momentOf } from "../clock.ts";
+import type { LocalClock } from "../clock.ts";
 
 /** What each question counts towards the 1,200 that the exchange answers one address of the internet in a minute. */
 const WEIGHTS: Readonly<Record<string, number>> = {
@@ -29,27 +29,40 @@ export function weightOf(type: string): number {
 /** Counts what this process has asked in the last minute. Whatever else uses the same address is not in it. */
 export class RequestWeight {
 	readonly #clock: LocalClock;
-	#asked: { at: Moment; weight: number }[] = [];
+	// A wall-clock correction must not make a minute's allowance immediately available again.
+	#asked: { at: number; weight: number }[] = [];
 
 	constructor(clock: LocalClock) {
 		this.#clock = clock;
 	}
 
 	add(weight: number): void {
-		this.#asked = this.#asked.filter(({ at }) => ageOf(at, this.#clock) < WINDOW_MS);
-		this.#asked.push({ at: momentOf(this.#clock), weight });
+		this.#record(weight);
 	}
 
-	addFills(count: number): void {
-		this.add(Math.ceil(count / FILLS_PER_WEIGHT));
+	#record(weight: number) {
+		const now = this.#clock.monotonicNow();
+		this.#asked = this.#asked.filter(({ at }) => now - at < WINDOW_MS);
+		const entry = { at: now, weight };
+		this.#asked.push(entry);
+		return entry;
+	}
+
+	/** Charge a provisional length. An answer updates only this request, without starting a fresh minute. */
+	addFills(count: number): (received: number) => void {
+		const entry = this.#record(Math.ceil(count / FILLS_PER_WEIGHT));
+		return (received) => {
+			entry.weight = Math.ceil(received / FILLS_PER_WEIGHT);
+		};
 	}
 
 	/** How long until enough of it is more than a minute ago. */
 	waitForCapacity(): number {
 		let weight = 0;
-		for (const { at, weight: added } of [...this.#asked].reverse()) {
+		for (let index = this.#asked.length - 1; index >= 0; index--) {
+			const { at, weight: added } = this.#asked[index];
 			weight += added;
-			if (weight > MAX_BEFORE_BUY) return Math.max(0, WINDOW_MS - ageOf(at, this.#clock));
+			if (weight > MAX_BEFORE_BUY) return Math.max(0, Math.ceil(at + WINDOW_MS - this.#clock.monotonicNow()));
 		}
 		return 0;
 	}

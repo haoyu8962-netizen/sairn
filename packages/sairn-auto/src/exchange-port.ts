@@ -17,8 +17,15 @@ export interface ExchangePort {
 	readBalances(account: string, signal: AbortSignal): Promise<readonly TokenBalance[]>;
 	/** What only a buy depends on. */
 	readStanding(account: string, signal: AbortSignal): Promise<StandingSnapshot>;
-	/** The end of the agent's approval as the exchange lists it; null when the account does not list the agent. */
-	readAgentEnd(account: string, agent: string, signal: AbortSignal): Promise<number | null>;
+	/** Check both the owner and listing. A sell only asks whether the listed deadline is now earlier. */
+	readAgentEnd(
+		account: string,
+		agent: string,
+		signal: AbortSignal,
+		purpose: "verify" | "expiry",
+		/** An earlier listed expiry still applies if the parallel owner check fails. */
+		onListedEnd?: (end: number) => void,
+	): Promise<number | null>;
 	/** Asked when a person authorizes the agent. */
 	readApproval(account: string, agent: string, signal: AbortSignal): Promise<ApprovalSnapshot>;
 	findOrder(account: string, cloid: string, signal: AbortSignal): Promise<OrderLookup>;
@@ -80,6 +87,10 @@ export interface ActivitySnapshot {
 }
 
 export interface AccountFill {
+	/** Exchange order ID, shared by the partial fills of one order. */
+	oid: number;
+	/** Exchange trade ID. Omitted only by synthetic exchanges without an execution stream. */
+	tid?: number;
 	/** Null when the order had no ID of its own. */
 	cloid: string | null;
 	coin: string;
