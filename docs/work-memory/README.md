@@ -76,7 +76,8 @@ git diff --check
 `memory:check` 做以下检查，不需要网络：
 - 元数据、文件、议题与提交引用，以及替代关系；提交引用用一次 `git cat-file --batch-check` 批量核对；
 - 索引能正常生成；
-- INDEX.md 没有被 Git 跟踪，被跟踪就失败。
+- INDEX.md 没有被 Git 跟踪，被跟踪就失败；
+- `docs/agents/` 引用的文件、标题和 ADR 存在，每页有核对日期，现状页写的线上版本等于最新的发布记录（`scripts/agents-docs.mjs`）。核对日期超过 30 天只提醒。所以新增终端发布记录时，要同时更新 `docs/agents/README.md`。
 
 议题文档和来源路径必须存在于仓库内；唯一的例外是来源（`sources`）里 Git 忽略、新克隆里本来就没有的文件（私有图表库 `apps/terminal/public/charting_library/`、`.worklog/` 证据），它们缺失时只做不越出仓库的文字检查，所以没有图表库的克隆也能跑 `memory:check`。它不比较本地索引文件。HTTPS 链接仅校验协议，不宣称远端可访问。浏览器测试、类型检查等应由业务改动范围决定，本脚本不代替它们。浅克隆缺少历史提交时应取得对应历史后再检查，不能删除来源以绕过校验。
 

@@ -1220,6 +1220,7 @@ test("builds the Lambda bundles on every production build and checks each entry 
 
 /** Node test files that no workflow runs, each with the local command that runs it and the file that documents it. */
 const LOCAL_ONLY_NODE_TESTS = {
+	"scripts/agents-docs.test.mjs": { command: "pnpm memory:test", documentedIn: "AGENTS.md" },
 	"scripts/work-memory.test.mjs": { command: "pnpm memory:test", documentedIn: "AGENTS.md" },
 };
 
