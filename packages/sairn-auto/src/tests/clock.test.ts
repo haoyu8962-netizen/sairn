@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { describe, expect, it } from "vitest";
 import { ExchangeClock, momentOf, systemClock } from "../clock.ts";
 import { withDeadline } from "../deadline.ts";
@@ -56,6 +57,40 @@ describe("the exchange's time", () => {
 });
 
 describe("a deadline", () => {
+	it("detaches from a long-lived order signal on success, failure and timeout", async () => {
+		const local = new ManualClock(0);
+		const { signal } = new AbortController();
+		expect(await withDeadline(local, 10, async () => true, signal)).toBe(true);
+		expect(getEventListeners(signal, "abort")).toHaveLength(0);
+		await expect(withDeadline(local, 10, async () => Promise.reject(new Error("read failed")), signal)).rejects.toThrow(
+			"read failed",
+		);
+		expect(getEventListeners(signal, "abort")).toHaveLength(0);
+		const pending = withDeadline(local, 10, () => new Promise(() => undefined), signal);
+		expect(getEventListeners(signal, "abort")).toHaveLength(1);
+		local.advance(10);
+		await expect(pending).rejects.toThrow("within 10 ms");
+		expect(getEventListeners(signal, "abort")).toHaveLength(0);
+	});
+
+	it("stops immediately on invalidation even when the transport ignores it, and never starts a stale read", async () => {
+		const local = new ManualClock(0);
+		const until = new AbortController();
+		const calls: AbortSignal[] = [];
+		const read = (signal: AbortSignal) => {
+			calls.push(signal);
+			return new Promise(() => undefined);
+		};
+		const pending = withDeadline(local, 10, read, until.signal);
+		until.abort(new Error("order changed"));
+		expect(local.pendingTimers).toBe(0);
+		await expect(pending).rejects.toThrow("order changed");
+		await expect(withDeadline(local, 10, read, until.signal)).rejects.toThrow("order changed");
+		expect(calls).toHaveLength(1);
+		expect(calls[0].aborted).toBe(true);
+		expect(local.pendingTimers).toBe(0);
+	});
+
 	it("passes the answer or the failure on and leaves no timer behind", async () => {
 		const local = new ManualClock(0);
 		await expect(withDeadline(local, 10, async () => "yes")).resolves.toBe("yes");
@@ -64,6 +99,18 @@ describe("a deadline", () => {
 				throw new Error("at once");
 			}),
 		).rejects.toThrow("at once");
+		expect(local.pendingTimers).toBe(0);
+	});
+
+	it("aborts outstanding reads when one parallel question fails before the deadline", async () => {
+		const local = new ManualClock(0);
+		let sibling: AbortSignal | null = null;
+		const result = withDeadline(local, 10, (signal) => {
+			sibling = signal;
+			return Promise.all([Promise.reject(new Error("unreadable")), new Promise(() => undefined)]);
+		});
+		await expect(result).rejects.toThrow("unreadable");
+		expect(sibling).toMatchObject({ aborted: true });
 		expect(local.pendingTimers).toBe(0);
 	});
 

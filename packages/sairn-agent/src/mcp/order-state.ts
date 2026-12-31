@@ -1,5 +1,6 @@
+import { type OrderStatusGroup, orderStatusGroup } from "@sairn/hl-core/order-status";
 import Big from "big.js";
-import type { HistoricalOrder, OrderStatus } from "./upstream.ts";
+import type { HistoricalOrder } from "./upstream.ts";
 
 export const ORDER_STATES = [
 	"waiting_for_trigger",
@@ -31,8 +32,6 @@ const FILLS_DECIDE = "Use the account's fills (get_history type fills) for what 
 /** For lists that show `origSz` as it is: a size of 0 is not an empty order. */
 export const POSITION_SIZED_NOTE =
 	"An order whose original size is 0 is a take profit or stop loss on the whole position: it closes whatever the position is when it triggers. Never describe it as an order for nothing.";
-
-type StatusGroup = "open" | "filled" | "canceled" | "rejected" | "other";
 
 /**
  * How the sizes relate, with `origSz` the size the order was placed with and `sz` the size not yet filled (while it is
@@ -66,7 +65,7 @@ const POSITION_SIZED: Unknown = {
  * is an order the exchange ended after a partial fill (an IOC or market order that ran out of liquidity), which the
  * terminal and the official one label Partially Filled (`isPartiallyFilledHistoricalOrder`).
  */
-export const ORDER_STATE_TABLE: Readonly<Record<StatusGroup, Readonly<Record<SizeRelation, Cell | Unknown>>>> = {
+export const ORDER_STATE_TABLE: Readonly<Record<OrderStatusGroup, Readonly<Record<SizeRelation, Cell | Unknown>>>> = {
 	open: {
 		none: POSITION_SIZED,
 		unfilled: { state: "resting", working: true, note: "The order is on the order book; nothing has filled yet." },
@@ -116,19 +115,6 @@ export const ORDER_STATE_TABLE: Readonly<Record<StatusGroup, Readonly<Record<Siz
 	},
 };
 
-function statusGroup(status: OrderStatus | null): StatusGroup {
-	if (status === "open" || status === "filled" || status === "rejected") return status;
-	if (status === null || status === "triggered") return "other";
-	if (
-		status === "canceled" ||
-		status.endsWith("Canceled") ||
-		status === "scheduledCancel" ||
-		status === "internalCancel"
-	)
-		return "canceled";
-	return status.endsWith("Rejected") ? "rejected" : "other";
-}
-
 function sizeRelation(origSz: string, sz: string): SizeRelation {
 	const original = Big(origSz);
 	const remaining = Big(sz);
@@ -163,7 +149,7 @@ export function contradictedByFills(): OrderProgress {
 
 export function orderProgress(record: HistoricalOrder): OrderProgress {
 	const { order } = record;
-	const cell = ORDER_STATE_TABLE[statusGroup(record.status.value)][sizeRelation(order.origSz, order.sz)];
+	const cell = ORDER_STATE_TABLE[orderStatusGroup(record.status.value)][sizeRelation(order.origSz, order.sz)];
 	if (record.status.value === "open" && order.waitingForTrigger) {
 		const relation = sizeRelation(order.origSz, order.sz);
 		if (relation === "none" || relation === "unfilled") {

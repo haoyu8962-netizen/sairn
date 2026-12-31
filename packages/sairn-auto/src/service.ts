@@ -47,11 +47,8 @@ export class Service {
 	readonly #options: ServiceOptions;
 	/** The IDs of the orders that are being handled. */
 	readonly #handling = new Set<unknown>();
-	/**
-	 * The look at the account that is under way. Whoever asks meanwhile gets the same, so that many cost no more than one;
-	 * after an order was sent, it may show the balances from before.
-	 */
-	#view: Promise<AccountView> | null = null;
+	/** An outcome learned during a lookup can make an earlier balance obsolete too. */
+	#view: { answer: Promise<AccountView>; signal: AbortSignal } | null = null;
 
 	constructor(options: ServiceOptions) {
 		this.#options = options;
@@ -99,7 +96,7 @@ export class Service {
 			case "get-status":
 				return this.#status();
 			case "get-account":
-				return accountAnswer(await this.#viewAccount());
+				return this.#accountAnswer();
 			default:
 				return stopAnswer(executor.stop("ai", "asked by the AI"));
 		}
@@ -109,19 +106,22 @@ export class Service {
 		return this.#options.executor.authorization?.authorizedAt ?? 0;
 	}
 
-	#viewAccount(): Promise<AccountView> {
-		if (this.#view) return this.#view;
-		const view = this.#readAccount().finally(() => {
+	async #accountAnswer(): Promise<ExecutorAnswer> {
+		if (!this.#view || this.#view.signal.aborted) {
+			const { executor, port, clock } = this.#options;
+			const { account } = executor.authorization ?? refuse("NOT_AUTHORIZED", { reason: "never-authorized" });
+			const signal = executor.untilOrderChange;
+			this.#view = { answer: readAccountView(port, clock, account, signal), signal };
+		}
+		const view = this.#view;
+		try {
+			const snapshot = await view.answer;
+			// The order may have returned after the final read but before this continuation.
+			if (view.signal.aborted) refuse("DATA_UNAVAILABLE", { source: "account" });
+			return accountAnswer(snapshot);
+		} finally {
 			if (this.#view === view) this.#view = null;
-		});
-		this.#view = view;
-		return view;
-	}
-
-	async #readAccount(): Promise<AccountView> {
-		const { executor, port, clock } = this.#options;
-		const { account } = executor.authorization ?? refuse("NOT_AUTHORIZED", { reason: "never-authorized" });
-		return readAccountView(port, clock, account);
+		}
 	}
 
 	async #placeOrder(order: unknown): Promise<ExecutorAnswer> {
@@ -130,7 +130,6 @@ export class Service {
 		this.#handling.add(requestId);
 		try {
 			const answer = await this.#options.executor.submit(order);
-			if (answer.kind === "order" && !answer.isRepeat) this.#view = null;
 			return orderAnswer(answer, this.#authorizedAt);
 		} finally {
 			if (isFirst) this.#handling.delete(requestId);

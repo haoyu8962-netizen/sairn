@@ -1,11 +1,10 @@
 import type { SpotMetaInput } from "@sairn/hl-core/market-ids";
 import { describe, expect, it } from "vitest";
-import type { MarketSnapshot, TokenBalance } from "../exchange-port.ts";
+import type { AccountFill, MarketSnapshot, TokenBalance } from "../exchange-port.ts";
 import type { AttemptState, OrderAttempt } from "../journal/ledger.ts";
 import { hardLimits } from "../limits.ts";
 import { RefusedError } from "../refusal.ts";
 import { readOrderRequest } from "../request.ts";
-import { addUncountedBuys } from "../rules/activity.ts";
 import { waitForNextSell, waitUntilSettled } from "../rules/expiry.ts";
 import { findSpotMarket, type SpotMarket } from "../rules/market.ts";
 import { readReferencePrices, resolveLimitPrice } from "../rules/price.ts";
@@ -56,6 +55,13 @@ describe("finding a market", () => {
 		["a quote that is only called USDC", pair({ tokens: [1129, 5] })],
 		["no pair", { ...META, universe: [] }],
 		["the pair twice", { ...META, universe: [META.universe[0], META.universe[0]] }],
+		[
+			"a conflicting name for the same asset",
+			{ ...META, universe: [...META.universe, { ...META.universe[0], name: "@7" }] },
+		],
+		["two base token records", { ...META, tokens: [{ ...META.tokens[1], szDecimals: 2 }, ...META.tokens] }],
+		["two quote token records", { ...META, tokens: [...META.tokens, META.tokens[0]] }],
+		["an extra token in a pair", pair({ tokens: [1129, 0, 5] })],
 		["impossible decimals", { ...META, tokens: META.tokens.map((token) => ({ ...token, szDecimals: 99 })) }],
 	])("refuses %s", (_, meta) => {
 		expect(findSpotMarket("testnet", meta, "spot:BTC/USDC")).toBeNull();
@@ -270,13 +276,76 @@ describe("usage of the last 24 hours", () => {
 
 	it("adds the buys under an ID like the executor's own that the journal counts nothing for", () => {
 		const orders = [attempt("executed"), attempt("rejected", { cloid: `0x53410200${"b".repeat(24)}` })];
-		const fill = { coin: "@1035", side: "buy", size: "2", price: "25", time: NOW } as const;
+		const fill = { oid: 1, coin: "@1035", side: "buy", size: "2", price: "25", time: NOW } as const;
 		const fills = orders.flatMap(({ cloid }) => [
 			{ ...fill, cloid },
 			{ ...fill, cloid },
 		]);
-		const { spentUsd, orders: count, sends } = addUncountedBuys(readUsage(orders, NOW, NOW), fills, orders);
+		const { spentUsd, orders: count, sends } = readUsage(orders, NOW, NOW, fills);
 		expect([spentUsd.toFixed(), count, sends]).toEqual(["302", 2, 3]);
+	});
+
+	it("keeps the five-second interval after a recovered buy even if the local order history was lost", () => {
+		const cloid = `0x53410200${"d".repeat(24)}`;
+		const fill: AccountFill = {
+			oid: 77,
+			cloid,
+			coin: BTC.coin,
+			side: "buy",
+			size: "0.001",
+			price: "95000",
+			time: NOW - 49,
+		};
+		const older = { ...fill, time: NOW - 9000 };
+		expect(readUsage([], NOW, NOW, [fill, older]).sinceLast).toBe(49);
+		expect(readUsage([], NOW, NOW, [older, fill]).sinceLast).toBe(49);
+		expect(readUsage([], NOW, NOW, [{ ...fill, side: "sell" }]).sinceLast).toBe(Number.POSITIVE_INFINITY);
+	});
+
+	it("does not offset unrelated fills against a manual settlement with no exchange order ID", () => {
+		const cloid = `0x53410200${"a".repeat(24)}`;
+		const order = attempt("executed", {
+			cloid,
+			sentAt: NOW - 60_000,
+			recordedAt: NOW - 60_000,
+			expiresAfter: NOW - 45_000,
+		});
+		const own: AccountFill = {
+			oid: 9,
+			cloid,
+			coin: BTC.coin,
+			side: "buy",
+			size: "1",
+			price: "100",
+			time: order.sentAt,
+		};
+		const used = (...fills: AccountFill[]) => {
+			const { spentUsd, orders, sends, sinceLast } = readUsage([order], NOW, NOW, fills);
+			return [spentUsd.toFixed(), orders, sends, sinceLast];
+		};
+		expect(used(own, own)).toEqual(["202", 1, 1, 60_000]);
+		expect(used({ ...own, time: NOW - 1 })).toEqual(["302", 2, 2, 1]);
+		expect(used({ ...own, time: NOW - 90_000 }, own)).toEqual(["402", 2, 2, 60_000]);
+		expect(used({ ...own, price: "102" })).toEqual(["304", 2, 2, 60_000]);
+		expect(used(own, own, own)).toEqual(["502", 2, 2, 60_000]);
+	});
+
+	it("only offsets a matching buy once and never reduces its recorded cost", () => {
+		const cloid = `0x53410200${"b".repeat(24)}`;
+		const first = attempt("executed", { cloid, oid: 9, filledSize: "1", averagePrice: "100" });
+		const fill = { oid: 9, cloid, coin: BTC.coin, side: "buy", size: "0.5", price: "100", time: NOW } as const;
+		const second = { ...fill, oid: 10 };
+		const totals = (order: OrderAttempt, fills: readonly AccountFill[]) => {
+			const { spentUsd, orders, sends } = readUsage([order], NOW, NOW, fills);
+			return [spentUsd.toFixed(), orders, sends];
+		};
+		expect(totals(first, [fill])).toEqual(["100", 1, 1]);
+		expect(totals(first, [fill, fill])).toEqual(["100", 1, 1]);
+		expect(totals(first, [fill, fill, fill])).toEqual(["150", 1, 1]);
+		expect(totals(first, [second, second, fill])).toEqual(["200", 2, 2]);
+		expect(totals(first, [{ ...fill, coin: "@1035" }])).toEqual(["150", 2, 2]);
+		expect(totals({ ...first, side: "sell" }, [fill])).toEqual(["50", 1, 1]);
+		expect(totals({ ...first, expiresAfter: NOW - DAY - 1 }, [fill])).toEqual(["50", 1, 1]);
 	});
 
 	describe("end 24 hours after the last moment the order could execute", () => {

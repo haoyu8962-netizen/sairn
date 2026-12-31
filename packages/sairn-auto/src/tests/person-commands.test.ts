@@ -216,6 +216,7 @@ describe("authorize", () => {
 		const world = await createWorld();
 		await authorize(world);
 		world.exchange.otherFills.push({
+			oid: 750,
 			cloid: null,
 			coin: "@1035",
 			side: "sell",
@@ -570,7 +571,15 @@ describe("run", () => {
 	it("asks about trades that are not its own, and buys again only after a yes", async () => {
 		const world = await createWorld();
 		await authorize(world);
-		const trade = { cloid: null, coin: "@1035", side: "buy", size: "2", price: "25", time: Date.now() + 1 } as const;
+		const trade = {
+			oid: 750,
+			cloid: null,
+			coin: "@1035",
+			side: "buy",
+			size: "2",
+			price: "25",
+			time: Date.now() + 1,
+		} as const;
 		world.exchange.otherFills.push(trade);
 		const executor = await startExecutor(world);
 		const { socket } = directoryPaths(world.directory);

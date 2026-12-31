@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { OrderLookup } from "../exchange-port.ts";
+import { readOrderLookup } from "../hyperliquid/order-answers.ts";
 import type { FileOperations } from "../journal/journal-file.ts";
 import { observeStatus } from "../observer.ts";
 import type { PlaceFault } from "../testing/fake-exchange.ts";
@@ -72,6 +73,42 @@ describe("an order whose outcome is unknown", () => {
 		await bench.buy("100", REQUEST);
 		bench.exchange.orders[0].found.state = state;
 		expect(resultOf(await bench.buy())).toBe("PENDING_UNKNOWN");
+	});
+
+	it("never clears the hold on a mixed, unfamiliar or contradictory exchange record, including after restart", async () => {
+		const bench = await startBench();
+		bench.exchange.placeFault = "answer-lost";
+		expect(resultOf(await bench.buy("100", REQUEST))).toBe("unknown");
+		const { found, request } = bench.exchange.orders[0];
+		const { cloid } = request;
+		const order = {
+			cloid,
+			oid: found.oid,
+			coin: found.coin,
+			side: "B",
+			tif: "Ioc",
+			isTrigger: false,
+			isPositionTpsl: false,
+			reduceOnly: false,
+			children: [],
+			orderType: "Limit",
+			limitPx: found.limitPrice,
+			origSz: found.originalSize,
+			sz: found.originalSize,
+		};
+		const record = { status: "order", order: { order, status: "rejected" } };
+		for (const answer of [
+			{ ...record, status: "unknownOid" },
+			{ ...record, order: { order, status: "futureRejected" } },
+			{ ...record, order: { ...record.order, order: { ...order, sz: "1" } } },
+			{ ...record, order: { ...record.order, order: { ...order, tif: "Gtc" } } },
+		]) {
+			bench.exchange.findOrder = async (_, id) => (id === cloid ? readOrderLookup(answer, cloid) : { kind: "absent" });
+			await bench.open();
+			expect(resultOf(await bench.buy())).toBe("PENDING_UNKNOWN");
+			expect(bench.executor.status().usage.spentUsd).toBe("99.788");
+		}
+		expect(bench.exchange.orders).toHaveLength(1);
 	});
 
 	it("stays unknown on a lookup that makes no sense", async () => {

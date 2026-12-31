@@ -1,3 +1,4 @@
+import { isUnknownOrderResponse, ORDER_STATUSES, type OrderStatus } from "@sairn/hl-core/order-status";
 import Big from "big.js";
 import { ToolError } from "./errors.ts";
 
@@ -59,43 +60,6 @@ export const FILL_DIRECTIONS = [
 	"Settlement",
 ] as const;
 export type FillDirection = (typeof FILL_DIRECTIONS)[number];
-
-/** `OrderProcessingStatus` of the SDK. */
-export const ORDER_STATUSES = [
-	"open",
-	"filled",
-	"canceled",
-	"triggered",
-	"rejected",
-	"marginCanceled",
-	"vaultWithdrawalCanceled",
-	"openInterestCapCanceled",
-	"selfTradeCanceled",
-	"reduceOnlyCanceled",
-	"siblingFilledCanceled",
-	"delistedCanceled",
-	"liquidatedCanceled",
-	"outcomeSettledCanceled",
-	"scheduledCancel",
-	"internalCancel",
-	"tickRejected",
-	"minTradeNtlRejected",
-	"perpMarginRejected",
-	"reduceOnlyRejected",
-	"badAloPxRejected",
-	"iocCancelRejected",
-	"badTriggerPxRejected",
-	"marketOrderNoLiquidityRejected",
-	"positionIncreaseAtOpenInterestCapRejected",
-	"positionFlipAtOpenInterestCapRejected",
-	"tooAggressiveAtOpenInterestCapRejected",
-	"openInterestIncreaseRejected",
-	"insufficientSpotBalanceRejected",
-	"oracleRejected",
-	"perpMaxPositionRejected",
-	"tooManyOpenOrdersRejected",
-] as const;
-export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const ORDER_TYPES = [
 	"Market",
@@ -713,7 +677,7 @@ export type OrderStatusAnswer = { found: false } | ({ found: true } & Historical
 export function readOrderStatus(value: unknown): OrderStatusAnswer {
 	const read = new Reader("order status");
 	const answer = read.record(value);
-	if (answer.status === "unknownOid") return { found: false };
+	if (isUnknownOrderResponse(answer)) return { found: false };
 	if (answer.status !== "order") read.fail();
 	return { found: true, ...readHistoricalOrder(read, answer.order) };
 }

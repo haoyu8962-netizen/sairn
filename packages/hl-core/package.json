@@ -13,6 +13,7 @@
 		"./executor-pairing": "./src/executor-pairing.ts",
 		"./market-ids": "./src/market-ids.ts",
 		"./order-link": "./src/order-link.ts",
+		"./order-status": "./src/order-status.ts",
 		"./rounding": "./src/rounding.ts",
 		"./spot-token-display-names": "./src/spot-token-display-names.ts",
 		"./trading-rules": "./src/trading-rules.ts"

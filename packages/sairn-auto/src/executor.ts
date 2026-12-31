@@ -21,6 +21,7 @@ import {
 	ACTION_MIN_REMAINING_MS,
 	hardLimits,
 	type Limits,
+	MIN_BUY_INTERVAL_MS,
 	NO_BUY_BEFORE_EXPIRY_MS,
 	READ_TIMEOUT_MS,
 	readLimits,
@@ -176,6 +177,8 @@ export class Executor {
 	#dedicated: string | null = null;
 	/** The agent of which the exchange has said last that it does not list it, or that it does not know it. */
 	#unlisted: string | null = null;
+	/** An extra in-process floor when both the wall and the exchange clocks are corrected. */
+	#nextBuyAt = 0;
 
 	private constructor(options: ExecutorOptions, store: Store) {
 		this.#port = options.port;
@@ -202,7 +205,7 @@ export class Executor {
 			// A stopped account has no active permit. Reserve the empty file before even the opening
 			// network reads, so a second stop during recovery invalidates this renewal as well.
 			if (purpose === "authorize") executor.#prepare(null);
-			await Promise.all([executor.#settleUnresolved(), executor.#recheckEnd()]);
+			await Promise.all([executor.#settleUnresolved(), executor.#recheckEnd("open")]);
 			if (executor.#preparation) executor.#requireNoStop(executor.#preparation);
 			return executor;
 		} catch (error) {
@@ -216,6 +219,11 @@ export class Executor {
 	/** Bytes behind the journal's last complete line that opening removed, as an interrupted write leaves them. */
 	get repairedBytes(): number {
 		return this.#store.repairedBytes;
+	}
+
+	/** Covers both a new submission and a later resolution of an unknown order. */
+	get untilOrderChange(): AbortSignal {
+		return this.#store.ledger.untilOrderChange;
 	}
 
 	get authorization(): Authorization | null {
@@ -232,7 +240,13 @@ export class Executor {
 		const facts = this.#buyingFacts();
 		const limits = this.#readLimits();
 		const isStopDurable = !this.#isStopAtRisk;
-		return structuredClone(describeStatus({ ...facts, isStopDurable, mayOthersBuy: this.#mayOthersBuy, limits }));
+		const status = describeStatus({ ...facts, isStopDurable, mayOthersBuy: this.#mayOthersBuy, limits });
+		status.usage.intervalRemainingMs = Math.max(status.usage.intervalRemainingMs, this.#buyWait());
+		return structuredClone(status);
+	}
+
+	#buyWait(): number {
+		return Math.max(0, Math.ceil(this.#nextBuyAt - this.#local.monotonicNow()));
 	}
 
 	/** Sends an order, or says why not. The same request ID never leads to a second order. */
@@ -260,7 +274,7 @@ export class Executor {
 		const known = ledger.latestAttempt(requestId);
 		// Not while another request is being handled: that one may be about to record the outcome itself.
 		if (known && isUnresolved(known) && !this.#closing && !this.#active) {
-			await this.#exclusive(null, () => this.#settleUnresolved());
+			await this.#exclusive(null, () => this.#settleUnresolved(known));
 		}
 		const order = ledger.latestAttempt(requestId);
 		return order && { ...order };
@@ -462,12 +476,14 @@ export class Executor {
 		return { ledger, permit, isJournalUsable, isApprovalGone, now, wallNow };
 	}
 
-	/** Asks the exchange about every order whose outcome is unknown. A failure here changes nothing. */
-	async #settleUnresolved(): Promise<void> {
+	/** Opportunistic refreshes, bounded by the ordinary read budget. Skipped or failed reads keep the outcome unknown. */
+	async #settleUnresolved(requested?: OrderAttempt): Promise<void> {
 		const { ledger } = this.#store;
-		const { authorization, unresolved } = ledger;
+		const { authorization } = ledger;
+		const unresolved = requested ? [requested] : ledger.unresolved;
 		if (!authorization || unresolved.length === 0) return;
 		const settle = async (order: OrderAttempt, signal: AbortSignal) => {
+			if (this.#port.waitForCapacity() > 0) return;
 			const verdict = judgeLookup(order, await this.#port.findOrder(authorization.account, order.cloid, signal));
 			if (typeof verdict !== "string" && !signal.aborted) this.#store.recordFact(verdict.type, verdict.data);
 		};
@@ -498,21 +514,39 @@ export class Executor {
 	 * written down, this executor sends nothing any more and the next one will not know it, so buying ends until a person
 	 * authorizes again.
 	 */
-	async #readAgentEnd({ account, agent, validUntil }: Authorization, timeoutMs: number): Promise<number | null> {
-		const end = await named("permissions", async () => {
-			const read = (signal: AbortSignal) => this.#port.readAgentEnd(account, agent, signal);
-			return readEnd(await withDeadline(this.#local, timeoutMs, read));
-		});
-		this.#unlisted = end === null ? agent : null;
-		if (end !== null && end < validUntil) {
-			try {
-				this.#store.recordFact("shortened", { validUntil: end });
-			} catch (error) {
-				this.#stop("executor", "end-not-recorded");
-				throw error;
-			}
+	async #readAgentEnd(
+		{ account, agent, validUntil }: Authorization,
+		purpose: "open" | "buy" | "sell",
+	): Promise<number | null> {
+		const timeoutMs = purpose === "buy" ? READ_TIMEOUT_MS : SETTLE_TIMEOUT_MS;
+		const mode = purpose === "sell" ? "expiry" : "verify";
+		let earliest = validUntil;
+		const observe = (listed: number | null) => {
+			const end = readEnd(listed);
+			if (end !== null) earliest = Math.min(earliest, end);
+			return end;
+		};
+		try {
+			const end = await named("permissions", async () => {
+				const read = (signal: AbortSignal) => this.#port.readAgentEnd(account, agent, signal, mode, observe);
+				return observe(await withDeadline(this.#local, timeoutMs, read));
+			});
+			if (end === null) this.#unlisted = agent;
+			else if (purpose !== "sell") this.#unlisted = null;
+			return end;
+		} finally {
+			// A partial answer can shorten the local deadline. It can never authorize a buy.
+			if (earliest < validUntil) this.#shorten(earliest);
 		}
-		return end;
+	}
+
+	#shorten(validUntil: number): void {
+		try {
+			this.#store.recordFact("shortened", { validUntil });
+		} catch (error) {
+			this.#stop("executor", "end-not-recorded");
+			throw error;
+		}
 	}
 
 	/**
@@ -520,9 +554,9 @@ export class Executor {
 	 * opens, because the one before may not have been able to write it down, and a sell, which nothing may hold up. An
 	 * answer that takes longer is dropped, and the next order asks again.
 	 */
-	async #recheckEnd(): Promise<void> {
+	async #recheckEnd(purpose: "open" | "sell"): Promise<void> {
 		const { authorization } = this.#store.ledger;
-		if (authorization) await this.#readAgentEnd(authorization, SETTLE_TIMEOUT_MS).catch(() => undefined);
+		if (authorization) await this.#readAgentEnd(authorization, purpose).catch(() => undefined);
 	}
 
 	/** Asked once in every process: what is found there is a person's to change, not something that happens by itself. */
@@ -581,9 +615,9 @@ export class Executor {
 		const cloid = createAutoOrderId({ network, account, requestId, orderIndex: 0 });
 		await this.#requireNewOrder(requestId, account, cloid);
 		const attempt = (known?.attempt ?? 0) + 1;
-		if (request.side === "sell") await this.#recheckEnd();
+		if (request.side === "sell") await this.#recheckEnd("sell");
 		else {
-			const end = await this.#readAgentEnd(authorization, READ_TIMEOUT_MS);
+			const end = await this.#readAgentEnd(authorization, "buy");
 			if (end === null) refuse("NOT_AUTHORIZED", { reason: "approval-gone" });
 			await this.#requireDedicated(account);
 		}
@@ -602,11 +636,13 @@ export class Executor {
 		const stale = findStale(readings, this.#local, now);
 		if (stale) refuse("DATA_UNAVAILABLE", { source: stale });
 		const wallNow = this.#local.wallNow();
-		if (readings.buyer) this.#requireKnownTrades(readings.buyer.activity);
+		if (readings.buyer) this.#requireKnownTrades(readings.buyer.activity, now);
 		const limits = this.#limitsFor(request.side);
 		const { orders } = this.#store.ledger;
 		const admitted = admitOrder({ request, readings, authorization, orders, limits, now, wallNow });
 		const { requestId, side } = request;
+		const wait = side === "buy" ? this.#buyWait() : 0;
+		if (wait > 0) refuse("TOO_FREQUENT", { rule: "interval" }, wait);
 		const { id: market, assetId, coin, szDecimals: sizeDecimals } = readings.market;
 		const expiresAfter = Math.min(now + ACTION_LIFETIME_MS, authorization.validUntil);
 		// It is the nonce too, which has to be new also when the exchange's time reads earlier than it did.
@@ -618,9 +654,11 @@ export class Executor {
 	 * Trades that no order of the journal explains end all buying until a person has looked at them: either somebody else
 	 * has the key, or the journal is not complete.
 	 */
-	#requireKnownTrades({ fills }: ActivitySnapshot): void {
+	#requireKnownTrades({ fills }: ActivitySnapshot, now: number): void {
 		const found = findOtherTrades(fills, this.#store.ledger);
 		if (!found) return;
+		// A future review cursor would hide later activity from the person checking this account.
+		if (found.time > now) refuse("DATA_UNAVAILABLE", { source: "activity" });
 		this.#store.recordFact("other-trades", found);
 		refuse("OTHER_TRADES", { count: String(found.count) });
 	}
@@ -646,9 +684,11 @@ export class Executor {
 
 	async #send(order: SendingRecord, readings: Readings): Promise<OrderAnswer> {
 		const { cloid, attempt } = order;
+		const start = this.#local.monotonicNow();
 		const recordedAt = this.#store.record("sending", order);
 		const reason = this.#lastObstacle(order, readings);
 		const outcome = reason ? notSent({ cloid, attempt, reason }) : await this.#place(order);
+		if (order.side === "buy" && outcome.type !== "not-sent") this.#nextBuyAt = start + MIN_BUY_INTERVAL_MS;
 		const isRecorded = this.#recordOutcome(outcome);
 		if (outcome.type === "not-sent") {
 			return refuse("NOT_SENT", { reason: outcome.data.reason, isRecorded: String(isRecorded) });

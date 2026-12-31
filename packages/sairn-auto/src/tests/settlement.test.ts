@@ -168,6 +168,7 @@ describe("a later lookup", () => {
 		{ state: "rejected", filledSize: "0.001" },
 		{ state: "rejected", filledSize: null, averagePrice: "95000" },
 		{ state: "rejected", filledSize: "0", averagePrice: "95000" },
+		{ state: "canceled", filledSize: BUY.size },
 		{ state: "canceled", filledSize: null },
 		{ state: "canceled", filledSize: "0", averagePrice: "95000" },
 		{ state: "canceled", filledSize: "?" },

@@ -210,7 +210,7 @@ export class FakeExchange implements ExchangePort {
 			const own = known.flatMap(({ request, found, time }) => {
 				const { coin, side, filledSize, averagePrice } = found;
 				if (filledSize === null || averagePrice === null) return [];
-				return [{ cloid: request.cloid, coin, side, size: filledSize, price: averagePrice, time }];
+				return [{ oid: found.oid, cloid: request.cloid, coin, side, size: filledSize, price: averagePrice, time }];
 			});
 			return {
 				openOrders: this.openOrders,

@@ -14,15 +14,16 @@ import type {
 	TokenBalance,
 } from "../exchange-port.ts";
 import {
-	readAgents,
+	MAX_FILLS,
 	readBalances,
+	readDistinctAgents,
 	readFills,
 	readLegalAllowed,
 	readOtherHoldings,
 	readOwner,
 	readRequestBudget,
 } from "./account-answers.ts";
-import { readDecimal, readInteger, readList, readObject, readText, UnreadableAnswerError } from "./fields.ts";
+import { readInteger, readList, readObject, readPositiveDecimal, readText, UnreadableAnswerError } from "./fields.ts";
 import { NoAnswerError, type Post } from "./http.ts";
 import { readOrderLookup, readPlaceAnswer } from "./order-answers.ts";
 import { RequestWeight, weightOf } from "./request-weight.ts";
@@ -40,7 +41,11 @@ export interface TestnetPortOptions {
 
 function bestPrice(levels: unknown): string | null {
 	const [best] = readList(levels);
-	return best === undefined ? null : readDecimal(readObject(best).px);
+	if (best === undefined) return null;
+	const { px, sz, n } = readObject(best);
+	if (readInteger(n) < 1) throw new UnreadableAnswerError("orders at the best price");
+	readPositiveDecimal(sz);
+	return readPositiveDecimal(px);
 }
 
 /** Hyperliquid's testnet as the executor sees it. Every question is asked once and every order is sent once. */
@@ -52,8 +57,6 @@ export class TestnetPort implements ExchangePort {
 	readonly #clock: LocalClock;
 	readonly #weight: RequestWeight;
 	#spotMeta: { value: SpotMetaInput; at: Moment } | null = null;
-	/** Agents that the exchange has said belong to the account. */
-	readonly #confirmedAgents = new Set<string>();
 
 	constructor({ post, findWallet, clock = systemClock }: TestnetPortOptions) {
 		this.#post = post;
@@ -72,6 +75,7 @@ export class TestnetPort implements ExchangePort {
 		const value = readObject(await this.#ask({ type: "spotMeta" }, signal)) as unknown as SpotMetaInput;
 		readList(value.tokens);
 		readList(value.universe);
+		signal.throwIfAborted();
 		this.#spotMeta = { value, at };
 		return value;
 	}
@@ -85,8 +89,12 @@ export class TestnetPort implements ExchangePort {
 		return coins.map((name, index) => {
 			const { coin, time, levels } = readObject(books[index]);
 			if (coin !== name) throw new UnreadableAnswerError("the book that was asked for");
-			const [bids, asks] = readList(levels);
-			const mark = readDecimal(prices.find((entry) => entry.coin === name)?.markPx);
+			const sides = readList(levels);
+			if (sides.length !== 2) throw new UnreadableAnswerError("two sides of the book");
+			const [bids, asks] = sides;
+			const marks = prices.filter((entry) => entry.coin === name);
+			if (marks.length !== 1) throw new UnreadableAnswerError("one mark for the pair");
+			const mark = readPositiveDecimal(marks[0].markPx);
 			return { time: readInteger(time), mark, bestBid: bestPrice(bids), bestAsk: bestPrice(asks) };
 		});
 	}
@@ -104,19 +112,29 @@ export class TestnetPort implements ExchangePort {
 		return { mode: readText(mode), requestBudget: readRequestBudget(limits), legalAllowed: readLegalAllowed(legal) };
 	}
 
-	async readAgentEnd(user: string, agent: string, signal: AbortSignal): Promise<number | null> {
-		const [agents] = await Promise.all([
-			this.#ask({ type: "extraAgents", user }, signal).then(readAgents),
-			this.#confirmAgent(user, agent, signal),
+	async readAgentEnd(
+		user: string,
+		agent: string,
+		signal: AbortSignal,
+		purpose: "verify" | "expiry" = "verify",
+		onListedEnd?: (end: number) => void,
+	): Promise<number | null> {
+		const [end, owner] = await Promise.all([
+			this.#ask({ type: "extraAgents", user }, signal).then((answer) => {
+				const listed = readDistinctAgents(answer).find(({ address }) => address === agent);
+				if (!listed) return null;
+				const end = readInteger(listed.validUntil);
+				if (!signal.aborted) onListedEnd?.(end);
+				return end;
+			}),
+			purpose === "verify" ? this.#ask({ type: "userRole", user: agent }, signal).then(readOwner) : undefined,
 		]);
-		const listed = agents.find(({ address }) => address === agent);
-		if (!listed || !this.#confirmedAgents.has(agent)) return null;
-		return readInteger(listed.validUntil);
+		return purpose === "verify" && owner !== user ? null : end;
 	}
 
 	async readApproval(user: string, agent: string, signal: AbortSignal): Promise<ApprovalSnapshot> {
 		const [agents, owner] = await Promise.all([
-			this.#ask({ type: "extraAgents", user }, signal).then(readAgents),
+			this.#ask({ type: "extraAgents", user }, signal).then(readDistinctAgents),
 			this.#ask({ type: "userRole", user: agent }, signal).then(readOwner),
 		]);
 		const listed = agents.find(({ address }) => address === agent);
@@ -131,12 +149,17 @@ export class TestnetPort implements ExchangePort {
 	}
 
 	async readActivity(user: string, startTime: number, signal: AbortSignal): Promise<ActivitySnapshot> {
+		// A timed-out response can still have cost the full list. Only an actual list releases the difference.
+		const countFills = this.#weight.addFills(MAX_FILLS);
 		const [orders, fills] = await Promise.all([
 			this.#ask({ type: "openOrders", user }, signal).then(readList),
-			this.#ask({ type: "userFillsByTime", user, startTime }, signal).then(readList),
+			this.#ask({ type: "userFillsByTime", user, startTime }, signal).then((answer) => {
+				const list = readList(answer);
+				countFills(list.length);
+				return list;
+			}),
 		]);
-		this.#weight.addFills(fills.length);
-		return { openOrders: orders.length, fills: readFills(fills) };
+		return { openOrders: orders.length, fills: readFills(fills, startTime) };
 	}
 
 	async readHoldings(user: string, signal: AbortSignal): Promise<readonly OtherHolding[]> {
@@ -185,11 +208,5 @@ export class TestnetPort implements ExchangePort {
 	#ask(question: Readonly<Record<string, unknown>> & { type: string }, signal: AbortSignal): Promise<unknown> {
 		this.#weight.add(weightOf(question.type));
 		return this.#post("/info", question, signal);
-	}
-
-	async #confirmAgent(account: string, agent: string, signal: AbortSignal): Promise<void> {
-		if (this.#confirmedAgents.has(agent)) return;
-		const owner = readOwner(await this.#ask({ type: "userRole", user: agent }, signal));
-		if (owner === account) this.#confirmedAgents.add(agent);
 	}
 }

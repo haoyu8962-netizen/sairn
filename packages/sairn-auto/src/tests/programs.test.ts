@@ -160,6 +160,47 @@ describe("the programs together", () => {
 		expect(await second.end("SIGINT")).toBe(0);
 	});
 
+	it("keeps an earlier listed expiry across an inconsistent owner answer and a restart", async () => {
+		const world = await createWorld();
+		await authorize(world);
+		const first = await startExecutor(world);
+		const { call } = await connectClient(world.directory);
+		const { answers, agents, orders } = world.hyperliquid;
+		const earlier = Date.now() - 1;
+		answers.set(
+			"extraAgents",
+			[...agents.keys()].map((address) => ({ address, name: "sairn-ai", validUntil: earlier })),
+		);
+		answers.set("userRole", { role: "missing" });
+		expect(await call("place_order", BUY)).toMatchObject({ isError: true, data: { code: "NOT_AUTHORIZED" } });
+		expect(await first.end("SIGINT")).toBe(0);
+		answers.delete("userRole");
+		answers.delete("extraAgents");
+		const restarted = await startExecutor(world);
+		expect(await call("get_status")).toMatchObject({ data: { buying: "expired" } });
+		expect(await call("place_order", BUY)).toMatchObject({ isError: true, data: { code: "AUTH_EXPIRED" } });
+		expect(orders).toHaveLength(0);
+		expect(await restarted.end("SIGINT")).toBe(0);
+	});
+
+	it("rechecks the owner before buying even when the account still lists the agent", async () => {
+		const world = await createWorld();
+		await authorize(world);
+		const executor = await startExecutor(world);
+		const { call } = await connectClient(world.directory);
+		expect(await call("get_status")).toMatchObject({ data: { buying: "allowed" } });
+		world.hyperliquid.answers.set("userRole", { role: "agent", data: { user: `0x${"f".repeat(40)}` } });
+		expect(await call("place_order", BUY)).toMatchObject({ isError: true, data: { code: "NOT_AUTHORIZED" } });
+		expect(world.hyperliquid.orders).toHaveLength(0);
+		world.hyperliquid.answers.delete("userRole");
+		expect(await call("place_order", BUY)).toMatchObject({ data: { order: { state: "executed" } } });
+		const roles = world.hyperliquid.questions.filter(({ type }) => type === "userRole").length;
+		expect(await call("place_order", BUY)).toMatchObject({ data: { isRepeat: true } });
+		expect(world.hyperliquid.questions.filter(({ type }) => type === "userRole")).toHaveLength(roles);
+		expect(world.hyperliquid.orders).toHaveLength(1);
+		expect(await executor.end("SIGINT")).toBe(0);
+	});
+
 	it("refuse a new buy after the exchange drops the approval, even with the local permit intact", async () => {
 		const world = await createWorld();
 		await authorize(world);

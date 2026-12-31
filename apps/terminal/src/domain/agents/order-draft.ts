@@ -7,6 +7,7 @@ import {
 	type SpotMetaInput,
 } from "@sairn/hl-core/market-ids";
 import { ORDER_LINK_TTL_SECONDS, type OrderDraft, type OrderLinkErrorCode } from "@sairn/hl-core/order-link";
+import { isUnknownOrderResponse } from "@sairn/hl-core/order-status";
 import Big from "big.js";
 import { LIVE_MARK_MAX_STALE_MS } from "@/domain/trade/market-price";
 import {
@@ -179,7 +180,7 @@ export type DraftIdAnswer = { kind: "unused" } | { kind: "used"; status: string 
 export function readDraftIdAnswer(answer: unknown, id: string): DraftIdAnswer {
 	if (typeof answer !== "object" || answer === null || Array.isArray(answer)) return { kind: "unreadable" };
 	const { status, order } = answer as { status?: unknown; order?: unknown };
-	if (status === "unknownOid") return { kind: "unused" };
+	if (isUnknownOrderResponse(answer)) return { kind: "unused" };
 	if (status !== "order" || typeof order !== "object" || order === null || Array.isArray(order)) {
 		return { kind: "unreadable" };
 	}

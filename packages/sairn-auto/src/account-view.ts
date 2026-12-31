@@ -71,11 +71,18 @@ function problemOf(standing: StandingSnapshot): Refusal | null {
 }
 
 /** Reads it anew. It is left for later when it would use up what a sell may need to ask. */
-export async function readAccountView(port: ExchangePort, clock: LocalClock, account: string): Promise<AccountView> {
+export async function readAccountView(
+	port: ExchangePort,
+	clock: LocalClock,
+	account: string,
+	superseded?: AbortSignal,
+): Promise<AccountView> {
 	const wait = port.waitForCapacity();
 	if (wait > 0) refuse("TOO_FREQUENT", { rule: "requests" }, wait);
 	const read = async (signal: AbortSignal): Promise<AccountView> => {
 		const meta = await named("spot-meta", () => port.readSpotMeta(signal));
+		// A late result must not start another batch of requests after an order invalidated the view.
+		signal.throwIfAborted();
 		const markets = hardLimits(port.network).markets.map((id) => {
 			return findSpotMarket(port.network, meta, id) ?? refuse("DATA_UNAVAILABLE", { source: "spot-meta" });
 		});
@@ -85,6 +92,7 @@ export async function readAccountView(port: ExchangePort, clock: LocalClock, acc
 			named("account", () => port.readBalances(account, signal)),
 			named("account", () => port.readStanding(account, signal)),
 		]);
+		signal.throwIfAborted();
 		return {
 			usdc: holdingOf(balances, USDC_TOKEN_INDEX),
 			markets: markets.map((market, index) => {
@@ -98,5 +106,5 @@ export async function readAccountView(port: ExchangePort, clock: LocalClock, acc
 			problem: problemOf(standing),
 		};
 	};
-	return named("exchange", () => withDeadline(clock, READ_TIMEOUT_MS, read));
+	return named("exchange", () => withDeadline(clock, READ_TIMEOUT_MS, read, superseded));
 }

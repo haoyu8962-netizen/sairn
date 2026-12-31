@@ -101,8 +101,10 @@ export class Ledger {
 	#authorization: Authorization | null = null;
 	#permit: string | null = null;
 	#stop: Stop | null = null;
-	#otherTrades: OtherTrades | null = null;
+	#otherTrades: JournalRecords["other-trades"] | null = null;
 	#reviewedUntil = 0;
+	#reviewedEvidence: string | null = null;
+	#orderChange: AbortController | null = null;
 	readonly #usedAgents = new Set<string>();
 	readonly #orders: OrderAttempt[] = [];
 	readonly #latestByRequest = new Map<string, OrderAttempt>();
@@ -135,12 +137,24 @@ export class Ledger {
 
 	/** Trades that this journal does not know and nobody has accepted yet; null when there are none. */
 	get otherTrades(): OtherTrades | null {
-		return this.#otherTrades;
+		if (!this.#otherTrades) return null;
+		const { count, coin, side, size, price, time } = this.#otherTrades;
+		return { count, coin, side, size, price, time };
 	}
 
-	/** Exchange time; trades up to then need no further look. */
+	/** Time alone cannot prove that an earlier fill appeared in the accepted list. */
 	get reviewedUntil(): number {
-		return Math.max(this.#reviewedUntil, this.#otherTrades?.time ?? 0);
+		return this.#reviewedUntil;
+	}
+
+	get reviewedEvidence(): string | null {
+		return this.#reviewedEvidence;
+	}
+
+	/** Shared by reads until a new outcome is applied. Replaying the journal creates no controllers. */
+	get untilOrderChange(): AbortSignal {
+		this.#orderChange ??= new AbortController();
+		return this.#orderChange.signal;
 	}
 
 	/** Every attempt, oldest first. */
@@ -154,6 +168,10 @@ export class Ledger {
 
 	latestAttempt(requestId: string): OrderAttempt | null {
 		return this.#latestByRequest.get(requestId) ?? null;
+	}
+
+	attemptForCloid(cloid: string): OrderAttempt | null {
+		return this.#latestByCloid.get(cloid) ?? null;
 	}
 
 	wasAgentUsed(agent: string): boolean {
@@ -187,7 +205,16 @@ export class Ledger {
 					this.#stop = { ...record.data, at };
 				};
 			case "other-trades":
-				if (!this.#authorization || record.data.time <= this.reviewedUntil) fail("trades that were looked at before");
+				if (!this.#authorization || this.#otherTrades || record.data.time <= this.#authorization.authorizedAt) {
+					fail("trades outside the current review");
+				}
+				if (
+					record.data.evidence
+						? record.data.evidence === this.#reviewedEvidence
+						: record.data.time <= this.#reviewedUntil
+				) {
+					fail("trades that were looked at before");
+				}
 				return () => {
 					this.#otherTrades = record.data;
 				};
@@ -195,6 +222,7 @@ export class Ledger {
 				if (record.data.through !== this.#otherTrades?.time) fail("an acceptance of trades that nobody has found");
 				return () => {
 					this.#reviewedUntil = record.data.through;
+					this.#reviewedEvidence = this.#otherTrades?.evidence ?? null;
 					this.#otherTrades = null;
 				};
 			case "sending":
@@ -216,6 +244,7 @@ export class Ledger {
 			this.#stop = null;
 			this.#otherTrades = null;
 			this.#reviewedUntil = authorization.authorizedAt;
+			this.#reviewedEvidence = null;
 		};
 	}
 
@@ -259,6 +288,11 @@ export class Ledger {
 		if (!allowed.includes(record.type)) return fail(`an order that is ${order.state} cannot become ${record.type}`);
 		return () => {
 			Object.assign(order, readOutcome(record));
+			if (record.type !== "not-sent" && this.#orderChange) {
+				const previous = this.#orderChange;
+				this.#orderChange = null;
+				previous.abort();
+			}
 		};
 	}
 }

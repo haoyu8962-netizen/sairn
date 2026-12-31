@@ -34,6 +34,35 @@ describe("what was asked in the last minute", () => {
 		expect(weight.waitForCapacity()).toBe(0);
 	});
 
+	it("adjusts only the answering list and expires each charge with the original request", () => {
+		const clock = new ManualClock(START);
+		const weight = new RequestWeight(clock);
+		weight.add(589);
+		const first = weight.addFills(2_000);
+		clock.advance(10_000);
+		const second = weight.addFills(2_000);
+		second(0);
+		first(21);
+		expect(weight.waitForCapacity()).toBe(50_000);
+		clock.advance(50_000);
+		weight.add(590);
+		expect(weight.waitForCapacity()).toBe(0);
+	});
+
+	it("does not lose the reserve for a sale when the wall clock jumps ahead and back", () => {
+		const clock = new ManualClock(START);
+		const weight = new RequestWeight(clock);
+		weight.add(600);
+		clock.advance(1);
+		clock.shiftWall(60_000);
+		expect(weight.waitForCapacity()).toBe(59_999);
+		weight.add(1);
+		clock.shiftWall(-60_000);
+		expect(weight.waitForCapacity()).toBe(59_999);
+		clock.advance(59_999);
+		expect(weight.waitForCapacity()).toBe(0);
+	});
+
 	it("waits for as many of them as it takes", () => {
 		const clock = new ManualClock(START);
 		const weight = new RequestWeight(clock);

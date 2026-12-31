@@ -137,6 +137,61 @@ describe("whole-position stops and subsequent snapshots", () => {
 		f.now++;
 		expect((await lookup()).data.protection).toBe("flat");
 	});
+	it.each([true, false])("settles a lost reply from a filled IOC with a remainder, stop placed=%s", async (covered) => {
+		const f = new Fixture();
+		f.ack = false;
+		await f.place(LONG);
+		expect(f.book.unresolved).toHaveLength(1);
+		f.position = "0.0001";
+		f.orders = covered ? [{ ...f.protectedOrder(), sz: "0.0001" }] : [];
+		f.status = f.entryStatus("filled", "0.00005");
+		const lookup = () => f.send("get_order", { requestId: LONG.requestId });
+		const settled = {
+			isError: !covered,
+			data: {
+				state: "partial",
+				oid: 987,
+				filledSize: "0.0001",
+				unfilled: "0.00005",
+				protection: covered ? "verified" : "unverified",
+			},
+		};
+		expect(await lookup()).toMatchObject(settled);
+		expect(f.book.unresolved).toHaveLength(0);
+		f.restart();
+		expect(await lookup()).toMatchObject(settled);
+		expect(f.submitted).toHaveLength(1);
+		expect(f.promptTexts).toHaveLength(1);
+	});
+	it("does not settle a filled record that reports no fill", async () => {
+		const f = new Fixture();
+		f.ack = false;
+		await f.place(LONG);
+		f.status = f.entryStatus("filled", LONG.size);
+		expect((await f.send("get_order", { requestId: LONG.requestId })).data.state).toBe("unknown");
+		expect(f.book.unresolved).toHaveLength(1);
+	});
+	it("keeps the price of a partial fill that a later lookup confirms, and never lowers its size", async () => {
+		const f = new Fixture();
+		f.incomplete = true;
+		expect((await f.place(LONG)).data.state).toBe("partial");
+		const lookup = async () => (await f.send("get_order", { requestId: LONG.requestId })).data;
+		f.status = f.entryStatus("filled", "0.00005");
+		expect(await lookup()).toMatchObject({ state: "partial", filledSize: "0.0001", averagePrice: "100000" });
+		f.status = f.entryStatus("filled", "0.0001");
+		expect(await lookup()).toMatchObject({ state: "unknown", filledSize: "0.0001" });
+	});
+	it("does not read a remainder on a triggered stop as its end", async () => {
+		const f = new Fixture();
+		f.position = LONG.size;
+		f.ack = false;
+		await f.place(PROTECT);
+		const sent = f.submitted[0].action.orders?.[0];
+		const stop = { cloid: sent?.c, limitPx: sent?.p, origSz: sent?.s, sz: "0.00005", oid: 987 };
+		const order = { ...f.protectedOrder(), ...stop };
+		f.status = { status: "order", order: { order, status: "filled", statusTimestamp: f.now } };
+		expect((await f.send("get_order", { requestId: PROTECT.requestId })).data.state).toBe("unknown");
+	});
 	it("retains contradictory positive volume on an IOC rejection and checks for an uncovered position", async () => {
 		const f = new Fixture();
 		f.ack = false;

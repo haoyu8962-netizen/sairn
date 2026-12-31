@@ -1,6 +1,6 @@
 # 限额内自动交易
 
-> 核对于：2026-12-31 · 代码基线：`39a22d1c7`
+> 核对于：2026-12-31 · 代码基线：`ff486296c`
 
 AI 在用户定好的限额里直接下单，不用每笔去网页确认。这一页写范围、还没做的部分和对用户必须说清的话。已经实现的规则以 [ADR 0066](../adr/0066-local-executor-core.md)、[ADR 0070](../adr/0070-testnet-executor.md) 和 [sairn-auto](../../packages/sairn-auto/README.md) 为准。
 
@@ -17,7 +17,7 @@ AI 在用户定好的限额里直接下单，不用每笔去网页确认。这�
 
 每一步都要运营方单独批准。主网的闸门写死在 `packages/sairn-auto/src/network-gate.ts`，现在是关的。
 
-第二步的验收还缺 `fix/agents-audit-gaps` 那组修复的去留决定，见[现状](README.md)。
+第二步还没有真实成交的验收，见[验收](acceptance.md)。回报互相矛盾时停止买入并等人核对，规则在 [ADR 0070](../adr/0070-testnet-executor.md)。账本一旦记下新格式的异常成交，旧版执行器就打不开它，不能直接降级。
 
 ## 第三步的范围（已批准，没有实现）
 

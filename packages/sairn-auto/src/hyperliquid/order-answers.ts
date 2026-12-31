@@ -1,5 +1,7 @@
+import { readBoundedDecimal } from "@sairn/hl-core/decimal";
+import { isUnknownOrderResponse, orderStatusGroup } from "@sairn/hl-core/order-status";
 import Big from "big.js";
-import type { FoundOrder, OrderLookup, PlaceAnswer } from "../exchange-port.ts";
+import type { OrderLookup, PlaceAnswer } from "../exchange-port.ts";
 import { readDecimal, readInteger, readList, readObject, readText } from "./fields.ts";
 
 const ADDRESS = /0x[0-9a-f]{40}/gi;
@@ -47,22 +49,16 @@ export function readPlaceAnswer(value: unknown, cloid: string): PlaceAnswer {
 	const [name, ...others] = Object.keys(entry);
 	if (others.length === 0 && name === "filled") return readFilled(entry.filled, cloid);
 	if (others.length === 0 && name === "error") {
-		return { kind: "rejected", reason: withoutAddresses(readText(entry.error)) };
+		const error = readText(entry.error);
+		if (error.trim() !== "") return { kind: "rejected", reason: withoutAddresses(error) };
 	}
 	return { kind: "unknown", reason: `an unexpected status: ${name}` };
 }
 
-function readState(status: string): FoundOrder["state"] {
-	if (status === "filled" || status === "open" || status === "canceled" || status === "rejected") return status;
-	if (status.endsWith("Rejected")) return "rejected";
-	if (status.endsWith("Canceled") || status === "scheduledCancel" || status === "internalCancel") return "canceled";
-	return "other";
-}
-
-/** Null when more is left than was ordered, which cannot be. */
+/** An impossible remainder is a contradiction, never an unknown size on a confirmed fill. */
 function readFilledSize(originalSize: string, remainingSize: string): string | null {
 	const filled = Big(originalSize).minus(remainingSize);
-	return filled.lt(0) ? null : filled.toFixed();
+	return filled.lt(0) || filled.gt(originalSize) ? null : filled.toFixed();
 }
 
 /**
@@ -71,23 +67,35 @@ function readFilledSize(originalSize: string, remainingSize: string): string | n
  */
 export function readOrderLookup(value: unknown, cloid: string): OrderLookup {
 	const answer = readObject(value);
-	if (answer.status === "unknownOid") return { kind: "absent" };
+	if (isUnknownOrderResponse(answer)) return { kind: "absent" };
 	const record = readObject(answer.order);
 	const order = readObject(record.order);
 	if (answer.status !== "order" || order.cloid !== cloid) throw new Error("the answer is about another order");
-	const side = ({ B: "buy", A: "sell" } as const)[readText(order.side)];
-	if (!side) throw new Error("the order has no side");
+	const { side } = order;
+	if (side !== "B" && side !== "A") throw new Error("the order has no side");
 	const originalSize = readDecimal(order.origSz);
+	const filledSize = readFilledSize(originalSize, readDecimal(order.sz));
+	const isSpotIoc =
+		order.tif === "Ioc" &&
+		(order.orderType === "Limit" || order.orderType === "Market") &&
+		order.isTrigger === false &&
+		order.triggerCondition === "N/A" &&
+		typeof order.triggerPx === "string" &&
+		readBoundedDecimal(order.triggerPx)?.eq(0) === true &&
+		order.isPositionTpsl === false &&
+		order.reduceOnly === false &&
+		Array.isArray(order.children) &&
+		order.children.length === 0;
 	return {
 		kind: "found",
 		order: {
 			oid: readInteger(order.oid),
 			coin: readText(order.coin),
-			side,
+			side: side === "B" ? "buy" : "sell",
 			limitPrice: readDecimal(order.limitPx),
 			originalSize,
-			state: readState(readText(record.status)),
-			filledSize: readFilledSize(originalSize, readDecimal(order.sz)),
+			state: isSpotIoc && filledSize !== null ? orderStatusGroup(readText(record.status)) : "other",
+			filledSize,
 			averagePrice: null,
 		},
 	};

@@ -28,8 +28,12 @@ export function findSpotMarket(network: DraftNetwork, meta: SpotMetaInput, id: s
 		?.find((candidate) => candidate.kind === "spot" && isDraftMarket(network, candidate));
 	if (!entry) return null;
 	if (!isValidSizeDecimalsForAsset(entry.assetId, entry.szDecimals)) return null;
-	const pairs = meta.universe.filter((pair) => pair.name === entry.coin);
-	const [baseToken, quoteToken] = pairs[0]?.tokens ?? [];
-	if (pairs.length !== 1 || baseToken === undefined || quoteToken !== USDC_TOKEN_INDEX) return null;
+	const pairs = meta.universe.filter((pair) => pair.name === entry.coin || `@${pair.index}` === entry.coin);
+	if (pairs.length !== 1 || pairs[0].tokens.length !== 2) return null;
+	const [baseToken, quoteToken] = pairs[0].tokens;
+	if (!Number.isSafeInteger(baseToken) || baseToken <= 0 || quoteToken !== USDC_TOKEN_INDEX) return null;
+	for (const token of [baseToken, quoteToken]) {
+		if (meta.tokens.filter(({ index }) => index === token).length !== 1) return null;
+	}
 	return { id, assetId: entry.assetId, coin: entry.coin, baseToken, quoteToken, szDecimals: entry.szDecimals };
 }

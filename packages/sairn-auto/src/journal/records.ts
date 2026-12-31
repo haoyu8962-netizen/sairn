@@ -53,9 +53,9 @@ export interface JournalRecords {
 	/** The exchange now lists an earlier end of the approval than it did when it was authorized. */
 	shortened: { validUntil: number };
 	stopped: { by: StoppedBy; reason: string };
-	/** Trades of the account since the last look that this journal knows nothing about; the last of them in full. */
-	"other-trades": OtherTrades;
-	/** A person says that the ones up to that exchange time are their own. */
+	/** The summary for the person and, in new records, a fingerprint of the unexplained fills they can accept. */
+	"other-trades": OtherTrades & { evidence?: string };
+	/** Links the person's acceptance to the pending summary. */
 	"trades-accepted": { through: number };
 	sending: SendingRecord;
 	"not-sent": { cloid: string; attempt: number; reason: string };
@@ -82,6 +82,15 @@ const cloid = matches(/^0x53410200[0-9a-f]{24}$/);
 const attempt: Check = (value) => isCount(value) && value !== 0;
 const source = oneOf("response", "lookup", "person");
 
+const originalSummary: Shape<OtherTrades> = {
+	count: isCount,
+	coin: isText,
+	side: oneOf("buy", "sell"),
+	size: positiveAmount,
+	price: positiveAmount,
+	time: isCount,
+};
+
 const SHAPES: { [Type in RecordType]: Shape<JournalRecords[Type]> } = {
 	genesis: { format: isCount, network: oneOf("mainnet", "testnet") },
 	authorized: {
@@ -93,14 +102,7 @@ const SHAPES: { [Type in RecordType]: Shape<JournalRecords[Type]> } = {
 	},
 	shortened: { validUntil: isCount },
 	stopped: { by: oneOf("ai", "person", "executor", "outside"), reason: isText },
-	"other-trades": {
-		count: isCount,
-		coin: isText,
-		side: oneOf("buy", "sell"),
-		size: positiveAmount,
-		price: positiveAmount,
-		time: isCount,
-	},
+	"other-trades": { ...originalSummary, evidence: matches(/^[0-9a-f]{64}$/) },
 	"trades-accepted": { through: isCount },
 	sending: {
 		requestId: isText,
@@ -136,6 +138,7 @@ const SHAPES: { [Type in RecordType]: Shape<JournalRecords[Type]> } = {
 
 /** Reads a record as this version writes it; null for a type, a field or a value it does not know. */
 export function readRecord(type: string, data: unknown): AnyRecord | null {
+	if (type === "other-trades" && hasShape(data, originalSummary)) return { type, data: data as OtherTrades };
 	if (!Object.hasOwn(SHAPES, type) || !hasShape(data, SHAPES[type as RecordType])) return null;
 	return { type, data } as AnyRecord;
 }

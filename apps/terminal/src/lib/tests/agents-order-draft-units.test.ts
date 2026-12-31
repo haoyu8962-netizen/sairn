@@ -620,6 +620,8 @@ describe("draft ID check", () => {
 			"order",
 			[],
 			[{ status: "unknownOid" }],
+			{ status: "unknownOid", order: null },
+			{ status: "unknownOid", order: { order: { cloid: ID }, status: "filled" } },
 			{},
 			{ status: "order" },
 			{ status: "order", order: null },
