@@ -20,6 +20,12 @@ The seven read-and-draft MCP tools of Sairn for Agents, stage 1 (plan §14; [ADR
 - **Text written by others** (a spot token's full name) is returned only in `untrustedText`, cut to 200 characters. So is any protocol label outside the known list (a fill direction, an order type, time in force or status, an account mode, a fee token or balance name the spot token list does not have): its field is `null` and its text is in `untrustedText`, never in a field the AI reads as Sairn's.
 - **Accounts are an argument.** There is no login: `get_account`, `get_history` and `get_order_status` answer `ACCOUNT_NOT_SET` without an address. `draft_order` works without one; with one, the link carries it.
 
+## Why the tools look like this
+
+- **One read, one tool.** `get_quote` returns ticker, book and funding together, and `get_account` balances, positions and open orders: separate tools would answer from different moments and could contradict each other. `draft_order` is preview and draft in one, because two calculations could show two prices.
+- **Exclusive parameters are checked in code.** `size` or `notional` is not written as a top-level `oneOf` in the schema, because some clients cannot load a tool that has one.
+- **Rules travel with the server.** They are in the server's `instructions`, not in a Skill or an npm package, because web and phone clients cannot read files on the user's computer.
+
 ## Results and errors
 
 Every result has `network`, the shortened `account` and `asOf`, one with prices of the market lists also `pricesAsOf` (when they were asked for, up to about five seconds earlier; more when Hyperliquid was slow to answer), and is returned as `structuredContent` plus the same JSON as text. The whole `tools/call` result stays under 40,000 characters (`result.ts`): long lists keep the largest prefix that fits and say so. A result that still does not fit (a success, or an error) is the error `RESULT_TOO_LARGE`, never cut text; so is a history page where records match but not one fits.

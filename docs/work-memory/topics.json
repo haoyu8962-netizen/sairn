@@ -77,5 +77,16 @@
 		"id": "orderbook",
 		"title": "订单簿布局、悬停与动效",
 		"documents": ["docs/orderbook-layout.md", "docs/orderbook-hover.md", "docs/orderbook-new-level-animation.md"]
+	},
+	{
+		"id": "ai-trading",
+		"title": "AI 交易（Sairn for Agents）",
+		"documents": [
+			"docs/agents/README.md",
+			"docs/agents/decisions.md",
+			"docs/agents/auto-trading.md",
+			"docs/agents/protocol-facts.md",
+			"docs/agents/acceptance.md"
+		]
 	}
 ]

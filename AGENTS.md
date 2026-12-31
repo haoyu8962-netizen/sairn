@@ -183,6 +183,8 @@ This file contains durable project instructions for coding agents. Read `agent.m
 
 ## Sairn for Agents contract
 
+`docs/agents/README.md` is the starting point for this area: what is live, what is next and which page owns what, with the approved and pending decisions, the exchange facts and the open acceptance items beside it. A change that makes one of its statements wrong updates it in the same pull request, a release included.
+
 The terminal's part (the menu entry, `/agents`, `/agents/order` and the form fill) sits behind `VITE_AGENTS_ENABLED` / `VITE_AGENTS_AUTO_ENABLED`, off by default, and a release that turns one on needs its own acknowledgement (`deploy/cloudfront/README.md`). [ADR 0065](docs/adr/0065-agents-entry-and-confirm-link.md) and `docs/confirmation-surfaces.md` own the order link, the form fill and the forced review; [ADR 0068](docs/adr/0068-stateless-remote-mcp.md) owns the remote address. With the flag off, the terminal's rendering, behavior, requests and storage are as without the feature. The remote address is deployed, started and stopped on its own (`deploy/remote-mcp/README.md`): turning the web flags off does not stop it, and the links it still drafts then open a "not available yet" page.
 
 - An AI client only reads public data and drafts. `@sairn/agent` and `@sairn/remote-mcp` contain no signing code and no exchange endpoint, and no key, seed phrase or signature ever reaches them; the order is signed and sent by the user's own terminal session through the ordinary path and its guards.
