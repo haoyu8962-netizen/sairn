@@ -410,10 +410,6 @@ msgstr "Conta"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "A conta {user} não tem saldo na Hyperliquid. Deposite primeiro."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "Conta / Carteira API"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "Taxa de ativação da conta"
@@ -495,10 +491,6 @@ msgstr "Aprovação de agente em nível de conta"
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "Ação"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "O histórico de ações é restrito ao titular verificado."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -799,10 +791,6 @@ msgstr "Uma ordem aceita foi cancelada em seguida. Revise as ordens abertas e po
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "Uma conta só é excluída quando tanto o valor da conta está abaixo de ${accountValueLimit} quanto o volume de todo o período está abaixo de ${volumeLimit}. O ROI é o valor reportado pela fonte de dados atual do app oficial. As contas de cofre são excluídas usando o conjunto de dados de cofres da rede correspondente. Não há uma política revisada para endereços de protocolo e tesouraria, portanto este ranking não afirma ter paridade exata com o ranking oficial da Hyperliquid."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "Uma conta só é excluída quando tanto o valor da conta está abaixo de $100,000 quanto o volume de todo o período está abaixo de $10,000,000. O ROI é o valor reportado pela fonte de dados atual do app oficial. As contas de cofre são excluídas usando o conjunto de dados de cofres da rede correspondente. Não há uma política revisada para endereços de protocolo e tesouraria, portanto este ranking não afirma ter paridade exata com o ranking oficial da Hyperliquid."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Um rascunho de IA não pode ser enviado como ordem TWAP ou Escala. Volte ao tipo de ordem dele ou limpe o formulário para colocar esta ordem você mesmo."
@@ -923,9 +911,9 @@ msgstr "Aprovar chave de negociação móvel"
 msgid "Approving {symbol}..."
 msgstr "Aprovando {symbol}..."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "Aproximado: o SDK interpreta o total bruto como um número JavaScript."
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "Aprovar uma carteira API concede permissão para negociar em toda a conta. Os limites locais não protegem você se a chave vazar."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1303,6 +1291,10 @@ msgstr "Por padrão, o TP/SL se aplica a toda a posição e envia uma ordem a me
 msgid "Bybit-HL Arb"
 msgstr "Arb. Bybit-HL"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "Chame get_status em {network}. Mostre a rede, os limites e as solicitações não resolvidas. Não envie ordens."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "Falha ao acessar a câmera. Permita o acesso à câmera e tente novamente ou escaneie o QR com a câmera do sistema."
@@ -1522,6 +1514,10 @@ msgstr "Código de verificação"
 msgid "Check Earn Action History before retrying."
 msgstr "Verifique o Histórico de ações do Earn antes de tentar novamente."
 
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "Consulte a última ordem com o ID da solicitação original. Mostre a quantidade executada e a restante. Não reenvie a ordem."
+
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
 msgstr "Confira a solicitação, o código, a conta, a rede e a hora nos dois dispositivos. A solicitação expira em 10 minutos."
@@ -1577,11 +1573,6 @@ msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "Os depósitos via Circle CCTP são limitados a {limit} USDC por transferência."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "Os depósitos via Circle CCTP são limitados a 10,000,000 USDC por transferência."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -1609,11 +1600,6 @@ msgstr "A Circle está encaminhando seu USDC para a Hyperliquid. Não envie este
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Os depósitos na Testnet via Circle são limitados a {limit} USDC por transferência."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Os depósitos na Testnet via Circle são limitados a 1,000 USDC por transferência."
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1944,14 +1930,6 @@ msgstr "Commodities"
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "Compare os dois endereços completos com os do executor. Esta chave permite negociar todo o saldo."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "Compare o desempenho de contas públicas no período escolhido."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "Conclua as etapas do protocolo e depois compartilhe seu link de indicação oficial da Hyperliquid."
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -2070,6 +2048,7 @@ msgstr "Conecte uma carteira neste celular ou escaneie uma chave de negociação
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "Conecte uma conta com armazenamento do navegador disponível para gerenciar esta preferência."
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "Conectar executor local"
@@ -2129,6 +2108,7 @@ msgstr "Conectar carteira"
 msgid "Connect wallet to view positions"
 msgstr "Conecte a carteira para ver as posições"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "Conecte sua IA"
@@ -2331,10 +2311,6 @@ msgstr "Não foi possível verificar na Hyperliquid se a negociação está ativ
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "Não foi possível verificar a aprovação na Hyperliquid. Nada foi importado. Tente novamente."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "Não foi possível buscar seus saldos de tokens"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "Não foi possível abrir a exportação da carteira. Tente novamente no navegador do sistema, no mesmo site {BRAND_NAME}, usando o mesmo e-mail."
@@ -2524,10 +2500,6 @@ msgstr "Delegue HYPE aos validadores para apoiar o consenso e ganhar recompensas
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "Delegue HYPE aos validadores para apoiar o consenso e ganhar recompensas. Remover a delegação devolve o HYPE ao saldo disponível para staking; somente uma transferência separada para Spot inicia a fila da Testnet, que leva cerca de cinco minutos."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "Delegado"
-
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
 msgstr "Delegado: {amount} HYPE"
@@ -2684,10 +2656,6 @@ msgstr "Depositante"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "Depositantes"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "Depositantes exibidos"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3393,14 +3361,6 @@ msgstr "Falha ao exportar o histórico de negociações."
 msgid "Failed to export TWAP fill history."
 msgstr "Falha ao exportar o histórico de execuções TWAP."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "Falha ao carregar saldos"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "Falha ao carregar categorias de mercado."
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "Falha ao carregar posições."
@@ -3588,6 +3548,10 @@ msgstr "Inverter direção da transferência"
 msgid "Following {0} days"
 msgstr "Dias no cofre: {0}"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "Para conferir um rascunho privado, digite draft no executor e confira a ordem e o tempo restante. Só você pode enviá-la por lá."
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "Para usuários avançados que desejam maior flexibilidade e eficiência de capital. As negociações spot e de perpétuos são totalmente unificadas, e ativos de garantia elegíveis, como HYPE e BTC, podem ser usados diretamente como garantia de perpétuos sem conversão para o ativo de liquidação."
@@ -3684,10 +3648,6 @@ msgstr "Período de financiamento"
 #: src/components/trade/chart/funding-history-panel.tsx
 msgid "Funding Rate"
 msgstr "Taxa de financiamento"
-
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "Diferenças na taxa de financiamento entre exchanges."
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -3891,11 +3851,6 @@ msgstr "A Hyperliquid documenta um bloqueio de quatro dias após o depósito mai
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "A Hyperliquid não mostra atualmente esta conta como elegível para criar um código de indicação."
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "A Hyperliquid não oferece suporte à pausa de ordens TWAP ativas."
-
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
 msgstr "O histórico da Hyperliquid ainda não confirmou esta operação. Não a envie novamente."
@@ -4004,6 +3959,10 @@ msgstr "Importante: envie apenas USDC nativo na Arbitrum para este endereço. Ou
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "A importação substitui a sessão de negociação atual neste celular."
+
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "Em Carteira API, escolha Conectar executor local. Cole o código da conta apenas no seu executor. Nunca o envie à IA."
 
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
@@ -4160,6 +4119,10 @@ msgstr "Ingressou"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "Continue pressionando por {remainingSeconds}s"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "Mantenha o executor aberto. Abra {launcher} novamente, selecione a mesma rede e escolha seu cliente."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4427,10 +4390,6 @@ msgstr "Carregando carteiras API autorizadas"
 msgid "Loading balances"
 msgstr "Carregando saldos"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "Carregando saldos em todas as redes..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -4585,6 +4544,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -4796,10 +4756,6 @@ msgstr "mercados"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "Mercados"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "Mercados / Ranking"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5392,21 +5348,9 @@ msgstr "Sem resposta da exchange"
 msgid "No reward assets are currently reported for this account."
 msgstr "Nenhum ativo de recompensa está informado no momento para esta conta."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "Nenhum registro de recompensa foi retornado para esta conta."
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "Nenhuma rota disponível. Tente outro valor ou ativo."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "Nenhuma conta de staking separada está vinculada."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "Nenhum registro de ação de staking foi retornado para esta conta."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5584,6 +5528,11 @@ msgstr "Apenas esta transferência inicia a fila da Testnet, que leva aproximada
 msgid "Open"
 msgstr "Aberta"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Abra {launcher} no Mac. Selecione {network} e escolha 1 para um cliente local ou 2 para um túnel privado."
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "Abrir carteira API"
@@ -5904,16 +5853,6 @@ msgstr "Parcialmente executada {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "Cole o endereço de conexão. Não é preciso entrar: se for perguntado, escolha sem autenticação."
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "Pausar"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Pausa indisponível: a Hyperliquid não oferece suporte para pausar ordens TWAP ativas."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5941,10 +5880,6 @@ msgstr "Operação de fundos pendente"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Pending operation needs verification"
 msgstr "Operação pendente precisa de verificação"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "Transferência spot pendente"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6011,6 +5946,10 @@ msgstr "Margem de manutenção de perpétuos"
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Perps PNL"
 msgstr "PNL de perpétuos"
+
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "Executor pessoal"
 
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
@@ -6097,10 +6036,6 @@ msgid "Portfolio account scope"
 msgstr "Escopo da conta de portfólio"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "Histórico do portfólio"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
 msgstr "Gráfico de histórico do portfólio"
 
@@ -6162,10 +6097,6 @@ msgstr "A posição mudou antes do envio. Revise a quantidade e a direção de a
 #: src/lib/tests/position-submit-feedback.test.ts
 msgid "Position data is unavailable"
 msgstr "Os dados da posição estão indisponíveis"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "Os dados da posição estão indisponíveis. Aguarde a conexão da conta ser restabelecida antes de alterar o modo de margem."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
@@ -6263,6 +6194,10 @@ msgstr "Preparando transação..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "Preparando sua cotação..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "Pergunte primeiro qual é o mercado e o valor. Mostre uma prévia da compra à vista com a quantidade e o preço máximo. Não envie a ordem."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -6425,10 +6360,6 @@ msgstr "Fechamento proporcional de posição"
 msgid "Protection price"
 msgstr "Preço de proteção"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "Os dados públicos dos validadores permanecem visíveis. Os saldos e ações da conta exigem um proprietário verificado."
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
@@ -6457,10 +6388,6 @@ msgstr "Falha ao atualizar a cotação. Tente novamente antes de confirmar."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "Cotação atualizada. Revise o novo valor antes de confirmar."
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "As recompensas em ativos de cotação são exibidas separadamente e nunca somadas em USD."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6498,10 +6425,6 @@ msgstr "Taxas iguais"
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Read official referral rules"
 msgstr "Ler regras oficiais de indicação"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "Somente leitura"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6634,11 +6557,6 @@ msgstr "Código de indicação criado"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "Códigos de indicação não podem ser aplicados após o volume acumulado exceder ${limit}."
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "Códigos de indicação não podem ser aplicados após o volume acumulado exceder $10,000."
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "Os códigos de indicação devem ter entre 1 e 20 caracteres."
@@ -6662,10 +6580,6 @@ msgstr "Não foi possível concluir a solicitação de indicação."
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "A solicitação de indicação não está mais ativa."
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "As etapas de indicação, recompensas, descontos e histórico de resgates pertencem à sua conta da Hyperliquid."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7109,10 +7023,6 @@ msgid "Reward assets"
 msgstr "Ativos de recompensa"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "O histórico de recompensas é restrito ao titular verificado."
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward source"
 msgstr "Origem da recompensa"
 
@@ -7136,10 +7046,6 @@ msgstr "Resgate de recompensas"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "Recompensas resgatadas"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "Recompensas reinvestidas automaticamente"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7485,6 +7391,10 @@ msgstr "Definir como {p}%"
 msgid "Settings"
 msgstr "Configurações"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "Guia de conexão"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "Fila de sete dias"
@@ -7602,10 +7512,6 @@ msgstr "Assinante não está pronto"
 #: src/components/staking/staking-action-modal.tsx
 msgid "Signing account"
 msgstr "Conta de assinatura"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "Assinatura pronta"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8063,10 +7969,6 @@ msgstr "Ficar em {currentNetwork}"
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "Permanece neste celular até {0}, a menos que você faça a revogação na carteira principal no computador."
 
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "Etapa {currentStep} de 3"
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
 msgstr "Ainda verificando este rascunho de IA. Tente novamente em instantes."
@@ -8488,6 +8390,7 @@ msgstr "Termos de Uso, Política de Privacidade e Política de Cookies"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -8786,10 +8689,6 @@ msgstr "A página está conciliando um novo evento do registro do cofre com o es
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "Esta página carrega um snapshot de execuções recentes. Exporte em CSV para solicitar um histórico disponível mais amplo."
 
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "A página que você procura não existe."
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
 msgstr "O provedor de pagamento ainda está processando. O USDC chega à sua carteira na Arbitrum quando concluir; depois, abra Depositar."
@@ -8899,10 +8798,6 @@ msgstr "O mercado selecionado mudou. Reabra a janela de margem antes de ajustar 
 #: src/lib/errors/action-error.ts
 msgid "The server rejected the request. Try again later."
 msgstr "O servidor rejeitou a solicitação. Tente novamente mais tarde."
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "A solicitação assinada de {action} é enviada uma única vez e não será reenviada automaticamente."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
@@ -9073,10 +8968,6 @@ msgstr "Este rascunho da IA pode já ter sido enviado. Nada foi enviado desta ve
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "Este rascunho de IA já foi enviado ({0}). Confira suas ordens primeiro."
-
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "Este rascunho de IA já foi enviado deste navegador, então não vale mais. Limpe o formulário antes de enviar uma ordem."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
@@ -10178,10 +10069,6 @@ msgstr "Remoção de delegação"
 msgid "Underlying asset"
 msgstr "Ativo subjacente"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "Entenda o limite de aprovação"
-
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
 msgstr "Unificada"
@@ -10303,10 +10190,6 @@ msgstr "Valor em USD"
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "USDC"
 msgstr "USDC"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "Valor em USDC"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
@@ -10698,6 +10581,10 @@ msgstr "Não foi possível concluir a configuração da sua carteira. Verifique 
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "Não foi possível verificar o status legal desta carteira. Verifique sua conexão e tente novamente."
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "Rascunhos web"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10979,6 +10866,10 @@ msgstr "Sua conta foi indicada por"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "Sua IA"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "Sua IA pode ver dados da conta vinculada. O túnel privado requer seu consentimento a cada solicitação e só permite consultas e rascunhos. Confirme cada negociação no seu computador."
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

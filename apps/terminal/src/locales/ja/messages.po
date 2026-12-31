@@ -410,10 +410,6 @@ msgstr "口座"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "アカウント {user} には Hyperliquid の残高がありません。先に入金してください。"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "アカウント / API ウォレット"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "アカウント有効化手数料"
@@ -443,10 +439,6 @@ msgstr "アカウントモード"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Account mode changed before the request was submitted. Review balances and try again."
 msgstr "送信前にアカウントモードが変更されました。残高を確認して再試行してください。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Account staking data unavailable"
-#~ msgstr "アカウントのステーキングデータを利用できません"
 
 #: src/components/staking/staking-view.tsx
 msgid "Account staking status"
@@ -485,10 +477,6 @@ msgstr "アカウント評価額の変動"
 msgid "Account Value weighted by LTV / Borrowed Amount. If this number is below 100%, the account cannot borrow more."
 msgstr "LTV で加重したアカウント評価額 / 借入額。この値が100%未満の場合、追加の借入はできません。"
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Account Vault data could not be verified"
-#~ msgstr "アカウントのボールトデータを確認できませんでした"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Account-level agent approval"
 msgstr "アカウント単位のエージェント承認"
@@ -503,10 +491,6 @@ msgstr "アカウント単位のエージェント承認"
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "操作"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "操作履歴は確認済みの所有者に限定されます。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -807,10 +791,6 @@ msgstr "受付済みの注文がその後キャンセルされました。再試
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "アカウント評価額が ${accountValueLimit} 未満、かつ全期間の取引高が ${volumeLimit} 未満の場合にのみ除外されます。ROI は現在の公式アプリのデータソースが報告する値です。ボールトアカウントは、同じネットワークのボールトデータセットを使って除外しています。確認済みのプロトコルアドレスおよびトレジャリーアドレスの扱いに関する方針がないため、このランキングは Hyperliquid 公式リーダーボードとの完全な一致を保証するものではありません。"
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "アカウント評価額が $100,000 未満、かつ全期間の取引高が $10,000,000 未満の場合にのみ除外されます。ROI は現在の公式アプリのデータソースが報告する値です。ボールトアカウントは、同じネットワークのボールトデータセットを使って除外しています。確認済みのプロトコルアドレスおよびトレジャリーアドレスの扱いに関する方針がないため、このランキングは Hyperliquid 公式リーダーボードとの完全な一致を保証するものではありません。"
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "AI の下書きは TWAP 注文やスケール注文としては送信できません。元の注文タイプに戻すか、フォームをクリアしてご自身で注文してください。"
@@ -931,9 +911,9 @@ msgstr "モバイル取引キーを承認"
 msgid "Approving {symbol}..."
 msgstr "{symbol} を承認中..."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "概算：SDK は元の合計値を JavaScript の数値として解析します。"
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "API ウォレットを承認すると、口座全体の取引権限が付与されます。鍵が漏えいした場合、ローカルの上限では保護できません。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1157,10 +1137,6 @@ msgstr "ボールトに戻る"
 msgid "Backstop Liquidation: {direction}"
 msgstr "バックストップ清算：{direction}"
 
-#: src/config/ui-text.ts
-#~ msgid "Balance"
-#~ msgstr "残高"
-
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/tradebox/trade-form-fields.tsx
 msgid "Balance available to trade"
@@ -1179,10 +1155,6 @@ msgstr "残高データを利用できません。接続が復旧してから再
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "残高"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
-#~ msgstr "最新データを確認できるまで残高は不明のままで、すべてのステーキング操作が無効になります。"
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1318,6 +1290,10 @@ msgstr "デフォルトでは TP/SL はポジション全体に適用され、�
 #: src/config/funding-comparison.ts
 msgid "Bybit-HL Arb"
 msgstr "Bybit-HL 裁定"
+
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "{network} で get_status を呼び出し、ネットワーク、上限、結果が未確定のリクエストを表示してください。発注はしないでください。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
@@ -1538,6 +1514,10 @@ msgstr "照合コード"
 msgid "Check Earn Action History before retrying."
 msgstr "再試行する前に Earn の操作履歴を確認してください。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "元のリクエスト ID で直近の注文を照会し、約定数量と残数量を表示してください。再送しないでください。"
+
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
 msgstr "リクエスト、確認コード、アカウント、ネットワーク、両方の端末の時刻を確認してください。リクエストの有効期限は 10 分です。"
@@ -1563,10 +1543,6 @@ msgstr "地域別の利用可否を確認中です。入金は一時的に利用
 #: src/hooks/trade/use-funds-action-availability.ts
 msgid "Checking regional availability. Funds actions are temporarily unavailable."
 msgstr "地域別の利用可否を確認中です。資金操作は一時的に利用できません。"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Checking regional availability. Vault actions are temporarily unavailable."
-#~ msgstr "地域別の利用可否を確認中です。ボールト操作は一時的に利用できません。"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "Checking the current Hyperliquid deposit route..."
@@ -1597,11 +1573,6 @@ msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "Circle CCTP 入金の上限は、1回の送金につき {limit} USDC です。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "Circle CCTP 入金の上限は、1回の送金につき 10,000,000 USDC です。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -1629,11 +1600,6 @@ msgstr "Circle が USDC を Hyperliquid に転送中です。この入金を再�
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Circle テストネット入金の上限は、1回の送金につき {limit} USDC です。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Circle テストネット入金の上限は、1回の送金につき 1,000 USDC です。"
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1964,14 +1930,6 @@ msgstr "コモディティ"
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "両方のアドレスを実行プログラムの表示と最後まで照合してください。この鍵で全残高を取引に使えます。"
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "選択した期間で公開アカウントの運用成績を比較します。"
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "プロトコルの手続きを完了してから、公式 Hyperliquid 紹介リンクを共有してください。"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -2090,6 +2048,7 @@ msgstr "このスマートフォンでウォレットを接続するか、デス
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "この設定を管理するには、ブラウザーストレージが利用可能な状態でアカウントを接続してください。"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "ローカル実行プログラムに接続"
@@ -2149,6 +2108,7 @@ msgstr "ウォレットを接続"
 msgid "Connect wallet to view positions"
 msgstr "接続するとポジションを表示します"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "AI を接続"
@@ -2351,10 +2311,6 @@ msgstr "Hyperliquid で取引が有効化されているか確認できません
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "Hyperliquid の承認を確認できませんでした。インポートは行われていません。再試行してください。"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "トークン残高を取得できませんでした"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "ウォレットのエクスポートを開けませんでした。端末の標準ブラウザーで同じ {BRAND_NAME} サイトを開き、同じメールアドレスで再試行してください。"
@@ -2430,10 +2386,6 @@ msgstr "クロス"
 #: src/hooks/trade/use-account-overview-labels.ts
 msgid "Cross Account Leverage"
 msgstr "クロスアカウントレバレッジ"
-
-#: src/config/ui-text.ts
-#~ msgid "Cross Leverage"
-#~ msgstr "クロスレバレッジ"
 
 #: src/config/account-labels.ts
 #: src/hooks/trade/use-account-overview-labels.ts
@@ -2547,10 +2499,6 @@ msgstr "HYPE をバリデーターに委任してコンセンサスを支え、�
 #: src/components/staking/staking-view.tsx
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "HYPE をバリデーターに委任してコンセンサスを支え、報酬を獲得します。委任を解除すると HYPE はステーキングで利用可能になります。約5分のテストネット待機は、別途現物への振替を行った時点で始まります。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "委任済み"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2692,10 +2640,6 @@ msgstr "Arbitrum から USDC を入金"
 msgid "Deposited"
 msgstr "入金済み"
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Deposited and Leading filters fail closed until both account snapshots are available."
-#~ msgstr "両方のアカウントのスナップショットが利用可能になるまで、「入金済み」と「運用中」のフィルターは安全のため無効になります。"
-
 #: src/components/trade/tradebox/deposit/deposit-method-chooser.tsx
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Depositing it needs a little ETH on Arbitrum for network fees."
@@ -2712,10 +2656,6 @@ msgstr "入金者"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "入金者"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "表示中の入金者"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -2874,10 +2814,6 @@ msgstr "表示"
 #: src/config/desktop-nav.ts
 msgid "Display and language"
 msgstr "表示と言語"
-
-#: src/components/trade/mobile/mobile-book-view.tsx
-#~ msgid "Display units"
-#~ msgstr "表示単位"
 
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 msgid "Distance from mid"
@@ -3116,11 +3052,6 @@ msgstr "有効な TP/SL 注文設定を入力してください。"
 msgid "Enter a valid trigger price"
 msgstr "有効なトリガー価格を入力してください"
 
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Enter a valid trigger price using the market's price precision."
-#~ msgstr "市場の価格精度に合った有効なトリガー価格を入力してください。"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Enter an amount."
 msgstr "数量を入力してください。"
@@ -3203,10 +3134,6 @@ msgstr "接続を確立"
 #: src/components/staking/staking-view.tsx
 msgid "Estimated APR {0}"
 msgstr "推定 APR {0}"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Estimated APR unavailable"
-#~ msgstr "推定 APR を利用できません"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Estimated fee"
@@ -3434,22 +3361,6 @@ msgstr "約定履歴をエクスポートできませんでした。"
 msgid "Failed to export TWAP fill history."
 msgstr "TWAP 約定履歴をエクスポートできませんでした。"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "残高を読み込めませんでした"
-
-#: src/components/trade/positions/account-transfers-tab.tsx
-#~ msgid "Failed to load deposits and withdrawals."
-#~ msgstr "入出金を読み込めませんでした。"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "市場カテゴリーを読み込めませんでした。"
-
-#: src/config/ui-text.ts
-#~ msgid "Failed to load order book."
-#~ msgstr "板を読み込めませんでした。"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "ポジションを読み込めませんでした。"
@@ -3637,6 +3548,10 @@ msgstr "振替方向を反転"
 msgid "Following {0} days"
 msgstr "フォロー {0} 日"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "非公開の下書きは、実行プログラムに draft と入力すると注文内容と残り時間を確認できます。そこで送信できるのは本人だけです。"
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "高い柔軟性と資本効率を求める上級ユーザー向けです。現物と無期限先物の取引が完全に統合され、HYPE や BTC などの適格担保資産を、決済資産に交換せずに無期限先物の担保として直接使用できます。"
@@ -3650,10 +3565,6 @@ msgstr "例：grid-bot"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Forwarding deposit"
 msgstr "入金を転送中"
-
-#: src/components/trade/tradebox/twap-order-summary.tsx
-#~ msgid "Frequency"
-#~ msgstr "頻度"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
@@ -3720,10 +3631,6 @@ msgstr "資金調達料"
 msgid "Funding Payments"
 msgstr "資金調達料"
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments are unavailable"
-#~ msgstr "資金調達料を利用できません"
-
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Funding payments for <0>{0}</0>"
@@ -3733,10 +3640,6 @@ msgstr "<0>{0}</0> の資金調達料"
 msgid "Funding payments pagination"
 msgstr "資金調達料のページ切り替え"
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments will load automatically when the connection returns."
-#~ msgstr "接続が復旧すると、資金調達料が自動的に読み込まれます。"
-
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Funding period"
 msgstr "資金調達期間"
@@ -3745,10 +3648,6 @@ msgstr "資金調達期間"
 #: src/components/trade/chart/funding-history-panel.tsx
 msgid "Funding Rate"
 msgstr "資金調達率"
-
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "取引所間の資金調達率の差。"
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -3917,10 +3816,6 @@ msgid "Hourly rate paid by longs to shorts (if negative, shorts pay longs). Fund
 msgstr "ロングからショートに支払われる1時間あたりの率です（負の場合はショートからロングに支払います）。資金調達に手数料はありません。価格を現物価格に近づけるためのユーザー間の送金です。詳細はドキュメントをご覧ください。"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Hours must be 0-{HOURS_MAX}"
-#~ msgstr "時間は 0〜{HOURS_MAX} で入力してください"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
 msgstr "時間は 0～{TWAP_HOURS_MAX} にしてください"
 
@@ -3955,11 +3850,6 @@ msgstr "Hyperliquid の説明では、HLP は最終入金から4日間、ユー�
 #: src/lib/errors/action-error.ts
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "現在 Hyperliquid では、このアカウントは紹介コード作成の対象と表示されていません。"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4069,6 +3959,10 @@ msgstr "重要：このアドレスには Arbitrum 上のネイティブ USDC �
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "インポートすると、このスマートフォンの現在の取引セッションが置き換えられます。"
+
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "「API ウォレット」で「ローカル実行プログラムに接続」を選択します。口座コードは自分の実行プログラムにのみ貼り付け、AI には送らないでください。"
 
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
@@ -4225,6 +4119,10 @@ msgstr "参加日"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "あと{remainingSeconds}秒長押し"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "実行プログラムは開いたまま、もう一度 {launcher} を開き、同じネットワークと利用するクライアントを選びます。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4492,10 +4390,6 @@ msgstr "承認済み API ウォレットを読み込み中"
 msgid "Loading balances"
 msgstr "残高を読み込み中"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "全チェーンの残高を読み込み中..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -4650,6 +4544,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -4713,19 +4608,11 @@ msgstr "レバレッジの更新前に証拠金モードが変更されました
 msgid "Margin mode data is unavailable"
 msgstr "証拠金モードのデータを利用できません"
 
-#: src/config/ui-text.ts
-#~ msgid "Margin Ratio"
-#~ msgstr "証拠金率"
-
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/components/trade/tradebox/scale-order-summary.tsx
 #: src/config/trade-panel-labels.ts
 msgid "Margin Req."
 msgstr "必要証拠金"
-
-#: src/config/ui-text.ts
-#~ msgid "Margin Used"
-#~ msgstr "使用証拠金"
 
 #: src/config/market-header.ts
 msgid "Mark"
@@ -4869,10 +4756,6 @@ msgstr "市場"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "市場"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "市場 / リーダーボード"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5019,10 +4902,6 @@ msgstr "分"
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Minute(s)"
 msgstr "分"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Minutes must be 0-{MINUTES_PER_INPUT_MAX}"
-#~ msgstr "分は 0〜{MINUTES_PER_INPUT_MAX} で入力してください"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Minutes must be 0-{TWAP_MINUTES_PER_INPUT_MAX}"
@@ -5469,21 +5348,9 @@ msgstr "取引所からの応答がありません"
 msgid "No reward assets are currently reported for this account."
 msgstr "現在、このアカウントの報酬資産は報告されていません。"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "このアカウントの報酬記録が返されませんでした。"
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "利用可能な経路がありません。金額または資産を変更してお試しください。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "別のステーキングアカウントはリンクされていません。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "このアカウントのステーキング操作記録が返されませんでした。"
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5661,6 +5528,11 @@ msgstr "約5分のテストネット待機は、この振替を行ったとき�
 msgid "Open"
 msgstr "未約定"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Mac で {launcher} を開き、{network} を選びます。ローカルクライアントは 1、非公開トンネルは 2 を選択します。"
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "API ウォレットを開く"
@@ -5776,11 +5648,6 @@ msgstr "板"
 msgid "Order book animations"
 msgstr "板のアニメーション"
 
-#: src/components/trade/components/global-settings-modal.tsx
-#: src/components/trade/components/global-settings-modal.tsx
-#~ msgid "Order book in quote asset"
-#~ msgstr "板を決済通貨で表示"
-
 #: src/config/orderbook-labels.ts
 msgid "Order book view"
 msgstr "板表示"
@@ -5820,16 +5687,8 @@ msgid "Order History"
 msgstr "注文履歴"
 
 #: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Order history is unavailable"
-#~ msgstr "注文履歴を利用できません"
-
-#: src/components/historical-orders/historical-orders-page.tsx
 msgid "Order history pagination"
 msgstr "注文履歴のページ切り替え"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Order history will load automatically when the connection returns."
-#~ msgstr "接続が復旧すると、注文履歴が自動的に読み込まれます。"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
@@ -5907,11 +5766,6 @@ msgstr "約定またはキャンセルされるまで注文が残ります。"
 #: src/config/trade.ts
 msgid "Orders"
 msgstr "注文"
-
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Orders with a client order ID cannot be modified here. Cancel and replace the order instead."
-#~ msgstr "クライアント注文 ID がある注文は、ここでは変更できません。キャンセルして再発注してください。"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -5999,16 +5853,6 @@ msgstr "一部約定 {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "接続アドレスを貼り付けます。サインインは不要です。認証方式を聞かれたら「なし」を選んでください。"
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "一時停止"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "一時停止は利用できません：Hyperliquid は稼働中の TWAP 注文の一時停止に対応していません。"
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -6036,10 +5880,6 @@ msgstr "保留中の資金操作"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Pending operation needs verification"
 msgstr "保留中の操作の確認が必要です"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "保留中の現物振替"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6106,6 +5946,10 @@ msgstr "無期限先物維持証拠金"
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Perps PNL"
 msgstr "無期限先物損益"
+
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "個人用実行プログラム"
 
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
@@ -6192,10 +6036,6 @@ msgid "Portfolio account scope"
 msgstr "ポートフォリオのアカウント範囲"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "ポートフォリオ履歴"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
 msgstr "ポートフォリオ履歴チャート"
 
@@ -6257,10 +6097,6 @@ msgstr "送信前にポジションが変更されました。リデュースオ
 #: src/lib/tests/position-submit-feedback.test.ts
 msgid "Position data is unavailable"
 msgstr "ポジションデータを利用できません"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "ポジションデータを利用できません。アカウントの接続が復旧してから証拠金モードを変更してください。"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
@@ -6358,6 +6194,10 @@ msgstr "トランザクションを準備中..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "見積もりを準備中..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "市場と金額を先に私に確認し、現物買い注文のプレビューに数量と上限価格を表示してください。送信しないでください。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -6520,10 +6360,6 @@ msgstr "割合に応じたポジション決済"
 msgid "Protection price"
 msgstr "保護価格"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "公開バリデーターデータは引き続き表示されます。アカウント残高の表示と操作には、確認済み所有者が必要です。"
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
@@ -6552,10 +6388,6 @@ msgstr "見積もりの更新に失敗しました。確定する前に再試行
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "見積もりを更新しました。確定する前に新しい金額を確認してください。"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "決済資産の報酬は個別に表示され、USD として合算されることはありません。"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6594,10 +6426,6 @@ msgstr "資金調達率が同じ"
 msgid "Read official referral rules"
 msgstr "公式の紹介ルールを読む"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "読み取り専用"
-
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "実現損益"
@@ -6617,10 +6445,6 @@ msgstr "最近の履歴が安全に表示できる上限を超えています。
 #: src/components/referrals/referral-activity.tsx
 msgid "Recent reward claims"
 msgstr "最近の報酬請求"
-
-#: src/components/referrals/referral-activity.tsx
-#~ msgid "Recent reward claims could not be verified."
-#~ msgstr "最近の報酬請求を確認できませんでした。"
 
 #: src/config/orderbook-labels.ts
 msgid "Recent Trades"
@@ -6733,18 +6557,9 @@ msgstr "紹介コードを作成しました"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "累計取引高が ${limit} を超えると紹介コードを適用できません。"
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "累計取引高が $10,000 を超えると紹介コードを適用できません。"
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "紹介コードは1～20文字にしてください。"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral data unavailable"
-#~ msgstr "紹介データを利用できません"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Referral discounts do not apply to vaults or subaccounts."
@@ -6765,10 +6580,6 @@ msgstr "紹介リクエストを完了できませんでした。"
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "紹介リクエストはもう有効ではありません。"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "紹介の段階、報酬、割引、請求履歴は、お使いの Hyperliquid アカウントに限定されます。"
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -6817,18 +6628,6 @@ msgstr "更新"
 msgid "Refresh both devices to update phone access, then create a new QR."
 msgstr "両方の端末を再読み込みしてスマートフォンアクセスを更新し、新しい QR コードを作成してください。"
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Refresh failed. Previously loaded funding payments remain visible."
-#~ msgstr "更新に失敗しました。読み込み済みの資金調達料を引き続き表示します。"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Refresh failed. Previously loaded order history remains visible."
-#~ msgstr "更新に失敗しました。読み込み済みの注文履歴を引き続き表示します。"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Refresh failed. Previously loaded trade history remains visible."
-#~ msgstr "更新に失敗しました。読み込み済みの約定履歴を引き続き表示します。"
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Refresh quote"
 msgstr "見積もりを更新"
@@ -6836,18 +6635,6 @@ msgstr "見積もりを更新"
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Refresh referral data before submitting another signed request."
 msgstr "別の署名付きリクエストを送信する前に、紹介データを更新してください。"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Refreshing referral data…"
-#~ msgstr "紹介データを更新中…"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Refreshing staking data…"
-#~ msgstr "ステーキングデータを更新中…"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Refreshing Vault data. Actions are temporarily unavailable."
-#~ msgstr "ボールトデータを更新中です。操作は一時的に利用できません。"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Refreshing…"
@@ -7120,10 +6907,6 @@ msgstr "追跡を再開"
 msgid "Retry"
 msgstr "再試行"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Retry account data"
-#~ msgstr "アカウントデータを再取得"
-
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "証拠金利益率（ROE）"
@@ -7240,14 +7023,6 @@ msgid "Reward assets"
 msgstr "報酬資産"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "報酬履歴は確認済みの所有者に限定されます。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Reward history unavailable"
-#~ msgstr "報酬履歴を利用できません"
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward source"
 msgstr "報酬の発生元"
 
@@ -7271,10 +7046,6 @@ msgstr "報酬請求"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "報酬を請求しました"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "報酬は自動的に複利運用されます"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7562,14 +7333,6 @@ msgctxt "phone order side"
 msgid "Sell / Short"
 msgstr "ショート"
 
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Sell amount"
-#~ msgstr "売却数量"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Sell amount ({token})"
-#~ msgstr "売却数量（{token}）"
-
 #: src/config/trade-panel-labels.ts
 msgid "Sell Short"
 msgstr "売り・ショート"
@@ -7627,6 +7390,10 @@ msgstr "{p}% に設定"
 #: src/config/desktop-nav.ts
 msgid "Settings"
 msgstr "設定"
+
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "接続ガイド"
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
@@ -7745,10 +7512,6 @@ msgstr "署名者の準備ができていません"
 #: src/components/staking/staking-action-modal.tsx
 msgid "Signing account"
 msgstr "署名アカウント"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "署名準備完了"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8062,10 +7825,6 @@ msgid "Staking action history table"
 msgstr "ステーキング操作履歴一覧"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Staking action history unavailable"
-#~ msgstr "ステーキング操作履歴を利用できません"
-
-#: src/components/staking/staking-view.tsx
 msgid "Staking actions"
 msgstr "ステーキング操作"
 
@@ -8209,10 +7968,6 @@ msgstr "{currentNetwork} のままにする"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "デスクトップのマスターウォレットから取り消さない限り、{0} までこのスマートフォンに保存されます。"
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "ステップ {currentStep}/3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8380,14 +8135,6 @@ msgstr "サポート"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Swap"
 msgstr "スワップ"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap amount"
-#~ msgstr "スワップ数量"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap amount ({token})"
-#~ msgstr "スワップ数量（{token}）"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Swap direction"
@@ -8643,6 +8390,7 @@ msgstr "利用規約、プライバシーポリシー、Cookie ポリシー"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -8817,10 +8565,6 @@ msgstr "既存の TP/SL はキャンセルされましたが、新しい TP/SL �
 msgid "The gas-sponsored wallet is configured for a different Arbitrum network."
 msgstr "ガス代補助付きウォレットが別の Arbitrum ネットワークに設定されています。"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "The history response could not be verified."
-#~ msgstr "履歴の応答を確認できませんでした。"
-
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The Hyperliquid deposit route changed before signing. Review the updated route and retry."
 msgstr "署名前に Hyperliquid の入金経路が変更されました。更新された経路を確認して再試行してください。"
@@ -8945,10 +8689,6 @@ msgstr "ページは新しいボールト台帳イベントと更新済みアカ
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "このページでは最近の約定スナップショットを1回読み込みます。取得可能な履歴をより広くリクエストするには、CSV をエクスポートしてください。"
 
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "お探しのページは存在しません。"
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
 msgstr "決済プロバイダーが処理中です。完了すると Arbitrum 上のウォレットに USDC が届きます。その後「入金」を開いてください。"
@@ -8973,10 +8713,6 @@ msgstr "前のウォレットは切断されましたが、ローカルの取引
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The prior request may have reached Hyperliquid. Do not submit it again. Open the related page to continue read-only reconciliation."
 msgstr "前回のリクエストが Hyperliquid に届いている可能性があります。再送信しないでください。関連ページを開いて読み取り専用の照合を続けてください。"
-
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "The public Vault feed could not be verified. No cached or cross-network rows are shown in its place."
-#~ msgstr "公開ボールトフィードを確認できませんでした。代わりにキャッシュや他ネットワークの行を表示することはありません。"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR can trade but not withdraw. Approving replaces the mobile key of a phone that is already linked, including one linked in the Hyperliquid app. Do not share it, screenshot it or show it while sharing your screen."
@@ -9042,22 +8778,6 @@ msgstr "リクエストした30日間を確認できませんでした。不完�
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "応答を確認できませんでした。不完全な注文履歴は表示しません。"
 
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "The response could not be verified. No referral action is available until fresh data loads."
-#~ msgstr "応答を確認できませんでした。最新データが読み込まれるまで紹介操作は利用できません。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The response could not be verified. No validator action is available."
-#~ msgstr "応答を確認できませんでした。バリデーター操作は利用できません。"
-
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "The response was missing, malformed, or could not be verified. No placeholder financial data is shown."
-#~ msgstr "応答が欠落、不正、または確認不能でした。仮の金融データは表示しません。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The reward response could not be verified."
-#~ msgstr "報酬の応答を確認できませんでした。"
-
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "保存された記録が不正か、ブラウザーストレージを利用できません。Hyperliquid に届いたリクエストを示している可能性があるため、アプリは記録を上書きせず、別の資金操作も有効にしません。"
@@ -9078,10 +8798,6 @@ msgstr "選択した市場が変更されました。証拠金を調整する前
 #: src/lib/errors/action-error.ts
 msgid "The server rejected the request. Try again later."
 msgstr "サーバーがリクエストを拒否しました。後でもう一度お試しください。"
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "署名済みの {action} リクエストは一度だけ送信され、自動再試行は行われません。"
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
@@ -9252,10 +8968,6 @@ msgstr "この AI 下書きは送信済みの可能性があります。今回�
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "この AI 下書きは送信済みです（{0}）。先に注文を確認してください。"
-
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "この AI 下書きはこのブラウザーから送信済みのため、使えなくなりました。注文する前にフォームをクリアしてください。"
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
@@ -9826,16 +9538,8 @@ msgid "Trade history for <0>{0}</0>"
 msgstr "<0>{0}</0> の約定履歴"
 
 #: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history is unavailable"
-#~ msgstr "約定履歴を利用できません"
-
-#: src/components/trade-history/trade-history-page.tsx
 msgid "Trade history pagination"
 msgstr "約定履歴のページ切り替え"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history will load automatically when the connection returns."
-#~ msgstr "接続が復旧すると、約定履歴が自動的に読み込まれます。"
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Trade on Hyperliquid"
@@ -10275,10 +9979,6 @@ msgstr "地域別の利用可否を確認できません。この紹介リクエ
 msgid "Unable to verify regional availability. Trading is temporarily unavailable."
 msgstr "地域別の利用可否を確認できません。取引は一時的に利用できません。"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Unable to verify regional availability. Vault actions are temporarily unavailable."
-#~ msgstr "地域別の利用可否を確認できません。ボールト操作は一時的に利用できません。"
-
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -10368,10 +10068,6 @@ msgstr "委任解除"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Underlying asset"
 msgstr "原資産"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "承認の範囲を理解する"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
@@ -10495,10 +10191,6 @@ msgstr "USD 評価額"
 msgid "USDC"
 msgstr "USDC"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "USDC 金額"
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
 msgstr "Arbitrum で USDC の入金が確認されました"
@@ -10593,10 +10285,6 @@ msgid "Validator commission"
 msgstr "バリデーター手数料"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Validator data unavailable"
-#~ msgstr "バリデーターデータを利用できません"
-
-#: src/components/staking/staking-view.tsx
 msgid "Validator performance"
 msgstr "バリデーターの実績"
 
@@ -10643,10 +10331,6 @@ msgstr "ボールトのポジション決済"
 msgid "Vault Commission"
 msgstr "ボールト手数料"
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Vault data is unavailable"
-#~ msgstr "ボールトデータを利用できません"
-
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Vault deposit"
 msgstr "ボールト入金"
@@ -10662,10 +10346,6 @@ msgstr "ボールト入金を確認しました"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Vault depositors"
 msgstr "ボールト入金者"
-
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Vault details are unavailable"
-#~ msgstr "ボールトの詳細を利用できません"
 
 #: src/config/account-ledger.ts
 msgid "Vault Distribution"
@@ -10731,10 +10411,6 @@ msgstr "ボールト"
 msgid "Verification reference"
 msgstr "検証用参照情報"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Verified Vault details are unavailable."
-#~ msgstr "確認済みのボールト詳細を利用できません。"
-
 #. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
@@ -10762,10 +10438,6 @@ msgstr "アクセスを検証中..."
 #: src/components/staking/staking-action-modal.tsx
 msgid "Verifying from history"
 msgstr "履歴から検証中"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Verifying the owner Vault balance before enabling withdrawals."
-#~ msgstr "出金を有効にする前に、所有者のボールト残高を確認中です。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Verifying the result"
@@ -10909,6 +10581,10 @@ msgstr "ウォレットの設定を完了できませんでした。接続を確
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "このウォレットの法的状態を確認できませんでした。接続を確認して再試行してください。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "ウェブ下書き"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -11040,10 +10716,6 @@ msgstr "出金方針"
 msgid "Withdrawal remains locked until the server-reported unlock time."
 msgstr "サーバーが報告する解除時刻まで出金はロックされます。"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Withdrawal remains unavailable until the owner balance is verified."
-#~ msgstr "所有者の残高を確認できるまで出金は利用できません。"
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Withdrawal status unknown"
 msgstr "出金状況が不明です"
@@ -11105,12 +10777,6 @@ msgid "You are eligible to create a referral code."
 msgstr "紹介コードを作成する資格があります。"
 
 #: src/components/funding-history/funding-history-page.tsx
-#: src/components/historical-orders/historical-orders-page.tsx
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "You are offline"
-#~ msgstr "オフラインです"
-
-#: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "You are offline. Funding payments will load when the connection returns."
 msgstr "オフラインです。接続が復旧すると資金調達料を読み込みます。"
@@ -11119,18 +10785,6 @@ msgstr "オフラインです。接続が復旧すると資金調達料を読み
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "You are offline. Order history will load when the connection returns."
 msgstr "オフラインです。接続が復旧すると注文履歴を読み込みます。"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "You are offline. Previously loaded funding payments remain visible."
-#~ msgstr "オフラインです。読み込み済みの資金調達料を引き続き表示します。"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "You are offline. Previously loaded order history remains visible."
-#~ msgstr "オフラインです。読み込み済みの注文履歴を引き続き表示します。"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "You are offline. Previously loaded trade history remains visible."
-#~ msgstr "オフラインです。読み込み済みの約定履歴を引き続き表示します。"
 
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -11212,6 +10866,10 @@ msgstr "紹介元"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "あなたの AI"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "AI は連携した口座のデータを参照できます。非公開トンネルは照会と下書きのみ可能で、リクエストごとに同意が必要です。取引は毎回ご自身のパソコンで確認してください。"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"
@@ -11311,10 +10969,6 @@ msgstr "取引ウォレットがこのボールト振替に署名します。承
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "Your transaction is being processed"
 msgstr "トランザクションを処理中です"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Your Vault balance could not be verified. Account values and withdrawal remain unavailable."
-#~ msgstr "ボールト残高を確認できませんでした。アカウントの値と出金は引き続き利用できません。"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."

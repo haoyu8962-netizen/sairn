@@ -401,3 +401,68 @@ describe("before signing and recovery", () => {
 		expect(JSON.stringify(result)).not.toContain(OWNER);
 	});
 });
+
+describe("single-market full exit and private draft controls", () => {
+	const exit = { market: LONG.market, action: "close_long", requestId: "all-long", closeAll: true };
+	it.each([
+		{ size: LONG.size },
+		{ notional: "15" },
+		{ closeAll: false },
+		{ closeAll: 1 },
+		{ action: "open_long" },
+		{ action: "buy_spot", market: SPOT.market },
+		{ action: "stop_loss", triggerPrice: "96000" },
+		{ action: "cancel", oid: 501 },
+	])("rejects conflicting full-exit input before venue access (%#)", async (fields) => {
+		const f = new Fixture();
+		expect((await f.send("preview_order", { ...exit, ...fields })).data.code).toBe("INVALID_INPUT");
+		expect(f.reads).toEqual([]);
+	});
+	it.each([
+		["0.00016", "CHANGED"],
+		["0.0001", "OVERCLOSE"],
+		["0", "POSITION_MISMATCH"],
+		["-0.00015", "POSITION_MISMATCH"],
+	])("rejects a position change to %s at confirmation", async (size, code) => {
+		const f = new Fixture();
+		f.position = LONG.size;
+		const params = await f.preview(exit);
+		f.position = size;
+		expect((await f.send("place_order", params)).data.code).toBe(code);
+		expect(f.calls).toBe(0);
+		expect(f.submitted).toHaveLength(0);
+	});
+	it("a private code never selects a newer preview or a local one, and discarding never submits", async () => {
+		const f = new Fixture();
+		const requestId = "second";
+		const first = await f.send("preview_order", SPOT, "preview");
+		const old = String(first.data.reviewCode);
+		const second = await f.send("preview_order", { ...SPOT, requestId }, "preview");
+		const current = String(second.data.reviewCode);
+		expect(f.service.discardPrivate(old)).toContain("未找到");
+		expect((await f.service.review(old)).data.code).toBe("NEED_PREVIEW");
+		expect(f.service.privateDraft()).toContain(current);
+		expect((await f.send("get_order", { requestId })).data.code).toBe("UNKNOWN_REQUEST");
+		expect(f.service.discardPrivate(current)).toContain("已丢弃");
+		expect((await f.service.review(current)).data.code).toBe("NEED_PREVIEW");
+		expect((await f.send("get_order", { requestId }, "preview")).data.code).toBe("UNKNOWN_REQUEST");
+		const local = await f.preview(SPOT);
+		expect(f.service.privateDraft()).not.toContain(String(local.previewId).slice(0, 8));
+		expect(f.service.discardPrivate(String(local.previewId).slice(0, 8))).toContain("未找到");
+		expect((await f.send("place_order", local)).data.state).toBe("filled");
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("describes an expiring private draft and never revives it after either clock passes the deadline", async () => {
+		const f = new Fixture();
+		const draft = await f.send("preview_order", SPOT, "preview");
+		const prompts = f.promptTexts.length;
+		f.now += 119_100;
+		expect(f.service.privateDraft()).toContain("剩余约 1 秒");
+		expect(f.promptTexts).toHaveLength(prompts);
+		f.now += 900;
+		expect(f.service.privateDraft()).toContain("已过期");
+		expect((await f.send("get_order", { requestId: SPOT.requestId }, "preview")).data.code).toBe("STALE_PREVIEW");
+		expect((await f.service.review(String(draft.data.reviewCode))).data.code).toBe("STALE_PREVIEW");
+		expect(f.submitted).toHaveLength(0);
+	});
+});

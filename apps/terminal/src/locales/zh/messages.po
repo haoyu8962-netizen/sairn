@@ -44,26 +44,10 @@ msgstr "{0} 已作为 Hyperliquid 原生永续市场上线。"
 msgid "{0} of {1}"
 msgstr "第 {0} 页，共 {1} 页"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "{0} of {1} close orders fully filled. Review positions before retrying."
-#~ msgstr "共 {1} 笔平仓委托，其中 {0} 笔已全部成交。重试前请核对持仓。"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{0} of {1} close orders were accepted. Review positions before retrying."
-#~ msgstr "{1} 笔平仓委托中有 {0} 笔已被接受。重试前请检查持仓。"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "{0} of {1} orders were accepted. Review open orders before retrying."
-#~ msgstr "{0}/{1} 笔订单已被接受。重试前请检查当前委托。"
-
 #. placeholder {0}: code.length
 #: src/components/referrals/referral-action-modal.tsx
 msgid "{0}/20 characters"
 msgstr "{0}/20 个字符"
-
-#: src/lib/trade/position-submit-feedback.ts
-#~ msgid "{acceptedCount} of {totalCount} close orders were accepted. Review positions before retrying."
-#~ msgstr "{totalCount} 个平仓订单中有 {acceptedCount} 个已接受。重试前请检查持仓。"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "{acceptedCount} of {totalCount} close orders were fully filled. Review positions before retrying."
@@ -108,10 +92,6 @@ msgid "{FUNDING_HISTORY_WINDOW_DAYS}-day API window"
 msgstr "{FUNDING_HISTORY_WINDOW_DAYS} 天 API 时间窗口"
 
 #: src/components/vaults/vault-performance-chart.tsx
-#~ msgid "{label} history"
-#~ msgstr "{label} 历史"
-
-#: src/components/vaults/vault-performance-chart.tsx
 msgid "{label} over {periodLabel}."
 msgstr "{periodLabel}内的{label}。"
 
@@ -126,10 +106,6 @@ msgstr "{periodLabel}内的{label}，最新值为 <0>{latestValue}</0>。{direct
 #: src/components/vaults/vault-performance-chart.tsx
 msgid "{label} over {periodLabel}. No performance history."
 msgstr "{periodLabel}内暂无{label}历史数据。"
-
-#: src/components/vaults/vault-performance-chart.tsx
-#~ msgid "{label} trend"
-#~ msgstr "{label} 趋势"
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "{market} order canceled"
@@ -172,16 +148,8 @@ msgid "{positionCount, plural, one {# position} other {# positions}}"
 msgstr "{positionCount, plural, one {# 个仓位} other {# 个仓位}}"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{positionCount, plural, one {Close # position} other {Close # positions}}"
-#~ msgstr "{positionCount, plural, one {平掉 # 个仓位} other {平掉 # 个仓位}}"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
 msgid "{positionCount, plural, one {This submits a market close for the open position. Each order is confirmed separately and fills cannot be reversed.} other {This submits market closes for all # open positions. Each order is confirmed separately and fills cannot be reversed.}}"
 msgstr "{positionCount, plural, one {这将为当前仓位提交市价平仓委托。每笔委托会单独确认，成交后无法撤销。} other {这将为全部 # 个未平仓位提交市价平仓委托。每笔委托会单独确认，成交后无法撤销。}}"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{positionCount} positions were closed at market."
-#~ msgstr "{positionCount} 个仓位已按市价平仓。"
 
 #: src/components/trade/positions/position-close-sizing-controls.tsx
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
@@ -249,18 +217,6 @@ msgstr "24h 涨跌"
 msgctxt "Market overview"
 msgid "24h Change"
 msgstr "24小时变化"
-
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "24H VOL"
-#~ msgstr "24H VOL"
-
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/market-overview.tsx
-#~ msgctxt "Market overview"
-#~ msgid "24H VOL"
-#~ msgstr "24小时成交量"
 
 #: src/config/market-header.ts
 msgid "24h Volume"
@@ -454,10 +410,6 @@ msgstr "账户"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "账户 {user} 在 Hyperliquid 上无余额，请先存款。"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "账户 / API 钱包"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "账户激活费"
@@ -487,14 +439,6 @@ msgstr "账户模式"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Account mode changed before the request was submitted. Review balances and try again."
 msgstr "提交请求前账户模式已更改。请核对余额后重试。"
-
-#: src/components/trade/tradebox/account-mode-modal.tsx
-#~ msgid "Account mode updated"
-#~ msgstr "账户模式已更新"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Account staking data unavailable"
-#~ msgstr "账户质押数据不可用"
 
 #: src/components/staking/staking-view.tsx
 msgid "Account staking status"
@@ -533,10 +477,6 @@ msgstr "账户价值变化"
 msgid "Account Value weighted by LTV / Borrowed Amount. If this number is below 100%, the account cannot borrow more."
 msgstr "按 LTV 加权的账户价值 / 借入金额。低于 100% 时，账户无法继续借入。"
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Account Vault data could not be verified"
-#~ msgstr "无法验证账户金库数据"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Account-level agent approval"
 msgstr "账户级 Agent 授权"
@@ -553,10 +493,6 @@ msgid "Action"
 msgstr "操作"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "操作历史仅显示已验证所有者的数据。"
-
-#: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/positions-tab.tsx
@@ -569,17 +505,9 @@ msgid "Activate DEX"
 msgstr "激活 DEX"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Activates when mark ≤ {0}"
-#~ msgstr "标记价格 ≤ {0} 时激活"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "标记价 ≤ {triggerPrice} 时激活"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Activates when mark ≥ {0}"
-#~ msgstr "标记价格 ≥ {0} 时激活"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -687,10 +615,6 @@ msgstr "高级设置"
 msgid "After removal"
 msgstr "移除后"
 
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "After the funds arrive, return here and select Deposit to move them into your trading account."
-#~ msgstr "资金到账后，返回此处点击“存款”，将资金存入交易账户。"
-
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "Age"
@@ -737,28 +661,14 @@ msgstr "AI 交易"
 msgid "All"
 msgstr "全部"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "All close orders filled"
-#~ msgstr "所有平仓委托均已成交"
-
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "All cross positions share the same cross margin as collateral. In the event of liquidation, your cross margin balance and any remaining open positions may be forfeited."
 msgstr "所有全仓仓位共用同一笔全仓保证金作为抵押。一旦发生强制平仓，您的全仓保证金余额及剩余未平仓仓位都可能被没收。"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "All currently available referral rewards are claimed to your Spot balance."
-#~ msgstr "当前所有可领取的推荐奖励都将领取至您的 Spot 余额。"
 
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
 msgid "All directions"
 msgstr "所有方向"
-
-#: src/components/trade/mobile/mobile-funding-tab.tsx
-#: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-orders-history-tab.tsx
-#~ msgid "All Directions"
-#~ msgstr "全部方向"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -881,10 +791,6 @@ msgstr "已接受的委托随后被取消。重试前请核对当前委托和持
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "仅当账户价值低于 ${accountValueLimit} 且历史总交易量低于 ${volumeLimit} 时，该账户才会被排除。ROI 使用当前官方应用数据源返回的值。金库账户通过网络匹配的金库数据集排除。由于尚无经审核的协议与国库地址策略，本排行榜不声称与 Hyperliquid 官方排行榜完全一致。"
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "仅当账户价值低于 $100,000 且历史总交易量低于 $10,000,000 时，该账户才会被排除。ROI 使用当前官方应用数据源返回的值。金库账户通过网络匹配的金库数据集排除。由于尚无经审核的协议与国库地址策略，本排行榜不声称与 Hyperliquid 官方排行榜完全一致。"
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "AI 草稿不能作为 TWAP 或分段订单发出。请改回原来的订单类型，或者清空表单后自己下单。"
@@ -922,14 +828,6 @@ msgstr "此账户还有一项资金操作正在进行中。请等待其完成后
 msgid "Another Market Close is still in progress. Try again when it finishes."
 msgstr "另一笔市价平仓仍在进行中，请在完成后重试。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Another mobile approval is already in progress for this wallet."
-#~ msgstr "此钱包已有一项移动授权正在进行。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Another mobile approval is being prepared for this wallet."
-#~ msgstr "正在为此钱包准备另一项移动授权。"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
 msgstr "其中一个市场的另一笔委托仍在确认中。"
@@ -955,10 +853,6 @@ msgstr "另一项钱包确认正在进行中。请待其完成后再试。"
 #: src/config/tooltips.ts
 msgid "Any portion that is not immediately filled will be canceled."
 msgstr "未立即成交的部分将被取消。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Anyone who scans or captures the QR can trade as this Agent."
-#~ msgstr "任何扫描或截取此二维码的人都能使用该交易密钥进行交易。"
 
 #: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/trade/mobile/mobile-nav-drawer.tsx
@@ -997,33 +891,13 @@ msgstr "授权"
 msgid "Approval and removal require the matching master wallet."
 msgstr "授权和移除都需要匹配的主钱包。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approval verification pending"
-#~ msgstr "等待验证授权"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve a mobile trading key"
-#~ msgstr "授权移动交易密钥"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve a trading key on this desktop and move it to your phone only through the QR code."
-#~ msgstr "在此桌面授权一个交易密钥，并仅通过二维码将其转移到手机。"
-
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Approve access"
 msgstr "授权"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve builder fee"
-#~ msgstr "批准 Builder 费用"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Approve in wallet"
 msgstr "在钱包中批准"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve in wallet..."
-#~ msgstr "在钱包中授权…"
 
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Approve mobile trading access"
@@ -1033,21 +907,13 @@ msgstr "授权移动交易权限"
 msgid "Approve mobile trading key"
 msgstr "授权移动交易密钥"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve QR code with wallet..."
-#~ msgstr "使用钱包批准二维码..."
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Approving {symbol}..."
 msgstr "正在授权 {symbol}..."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approving a new mobile key replaces the previous mobile key."
-#~ msgstr "授权新的移动交易密钥将替换旧密钥。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "近似值：SDK 会将原始总量解析为 JavaScript number。"
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "批准 API 钱包会授予整个账户的交易权限。密钥若泄露，本机限额无法提供保护。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1197,10 +1063,6 @@ msgstr "可用金额未经验证"
 msgid "Available for delegation"
 msgstr "可用于委托"
 
-#: src/hooks/trade/use-account-overview-labels.ts
-#~ msgid "Available funds are in Spot"
-#~ msgstr "可用资金在现货账户"
-
 #: src/components/staking/staking-view.tsx
 msgid "Available in Spot"
 msgstr "Spot 可用"
@@ -1275,10 +1137,6 @@ msgstr "返回金库列表"
 msgid "Backstop Liquidation: {direction}"
 msgstr "后备强平：{direction}"
 
-#: src/config/ui-text.ts
-#~ msgid "Balance"
-#~ msgstr "余额"
-
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/tradebox/trade-form-fields.tsx
 msgid "Balance available to trade"
@@ -1289,15 +1147,6 @@ msgstr "可用于交易的余额"
 msgid "Balance changed before submission. Review the updated balance and try again."
 msgstr "提交前余额已发生变化。请检查更新后的余额并重试。"
 
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Balance data is stale."
-#~ msgstr "余额数据已过期。"
-
-#: src/components/trade/positions/balances-tab.tsx
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Balance data is stale. Actions are temporarily unavailable."
-#~ msgstr "余额数据已过期，相关操作暂时不可用。"
-
 #: src/hooks/trade/use-funds-action-availability.ts
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Balance data is unavailable. Try again after the connection recovers."
@@ -1306,10 +1155,6 @@ msgstr "余额数据不可用。请等待连接恢复后重试。"
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "余额"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
-#~ msgstr "在验证最新数据前，余额保持未知，所有质押操作均被禁用。"
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1345,10 +1190,6 @@ msgstr "借入利息"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Borrowed {quantity}"
 msgstr "已借入 {quantity}"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Borrowed {token}"
-#~ msgstr "已借入 {token}"
 
 #: src/components/earn/earn-view.tsx
 msgid "Borrowing is automated in Portfolio Margin mode."
@@ -1403,10 +1244,6 @@ msgstr "Builder 奖励（累计）"
 msgid "Builder rewards are a cumulative source breakdown, not an additional reward balance."
 msgstr "Builder 奖励是累计的来源明细，并非额外的奖励余额。"
 
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Builder totals are cumulative attribution and are not added to claimable rewards."
-#~ msgstr "Builder 总额是累计归因值，不会加入可领取奖励。"
-
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade/components/spot-swap-modal.tsx
@@ -1453,6 +1290,10 @@ msgstr "默认情况下，止盈止损应用于全部仓位，并在标记价格
 #: src/config/funding-comparison.ts
 msgid "Bybit-HL Arb"
 msgstr "Bybit-HL 套利"
+
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "请在 {network} 调用 get_status，显示网络、限额和结果未明的请求。不要下单。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
@@ -1584,18 +1425,6 @@ msgstr "因只减仓而取消"
 msgid "Canceled due to the open interest cap"
 msgstr "因未平仓量上限而取消"
 
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/cancel-all-orders-modal.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Canceling..."
-#~ msgstr "取消中..."
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "Cancellation submitted. Waiting for the open-orders update."
-#~ msgstr "撤单请求已提交，正在等待当前委托更新。"
-
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
@@ -1641,10 +1470,6 @@ msgstr "银行卡购买已提交"
 msgid "CCTP deposits are awaiting funded end-to-end verification for this network."
 msgstr "此网络的 CCTP 存款仍待完成有真实资金的端到端验证。"
 
-#: src/components/trade/tradebox/leverage-control.tsx
-#~ msgid "Change leverage"
-#~ msgstr "调整杠杆"
-
 #: src/components/funding-comparison/funding-comparison-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Change to ascending order"
@@ -1689,6 +1514,10 @@ msgstr "校验码"
 msgid "Check Earn Action History before retrying."
 msgstr "重试前请先查看收益操作历史。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "用上一笔订单的原始请求编号查单，显示成交和剩余数量。不要重新提交。"
+
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
 msgstr "请核对请求、校验码、账户、网络和两台设备的时间。请求在 10 分钟后过期。"
@@ -1697,19 +1526,11 @@ msgstr "请核对请求、校验码、账户、网络和两台设备的时间。
 msgid "Check the wallet address or display name, or the account may not meet the current criteria."
 msgstr "请检查钱包地址或显示名称；该账户也可能不符合当前条件。"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Check your balance and withdrawal history before retrying."
-#~ msgstr "重试前请核对余额和提款记录。"
-
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Check your balances and the Deposits & Withdrawals history before retrying."
 msgstr "重试前请核对余额和“存款和提款”中的记录。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Checking account..."
-#~ msgstr "正在检查账户…"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Checking fresh API wallet data…"
@@ -1723,29 +1544,13 @@ msgstr "正在检查地区可用性，存款暂时不可用。"
 msgid "Checking regional availability. Funds actions are temporarily unavailable."
 msgstr "正在检查地区可用性，资金操作暂时不可用。"
 
-#: src/components/trade/tradebox/trade-panel.tsx
-#~ msgid "Checking regional availability. Trading is temporarily unavailable."
-#~ msgstr "正在检查地区可用性，交易暂时不可用。"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Checking regional availability. Vault actions are temporarily unavailable."
-#~ msgstr "正在核验地区可用性，金库操作暂不可用。"
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "Checking the current Hyperliquid deposit route..."
 msgstr "正在检查 Hyperliquid 当前的存款路由..."
 
-#: src/components/trade/tradebox/deposit/withdraw-form.tsx
-#~ msgid "Checking the current Hyperliquid withdrawal route..."
-#~ msgstr "正在检查 Hyperliquid 当前的提现路由..."
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Checking the submitted bridge transaction..."
 msgstr "正在检查已提交的跨链交易..."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Checking..."
-#~ msgstr "检查中..."
 
 #: src/components/vaults/vaults-list.tsx
 msgid "Child"
@@ -1766,11 +1571,6 @@ msgstr "请选择其他市场、方向、类型或状态筛选条件。"
 #: src/lib/errors/action-error.ts
 msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "每笔 Circle CCTP 存款上限为 {limit} USDC。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "每笔 Circle CCTP 存款上限为 10,000,000 USDC。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -1797,24 +1597,9 @@ msgstr "Circle 未完成这笔转账，您的 USDC 尚未存入 Hyperliquid。�
 msgid "Circle is forwarding your USDC to Hyperliquid. Do not submit this deposit again."
 msgstr "Circle 正在将您的 USDC 转发至 Hyperliquid，请勿重复提交这笔存款。"
 
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Circle is minting and forwarding USDC to Hyperliquid. Do not resubmit the same transfer."
-#~ msgstr "Circle 正在铸造 USDC 并将其转发至 Hyperliquid。请勿重复提交同一笔转账。"
-
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Circle submitted the HyperEVM forwarding transaction. HyperCore credit may take additional time."
-#~ msgstr "Circle 已提交 HyperEVM 转发交易。HyperCore 入账可能还需要一些时间。"
-
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Circle 测试网每笔存款上限为 {limit} USDC。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Circle 测试网每笔存款上限为 1,000 USDC。"
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1827,10 +1612,6 @@ msgstr "流通量"
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Claim all"
 msgstr "全部领取"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Claim all available rewards"
-#~ msgstr "领取全部可用奖励"
 
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/referrals/referral-dashboard.tsx
@@ -1958,10 +1739,6 @@ msgstr "一键全平"
 msgid "Close all positions summary"
 msgstr "一键全平摘要"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Close and reopen this dialog after the position data refreshes."
-#~ msgstr "持仓数据刷新后，请关闭并重新打开此弹窗。"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Close API wallet action"
 msgstr "关闭 API 钱包操作"
@@ -1987,10 +1764,6 @@ msgstr "关闭下单确认"
 #: src/components/trade/mobile/mobile-order-modification-modal.tsx
 msgid "Close order modification"
 msgstr "关闭委托修改"
-
-#: src/hooks/trade/use-position-market-close-submit.ts
-#~ msgid "Close order submitted"
-#~ msgstr "已提交平仓委托"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Close orders rejected"
@@ -2157,14 +1930,6 @@ msgstr "大宗商品"
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "请与执行器逐位核对两个完整地址。这把钥匙能动用全部余额交易。"
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "比较公开账户在所选时间范围内的表现。"
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "完成协议要求的各个阶段后，即可分享您的 Hyperliquid 官方推荐链接。"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -2232,18 +1997,6 @@ msgstr "确认修改委托数量"
 msgid "Confirm removal"
 msgstr "确认移除"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm revoke"
-#~ msgstr "确认撤销"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm revoke in wallet"
-#~ msgstr "在钱包中确认撤销"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm the approval only in the selected master wallet."
-#~ msgstr "仅在所选主钱包中确认授权。"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Confirm the exact public operation in your master wallet."
 msgstr "请在主钱包中确认这项明确显示的公开操作。"
@@ -2269,33 +2022,13 @@ msgstr "确认修改触发价格"
 msgid "Confirmed"
 msgstr "已确认"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "confirmed on Arbitrum. Hyperliquid credit usually arrives within a minute."
-#~ msgstr "已在 Arbitrum 确认。Hyperliquid 通常会在一分钟内入账。"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "confirming"
-#~ msgstr "确认中"
-
 #: src/lib/trade/order-notification-copy.ts
 msgid "Confirming — do not resubmit"
 msgstr "确认中，请勿重复提交"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Confirming exchange status..."
-#~ msgstr "正在确认交易所状态..."
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Confirming on destination..."
 msgstr "正在目标链上确认..."
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Confirming order status. Do not retry."
-#~ msgstr "正在确认订单状态，请勿重试。"
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Confirming..."
-#~ msgstr "确认中..."
 
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu.tsx
@@ -2315,6 +2048,7 @@ msgstr "在此手机上连接钱包，或扫描桌面端已授权的交易密钥
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "请连接账户并确保浏览器存储可用，以管理此偏好。"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "连接本机执行器"
@@ -2338,10 +2072,6 @@ msgstr "请连接所有者钱包以进行存款。"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Connect the selected master wallet before linking a mobile device."
 msgstr "关联移动设备前，请先连接所选主钱包。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Connect the selected master wallet before resetting mobile access."
-#~ msgstr "重置移动访问权限前，请先连接所选主钱包。"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Connect the verified owner wallet to withdraw Vault equity."
@@ -2374,14 +2104,11 @@ msgstr "连接钱包"
 msgid "Connect Wallet"
 msgstr "连接钱包"
 
-#: src/components/portfolio/portfolio-page.tsx
-#~ msgid "Connect wallet to view portfolio"
-#~ msgstr "连接钱包以查看投资组合"
-
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Connect wallet to view positions"
 msgstr "连接钱包查看持仓"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "连接你的 AI"
@@ -2446,10 +2173,6 @@ msgstr "连接钱包查看 TWAP 历史。"
 msgid "Connect your wallet to view TWAP orders."
 msgstr "连接钱包查看 TWAP 订单。"
 
-#: src/components/trade/mobile/mobile-account-view.tsx
-#~ msgid "Connect your wallet to view your account, positions, and start trading."
-#~ msgstr "连接钱包以查看账户、仓位并开始交易。"
-
 #: src/config/footer-links.ts
 msgid "Connected"
 msgstr "已连接"
@@ -2511,10 +2234,6 @@ msgstr "继续后，这项已验证的公开操作将交由共享资金操作流
 #: src/config/market-header.ts
 msgid "Contract"
 msgstr "合约"
-
-#: src/components/legal/document-chrome.tsx
-#~ msgid "Cookie Policy"
-#~ msgstr "Cookie 政策"
 
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
@@ -2592,37 +2311,13 @@ msgstr "无法在 Hyperliquid 上核对交易是否已激活。未签名任何�
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "无法在 Hyperliquid 上核对授权。未导入任何内容，请重试。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not check the builder fee approval on Hyperliquid. Nothing was signed. Try again."
-#~ msgstr "无法在 Hyperliquid 上核对 Builder 费用授权。未签名任何内容，请重试。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not check this account on Hyperliquid. Nothing was signed. Retry the check."
-#~ msgstr "无法在 Hyperliquid 上检查此账户，未发起任何签名。请重新检查。"
-
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "无法获取您的代币余额"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Could not import phone access. Retry or create a new desktop QR."
-#~ msgstr "无法导入手机访问权限。请重试或在桌面端创建新二维码。"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "无法打开钱包导出界面。请在系统浏览器打开同一个 {BRAND_NAME} 站点，使用相同邮箱重试。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not render QR. Create a new key."
-#~ msgstr "无法生成二维码。请创建新密钥。"
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Could not start app installation. Use your browser menu to install, or go back to connect."
 msgstr "无法启动应用安装。请使用浏览器菜单安装，或返回连接钱包。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not verify current mobile access."
-#~ msgstr "无法验证当前移动访问权限。"
 
 #: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/agents/order-draft/agent-draft-hint.tsx
@@ -2649,10 +2344,6 @@ msgstr "无法加载市场列表。请检查网络后重试。"
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
 msgstr "Hyperliquid 确认您符合条件后即可创建推荐码；之后无法在此页面更改。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Create a desktop trading key and transfer it only through a QR code."
-#~ msgstr "创建桌面交易密钥，并仅通过二维码传输。"
-
 #: src/components/trade/positions/twap-tab.tsx
 msgid "Create a TWAP order from Advanced order settings to execute it in smaller batches."
 msgstr "在高级委托设置中创建 TWAP，将委托拆分为较小批次执行。"
@@ -2660,10 +2351,6 @@ msgstr "在高级委托设置中创建 TWAP，将委托拆分为较小批次执�
 #: src/components/referrals/referral-code-card.tsx
 msgid "Create code"
 msgstr "创建推荐码"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Create phone access"
-#~ msgstr "创建手机访问权限"
 
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/referrals/referral-code-card.tsx
@@ -2700,10 +2387,6 @@ msgstr "全仓"
 msgid "Cross Account Leverage"
 msgstr "全仓账户杠杆"
 
-#: src/config/ui-text.ts
-#~ msgid "Cross Leverage"
-#~ msgstr "全仓杠杆"
-
 #: src/config/account-labels.ts
 #: src/hooks/trade/use-account-overview-labels.ts
 msgid "Cross Maintenance Margin"
@@ -2731,10 +2414,6 @@ msgstr "CSV 导出已达历史记录上限，部分记录未包含。"
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "CSV exported."
 msgstr "CSV 已导出。"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Cumulative builder"
-#~ msgstr "累计 Builder"
 
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Cumulative funding paid or received since this position was opened."
@@ -2820,10 +2499,6 @@ msgstr "将 HYPE 委托给验证者，以支持共识并赚取奖励。解除委
 #: src/components/staking/staking-view.tsx
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "将 HYPE 委托给验证者，以支持共识并赚取奖励。解除委托后，HYPE 会返回质押可用余额；只有另行转至 Spot 才会启动测试网队列，耗时约 5 分钟。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "已委托"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2922,10 +2597,6 @@ msgstr "从已连接的钱包存入 Arbitrum 上的原生 USDC。"
 msgid "Deposit status unknown"
 msgstr "存款状态未知"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Deposit submitted"
-#~ msgstr "存款已提交"
-
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/tests/cctp-deposit-notification-lifecycle.test.tsx
@@ -2960,10 +2631,6 @@ msgstr "存款交易已提交，但未在 Arbitrum 上确认。你的钱包 nonc
 msgid "Deposit unavailable"
 msgstr "存款不可用"
 
-#: src/components/trade/mobile/mobile-account-view.tsx
-#~ msgid "Deposit USDC"
-#~ msgstr "存入 USDC"
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "Deposit USDC from Arbitrum"
@@ -2972,10 +2639,6 @@ msgstr "从 Arbitrum 存入 USDC"
 #: src/components/vaults/vaults-list.tsx
 msgid "Deposited"
 msgstr "已存入"
-
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Deposited and Leading filters fail closed until both account snapshots are available."
-#~ msgstr "在两个账户快照均可用前，“已存入”和“管理中”筛选会保持关闭。"
 
 #: src/components/trade/tradebox/deposit/deposit-method-chooser.tsx
 #: src/lib/trade/privy-fiat-funding-feedback.ts
@@ -2993,10 +2656,6 @@ msgstr "存款人"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "存款人"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "显示的存款人"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3046,10 +2705,6 @@ msgstr "开放存款"
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Desktop layout"
 msgstr "桌面布局"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Desktop QR loaded"
-#~ msgstr "桌面二维码已加载"
 
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -3111,10 +2766,6 @@ msgstr "诊断信息"
 msgid "Direction"
 msgstr "方向"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Discard"
-#~ msgstr "丢弃"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Discard local key"
 msgstr "丢弃本地私钥"
@@ -3164,10 +2815,6 @@ msgstr "显示"
 msgid "Display and language"
 msgstr "显示与语言"
 
-#: src/components/trade/mobile/mobile-book-view.tsx
-#~ msgid "Display units"
-#~ msgstr "显示单位"
-
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 msgid "Distance from mid"
 msgstr "距中间价"
@@ -3184,10 +2831,6 @@ msgstr "距标记价 {markDistanceLabel}"
 msgid "Do I need to code?"
 msgstr "要会编程吗？"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Do not photograph, copy, share, or screen-record the QR code."
-#~ msgstr "请勿拍照、复制、分享或录屏保存此二维码。"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
 msgstr "检查 Hyperliquid 历史期间，请勿再次提交。"
@@ -3195,10 +2838,6 @@ msgstr "检查 Hyperliquid 历史期间，请勿再次提交。"
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Do not submit again. Verify this operation against the public ledger first."
 msgstr "请勿再次提交。请先对照公开账本验证此操作。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Do not submit another revocation. Retry the read-only verification."
-#~ msgstr "请勿再次提交撤销。请重试只读验证。"
 
 #: src/components/staking/staking-view.tsx
 msgid "Do not submit another staking funds operation. The shared recovery panel will keep checking Hyperliquid history."
@@ -3268,10 +2907,6 @@ msgstr "收益"
 msgid "Earn Action History"
 msgstr "收益操作历史"
 
-#: src/components/portfolio/portfolio-overview.tsx
-#~ msgid "Earn Balance"
-#~ msgstr "理财余额"
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Earn balances changed before submission. Review the updated amounts and try again."
 msgstr "提交前收益余额已变化。请核对更新后的数量再试。"
@@ -3335,10 +2970,6 @@ msgstr "启用"
 #: src/lib/trade/use-button-content.ts
 msgid "Enable Trading"
 msgstr "启用交易"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Enable trading and approve the builder fee on this desktop before linking a phone."
-#~ msgstr "关联手机前，请先在此桌面端启用交易并批准 Builder 费用。"
 
 #: src/components/trade/components/trading-action-button.tsx
 msgid "Enabling"
@@ -3421,11 +3052,6 @@ msgstr "请输入有效的止盈止损委托配置。"
 msgid "Enter a valid trigger price"
 msgstr "请输入有效的触发价"
 
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Enter a valid trigger price using the market's price precision."
-#~ msgstr "请按该市场的价格精度输入有效触发价格。"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Enter an amount."
 msgstr "请输入数量。"
@@ -3468,14 +3094,6 @@ msgstr "输入 TP 或 SL 价格"
 msgid "Enter trigger price"
 msgstr "输入触发价格"
 
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Entire {token} borrow"
-#~ msgstr "全部 {token} 借款"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Entire {token} supply"
-#~ msgstr "全部 {token} 存入"
-
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 msgid "Entry price"
@@ -3516,10 +3134,6 @@ msgstr "建立连接"
 #: src/components/staking/staking-view.tsx
 msgid "Estimated APR {0}"
 msgstr "预计 APR {0}"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Estimated APR unavailable"
-#~ msgstr "预计 APR 不可用"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Estimated fee"
@@ -3629,10 +3243,6 @@ msgstr "已过期"
 msgid "Expires {expiresAt}"
 msgstr "{expiresAt} 到期"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Expires {expiresAtLabel}."
-#~ msgstr "{expiresAtLabel} 到期。"
-
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Expires today"
@@ -3697,10 +3307,6 @@ msgstr "正在导出成交历史..."
 msgid "Exporting TWAP fill history..."
 msgstr "正在导出 TWAP 成交记录..."
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "failed"
-#~ msgstr "失败"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
@@ -3715,10 +3321,6 @@ msgstr "无法生成平仓委托"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Failed to cancel order."
 msgstr "取消委托失败。"
-
-#: src/lib/trade/order-submission-feedback.ts
-#~ msgid "Failed to cancel TWAP order."
-#~ msgstr "TWAP 订单撤销失败。"
 
 #: src/components/trade/header/language-switcher.tsx
 #: src/components/trade/header/language-switcher.tsx
@@ -3759,62 +3361,9 @@ msgstr "导出成交历史失败。"
 msgid "Failed to export TWAP fill history."
 msgstr "导出 TWAP 成交记录失败。"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "加载余额失败"
-
-#: src/components/trade/positions/balances-tab.tsx
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Failed to load balances."
-#~ msgstr "加载余额失败。"
-
-#: src/components/trade/positions/account-transfers-tab.tsx
-#~ msgid "Failed to load deposits and withdrawals."
-#~ msgstr "存款和提款记录加载失败。"
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Failed to load funding payments."
-#~ msgstr "加载资金费支付记录失败。"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "加载市场分类失败。"
-
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Failed to load open orders."
-#~ msgstr "加载未成交订单失败。"
-
-#: src/config/ui-text.ts
-#~ msgid "Failed to load order book."
-#~ msgstr "加载订单簿失败。"
-
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Failed to load order history."
-#~ msgstr "加载订单历史失败。"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "加载仓位失败。"
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Failed to load trade history."
-#~ msgstr "加载交易历史失败。"
-
-#: src/components/trade/orderbook/trades-panel.tsx
-#~ msgid "Failed to load trades."
-#~ msgstr "加载成交记录失败。"
-
-#: src/components/trade/positions/twap-fill-history-table.tsx
-#~ msgid "Failed to load TWAP fill history."
-#~ msgstr "加载 TWAP 填充历史失败。"
-
-#: src/components/trade/positions/twap-history-table.tsx
-#~ msgid "Failed to load TWAP history."
-#~ msgstr "加载 TWAP 历史失败。"
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Failed to load TWAP orders."
-#~ msgstr "TWAP 订单加载失败。"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -3833,10 +3382,6 @@ msgstr "反手失败"
 msgid "Failed to save image"
 msgstr "保存图片失败"
 
-#: src/components/trade/positions/position-pnl-share-modal.tsx
-#~ msgid "Failed to save share image"
-#~ msgstr "保存分享图片失败"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to submit close orders"
 msgstr "提交平仓委托失败"
@@ -3845,17 +3390,9 @@ msgstr "提交平仓委托失败"
 msgid "Failed to terminate TWAP."
 msgstr "TWAP 终止失败。"
 
-#: src/components/trade/tradebox/account-mode-modal.tsx
-#~ msgid "Failed to update account mode"
-#~ msgstr "账户模式更新失败"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to update isolated margin"
 msgstr "调整逐仓保证金失败"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Failed to update TP/SL orders"
-#~ msgstr "更新 TP/SL 委托失败"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Favorites"
@@ -3998,10 +3535,6 @@ msgstr "按类型筛选成交历史"
 msgid "Filter validators"
 msgstr "筛选验证者"
 
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Final amount"
-#~ msgstr "最终金额"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Finish"
 msgstr "完成"
@@ -4015,6 +3548,10 @@ msgstr "切换划转方向"
 msgid "Following {0} days"
 msgstr "已跟随 {0} 天"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "如需核对私有草稿，请在执行器输入 draft 查看订单和剩余时间。只有你本人能在那里提交。"
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "适合希望获得更高灵活性和资金效率的高级用户。现货和永续交易完全统一，符合条件的抵押资产（如 HYPE 和 BTC）可直接用作永续抵押品，无需转换为结算资产。"
@@ -4025,20 +3562,9 @@ msgstr "例如：grid-bot"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/tests/cctp-deposit-notification-lifecycle.test.tsx
-#: src/lib/tests/cctp-deposit-tracking-notifier.test.tsx
-#~ msgid "Forward transaction submitted"
-#~ msgstr "转发交易已提交"
-
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Forwarding deposit"
 msgstr "正在转发存款"
-
-#: src/components/trade/tradebox/twap-order-summary.tsx
-#~ msgid "Frequency"
-#~ msgstr "频率"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
@@ -4082,12 +3608,6 @@ msgctxt "Cumulative position funding"
 msgid "Funding"
 msgstr "资金费"
 
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "FUNDING"
-#~ msgstr "资金费率"
-
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Funding comparison"
 msgstr "资金费率对比"
@@ -4097,10 +3617,6 @@ msgstr "资金费率对比"
 #: src/config/desktop-nav.ts
 msgid "Funding Comparison"
 msgstr "资金费率对比"
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Funding data could not be validated. Refresh and try again."
-#~ msgstr "无法验证资金费数据。请刷新后重试。"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgid "Funding history interval"
@@ -4115,14 +3631,6 @@ msgstr "资金费支付记录"
 msgid "Funding Payments"
 msgstr "资金费用"
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments are unavailable"
-#~ msgstr "资金费支付记录不可用"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments for {0}"
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Funding payments for <0>{0}</0>"
@@ -4131,10 +3639,6 @@ msgstr "<0>{0}</0> 的资金费支付记录"
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Funding payments pagination"
 msgstr "资金费支付记录分页"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments will load automatically when the connection returns."
-#~ msgstr "连接恢复后将自动加载资金费支付记录。"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Funding period"
@@ -4145,10 +3649,6 @@ msgstr "资金费率周期"
 msgid "Funding Rate"
 msgstr "资金费率"
 
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "各交易所之间的资金费率差异。"
-
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
 msgstr "资金费率历史"
@@ -4157,10 +3657,6 @@ msgstr "资金费率历史"
 #: src/components/trade/positions/funding-tab.tsx
 msgid "Funding shown"
 msgstr "当前显示资金费"
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Funding updates paused."
-#~ msgstr "资金费更新已暂停。"
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Funds action progress"
@@ -4182,10 +3678,6 @@ msgstr "此账户不支持资金操作。"
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Funds are in Spot account"
 msgstr "资金在现货账户"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Funds arrive after the withdrawal is confirmed on Arbitrum. Check the destination account for receipt."
-#~ msgstr "提款在 Arbitrum 上确认后到账，请在目标账户查看收款。"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Funds operation record cannot be read"
@@ -4303,30 +3795,13 @@ msgstr "历史 APR 不代表未来表现；所显示的 APR 可能变化。"
 msgid "History"
 msgstr "历史"
 
-#: src/components/trade/positions/history-tab.tsx
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "History data could not be validated. Refresh and try again."
-#~ msgstr "无法验证历史数据。请刷新后重试。"
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Hold for {holdSeconds} seconds to reveal the QR code"
 msgstr "按住 {holdSeconds} 秒显示二维码"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold for 4 seconds to reveal phone access QR"
-#~ msgstr "按住 4 秒以显示手机访问二维码"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold for 4 seconds to reveal the QR code"
-#~ msgstr "按住 4 秒显示二维码"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Hold to reveal"
 msgstr "按住以显示"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold to reveal QR"
-#~ msgstr "按住以显示二维码"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hour(s)"
@@ -4339,10 +3814,6 @@ msgstr "每小时"
 #: src/components/trade/mobile/mobile-market-bar.tsx
 msgid "Hourly rate paid by longs to shorts (if negative, shorts pay longs). Funding has no associated fee; it is a peer-to-peer transfer between users to push the price toward the spot price. See the documentation for details."
 msgstr "多头支付空头的小时费率（如果为负，则空头支付多头）。资金费没有关联费用，是用户之间的点对点转移，以将价格推向现货价格。详见文档。"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Hours must be 0-{HOURS_MAX}"
-#~ msgstr "小时数必须为 0-{HOURS_MAX}"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
@@ -4364,10 +3835,6 @@ msgstr "时"
 msgid "HYPE is the native token of Hyperliquid."
 msgstr "HYPE 是 Hyperliquid 的原生代币。"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Hyperliquid approval could not be checked. Check your connection and retry."
-#~ msgstr "无法检查 Hyperliquid 授权。请检查网络连接后重试。"
-
 #: src/components/agents/agents-view.tsx
 msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
 msgstr "Hyperliquid 的余额、持仓和成交记录是公开的。连接无需账户，也请检查 AI 应用的权限。"
@@ -4383,11 +3850,6 @@ msgstr "Hyperliquid 文档说明：最近一次存入 HLP 后锁定 4 天，用�
 #: src/lib/errors/action-error.ts
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "Hyperliquid 当前未将此账户标记为符合创建推荐码的条件。"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4412,10 +3874,6 @@ msgstr "Hyperliquid 已拒绝请求"
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid rejected the verified public request."
 msgstr "Hyperliquid 拒绝了这笔已核验的公开请求。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hyperliquid reports that this trading key was replaced, changed, or expired."
-#~ msgstr "Hyperliquid 显示此交易密钥已被替换、更改或已过期。"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Hyperliquid requires at least $1 to stay supplied. Withdraw everything with Max, or leave at least $1."
@@ -4466,10 +3924,6 @@ msgstr "身份版本"
 msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
 msgstr "如果这个请求是别人发给您的，请停止操作。对方可能通过交易亏光您的全部余额。"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "If you did not import this yourself, revoke phone access from the master wallet on desktop now."
-#~ msgstr "如果这不是你本人导入的，请立即在电脑端用主钱包撤销手机访问权限。"
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "If you paid, USDC arrives in your wallet on Arbitrum once the provider completes the purchase. Check the payment provider's email before trying again."
 msgstr "如已付款，服务商完成购买后 USDC 会到达您在 Arbitrum 上的钱包。重试前请先查看支付服务商发来的邮件。"
@@ -4502,13 +3956,13 @@ msgstr "导入手机访问权限"
 msgid "Important: send only native USDC on Arbitrum to this address. Other assets, including USDC.e, and transfers on other networks will not be credited to your trading account."
 msgstr "重要：请仅通过 Arbitrum 网络向此地址发送原生 USDC。发送其他资产（包括 USDC.e）或使用其他网络，将不会存入交易账户。"
 
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "Important: this address can only receive native USDC on Arbitrum. Do not send USDC.e or assets from other networks. Minimum deposit is {minimumDeposit}."
-#~ msgstr "重要：此地址只能接收 Arbitrum 网络的原生 USDC。请勿发送 USDC.e 或其他网络的资产。最低存款金额为 {minimumDeposit}。"
-
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "导入后将替换这台手机上当前的交易会话。"
+
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "在「API 钱包」中选择「连接本机执行器」。账户码只粘贴到你自己的执行器，切勿发给 AI。"
 
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
@@ -4649,10 +4103,6 @@ msgstr "逐仓"
 msgid "Isolated margin"
 msgstr "逐仓保证金"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Isolated margin updated"
-#~ msgstr "逐仓保证金已更新"
-
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
 msgid "Jailed"
@@ -4670,25 +4120,13 @@ msgstr "加入时间"
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "继续按住 {remainingSeconds} 秒"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep holding for 4 seconds. Release, leave, blur, or press Escape to cancel."
-#~ msgstr "请持续按住 4 秒。松开、移出、失去焦点或按 Esc 键均会取消。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep holding... {remainingSeconds}s"
-#~ msgstr "请继续按住…还剩 {remainingSeconds} 秒"
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "保持执行器运行。再次打开 {launcher}，选同一网络，再选择客户端。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
 msgstr "请保持此窗口打开，并在钱包中确认或拒绝请求。请勿再次提交存款。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep this window open until Hyperliquid finishes checking the wallet action."
-#~ msgstr "请保持此窗口打开，直至 Hyperliquid 完成钱包操作检查。"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "Keep this window open while Hyperliquid processes the request."
-#~ msgstr "Hyperliquid 处理请求期间，请保持此窗口打开。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Keep this window open."
@@ -4757,10 +4195,6 @@ msgstr "离开此市场"
 #: src/components/trade/tradebox/trade-header.tsx
 msgid "Legacy"
 msgstr "旧版记录"
-
-#: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
-#~ msgid "Legacy Bridge2 deposits are no longer accepted. Automatic deposits are paused."
-#~ msgstr "不再接受旧版 Bridge2 存款。自动存款已暂停。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
@@ -4863,10 +4297,6 @@ msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "限价平仓 {displayName}"
 
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Limit close order placed"
-#~ msgstr "限价平仓委托已提交"
-
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Limit execution"
 msgstr "限价执行"
@@ -4895,10 +4325,6 @@ msgstr "关联桌面钱包"
 msgid "Link mobile device"
 msgstr "关联移动设备"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Linked staking account: {0}."
-#~ msgstr "已关联质押账户：{0}。"
-
 #. placeholder {0}: shortenAddress(link.stakingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
 msgid "Linked staking account: <0>{0}</0>."
@@ -4926,12 +4352,6 @@ msgstr "强平价格"
 #: src/components/trade/chart/tradingview-chart.tsx
 msgid "Live chart data is rate limited. Retrying shortly."
 msgstr "实时图表数据受到速率限制，即将重试。"
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#: src/components/trade/positions/position-market-close-modal.tsx
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Live position data is stale. Wait for the account connection to recover."
-#~ msgstr "实时仓位数据不是最新状态。请等待账户连接恢复。"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Live position data is unavailable. Wait for the account connection to recover before adjusting margin."
@@ -4970,18 +4390,6 @@ msgstr "正在加载已授权的 API 钱包"
 msgid "Loading balances"
 msgstr "正在加载余额"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "正在加载所有链上的余额…"
-
-#: src/components/trade/positions/balances-tab.tsx
-#~ msgid "Loading balances..."
-#~ msgstr "加载余额中..."
-
-#: src/components/trade/positions/account-transfers-tab.tsx
-#~ msgid "Loading deposits and withdrawals..."
-#~ msgstr "正在加载存款和提款记录..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -5007,30 +4415,14 @@ msgstr "正在加载市场"
 msgid "Loading markets..."
 msgstr "加载市场中..."
 
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Loading open orders..."
-#~ msgstr "加载未成交订单中..."
-
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Loading order history"
 msgstr "正在加载委托历史"
 
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Loading order history..."
-#~ msgstr "正在加载订单历史…"
-
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Loading position data. Switching to Isolated mode is temporarily unavailable."
 msgstr "正在加载持仓数据，暂时无法切换到逐仓模式。"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Loading position..."
-#~ msgstr "正在加载仓位..."
-
-#: src/components/trade/positions/positions-tab.tsx
-#~ msgid "Loading positions..."
-#~ msgstr "加载仓位中..."
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Loading QR code"
@@ -5052,11 +4444,6 @@ msgstr "正在加载质押账户"
 msgid "Loading staking table"
 msgstr "正在加载质押表格"
 
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#: src/components/trade/positions/position-market-close-modal.tsx
-#~ msgid "Loading the latest position..."
-#~ msgstr "正在加载最新仓位..."
-
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Loading token metadata..."
 msgstr "正在加载代币元数据..."
@@ -5066,22 +4453,6 @@ msgstr "正在加载代币元数据..."
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Loading trade history"
 msgstr "正在加载成交历史"
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Loading trade history..."
-#~ msgstr "加载交易历史中..."
-
-#: src/components/trade/positions/twap-fill-history-table.tsx
-#~ msgid "Loading TWAP fill history..."
-#~ msgstr "正在加载 TWAP 填充历史..."
-
-#: src/components/trade/positions/twap-history-table.tsx
-#~ msgid "Loading TWAP history..."
-#~ msgstr "正在加载 TWAP 历史..."
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Loading TWAP orders..."
-#~ msgstr "加载 TWAP 订单中..."
 
 #: src/components/vaults/vaults-page.tsx
 msgid "Loading Vault details"
@@ -5173,6 +4544,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5236,27 +4608,11 @@ msgstr "更新杠杆前保证金模式已变化"
 msgid "Margin mode data is unavailable"
 msgstr "保证金模式数据不可用"
 
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Margin mode updated"
-#~ msgstr "保证金模式已更新"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Margin mode updated. Leverage updated to {leverage}x"
-#~ msgstr "保证金模式已更新，杠杆已调整为 {leverage} 倍"
-
-#: src/config/ui-text.ts
-#~ msgid "Margin Ratio"
-#~ msgstr "保证金率"
-
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/components/trade/tradebox/scale-order-summary.tsx
 #: src/config/trade-panel-labels.ts
 msgid "Margin Req."
 msgstr "保证金要求"
-
-#: src/config/ui-text.ts
-#~ msgid "Margin Used"
-#~ msgstr "已用保证金"
 
 #: src/config/market-header.ts
 msgid "Mark"
@@ -5354,10 +4710,6 @@ msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "市价平仓 {displayName}"
 
-#: src/components/trade/positions/position-market-close-modal.tsx
-#~ msgid "Market Close {formattedCloseSize} {sizeSymbol}"
-#~ msgstr "市价平仓 {formattedCloseSize} {sizeSymbol}"
-
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Market close confirmation"
 msgstr "市价平仓确认"
@@ -5404,14 +4756,6 @@ msgstr "个市场"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "市场"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "市场 / 排行榜"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Master wallet"
-#~ msgstr "主钱包"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5538,10 +4882,6 @@ msgstr "最低值 <0>{0}</0>；最高值 <1>{1}</1>。"
 msgid "Minimum deposit is {0} USDC"
 msgstr "最低存款为 {0} USDC"
 
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Minimum deposit is 5 USDC"
-#~ msgstr "最低存款为 5 USDC"
-
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Minimum order value is {ORDER_MIN_NOTIONAL_USD} USDC after size rounding."
 msgstr "数量取整后，最低订单价值必须达到 {ORDER_MIN_NOTIONAL_USD} USDC。"
@@ -5564,36 +4904,13 @@ msgid "Minute(s)"
 msgstr "分钟"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Minutes must be 0-{MINUTES_PER_INPUT_MAX}"
-#~ msgstr "分钟数必须为 0-{MINUTES_PER_INPUT_MAX}"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Minutes must be 0-{TWAP_MINUTES_PER_INPUT_MAX}"
 msgstr "分钟数须为 0-{TWAP_MINUTES_PER_INPUT_MAX}"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile access revoked. The inaccessible replacement expires at {expiresAtLabel}."
-#~ msgstr "移动访问权限已撤销。不可访问的替换密钥将于 {expiresAtLabel} 过期。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile QR creation is temporarily unavailable."
-#~ msgstr "暂时无法创建移动端二维码。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 #: src/routes/mobile-agent-sync.tsx
 msgid "Mobile QR import is temporarily unavailable."
 msgstr "暂时无法导入移动端二维码。"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Mobile QR import is unavailable and its temporary copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "移动端二维码导入不可用，且无法清除其临时副本。请关闭此标签页并清除此网站的数据。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile QR reveal is temporarily unavailable. Revoke this key if you no longer need it."
-#~ msgstr "暂时无法显示移动端二维码。如果不再需要此密钥，请将其撤销。"
 
 #: src/components/api-wallet/api-wallet-fixture.tsx
 msgid "Mock account"
@@ -5621,10 +4938,6 @@ msgstr "修改 {marketLabel} 订单"
 #: src/lib/tests/catalog-completeness-contract.test.ts
 msgid "Modify Order for {marketLabel}: {modifyUnavailableReason}"
 msgstr "修改 {marketLabel} 订单：{modifyUnavailableReason}"
-
-#: src/components/trade/mobile/mobile-order-modification-modal.tsx
-#~ msgid "Modifying..."
-#~ msgstr "正在修改..."
 
 #: src/components/trade/mobile/mobile-nav-drawer.tsx
 #: src/config/desktop-nav.ts
@@ -5717,10 +5030,6 @@ msgid "New funds actions are locked until this record is resolved."
 msgstr "在此记录得到处理前，新的资金操作已锁定。"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "New mobile pairing is temporarily unavailable"
-#~ msgstr "暂时无法进行新的移动设备配对"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "New mobile pairing is temporarily unavailable."
 msgstr "新的移动配对暂不可用。"
 
@@ -5783,14 +5092,6 @@ msgstr "没有进行中的 TWAP 委托。"
 msgid "No API wallets authorized"
 msgstr "尚未授权任何 API 钱包"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "No approved mobile Agent remains."
-#~ msgstr "已无获批的移动交易密钥。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "No approved mobile Agent remains. Local mobile access was cleared."
-#~ msgstr "已无获批的移动交易密钥。本地移动访问权限已清除。"
-
 #: src/lib/errors/definitions/balance.ts
 msgid "No balance"
 msgstr "无余额"
@@ -5832,14 +5133,6 @@ msgstr "该市场尚未提供说明。"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "No description was provided by the Vault."
 msgstr "该金库未提供说明。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "No desktop QR is loaded. Return to the terminal scanner or scan a fresh QR with your system camera."
-#~ msgstr "尚未加载桌面二维码。请返回终端扫描器，或使用系统相机扫描新二维码。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "No desktop wallet QR was found."
-#~ msgstr "未找到桌面钱包二维码。"
 
 #: src/components/earn/earn-view.tsx
 msgid "No earn actions yet"
@@ -6055,21 +5348,9 @@ msgstr "交易所无响应"
 msgid "No reward assets are currently reported for this account."
 msgstr "Hyperliquid 当前未返回此账户的奖励资产。"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "未返回此账户的奖励记录。"
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "暂无可用路径。请尝试其他金额或资产。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "未关联独立的质押账户。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "未返回此账户的质押操作记录。"
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -6192,10 +5473,6 @@ msgstr "官方金库"
 msgid "Offline"
 msgstr "离线"
 
-#: src/config/ui-text.ts
-#~ msgid "OI"
-#~ msgstr "持仓量"
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "On iPhone or iPad, open the Share menu, choose Add to Home Screen, then launch {BRAND_NAME} from your Home Screen."
 msgstr "在 iPhone 或 iPad 上，打开“分享”菜单，选择“添加到主屏幕”，然后从主屏幕启动 {BRAND_NAME}。"
@@ -6251,6 +5528,11 @@ msgstr "只有此转账会启动耗时约 5 分钟的测试网队列。Hyperliqu
 msgid "Open"
 msgstr "未成交"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "在 Mac 打开 {launcher}，选择 {network}。本机客户端选 1，私有隧道选 2。"
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "打开 API 钱包"
@@ -6264,12 +5546,6 @@ msgstr "打开命令菜单"
 #: src/components/trade/positions/balances-tab.tsx
 msgid "Open Deposit to prepare your email wallet."
 msgstr "打开存款功能以准备您的邮箱钱包。"
-
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "OPEN INT"
-#~ msgstr "持仓量"
 
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/config/market-header.ts
@@ -6336,14 +5612,6 @@ msgstr "在浏览器中打开代币"
 msgid "Opening your order"
 msgstr "正在打开你的订单"
 
-#: src/components/staking/staking-action-modal.tsx
-#~ msgid "Operation in progress"
-#~ msgstr "操作进行中"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Operation verified"
-#~ msgstr "操作已验证"
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "OR"
 msgstr "或"
@@ -6351,10 +5619,6 @@ msgstr "或"
 #: src/config/market-header.ts
 msgid "Oracle"
 msgstr "预言机"
-
-#: src/config/ui-text.ts
-#~ msgid "ORACLE"
-#~ msgstr "预言机"
 
 #: src/components/earn/earn-view.tsx
 msgid "Oracle Price"
@@ -6384,11 +5648,6 @@ msgstr "订单簿"
 msgid "Order book animations"
 msgstr "订单簿动画"
 
-#: src/components/trade/components/global-settings-modal.tsx
-#: src/components/trade/components/global-settings-modal.tsx
-#~ msgid "Order book in quote asset"
-#~ msgstr "以计价资产显示订单簿"
-
 #: src/config/orderbook-labels.ts
 msgid "Order book view"
 msgstr "订单簿视图"
@@ -6396,10 +5655,6 @@ msgstr "订单簿视图"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Order canceled"
 msgstr "委托已取消"
-
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order cancellation confirmed."
-#~ msgstr "撤单已确认。"
 
 #: src/hooks/trade/use-order-confirmation.ts
 #: src/lib/errors/format.ts
@@ -6411,10 +5666,6 @@ msgstr "订单条件在确认前发生变化，请重新核对后再提交。"
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Order confirmation"
 msgstr "下单确认"
-
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order confirmed by the exchange."
-#~ msgstr "交易所已确认订单。"
 
 #: src/lib/trade/order-notification-copy.ts
 #: src/lib/trade/order-submission-feedback.ts
@@ -6436,20 +5687,8 @@ msgid "Order History"
 msgstr "委托历史"
 
 #: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Order history is unavailable"
-#~ msgstr "委托历史不可用"
-
-#: src/components/historical-orders/historical-orders-page.tsx
 msgid "Order history pagination"
 msgstr "委托历史分页"
-
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Order history updates paused."
-#~ msgstr "委托历史更新已暂停。"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Order history will load automatically when the connection returns."
-#~ msgstr "连接恢复后将自动加载委托历史。"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
@@ -6464,22 +5703,9 @@ msgstr "订单链接"
 msgid "Order market context does not match the submitted asset."
 msgstr "委托的市场上下文与提交的资产不匹配。"
 
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order modification confirmed."
-#~ msgstr "委托修改已确认。"
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "Order modification submitted. Waiting for the open-orders update."
-#~ msgstr "委托修改已提交，正在等待当前委托更新。"
-
 #: src/lib/errors/definitions/reduce-only.ts
 msgid "Order must reduce your current position"
 msgstr "订单方向必须减少当前持仓"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Order Queue"
-#~ msgstr "订单队列"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Order results"
@@ -6541,15 +5767,6 @@ msgstr "委托将一直挂单，直至成交或取消。"
 msgid "Orders"
 msgstr "委托"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Orders from the phone include the {BRAND_NAME} builder fee, which only this wallet can approve. Approve it once, then approve the mobile trading key."
-#~ msgstr "手机下的订单包含 {BRAND_NAME} 的 Builder 费用，只有这个钱包能批准。请先批准一次，再授权移动交易密钥。"
-
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Orders with a client order ID cannot be modified here. Cancel and replace the order instead."
-#~ msgstr "带客户端订单 ID 的委托不能在此修改，请取消后重新下单。"
-
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/lib/tests/catalog-completeness-contract.test.ts
@@ -6559,10 +5776,6 @@ msgstr "关联止盈止损的委托不能在此修改。"
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Orders, cancels and other trading actions expire if the exchange has not accepted them within 15 seconds."
 msgstr "下单、撤单等交易操作若在 15 秒内未被交易所接受，将自动失效。"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Ordinary order history for {0}"
-#~ msgstr ""
 
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -6594,10 +5807,6 @@ msgstr "其他流水更新"
 msgid "Owner"
 msgstr "所有者"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Owner account"
-#~ msgstr "所有者账户"
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -6618,10 +5827,6 @@ msgstr "页面未找到"
 msgid "Page reloads when changed"
 msgstr "更改后页面将重新加载"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "partial"
-#~ msgstr "部分成功"
-
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Partial amount"
 msgstr "部分数量"
@@ -6629,10 +5834,6 @@ msgstr "部分数量"
 #: src/lib/trade/fill-direction.ts
 msgid "Partial Borrow Liquidation"
 msgstr "借款部分强平"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Partial result — reopen to retry"
-#~ msgstr "部分成功 — 重新打开后可重试"
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially completed"
@@ -6652,16 +5853,6 @@ msgstr "部分成交 {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "粘贴连接地址。不需要登录，如果询问认证方式，选“无”。"
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "暂停"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "暂停不可用：Hyperliquid 不支持暂停正在执行的 TWAP 委托。"
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -6679,10 +5870,6 @@ msgid "Payment Token"
 msgstr "支付币种"
 
 #: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "pending"
-#~ msgstr "待处理"
-
-#: src/components/trade/tradebox/order-toast.tsx
 msgid "Pending"
 msgstr "等待处理"
 
@@ -6695,10 +5882,6 @@ msgid "Pending operation needs verification"
 msgstr "待处理操作需要验证"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "待处理 Spot 转账"
-
-#: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
 msgstr "待转入 Spot"
 
@@ -6709,10 +5892,6 @@ msgstr "表现"
 #: src/components/vaults/vaults-list.tsx
 msgid "Performance period"
 msgstr "表现周期"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Permanent link requested for {0}."
-#~ msgstr "已请求永久关联至 {0}。"
 
 #. placeholder {0}: shortenAddress(link.stakingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
@@ -6768,25 +5947,13 @@ msgstr "合约维持保证金"
 msgid "Perps PNL"
 msgstr "合约盈亏"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access could not be activated or fully removed from this device. Clear this site's data before retrying."
-#~ msgstr "无法激活手机访问权限，也无法将其从此设备上完全移除。重试前，请清除此网站的数据。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access could not be saved on this device. Check browser storage and retry."
-#~ msgstr "无法在此设备上保存手机访问权限。请检查浏览器存储后重试。"
-
-#: src/components/trade/components/mobile-agent-ended-notifier.tsx
-#~ msgid "Phone access ended"
-#~ msgstr "手机访问已结束"
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "个人执行器"
 
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "{account} 的手机访问已结束"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access is ready, but the temporary QR copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "手机访问权限已就绪，但无法清除二维码的临时副本。请关闭此标签页并清除此网站的数据。"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Phone access QR code"
@@ -6795,10 +5962,6 @@ msgstr "手机访问二维码"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Phone access ready"
 msgstr "手机访问已就绪"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone-access storage is unavailable. Close this tab and clear this site's data before scanning again."
-#~ msgstr "手机访问权限存储不可用。请关闭此标签页并清除此网站的数据，然后重新扫描。"
 
 #. placeholder {0}: input.sideLabel
 #: src/lib/trade/use-button-content.ts
@@ -6809,10 +5972,6 @@ msgstr "提交 {0} 委托"
 #: src/components/trade/positions/position-limit-close-modal.tsx
 msgid "Place Limit Close"
 msgstr "提交限价平仓"
-
-#: src/hooks/trade/use-order-display-labels.ts
-#~ msgid "Placed"
-#~ msgstr "已提交"
 
 #: src/components/staking/staking-fixture.tsx
 msgid "Placeholder validator data for visual review."
@@ -6875,10 +6034,6 @@ msgstr "投资组合账户杠杆"
 #: src/components/portfolio/portfolio-overview.tsx
 msgid "Portfolio account scope"
 msgstr "投资组合账户范围"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "投资组合历史"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -6944,16 +6099,8 @@ msgid "Position data is unavailable"
 msgstr "仓位数据不可用"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "仓位数据暂不可用。请等待账户连接恢复后再更改保证金模式。"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
 msgstr "仓位保证金"
-
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Position reversed — {marketLabel}"
-#~ msgstr "仓位已反向 — {marketLabel}"
 
 #: src/lib/trade/position-market-close-errors.ts
 #: src/lib/trade/position-submit-feedback.ts
@@ -7048,9 +6195,9 @@ msgstr "正在准备交易..."
 msgid "Preparing your quote..."
 msgstr "正在准备报价…"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Press and hold for 4 seconds"
-#~ msgstr "按住 4 秒"
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "请先问我市场和金额，再预览一笔现货买单。显示数量和价格上限，不要提交。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7213,18 +6360,10 @@ msgstr "按比例平仓"
 msgid "Protection price"
 msgstr "保护价"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "公开验证者数据仍然可见。账户余额和操作需要经过验证的所有者。"
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
 msgstr "链接到 {0} 市场的二维码"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "QR reveal progress"
-#~ msgstr "二维码显示进度"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR unavailable"
@@ -7249,10 +6388,6 @@ msgstr "报价刷新失败，请重试后再确认。"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "报价已更新，请核对新金额后再确认。"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "不同报价资产的奖励将分别显示，不会合并为 USD 金额。"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -7291,18 +6426,6 @@ msgstr "费率相同"
 msgid "Read official referral rules"
 msgstr "阅读官方推荐规则"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "只读"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Ready for verification"
-#~ msgstr "可以验证"
-
-#: src/components/trade/twap-history-feedback.tsx
-#~ msgid "Real-time TWAP updates are unavailable. Showing the latest loaded data."
-#~ msgstr "TWAP 实时更新暂不可用。正在显示最近加载的数据。"
-
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "已实现盈亏"
@@ -7323,17 +6446,9 @@ msgstr "近期历史记录超过安全显示上限。请导出 CSV 以获取更�
 msgid "Recent reward claims"
 msgstr "最近领取记录"
 
-#: src/components/referrals/referral-activity.tsx
-#~ msgid "Recent reward claims could not be verified."
-#~ msgstr "无法验证最近的奖励领取记录。"
-
 #: src/config/orderbook-labels.ts
 msgid "Recent Trades"
 msgstr "最近成交"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Rechecking approval..."
-#~ msgstr "正在重新检查授权…"
 
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "Recommended"
@@ -7372,10 +6487,6 @@ msgstr "修改该委托前请重新连接交易账户。"
 #: src/components/trade/tradebox/deposit/shared-ui.tsx
 msgid "Reconnect wallet"
 msgstr "重新连接钱包"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Recovered in this tab. Expires {expiresAtLabel}."
-#~ msgstr "已在此标签页中恢复。将于 {expiresAtLabel} 过期。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Recovery could not be saved in this browser. Record the Arbitrum transaction hash before closing."
@@ -7446,18 +6557,9 @@ msgstr "推荐码已创建"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "累计成交量超过 {limit} 美元后无法绑定推荐码。"
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "累计成交量超过 10,000 美元后无法绑定推荐码。"
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "推荐码长度必须为 1–20 个字符。"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral data unavailable"
-#~ msgstr "推荐数据不可用"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Referral discounts do not apply to vaults or subaccounts."
@@ -7478,10 +6580,6 @@ msgstr "无法完成推荐请求。"
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "该推荐请求已失效。"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "推荐阶段、奖励、折扣和领取历史均对应您的 Hyperliquid 账户。"
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7530,18 +6628,6 @@ msgstr "刷新"
 msgid "Refresh both devices to update phone access, then create a new QR."
 msgstr "请在两台设备上刷新页面以更新手机访问功能，然后生成新的二维码。"
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Refresh failed. Previously loaded funding payments remain visible."
-#~ msgstr "刷新失败。此前加载的资金费支付记录仍保持可见。"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Refresh failed. Previously loaded order history remains visible."
-#~ msgstr "刷新失败。此前加载的委托历史仍保持可见。"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Refresh failed. Previously loaded trade history remains visible."
-#~ msgstr "刷新失败。此前加载的成交历史仍保持可见。"
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Refresh quote"
 msgstr "刷新报价"
@@ -7549,18 +6635,6 @@ msgstr "刷新报价"
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Refresh referral data before submitting another signed request."
 msgstr "提交另一个已签名请求前，请先刷新推荐数据。"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Refreshing referral data…"
-#~ msgstr "正在刷新推荐数据…"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Refreshing staking data…"
-#~ msgstr "正在刷新质押数据…"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Refreshing Vault data. Actions are temporarily unavailable."
-#~ msgstr "正在刷新金库数据，操作暂不可用。"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Refreshing…"
@@ -7636,10 +6710,6 @@ msgstr "因未平仓量上限而被拒绝"
 msgid "Rejected due to too many open orders"
 msgstr "因当前委托过多而被拒绝"
 
-#: src/components/trade/components/global-settings-modal.tsx
-#~ msgid "Release {APP_RELEASE_ID}"
-#~ msgstr "发布 {APP_RELEASE_ID}"
-
 #: src/components/trade/header/user-menu.tsx
 #: src/components/trade/header/user-menu.tsx
 #: src/components/ui/lazy-dialog-boundary.tsx
@@ -7665,10 +6735,6 @@ msgstr "剩余"
 #: src/components/trade/positions/twap-tab.tsx
 msgid "Remaining Time"
 msgstr "剩余时间"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Remote access is revoked, but this browser could not fully clear its local mobile state. Clear this site's data before using mobile access here again."
-#~ msgstr "远程访问权限已撤销，但此浏览器未能完全清除本地移动访问状态。再次在此使用移动访问功能前，请清除此网站的数据。"
 
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -7696,17 +6762,9 @@ msgstr "移除保证金"
 msgid "Removing margin increases liquidation risk. Hyperliquid will reject amounts that breach margin requirements."
 msgstr "移除保证金会增加强平风险。超出保证金要求的金额将被 Hyperliquid 拒绝。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Rendering QR"
-#~ msgstr "正在生成二维码"
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid {quantity}"
 msgstr "已偿还 {quantity}"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Repaid {token}"
-#~ msgstr "已偿还 {token}"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid entire {token} borrow"
@@ -7736,14 +6794,6 @@ msgstr "组合保证金模式下暂不支持在收益页偿还。"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repays your entire {token} borrow at the moment it executes, including accrued interest."
 msgstr "将在执行时偿还你全部的 {token} 借款，包括已产生的利息。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Replaces the current mobile Agent with a temporary inaccessible key."
-#~ msgstr "使用一个临时且不可访问的密钥替换当前移动交易密钥。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Replaces the current mobile key <0>{existingMobileAgentLabel}</0>"
-#~ msgstr "将替换当前移动密钥 <0>{existingMobileAgentLabel}</0>"
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Request not confirmed"
@@ -7857,22 +6907,6 @@ msgstr "继续跟踪"
 msgid "Retry"
 msgstr "重试"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Retry account data"
-#~ msgstr "重试账户数据"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry check"
-#~ msgstr "重新检查"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry read-only verification"
-#~ msgstr "重试只读验证"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry verification"
-#~ msgstr "重试验证"
-
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "收益率（ROE）"
@@ -7880,11 +6914,6 @@ msgstr "收益率（ROE）"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Return to your executor and press Enter to verify."
 msgstr "请回到执行器窗口，按回车核对。"
-
-#: src/components/vaults/vault-detail-view.tsx
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Returned depositors"
-#~ msgstr "返回的存款人"
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Returns delegated HYPE immediately to your available staking balance."
@@ -7912,14 +6941,6 @@ msgctxt "Position row action"
 msgid "Reverse {displayName} position"
 msgstr "反手 {displayName} 仓位"
 
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Reverse order filled for {filledSizeLabel}."
-#~ msgstr "反向委托已成交 {filledSizeLabel}。"
-
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Reverse order filled."
-#~ msgstr "反向委托已成交。"
-
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7928,10 +6949,6 @@ msgstr "反手仓位"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "Reverse quantity (2× position)"
 msgstr "反手数量（仓位的 2 倍）"
-
-#: src/components/trade/positions/position-reverse-confirmation-modal.tsx
-#~ msgid "Reversing..."
-#~ msgstr "正在反向..."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -7947,18 +6964,9 @@ msgstr "核对"
 msgid "Review active TWAP orders before retrying"
 msgstr "重试前请核对进行中的 TWAP"
 
-#: src/components/staking/staking-action-modal.tsx
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "Review again"
-#~ msgstr "重新检查"
-
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Review and approve this Hyperliquid Agent permission."
 msgstr "请核对并授权此 Hyperliquid Agent 权限。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Review and import the desktop-approved trading key. No phone wallet is required."
-#~ msgstr "检查并导入桌面端已授权的交易密钥。无需手机钱包。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Review fresh API wallet data before creating another signed request."
@@ -7972,14 +6980,6 @@ msgstr "检查邀请"
 msgid "Review only"
 msgstr "仅查看"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review phone access"
-#~ msgstr "检查手机访问权限"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review phone access with the selected master wallet before approving it."
-#~ msgstr "授权前，请使用所选主钱包检查手机访问权限。"
-
 #: src/lib/trade/order-notification-copy.ts
 msgid "Review positions"
 msgstr "请核对持仓"
@@ -7988,10 +6988,6 @@ msgstr "请核对持仓"
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Review request"
 msgstr "查看请求"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review revoke"
-#~ msgstr "检查撤销操作"
 
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Review side, size and price before each order is sent."
@@ -8018,18 +7014,6 @@ msgid "Review the pending funds operation before starting another one."
 msgstr "开始新的资金操作前，请先核对待处理的资金操作。"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Review the public fields and try again."
-#~ msgstr "请检查公开字段后重试。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Revocation was submitted but is not yet confirmed."
-#~ msgstr "撤销请求已提交，但尚未确认。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Revoke mobile access"
-#~ msgstr "撤销移动访问权限"
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward"
 msgstr "奖励"
 
@@ -8037,14 +7021,6 @@ msgstr "奖励"
 #: src/components/referrals/referred-traders.tsx
 msgid "Reward assets"
 msgstr "奖励资产"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "奖励历史仅显示已验证所有者的数据。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Reward history unavailable"
-#~ msgstr "奖励历史不可用"
 
 #: src/components/staking/staking-view.tsx
 msgid "Reward source"
@@ -8070,10 +7046,6 @@ msgstr "领取奖励"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "奖励已领取"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "奖励自动复投"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -8206,14 +7178,6 @@ msgstr "分段订单总数量不足以分配到所选订单数量"
 msgid "Scale skew must be {SCALE_SKEW_MIN}-{SCALE_SKEW_MAX}"
 msgstr "数量偏斜须为{SCALE_SKEW_MIN}-{SCALE_SKEW_MAX}"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Scan on your phone"
-#~ msgstr "用手机扫描"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Scan only with your phone. Anyone who captures this QR can use the trading key."
-#~ msgstr "请仅使用您的手机扫描。任何截取此二维码的人都能使用该交易密钥。"
-
 #: src/routes/mobile-agent-sync.tsx
 msgid "Scan the QR from Link mobile device on your desktop to load a trading key."
 msgstr "在桌面打开「关联移动设备」并扫描其二维码，以载入交易密钥。"
@@ -8221,10 +7185,6 @@ msgstr "在桌面打开「关联移动设备」并扫描其二维码，以载入
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Scan the QR from the QR icon in the top-right of {BRAND_NAME} on desktop (Link mobile device)."
 msgstr "扫描桌面端 {BRAND_NAME} 右上角二维码图标（关联移动设备）显示的二维码。"
-
-#: src/components/trade/components/mobile-agent-qr-scanner.tsx
-#~ msgid "Scan the QR shown by Link Mobile Device on your desktop."
-#~ msgstr "扫描桌面端“关联移动设备”显示的二维码。"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -8270,23 +7230,6 @@ msgstr "搜索金库"
 #: src/components/referrals/referral-dashboard.tsx
 msgid "Secure connection established. Continue with the referral action."
 msgstr "安全连接已建立。请继续完成推荐操作。"
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the active trading account could not be verified. Please retry."
-#~ msgstr "安全断开失败：无法校验当前交易账户。请重试。"
-
-#: src/hooks/wallet/use-wallet-session.ts
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the local trading key could not be removed. Please retry."
-#~ msgstr "安全断开失败：无法移除本地交易密钥。请重试。"
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the local trading session could not be cleared. Please retry."
-#~ msgstr "安全断开失败：无法清除本地交易会话。请重试。"
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect requires Web Locks support. Update your browser and try again."
-#~ msgstr "安全断开需要浏览器支持 Web Locks。请升级浏览器后重试。"
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "Secure random number generation is unavailable in this browser. Use a supported browser before placing an order."
@@ -8390,14 +7333,6 @@ msgctxt "phone order side"
 msgid "Sell / Short"
 msgstr "卖出 / 做空"
 
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Sell amount"
-#~ msgstr "卖出数量"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Sell amount ({token})"
-#~ msgstr "卖出数量（{token}）"
-
 #: src/config/trade-panel-labels.ts
 msgid "Sell Short"
 msgstr "卖出做空"
@@ -8432,20 +7367,8 @@ msgid "Send Tokens"
 msgstr "发送代币"
 
 #: src/components/trade/positions/send-modal.tsx
-#~ msgid "Send tokens to another account on the Hyperliquid L1."
-#~ msgstr "向 Hyperliquid L1 上的另一账户发送代币。"
-
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "Send USDC to your wallet address below."
-#~ msgstr "将 USDC 转入下方的钱包地址。"
-
-#: src/components/trade/positions/send-modal.tsx
 msgid "Send with Fee"
 msgstr "支付费用并发送"
-
-#: src/components/trade/positions/send-modal.tsx
-#~ msgid "Sending..."
-#~ msgstr "发送中..."
 
 #: src/components/trade/positions/send-modal.tsx
 msgid "Sent {sentAmount} {sentToken}"
@@ -8455,10 +7378,6 @@ msgstr "已发送 {sentAmount} {sentToken}"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Server unlock time: {0}"
 msgstr "服务端解锁时间：{0}"
-
-#: src/hooks/trade/use-order-display-labels.ts
-#~ msgid "Set"
-#~ msgstr "设置"
 
 #: src/components/trade/tradebox/price-input-with-percent.tsx
 msgid "Set to {p}%"
@@ -8472,6 +7391,10 @@ msgstr "设为{p}%"
 msgid "Settings"
 msgstr "设置"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "连接指南"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "7 天队列"
@@ -8479,10 +7402,6 @@ msgstr "7 天队列"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Share"
 msgstr "分享"
-
-#: src/components/trade/positions/position-pnl-share-modal.tsx
-#~ msgid "Share image saved"
-#~ msgstr "分享图片已保存"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-row.tsx
@@ -8593,10 +7512,6 @@ msgstr "签名器未就绪"
 #: src/components/staking/staking-action-modal.tsx
 msgid "Signing account"
 msgstr "签名账户"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "签名就绪"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8750,10 +7665,6 @@ msgstr "当前数据不足，部分余额暂时无法估值。"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Some order markets are unavailable. Refresh and try again."
 msgstr "部分委托市场暂不可用，请刷新后重试。"
-
-#: src/lib/trade/order-reconciliation-feedback.ts
-#~ msgid "Some orders were accepted. Review open orders before retrying."
-#~ msgstr "部分订单已被接受。重试前请检查当前委托。"
 
 #: src/components/pages/application-error-page.tsx
 #: src/components/portfolio/portfolio-performance-chart.tsx
@@ -8914,10 +7825,6 @@ msgid "Staking action history table"
 msgstr "质押操作历史表格"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Staking action history unavailable"
-#~ msgstr "质押操作历史不可用"
-
-#: src/components/staking/staking-view.tsx
 msgid "Staking actions"
 msgstr "质押操作"
 
@@ -9049,10 +7956,6 @@ msgstr "状态未确认"
 msgid "Status unconfirmed"
 msgstr "状态未确认"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Status unconfirmed. Review orders and positions before retrying."
-#~ msgstr "状态尚未确认。重试前请核对委托与持仓。"
-
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "Stay Connected"
 msgstr "保持连接"
@@ -9065,14 +7968,6 @@ msgstr "留在 {currentNetwork}"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "该密钥将保留在此手机直到 {0}，除非在桌面用主钱包撤销。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Stays on this phone until {validUntilLabel} unless you disconnect it here or revoke it from the master wallet on desktop."
-#~ msgstr "该密钥将保留在此手机直到 {validUntilLabel}，除非在此断开或在桌面用主钱包撤销。"
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "第 {currentStep} 步，共 3 步"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -9171,21 +8066,9 @@ msgstr "已提交"
 msgid "Submitted limit and trigger orders will appear here."
 msgstr "已提交的限价单与触发单将显示在这里"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Submitting"
-#~ msgstr "正在提交"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Submitting close orders..."
-#~ msgstr "正在提交平仓委托..."
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Submitting to Hyperliquid"
 msgstr "正在提交至 Hyperliquid"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Submitting..."
-#~ msgstr "提交中..."
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Submitting…"
@@ -9198,10 +8081,6 @@ msgstr "成功"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Supplied {quantity}"
 msgstr "已存入 {quantity}"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Supplied {token}"
-#~ msgstr "已存入 {token}"
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -9258,14 +8137,6 @@ msgid "Swap"
 msgstr "兑换"
 
 #: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap amount"
-#~ msgstr "兑换数量"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap amount ({token})"
-#~ msgstr "兑换数量（{token}）"
-
-#: src/components/trade/components/spot-swap-modal.tsx
 msgid "Swap direction"
 msgstr "兑换方向"
 
@@ -9279,10 +8150,6 @@ msgstr "兑换失败"
 msgid "Swap Stablecoins"
 msgstr "稳定币兑换"
 
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap submitted"
-#~ msgstr "兑换已提交"
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Swapping on same chain..."
 msgstr "正在同链兑换..."
@@ -9290,10 +8157,6 @@ msgstr "正在同链兑换..."
 #: src/lib/lifi/use-bridge.ts
 msgid "Swapping on source chain..."
 msgstr "正在源链兑换..."
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swapping..."
-#~ msgstr "兑换中..."
 
 #. placeholder {0}: entry.coin
 #. placeholder {0}: fill.coin
@@ -9351,16 +8214,6 @@ msgstr "切换至 {marketName} 市场"
 msgid "Switch to {marketName} market, {sideLabel} order"
 msgstr "切换到 {marketName} 市场，{sideLabel}委托"
 
-#: src/components/trade/mobile/mobile-trade-view.tsx
-#: src/config/ui-text.ts
-#: src/lib/trade/use-button-content.ts
-#~ msgid "Switch to Arbitrum"
-#~ msgstr "切换到 Arbitrum"
-
-#: src/components/trade/tradebox/deposit/wrong-network-screen.tsx
-#~ msgid "Switch to Arbitrum to deposit USDC to Hyperliquid"
-#~ msgstr "切换至 Arbitrum 以向 Hyperliquid 存入 USDC"
-
 #: src/config/desktop-nav.ts
 msgid "Switch to dark mode"
 msgstr "切换到深色模式"
@@ -9404,12 +8257,6 @@ msgstr "已切换为统一账户"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Switching network"
 msgstr "正在切换网络"
-
-#: src/components/trade/mobile/mobile-trade-view.tsx
-#: src/config/ui-text.ts
-#: src/lib/trade/use-button-content.ts
-#~ msgid "Switching..."
-#~ msgstr "切换中..."
 
 #: src/components/staking/staking-view.tsx
 msgid "System finalization · hash unavailable"
@@ -9529,11 +8376,6 @@ msgstr "终止 TWAP 委托"
 msgid "Terminated"
 msgstr "已终止"
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Terminating..."
-#~ msgstr "终止中..."
-
 #: src/config/footer-links.ts
 msgid "Terms"
 msgstr "条款"
@@ -9548,6 +8390,7 @@ msgstr "使用条款、隐私政策和 Cookie 政策"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -9565,10 +8408,6 @@ msgstr "测试网预览；市场链接已禁用"
 #: src/components/staking/staking-action-modal.tsx
 msgid "Testnet queue: approximately five minutes"
 msgstr "测试网队列：约 5 分钟"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "That link could not be opened safely, so nothing was loaded. Create a new QR on your desktop and scan it again."
-#~ msgstr "该链接无法安全打开，因此未载入任何内容。请在桌面重新生成二维码，再扫描一次。"
 
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
@@ -9639,33 +8478,9 @@ msgstr "金额低于该金库的最低存款额。"
 msgid "The API wallet request was rejected."
 msgstr "API 钱包请求已被拒绝。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The approval could not be rechecked. The QR remains hidden until read-only verification succeeds."
-#~ msgstr "无法重新检查授权。在只读验证成功前，二维码将保持隐藏。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The approval result is not confirmed. Retry the read-only verification before doing anything else."
-#~ msgstr "授权结果尚未确认。请先重试只读验证，再进行其他操作。"
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The approved Agent signs this Vault transfer. Closing is disabled while authorization is active."
-#~ msgstr "此金库转账由已批准的 Agent 签名。授权进行期间无法关闭。"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "The approved Hyperliquid Agent signs this request. Signed requests are never retried automatically."
-#~ msgstr "此请求由已批准的 Hyperliquid Agent 签名。已签名的请求绝不会自动重试。"
-
 #: src/lib/errors/action-error.ts
 msgid "The Arbitrum transaction did not match the reviewed deposit. Check your wallet activity before retrying."
 msgstr "Arbitrum 交易与已确认的存款信息不一致。重试前请检查钱包活动记录。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "The Arbitrum transaction is confirmed, but Circle status is temporarily unavailable. You can close this window; tracking will resume when you return."
-#~ msgstr "Arbitrum 交易已确认，但暂时无法获取 Circle 状态。你可以关闭此窗口；返回时将继续跟踪。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "The Arbitrum transaction is confirmed. Circle is minting and forwarding USDC to Hyperliquid."
-#~ msgstr "Arbitrum 交易已确认。Circle 正在铸造 USDC 并将其转发至 Hyperliquid。"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -9750,14 +8565,6 @@ msgstr "原有 TP/SL 已撤销，但新的 TP/SL 未能下达。"
 msgid "The gas-sponsored wallet is configured for a different Arbitrum network."
 msgstr "Gas 赞助钱包配置到了另一个 Arbitrum 网络。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The generated key remains only in this tab. Do not approve another key or reload the page."
-#~ msgstr "生成的密钥仅保留在此标签页中。请勿授权其他密钥或重新加载页面。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The history response could not be verified."
-#~ msgstr "无法验证历史响应。"
-
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The Hyperliquid deposit route changed before signing. Review the updated route and retry."
 msgstr "Hyperliquid 存款路由在签名前已变化。请检查更新后的路由并重试。"
@@ -9766,10 +8573,6 @@ msgstr "Hyperliquid 存款路由在签名前已变化。请检查更新后的路
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The Hyperliquid withdrawal route changed. Review the updated route and fee, then submit again."
 msgstr "Hyperliquid 提款路由已更改。请检查更新后的路由和费用，然后再次提交。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The key can trade on this account (orders, cancels, leverage, vault and sub-account moves) but cannot withdraw or send funds out of Hyperliquid; withdrawals and sends still need this master wallet."
-#~ msgstr "该密钥可在此账户交易（下单、撤单、杠杆、金库与子账户划转），但不能提现或把资金转出 Hyperliquid；提现与发送仍需此主钱包。"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "The leader receives the commission shown above from profits."
@@ -9828,14 +8631,6 @@ msgstr "网络已切换，AI 草稿已清除。"
 msgid "The network-matched public dataset could not be verified. Your account and trading are unaffected."
 msgstr "无法验证与当前网络匹配的公开数据集。您的账户和交易不受影响。"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The one-time QR could not be verified. Check your connection and retry."
-#~ msgstr "无法校验一次性二维码。请检查网络连接后重试。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The one-time QR service is unavailable. Check your connection and retry."
-#~ msgstr "一次性二维码服务不可用。请检查网络连接后重试。"
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The operation reference could not be stored safely, so nothing was signed."
 msgstr "无法安全保存操作记录，因此未进行任何签名。"
@@ -9855,10 +8650,6 @@ msgstr "订单无法立即与任何挂单成交。"
 #: src/components/trade/order-reconciliation.tsx
 msgid "The order is no longer open. Check your fills before retrying."
 msgstr "该委托已不在当前委托中。重试前请核对成交记录。"
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "The order is still being confirmed."
-#~ msgstr "订单仍在确认中。"
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
@@ -9894,17 +8685,9 @@ msgstr "该订单会使未平仓量增长过快。"
 msgid "The page is matching a new Vault ledger event and refreshed account state. It will not sign again."
 msgstr "页面正在匹配新的金库账本事件及刷新后的账户状态，不会再次签名。"
 
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "The page is refreshing from Hyperliquid. Recent changes can take a moment to appear."
-#~ msgstr "页面正在从 Hyperliquid 刷新。最新变更可能需要片刻才会显示。"
-
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "本页面加载一份近期成交快照。可导出 CSV 以请求范围更广的可用历史。"
-
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "您查找的页面不存在。"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -9932,32 +8715,8 @@ msgid "The prior request may have reached Hyperliquid. Do not submit it again. O
 msgstr "此前的请求可能已到达 Hyperliquid。请勿再次提交。打开相关页面以继续只读核对。"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The private key is created on this desktop and embedded in the QR code."
-#~ msgstr "私钥在此桌面设备上创建，并嵌入二维码中。"
-
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "The public Vault feed could not be verified. No cached or cross-network rows are shown in its place."
-#~ msgstr "无法验证公开金库数据源。不会改为显示缓存数据或其他网络的数据行。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR can trade but not withdraw. Approving replaces the key on a phone that is already linked. Do not share it, screenshot it or show it while sharing your screen."
-#~ msgstr "此二维码可以交易，但不能提款。授权会替换已关联手机上的密钥。请勿分享、截图，或在共享屏幕时展示它。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR can trade but not withdraw. Approving replaces the mobile key of a phone that is already linked, including one linked in the Hyperliquid app. Do not share it, screenshot it or show it while sharing your screen."
 msgstr "此二维码可以交易，但不能提款。授权会替换已关联手机上的移动密钥，包括在 Hyperliquid 应用中关联的手机。请勿分享、截图，或在共享屏幕时展示它。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR can trade but not withdraw. Do not share it, screenshot it or show it while sharing your screen."
-#~ msgstr "二维码只能交易、不能提款。不要分享、截图，或在共享屏幕时显示它。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR closes automatically in about {announcedSeconds} seconds"
-#~ msgstr "二维码将在约 {announcedSeconds} 秒后自动关闭"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR could not be drawn. Approve a new key to try again."
-#~ msgstr "二维码绘制失败。请重新授权密钥再试。"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR could not be drawn. Hold to reveal to try again, or reload the page if it keeps failing."
@@ -9966,10 +8725,6 @@ msgstr "二维码无法绘制。请按住以显示重试；如果一直失败，
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "The QR scanner could not load. Check your connection, reload the page and try again."
 msgstr "二维码扫描器无法加载。请检查网络连接，刷新页面后重试。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR stays hidden until you deliberately reveal it."
-#~ msgstr "在您主动显示前，二维码会保持隐藏。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "The QR stays on this device and is never uploaded."
@@ -9987,10 +8742,6 @@ msgstr "刷新后的金库信息与本次已确认的操作不一致。"
 #: src/hooks/trade/use-referral-actions.ts
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "签名前的地区可用性检查已过期。本次推荐请求未提交。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
-#~ msgstr "替代密钥在 Hyperliquid 确认前已过期。请重新检查并签署新的撤销操作。"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
@@ -10027,27 +8778,6 @@ msgstr "无法验证请求的 30 天时间窗口，因此不显示部分历史�
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "无法验证响应，因此不显示部分委托历史。"
 
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "The response could not be verified. No referral action is available until fresh data loads."
-#~ msgstr "无法验证响应。在加载最新数据前，所有推荐操作均不可用。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The response could not be verified. No validator action is available."
-#~ msgstr "无法验证响应，因此无法执行验证者操作。"
-
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "The response was missing, malformed, or could not be verified. No placeholder financial data is shown."
-#~ msgstr "响应缺失、格式错误或无法验证。不会显示占位财务数据。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The reward response could not be verified."
-#~ msgstr "无法验证奖励响应。"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The saved desktop QR was invalid. Scan a fresh QR."
-#~ msgstr "已保存的桌面二维码无效。请扫描新二维码。"
-
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "保存的记录格式无效，或浏览器存储不可用。该记录可能对应已到达 Hyperliquid 的请求，因此应用不会覆盖它，也不会启用其他资金操作。"
@@ -10070,10 +8800,6 @@ msgid "The server rejected the request. Try again later."
 msgstr "服务器拒绝了该请求，请稍后重试。"
 
 #: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "已签名的 {action} 请求只会发送一次，不会自动重试。"
-
-#: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
 msgstr "已签名的存款请求仅发送一次，不会自动重试。"
 
@@ -10088,19 +8814,6 @@ msgstr "起始值与结束值相同。"
 #: src/lib/lifi/use-bridge.ts
 msgid "The submitted bridge transaction could not be prepared for safe status tracking."
 msgstr "已提交的跨链交易无法建立安全的状态跟踪。"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The temporary phone-access QR could not be cleared. Close this tab and clear this site's data before scanning again."
-#~ msgstr "无法清除手机访问二维码的临时副本。请关闭此标签页并清除此网站的数据，然后重新扫描。"
 
 #: src/components/pages/application-error-page.tsx
 msgid "The terminal could not continue safely. Reload it before trading."
@@ -10174,10 +8887,6 @@ msgstr "钱包网络与此跨链路径不匹配。请在钱包中切换网络后
 msgid "The wallet session could not be closed, but the local trading key was removed. Retry disconnecting the wallet."
 msgstr "钱包会话未能关闭，但本地交易密钥已移除。请再次断开连接。"
 
-#: src/lib/errors/format.ts
-#~ msgid "There are no eligible rewards available to claim."
-#~ msgstr "暂无符合条件的可领取奖励。"
-
 #: src/lib/errors/action-error.ts
 msgid "There are no unclaimed rewards available to claim."
 msgstr "没有未领取奖励可供领取。"
@@ -10197,10 +8906,6 @@ msgstr "此账户已绑定推荐码，无法再绑定其他推荐码。"
 #: src/lib/errors/exchange-error-text.ts
 msgid "This account already has the {limit} named API wallets its trading volume allows. Remove one on the API Wallet page before approving another."
 msgstr "该账户的命名 API 钱包已达到其成交量允许的 {limit} 个上限。请先在 API 钱包页面移除一个，再授权新的。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This account already uses the {limit} named API wallets Hyperliquid allows, and none of them is a mobile key, so the approval will be rejected unless your trading volume allows more. Remove one you no longer use first:"
-#~ msgstr "此账户已占满 Hyperliquid 允许的 {limit} 个命名 API 钱包，且其中没有移动密钥；除非你的成交量提高了上限，否则授权会被拒绝。请先移除一个不再使用的："
 
 #: src/components/trade/components/legal-acceptance-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -10264,10 +8969,6 @@ msgstr "这份 AI 草稿可能已经提交过。本次未发送订单。请先�
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "这份 AI 草稿已经提交过（{0}）。请先核对订单。"
 
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "这份 AI 草稿已在本浏览器提交过，不再适用。请先清空表单再下单。"
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
 msgstr "这份 AI 草稿已在本浏览器提交过。请先核对订单。"
@@ -10287,14 +8988,6 @@ msgstr "这份 AI 草稿已经提交过。本次未发送订单。请先核对�
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
 msgstr "这份 AI 草稿没有发出：这个浏览器没法保存防止同一份 AI 草稿被发送两次的记录。请换一个允许 {BRAND_NAME} 保存网站数据的新版浏览器打开这个链接。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This approval recovery is no longer active."
-#~ msgstr "此授权恢复已不再有效。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This approval recovery is no longer available."
-#~ msgstr "此授权恢复已不可用。"
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "This bridge can only be resumed by the wallet that started it."
@@ -10367,35 +9060,9 @@ msgstr "完成操作前必须确认此项。"
 msgid "This description was supplied by the third-party market deployer. Treat it as unverified information."
 msgstr "此说明由第三方市场部署者提供，请将其视为未经核实的信息。"
 
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR expired, but its temporary copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "此桌面钱包二维码已过期，但无法清除其临时副本。请关闭此标签页并清除此网站的数据。"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR expired."
-#~ msgstr "此桌面钱包二维码已过期。"
-
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This desktop wallet QR expired. Create a new QR on desktop."
 msgstr "此桌面钱包二维码已过期。请在桌面端创建新二维码。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR is damaged or incomplete. Scan a new QR."
-#~ msgstr "此桌面钱包二维码已损坏或不完整。请扫描新二维码。"
-
-#: src/components/trade/components/mobile-agent-qr-scanner.tsx
-#~ msgid "This device could not securely hold the QR. Check browser storage and retry."
-#~ msgstr "此设备无法安全保存二维码。请检查浏览器存储后重试。"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This device could not securely hold the QR. Check browser storage and scan again."
-#~ msgstr "此设备无法安全保存二维码。请检查浏览器存储后重新扫描。"
 
 #: src/components/agents/agents-order-view.tsx
 msgid "This draft has expired. Ask your AI to draft it again."
@@ -10414,10 +9081,6 @@ msgstr "这张表单由一份已不再适用的 AI 草稿填写。请先清空�
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "此免 Gas 签名会创建一个用于快速交易的专用 API 钱包。该钱包无法提取资金。"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "This interface may return at most a subset of all depositors."
-#~ msgstr "此接口最多可能只返回全部存款人的一个子集。"
 
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
@@ -10471,25 +9134,9 @@ msgstr "该市场仅支持逐仓保证金模式"
 msgid "This market only supports isolated margin mode."
 msgstr "该市场仅支持逐仓保证金模式。"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This mobile trading key has expired."
-#~ msgstr "此移动交易密钥已过期。"
-
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "This name already exists. A duplicate would replace the existing API wallet."
 msgstr "该名称已存在。重名将替换现有的 API 钱包。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This one-time QR closes automatically within 60 seconds."
-#~ msgstr "此一次性二维码会在 60 秒内自动关闭。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This one-time QR could not be created. Try revealing a new QR."
-#~ msgstr "无法生成此一次性二维码。请尝试重新生成。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This one-time QR was already used or is no longer active. Scan a new QR."
-#~ msgstr "此一次性二维码已被使用或已失效。请扫描新的二维码。"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -10522,10 +9169,6 @@ msgstr "此面板未能加载。请重试，或重新加载页面。重新加载
 #: src/routes/mobile-agent-sync.tsx
 msgid "This phone could not store the trading key. Clear this site's data and scan again."
 msgstr "这部手机无法保存交易密钥。请清除本站数据后重新扫描。"
-
-#: src/lib/trade/owner-approval-message.ts
-#~ msgid "This phone uses a desktop-approved trading key. Approve trading with the master wallet on desktop first: open Link mobile device there."
-#~ msgstr "此手机使用桌面授权的交易密钥。请先在桌面用主钱包批准交易：在电脑端打开“关联移动设备”。"
 
 #: src/hooks/trade/use-deposit-availability.ts
 #: src/hooks/trade/use-funds-action-availability.ts
@@ -10571,20 +9214,8 @@ msgid "This price is {deviation} from the market price, more than the {limit} al
 msgstr "这个价格偏离市场价 {deviation}，超过允许的 {limit}。请让你的 AI 重新起草订单。"
 
 #: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR belongs to a different network. Switch networks or create a new QR on desktop."
-#~ msgstr "此二维码属于另一个网络。请切换网络，或在桌面重新生成二维码。"
-
-#: src/routes/mobile-agent-sync.tsx
 msgid "This QR belongs to a different network. Use the same network on both devices, then scan a new QR from desktop."
 msgstr "此二维码属于其他网络。请让两台设备使用同一网络，然后扫描电脑端生成的新二维码。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR belongs to a different owner account."
-#~ msgstr "此二维码属于其他所有者账户。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This QR enables trading on your phone, but not deposits or withdrawals. Do not share the QR or screenshots of it with anyone. Make sure you are not sharing your screen."
-#~ msgstr "此二维码支持在手机上交易，但不支持存款和提款。不要与他人分享此二维码或其截图。确保您没有共享您的屏幕。"
 
 #: src/routes/mobile-agent-sync.tsx
 #: src/routes/mobile-agent-sync.tsx
@@ -10599,18 +9230,6 @@ msgstr "此二维码无效或不完整。请在桌面端创建新二维码。"
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This QR is not a valid desktop wallet link."
 msgstr "此二维码不是有效的桌面钱包关联码。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was already imported on this phone. Create a new desktop QR to link again."
-#~ msgstr "此二维码已在这部手机上导入。如需重新关联，请在电脑端生成新的二维码。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was created for a different network."
-#~ msgstr "此二维码是为其他网络创建的。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was created for a different site."
-#~ msgstr "此二维码是为其他站点创建的。"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 #: src/routes/mobile-agent-sync.tsx
@@ -10635,10 +9254,6 @@ msgstr "该现货资产由第三方提供商 Unit 独立启用。"
 msgid "This spot market trades {0} against {1} on Hyperliquid."
 msgstr "该现货市场在 Hyperliquid 上交易 {0}/{1}。"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "This staking account controls trading account {0}."
-#~ msgstr "此质押账户控制交易账户 {0}。"
-
 #. placeholder {0}: shortenAddress(link.tradingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
 msgid "This staking account controls trading account <0>{0}</0>."
@@ -10652,10 +9267,6 @@ msgstr "该严格逐仓市场不允许从未平仓仓位中移除保证金。"
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "This terminal has not enabled new portfolio margin activation. Existing accounts can switch to another mode."
 msgstr "本终端暂未开放投资组合保证金的新开通。已开通账户可以切换至其他模式。"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This trading key is not the currently approved Mobile Agent. Create a new desktop QR."
-#~ msgstr "此交易密钥不是当前获批的移动交易密钥。请创建新的桌面二维码。"
 
 #: src/components/trade/positions/send-modal.tsx
 msgid "This transfer will incur a one-time fee of {reviewFee} in a USD stablecoin to activate the destination account."
@@ -10684,10 +9295,6 @@ msgstr "这是一次沙盒测试：没有扣款，也不会有 USDC 到账。"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "This will close the current position and open an equal position in the opposite direction at market price."
 msgstr "这将按市价平掉当前仓位，并建立等量的反向仓位。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This will replace any current mobile trading key with an inaccessible key. Existing phones will stop trading after Hyperliquid confirms the replacement."
-#~ msgstr "这会用一个不可访问的密钥替换当前任何移动交易密钥。Hyperliquid 确认替换后，现有手机将停止交易。"
 
 #: src/components/trade/tradebox/trade-form-tif.tsx
 #: src/components/trade/tradebox/trade-form-tif.tsx
@@ -10749,10 +9356,6 @@ msgstr "要继续，请查看并接受以下内容："
 msgid "To Spot"
 msgstr "至现货"
 
-#: src/components/trade/mobile/mobile-book-view.tsx
-#~ msgid "Toggle display units"
-#~ msgstr "切换显示单位"
-
 #: src/components/trade/tradebox/price-input-with-percent.tsx
 msgid "Toggle profit and loss unit"
 msgstr "切换盈亏单位"
@@ -10775,10 +9378,6 @@ msgstr "代币 ID"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Token metadata could not be loaded."
 msgstr "无法加载代币元数据。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Too many mobile approvals are awaiting recovery in this tab. Resolve or revoke one first."
-#~ msgstr "此标签页中有过多移动授权等待恢复。请先解决或撤销其中一项。"
 
 #: src/lib/errors/action-error.ts
 msgid "Too many requests. Wait a moment and try again."
@@ -10806,10 +9405,6 @@ msgstr "合计 ({sizeToken})"
 #: src/components/earn/earn-view.tsx
 msgid "Total Borrowed"
 msgstr "总借入"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Total claimable"
-#~ msgstr "可领取总额"
 
 #: src/components/portfolio/portfolio-overview.tsx
 msgid "Total Equity"
@@ -10910,10 +9505,6 @@ msgid "TP/SL may have changed. Review this position's TP/SL before retrying."
 msgstr "止盈止损可能已变化。重试前请检查该持仓的止盈止损。"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "TP/SL orders updated"
-#~ msgstr "止盈/止损委托已更新"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "TP/SL size scope"
 msgstr "止盈止损数量范围"
 
@@ -10941,30 +9532,14 @@ msgstr "成交历史"
 msgid "Trade History"
 msgstr "成交历史"
 
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history for {0}"
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Trade history for <0>{0}</0>"
 msgstr "<0>{0}</0> 的成交历史"
 
 #: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history is unavailable"
-#~ msgstr "成交历史不可用"
-
-#: src/components/trade-history/trade-history-page.tsx
 msgid "Trade history pagination"
 msgstr "成交历史分页"
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Trade history updates paused."
-#~ msgstr "成交历史更新已暂停。"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history will load automatically when the connection returns."
-#~ msgstr "连接恢复后将自动加载成交历史。"
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Trade on Hyperliquid"
@@ -11057,14 +9632,6 @@ msgstr "您所在的地区暂不支持交易"
 msgid "Trading is not connected in this browser. Reconnect to create or replace its trading key."
 msgstr "此浏览器尚未建立交易连接。请重新连接以创建或替换交易密钥。"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Trading key"
-#~ msgstr "交易密钥"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Trading key approved"
-#~ msgstr "交易密钥已授权"
-
 #: src/components/referrals/referral-code-card.tsx
 #: src/components/referrals/referral-code-card.tsx
 msgid "Trading volume progress"
@@ -11139,10 +9706,6 @@ msgstr "划转 USDC"
 msgctxt "Deposit method"
 msgid "Transfer USDC"
 msgstr "转入 USDC"
-
-#: src/components/trade/positions/transfer-modal.tsx
-#~ msgid "Transferring..."
-#~ msgstr "划转中..."
 
 #: src/hooks/trade/use-funds-action-availability.ts
 msgid "Transfers between Spot and Perps are unavailable in shared-balance account modes."
@@ -11243,27 +9806,6 @@ msgstr "TWAP"
 msgid "TWAP activity"
 msgstr "TWAP 活动"
 
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP cancellation confirmed."
-#~ msgstr "TWAP 撤销已确认。"
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "TWAP cancellation submitted. Waiting for the active TWAP update."
-#~ msgstr "TWAP 终止请求已提交，正在等待运行中的 TWAP 更新。"
-
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP cancellation was not confirmed. Review active TWAP orders before retrying."
-#~ msgstr "未能确认 TWAP 撤销。重试前请检查当前 TWAP 委托。"
-
-#: src/lib/trade/order-submission-feedback.ts
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "TWAP cancellation was submitted, but its status could not be confirmed. Check the active TWAP list before retrying."
-#~ msgstr "TWAP 撤销请求已提交，但无法确认其状态。重试前请检查当前 TWAP 列表。"
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "TWAP data may be stale while the connection recovers."
-#~ msgstr "连接恢复期间，TWAP 数据可能已过期。"
-
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
 msgid "TWAP execution progress"
@@ -11293,10 +9835,6 @@ msgstr "TWAP 已不在运行中。重试前请查看 TWAP 历史。"
 #: src/lib/trade/order-submission-feedback.ts
 msgid "TWAP minutes must be {TWAP_MINUTES_MIN}-{TWAP_MINUTES_MAX}"
 msgstr "TWAP 分钟数须为{TWAP_MINUTES_MIN}-{TWAP_MINUTES_MAX}"
-
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP order confirmed by the exchange."
-#~ msgstr "交易所已确认 TWAP 订单。"
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "TWAP order state is still loading. Please retry in a moment."
@@ -11441,10 +9979,6 @@ msgstr "无法验证地区可用性。本次推荐请求未提交。"
 msgid "Unable to verify regional availability. Trading is temporarily unavailable."
 msgstr "无法验证地区可用性，交易暂时不可用。"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Unable to verify regional availability. Vault actions are temporarily unavailable."
-#~ msgstr "无法核验地区可用性，金库操作暂不可用。"
-
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -11461,10 +9995,6 @@ msgstr "无法验证当前账户模式。请求未提交。"
 msgid "Unable to verify the current Circle CCTP fee and Fast Transfer capacity."
 msgstr "无法验证当前 Circle CCTP 费用和 Fast Transfer 容量。"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Unable to verify the current HyperCore USDC destination."
-#~ msgstr "无法验证当前 HyperCore USDC 目标地址。"
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "Unable to verify the current Hyperliquid deposit route. Automatic deposits are paused."
 msgstr "无法验证 Hyperliquid 当前的存款路由。自动存款已暂停。"
@@ -11477,10 +10007,6 @@ msgstr "无法验证 Hyperliquid 当前的存款路由。存款未提交。"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Unable to verify the current Hyperliquid withdrawal route."
 msgstr "无法验证 Hyperliquid 当前的提款路由。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Unable to verify withdrawal eligibility."
-#~ msgstr "无法验证提款资格。"
 
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
@@ -11504,10 +10030,6 @@ msgstr "未领取"
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Unclaimed USDC"
 msgstr "未领取 USDC"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "unconfirmed"
-#~ msgstr "未确认"
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Unconfirmed"
@@ -11546,10 +10068,6 @@ msgstr "解除委托"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Underlying asset"
 msgstr "标的资产"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "了解授权边界"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
@@ -11661,15 +10179,6 @@ msgstr "已更新"
 msgid "Updated live"
 msgstr "实时更新"
 
-#: src/components/trade/tradebox/leverage-modal.tsx
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Updated to {displayLeverage}x"
-#~ msgstr "已更新为 {displayLeverage}x"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Updating..."
-#~ msgstr "正在更新..."
-
 #: src/components/staking/staking-view.tsx
 msgid "Uptime"
 msgstr "在线率"
@@ -11682,21 +10191,9 @@ msgstr "美元价值"
 msgid "USDC"
 msgstr "USDC"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "USDC 金额"
-
-#: src/components/referrals/referral-summary-cards.tsx
-#~ msgid "USDC claimable"
-#~ msgstr "可领取 USDC"
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
 msgstr "USDC 存款已在 Arbitrum 确认"
-
-#: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
-#~ msgid "USDC deposit submitted to Hyperliquid"
-#~ msgstr "USDC 存款已提交到 Hyperliquid"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
@@ -11709,10 +10206,6 @@ msgstr "按 USDC 金额下市价单时，按标记价换算数量并向下取整
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"
 msgstr "HyperCore 上的 USDC"
-
-#: src/components/referrals/referral-summary-cards.tsx
-#~ msgid "USDC rewards"
-#~ msgstr "USDC 奖励"
 
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "USDC sent to this address is automatically deposited into your trading account."
@@ -11782,14 +10275,6 @@ msgstr "用户金库"
 msgid "Valid until"
 msgstr "有效期至"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Validating positions..."
-#~ msgstr "正在校验持仓..."
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Validating..."
-#~ msgstr "验证中..."
-
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/staking/staking-view.tsx
 msgid "Validator"
@@ -11798,10 +10283,6 @@ msgstr "验证者"
 #: src/components/staking/staking-view.tsx
 msgid "Validator commission"
 msgstr "验证者佣金"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Validator data unavailable"
-#~ msgstr "验证者数据不可用"
 
 #: src/components/staking/staking-view.tsx
 msgid "Validator performance"
@@ -11850,10 +10331,6 @@ msgstr "金库平仓"
 msgid "Vault Commission"
 msgstr "金库佣金"
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Vault data is unavailable"
-#~ msgstr "金库数据不可用"
-
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Vault deposit"
 msgstr "金库存款"
@@ -11870,10 +10347,6 @@ msgstr "金库存款已确认"
 msgid "Vault depositors"
 msgstr "金库存款人"
 
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Vault details are unavailable"
-#~ msgstr "金库详情不可用"
-
 #: src/config/account-ledger.ts
 msgid "Vault Distribution"
 msgstr "金库分配"
@@ -11889,10 +10362,6 @@ msgstr "金库锁定状态"
 #: src/components/vaults/vaults-page.tsx
 msgid "Vault not found"
 msgstr "未找到金库"
-
-#: src/components/vaults/use-vault-action-controller.ts
-#~ msgid "Vault operation failed."
-#~ msgstr "金库操作失败。"
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Vault operation failed. Verify current balances and history before trying again."
@@ -11913,10 +10382,6 @@ msgstr "金库请求失败"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Vault risk"
 msgstr "金库风险"
-
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Vault transfer confirmed"
-#~ msgstr "金库转账已确认"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Vault value"
@@ -11946,10 +10411,6 @@ msgstr "金库"
 msgid "Verification reference"
 msgstr "验证参考"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Verified Vault details are unavailable."
-#~ msgstr "无法获取已验证的金库详情。"
-
 #. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
@@ -11965,10 +10426,6 @@ msgstr "验证"
 msgid "Verify again"
 msgstr "再次验证"
 
-#: src/components/vaults/use-vault-action-controller.ts
-#~ msgid "Verify the pending funds operation before starting another one."
-#~ msgstr "开始另一项操作前，请先验证待处理的资金操作。"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Verifying"
 msgstr "正在验证"
@@ -11978,18 +10435,9 @@ msgstr "正在验证"
 msgid "Verifying access..."
 msgstr "正在验证访问权限..."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Verifying approval..."
-#~ msgstr "正在验证授权…"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Verifying from history"
 msgstr "正在通过历史记录验证"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Verifying the owner Vault balance before enabling withdrawals."
-#~ msgstr "正在核验所有者的金库余额，核验完成后才能提款。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Verifying the result"
@@ -12024,10 +10472,6 @@ msgstr "查看资产说明"
 msgid "View on explorer"
 msgstr "在区块浏览器中查看"
 
-#: src/config/ui-text.ts
-#~ msgid "VOL"
-#~ msgstr "成交量"
-
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/portfolio/portfolio-overview.tsx
 #: src/components/referrals/referred-traders.tsx
@@ -12036,21 +10480,9 @@ msgstr "在区块浏览器中查看"
 msgid "Volume"
 msgstr "成交量"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Wait for the account check to finish before approving a mobile trading key."
-#~ msgstr "请等待账户检查完成后再授权移动交易密钥。"
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Waiting for chain confirmation"
 msgstr "等待链上确认"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "Waiting for confirmation"
-#~ msgstr "正在等待确认"
-
-#: src/components/trade/mobile/mobile-order-modification-modal.tsx
-#~ msgid "Waiting for confirmation..."
-#~ msgstr "正在等待确认..."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/config/orderbook-labels.ts
@@ -12065,10 +10497,6 @@ msgstr "等待钱包签名"
 msgid "Wallet"
 msgstr "钱包"
 
-#: src/components/trade/tradebox/bridge/confirmation-screen.tsx
-#~ msgid "Wallet ({0})"
-#~ msgstr "钱包（{0}）"
-
 #. placeholder {0}: shortenAddress(address)
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Wallet (<0>{0}</0>)"
@@ -12077,10 +10505,6 @@ msgstr "钱包（<0>{0}</0>）"
 #: src/lib/errors/action-error.ts
 msgid "Wallet approval timed out. Check your wallet and try again."
 msgstr "钱包确认超时。请检查钱包后重试。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Wallet approval unavailable"
-#~ msgstr "钱包授权不可用"
 
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -12156,6 +10580,10 @@ msgstr "未能完成钱包设置。请检查网络连接后重试，或断开连
 #: src/components/trade/components/legal-acceptance-modal.tsx
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "无法验证此钱包的法律状态。请检查网络连接后重试。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "网页起草"
 
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
@@ -12288,10 +10716,6 @@ msgstr "提款规则"
 msgid "Withdrawal remains locked until the server-reported unlock time."
 msgstr "提款仍处于锁定状态，需等待服务器返回的解锁时间。"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Withdrawal remains unavailable until the owner balance is verified."
-#~ msgstr "在所有者余额完成核验前，提款不可用。"
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Withdrawal status unknown"
 msgstr "提款状态未知"
@@ -12320,10 +10744,6 @@ msgstr "将在执行时取出你全部的 {token} 存入，包括已产生的利
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew {quantity}"
 msgstr "已提款 {quantity}"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Withdrew {token}"
-#~ msgstr "已提取 {token}"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew entire {token} supply"
@@ -12357,18 +10777,6 @@ msgid "You are eligible to create a referral code."
 msgstr "您已符合创建推荐码的条件。"
 
 #: src/components/funding-history/funding-history-page.tsx
-#: src/components/historical-orders/historical-orders-page.tsx
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "You are offline"
-#~ msgstr "您已离线"
-
-#: src/components/trade/positions/funding-tab.tsx
-#: src/components/trade/positions/history-tab.tsx
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "You are offline."
-#~ msgstr "您已离线。"
-
-#: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "You are offline. Funding payments will load when the connection returns."
 msgstr "您已离线。连接恢复后将加载资金费支付记录。"
@@ -12377,18 +10785,6 @@ msgstr "您已离线。连接恢复后将加载资金费支付记录。"
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "You are offline. Order history will load when the connection returns."
 msgstr "您已离线。连接恢复后将加载委托历史。"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "You are offline. Previously loaded funding payments remain visible."
-#~ msgstr "您已离线。此前加载的资金费支付记录仍保持可见。"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "You are offline. Previously loaded order history remains visible."
-#~ msgstr "您已离线。此前加载的委托历史仍保持可见。"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "You are offline. Previously loaded trade history remains visible."
-#~ msgstr "您已离线。此前加载的成交历史仍保持可见。"
 
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -12414,10 +10810,6 @@ msgstr "您可能损失全部已存本金，金库回报不受保证。"
 #: src/components/vaults/vault-action-modal.tsx
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "您可能损失全部本金，且历史 APR 不代表未来回报。"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "You can still verify and revoke existing mobile access below."
-#~ msgstr "您仍可在下方验证并撤销现有移动访问权限。"
 
 #: src/components/agents/agents-view.tsx
 msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
@@ -12475,6 +10867,10 @@ msgstr "您的账户推荐人"
 msgid "Your AI"
 msgstr "你的 AI"
 
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "你的 AI 能看到已绑定账户的数据。私有隧道只能查询和起草，每次请求都需你同意。每笔交易都要在自己的电脑上确认。"
+
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"
 msgstr "您的全部时间 PNL"
@@ -12508,10 +10904,6 @@ msgstr "设备时钟不同步。请校正日期和时间后重试。"
 msgid "Your email wallet is unavailable. Disconnect, then log in again with the same email."
 msgstr "邮箱钱包不可用。请断开连接，然后使用同一邮箱重新登录。"
 
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Your email wallet is unavailable. Sign out and log in again with the same email, then retry."
-#~ msgstr "邮箱钱包不可用。请退出登录并使用同一邮箱重新登录，然后重试。"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Your email wallet signs the reviewed request automatically. Nothing changes before Hyperliquid accepts it."
 msgstr "邮箱钱包会自动为已审核的请求签名。在 Hyperliquid 接受之前不会有任何变化。"
@@ -12537,10 +10929,6 @@ msgstr "你的已赚利息"
 #: src/components/earn/earn-view.tsx
 msgid "Your Interest Owed"
 msgstr "你的应付利息"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Your master wallet approves one trading key. The key cannot withdraw funds."
-#~ msgstr "您的主钱包将授权一个交易密钥。该密钥无法提取资金。"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Your position changed since you opened this dialog. Review the amounts before confirming."
@@ -12581,10 +10969,6 @@ msgstr "此金库转账由你的交易钱包签名。授权期间无法关闭窗
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "Your transaction is being processed"
 msgstr "您的交易正在处理中"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Your Vault balance could not be verified. Account values and withdrawal remain unavailable."
-#~ msgstr "无法验证您的金库余额。账户价值和提款功能仍不可用。"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."

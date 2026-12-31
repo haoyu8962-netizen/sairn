@@ -410,10 +410,6 @@ msgstr "Chế độ"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "Tài khoản {user} không có số dư trên Hyperliquid. Vui lòng nạp trước."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "Tài khoản / Ví API"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "Phí kích hoạt tài khoản"
@@ -495,10 +491,6 @@ msgstr "Phê duyệt Agent cấp tài khoản"
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "Thao tác"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "Lịch sử thao tác chỉ hiển thị dữ liệu của chủ sở hữu đã xác minh."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -799,10 +791,6 @@ msgstr "Một lệnh đã tiếp nhận sau đó đã bị hủy. Vui lòng ki�
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "Một tài khoản chỉ bị loại trừ khi cả giá trị tài khoản dưới ${accountValueLimit} và khối lượng toàn thời gian dưới ${volumeLimit}. ROI là giá trị được báo cáo từ nguồn dữ liệu hiện tại của ứng dụng chính thức. Các tài khoản Vault được loại trừ dựa trên bộ dữ liệu Vault tương ứng với mạng. Do chưa có chính sách đã được rà soát cho địa chỉ giao thức và kho bạc, bảng xếp hạng này không khẳng định khớp hoàn toàn với bảng xếp hạng chính thức của Hyperliquid."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "Một tài khoản chỉ bị loại trừ khi cả giá trị tài khoản dưới $100,000 và khối lượng toàn thời gian dưới $10,000,000. ROI là giá trị được báo cáo từ nguồn dữ liệu hiện tại của ứng dụng chính thức. Các tài khoản Vault được loại trừ dựa trên bộ dữ liệu Vault tương ứng với mạng. Do chưa có chính sách đã được rà soát cho địa chỉ giao thức và kho bạc, bảng xếp hạng này không khẳng định khớp hoàn toàn với bảng xếp hạng chính thức của Hyperliquid."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Bản nháp AI không thể gửi dưới dạng lệnh TWAP hoặc Chia tỷ lệ. Hãy chuyển lại loại lệnh ban đầu, hoặc xóa biểu mẫu để tự đặt lệnh này."
@@ -923,9 +911,9 @@ msgstr "Phê duyệt khóa giao dịch di động"
 msgid "Approving {symbol}..."
 msgstr "Đang phê duyệt {symbol}..."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "Ước tính: SDK phân tích tổng thô dưới dạng số JavaScript."
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "Phê duyệt ví API sẽ cấp quyền giao dịch trên toàn tài khoản. Hạn mức cục bộ không thể bảo vệ bạn nếu khóa bị lộ."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1303,6 +1291,10 @@ msgstr "Mặc định, TP/SL áp dụng cho toàn bộ vị thế và gửi lệ
 msgid "Bybit-HL Arb"
 msgstr "Chênh lệch Bybit-HL"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "Gọi get_status trên {network}. Hiển thị mạng, hạn mức và các yêu cầu chưa rõ kết quả. Không đặt lệnh."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "Không thể truy cập camera. Hãy cấp quyền truy cập camera và thử lại, hoặc quét mã QR bằng camera hệ thống."
@@ -1522,6 +1514,10 @@ msgstr "Mã đối chiếu"
 msgid "Check Earn Action History before retrying."
 msgstr "Kiểm tra Lịch sử thao tác Earn trước khi thử lại."
 
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "Kiểm tra lệnh gần nhất bằng ID yêu cầu ban đầu. Hiển thị khối lượng đã khớp và còn lại. Không gửi lại lệnh."
+
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
 msgstr "Hãy kiểm tra yêu cầu, mã, tài khoản, mạng và giờ trên cả hai thiết bị. Yêu cầu hết hạn sau 10 phút."
@@ -1577,11 +1573,6 @@ msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "Mỗi lần nạp qua Circle CCTP giới hạn tối đa {limit} USDC."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "Mỗi lần nạp qua Circle CCTP giới hạn tối đa 10,000,000 USDC."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -1609,11 +1600,6 @@ msgstr "Circle đang chuyển tiếp USDC của bạn đến Hyperliquid. Không
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Mỗi lần nạp Circle Testnet giới hạn tối đa {limit} USDC."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Mỗi lần nạp Circle Testnet giới hạn tối đa 1,000 USDC."
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1944,14 +1930,6 @@ msgstr "Hàng hóa"
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "Đối chiếu toàn bộ hai địa chỉ với trình thực thi. Khóa này có thể giao dịch toàn bộ số dư."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "So sánh hiệu suất của các tài khoản công khai trong khoảng thời gian bạn chọn."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "Hoàn tất các bước của giao thức, sau đó chia sẻ liên kết giới thiệu Hyperliquid chính thức của bạn."
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -2070,6 +2048,7 @@ msgstr "Kết nối ví trên điện thoại này hoặc quét khóa giao dịc
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "Kết nối tài khoản khi bộ nhớ trình duyệt khả dụng để quản lý tùy chọn này."
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "Kết nối trình thực thi cục bộ"
@@ -2129,6 +2108,7 @@ msgstr "Kết nối ví"
 msgid "Connect wallet to view positions"
 msgstr "Kết nối ví để xem vị thế"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "Kết nối AI của bạn"
@@ -2331,10 +2311,6 @@ msgstr "Không thể kiểm tra trên Hyperliquid xem giao dịch đã được 
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "Không thể kiểm tra phê duyệt trên Hyperliquid. Chưa có dữ liệu nào được nhập. Hãy thử lại."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "Không thể tải số dư token của bạn"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "Không thể mở mục xuất ví. Hãy thử lại trên trình duyệt hệ thống tại cùng trang {BRAND_NAME} bằng đúng email đó."
@@ -2524,10 +2500,6 @@ msgstr "Ủy quyền HYPE cho các Validator để hỗ trợ đồng thuận v�
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "Ủy quyền HYPE cho các Validator để hỗ trợ đồng thuận và nhận phần thưởng. Hủy ủy quyền sẽ đưa HYPE về số dư staking khả dụng; chỉ khi thực hiện lệnh chuyển riêng sang Giao ngay thì hàng đợi Testnet mới bắt đầu, mất khoảng 5 phút."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "Đã ủy quyền"
-
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
 msgstr "Đã ủy quyền {amount} HYPE"
@@ -2684,10 +2656,6 @@ msgstr "Người nạp"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "Người nạp"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "Người nạp đang hiển thị"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3393,14 +3361,6 @@ msgstr "Xuất lịch sử khớp lệnh thất bại."
 msgid "Failed to export TWAP fill history."
 msgstr "Xuất lịch sử khớp lệnh TWAP thất bại."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "Tải số dư thất bại"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "Tải danh mục thị trường thất bại."
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "Tải vị thế thất bại."
@@ -3588,6 +3548,10 @@ msgstr "Đảo chiều chuyển"
 msgid "Following {0} days"
 msgstr "Đã theo dõi {0} ngày"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "Với bản nháp riêng tư, nhập draft trong trình thực thi để kiểm tra lệnh và thời gian còn lại. Chỉ bạn mới có thể gửi lệnh ở đó."
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "Dành cho người dùng nâng cao muốn linh hoạt và tối ưu hiệu quả vốn hơn. Giao dịch giao ngay và vĩnh cửu được hợp nhất hoàn toàn, và các tài sản thế chấp đủ điều kiện như HYPE và BTC có thể dùng trực tiếp làm tài sản thế chấp vĩnh cửu mà không cần chuyển đổi sang tài sản thanh toán."
@@ -3684,10 +3648,6 @@ msgstr "Chu kỳ funding"
 #: src/components/trade/chart/funding-history-panel.tsx
 msgid "Funding Rate"
 msgstr "Tỷ lệ funding"
-
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "Chênh lệch tỷ lệ funding giữa các sàn giao dịch."
 
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
@@ -3891,11 +3851,6 @@ msgstr "Tài liệu Hyperliquid quy định khóa 4 ngày sau lần nạp HLP g�
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "Hyperliquid hiện không hiển thị tài khoản này đủ điều kiện tạo mã giới thiệu."
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Hyperliquid không hỗ trợ tạm dừng các lệnh TWAP đang chạy."
-
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
 msgstr "Lịch sử Hyperliquid chưa xác nhận thao tác này. Không gửi lại."
@@ -4004,6 +3959,10 @@ msgstr "Quan trọng: chỉ gửi USDC gốc trên Arbitrum đến địa chỉ 
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
 msgstr "Việc nhập sẽ thay thế phiên giao dịch hiện tại trên điện thoại này."
+
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "Trong Ví API, chọn Kết nối trình thực thi cục bộ. Chỉ dán mã tài khoản vào trình thực thi của bạn. Tuyệt đối không gửi cho AI."
 
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
@@ -4160,6 +4119,10 @@ msgstr "Ngày tham gia"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "Tiếp tục giữ trong {remainingSeconds} giây"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "Giữ trình thực thi mở. Mở lại {launcher}, chọn cùng mạng rồi chọn ứng dụng của bạn."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4427,10 +4390,6 @@ msgstr "Đang tải ví API đã ủy quyền"
 msgid "Loading balances"
 msgstr "Đang tải số dư"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "Đang tải số dư trên tất cả các chuỗi..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -4585,6 +4544,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -4796,10 +4756,6 @@ msgstr "thị trường"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "Thị trường"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "Thị trường / Bảng xếp hạng"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5392,21 +5348,9 @@ msgstr "Không có phản hồi từ sàn giao dịch"
 msgid "No reward assets are currently reported for this account."
 msgstr "Hiện không có tài sản phần thưởng nào được báo cáo cho tài khoản này."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "Không có bản ghi phần thưởng nào được trả về cho tài khoản này."
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "Không có lộ trình khả dụng. Hãy thử số lượng hoặc tài sản khác."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "Chưa có tài khoản staking riêng nào được liên kết."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "Không có bản ghi thao tác staking nào được trả về cho tài khoản này."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5584,6 +5528,11 @@ msgstr "Chỉ lệnh chuyển này mới bắt đầu hàng đợi Testnet, mấ
 msgid "Open"
 msgstr "Đang mở"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Mở {launcher} trên máy Mac. Chọn {network}, sau đó chọn 1 cho ứng dụng cục bộ hoặc 2 cho đường hầm riêng tư."
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "Mở ví API"
@@ -5904,16 +5853,6 @@ msgstr "Khớp một phần {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "Dán địa chỉ kết nối. Không cần đăng nhập: nếu được hỏi, hãy chọn không xác thực."
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "Tạm dừng"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Không thể tạm dừng: Hyperliquid không hỗ trợ tạm dừng lệnh TWAP đang chạy."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5941,10 +5880,6 @@ msgstr "Thao tác tài sản đang chờ xử lý"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Pending operation needs verification"
 msgstr "Thao tác đang chờ cần được xác minh"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "Lệnh chuyển giao ngay đang chờ"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6011,6 +5946,10 @@ msgstr "Ký quỹ duy trì vĩnh cửu"
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Perps PNL"
 msgstr "PNL vĩnh cửu"
+
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "Trình thực thi cá nhân"
 
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
@@ -6097,10 +6036,6 @@ msgid "Portfolio account scope"
 msgstr "Phạm vi tài khoản danh mục"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "Lịch sử danh mục"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
 msgstr "Biểu đồ lịch sử danh mục"
 
@@ -6162,10 +6097,6 @@ msgstr "Vị thế đã thay đổi trước khi gửi. Vui lòng kiểm tra l�
 #: src/lib/tests/position-submit-feedback.test.ts
 msgid "Position data is unavailable"
 msgstr "Dữ liệu vị thế không khả dụng"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "Dữ liệu vị thế không khả dụng. Vui lòng chờ kết nối tài khoản khôi phục trước khi thay đổi chế độ ký quỹ."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
@@ -6263,6 +6194,10 @@ msgstr "Đang chuẩn bị giao dịch..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "Đang chuẩn bị báo giá..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "Hỏi tôi về thị trường và số tiền trước. Cho xem trước lệnh mua giao ngay với số lượng và giá tối đa. Không gửi lệnh."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -6425,10 +6360,6 @@ msgstr "Đóng vị thế theo tỷ lệ"
 msgid "Protection price"
 msgstr "Giá bảo vệ"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "Dữ liệu Validator công khai vẫn hiển thị. Số dư tài khoản và các thao tác yêu cầu chủ sở hữu đã xác minh."
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
@@ -6457,10 +6388,6 @@ msgstr "Làm mới báo giá thất bại. Vui lòng thử lại trước khi x�
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "Đã cập nhật báo giá. Vui lòng kiểm tra số lượng mới trước khi xác nhận."
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "Phần thưởng theo từng tài sản định giá được hiển thị riêng và không bao giờ cộng gộp thành USD."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6498,10 +6425,6 @@ msgstr "Tỷ lệ bằng nhau"
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Read official referral rules"
 msgstr "Đọc quy tắc giới thiệu chính thức"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "Chỉ đọc"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6634,11 +6557,6 @@ msgstr "Đã tạo mã giới thiệu"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "Không thể áp dụng mã giới thiệu sau khi khối lượng tích lũy vượt quá ${limit}."
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "Không thể áp dụng mã giới thiệu sau khi khối lượng tích lũy vượt quá $10,000."
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "Mã giới thiệu phải có độ dài từ 1 đến 20 ký tự."
@@ -6662,10 +6580,6 @@ msgstr "Không thể hoàn tất yêu cầu giới thiệu."
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "Yêu cầu giới thiệu không còn hiệu lực."
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "Các giai đoạn giới thiệu, phần thưởng, giảm giá và lịch sử nhận thưởng đều áp dụng riêng cho tài khoản Hyperliquid của bạn."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7109,10 +7023,6 @@ msgid "Reward assets"
 msgstr "Tài sản phần thưởng"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "Lịch sử phần thưởng chỉ hiển thị cho chủ sở hữu đã xác minh."
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward source"
 msgstr "Nguồn phần thưởng"
 
@@ -7136,10 +7046,6 @@ msgstr "Nhận phần thưởng"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "Đã nhận phần thưởng"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "Phần thưởng tự động tái đầu tư"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7485,6 +7391,10 @@ msgstr "Đặt thành {p}%"
 msgid "Settings"
 msgstr "Cài đặt"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "Hướng dẫn kết nối"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "Hàng đợi 7 ngày"
@@ -7602,10 +7512,6 @@ msgstr "Trình ký chưa sẵn sàng"
 #: src/components/staking/staking-action-modal.tsx
 msgid "Signing account"
 msgstr "Tài khoản ký"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "Sẵn sàng ký"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8063,10 +7969,6 @@ msgstr "Ở lại {currentNetwork}"
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "Lưu trên điện thoại này cho đến {0}, trừ khi bạn thu hồi từ ví chính trên máy tính."
 
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "Bước {currentStep} trên 3"
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
 msgstr "Vẫn đang kiểm tra bản nháp AI này. Hãy thử lại sau giây lát."
@@ -8488,6 +8390,7 @@ msgstr "Điều khoản sử dụng, Chính sách quyền riêng tư và Chính 
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -8786,10 +8689,6 @@ msgstr "Trang đang đối chiếu sự kiện sổ cái Vault mới và trạng
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "Trang này tải một bản chụp khớp lệnh gần đây. Hãy xuất CSV để yêu cầu lịch sử rộng hơn trong phạm vi khả dụng."
 
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "Trang bạn đang tìm không tồn tại."
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
 msgstr "Nhà cung cấp thanh toán vẫn đang xử lý. USDC sẽ vào ví của bạn trên Arbitrum sau khi hoàn tất; khi đó hãy mở mục Nạp."
@@ -8899,10 +8798,6 @@ msgstr "Thị trường đã chọn đã thay đổi. Hãy mở lại hộp tho�
 #: src/lib/errors/action-error.ts
 msgid "The server rejected the request. Try again later."
 msgstr "Máy chủ đã từ chối yêu cầu. Vui lòng thử lại sau."
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "Yêu cầu {action} đã ký chỉ được gửi một lần và sẽ không tự động thử lại."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
@@ -9073,10 +8968,6 @@ msgstr "Bản nháp AI này có thể đã được gửi trước đó. Lần n
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "Bản nháp AI này đã được gửi ({0}). Hãy kiểm tra lệnh của bạn trước."
-
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "Bản nháp AI này đã được gửi từ trình duyệt này nên không còn dùng được. Hãy xóa biểu mẫu trước khi đặt lệnh."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
@@ -10178,10 +10069,6 @@ msgstr "Hủy ủy quyền"
 msgid "Underlying asset"
 msgstr "Tài sản cơ sở"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "Hiểu rõ phạm vi phê duyệt"
-
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
 msgstr "Hợp nhất"
@@ -10303,10 +10190,6 @@ msgstr "Giá trị USD"
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "USDC"
 msgstr "USDC"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "Số lượng USDC"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
@@ -10698,6 +10581,10 @@ msgstr "Chúng tôi không thể hoàn tất thiết lập ví của bạn. Hãy
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "Chúng tôi không thể xác minh trạng thái pháp lý cho ví này. Hãy kiểm tra kết nối và thử lại."
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "Bản nháp web"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10979,6 +10866,10 @@ msgstr "Tài khoản của bạn được giới thiệu bởi"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "AI của bạn"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "AI của bạn có thể xem dữ liệu tài khoản đã liên kết. Đường hầm riêng tư cần bạn đồng ý cho từng yêu cầu và chỉ cho phép xem và soạn nháp. Hãy xác nhận từng giao dịch trên máy tính của bạn."
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

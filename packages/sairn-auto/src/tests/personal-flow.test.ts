@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { connection } from "../cli/personal-connect.ts";
 import { runPersonal } from "../cli/personal-operator.ts";
@@ -492,6 +493,14 @@ describe("the foreground delivery path", () => {
 			expect(answer.data.state).toBe("not_submitted");
 			const promote = answer.text.match(/review [0-9a-f]{8}/)?.[0];
 			expect(promote).toBeTruthy();
+			const line = await panel.lineWith("私有草稿 · mainnet");
+			expect(line).toContain(promote);
+			expect(line).toContain("未提交");
+			expect(line).toContain(SPOT.requestId);
+			panel.lines.length = 0;
+			panel.enter("draft");
+			expect(await panel.lineWith("私有草稿 · mainnet")).toContain(promote);
+			expect(f.calls).toBe(0);
 			panel.enter(promote as string);
 			const localPrompt = await panel.lineWith("主网 · 真实资金");
 			const approveTrade = localPrompt.match(/yes [0-9a-f]{8}/)?.[0];
@@ -504,6 +513,41 @@ describe("the foreground delivery path", () => {
 		} finally {
 			panel.close();
 			await running;
+		}
+	});
+	it("can inspect and discard a private draft locally without opening a trading prompt", async () => {
+		const f = new Fixture(),
+			panel = new Operator();
+		const running = runPersonal(
+			{ directory: f.directory, prompt: panel, book: f.book, venue: f.venue, write: panel.write },
+			true,
+			true,
+		);
+		const descriptor = join(f.directory, "client-session");
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			expect(existsSync(descriptor)).toBe(true);
+			const draft = requestPersonal(socketPath(f.directory), f.message("preview_order", SPOT, "preview"));
+			const consent = (await panel.lineWith("私有 MCP")).match(/yes [0-9a-f]{8}/)?.[0];
+			if (!consent) throw new Error("missing consent");
+			panel.enter(consent);
+			const { reviewCode } = (await draft).data;
+			expect(reviewCode).toMatch(/^[0-9a-f]{8}$/);
+			panel.lines.length = 0;
+			panel.enter("review");
+			expect(await panel.lineWith("私有草稿 · mainnet")).toContain(`discard ${reviewCode}`);
+			panel.enter(`discard ${reviewCode}`);
+			await panel.lineWith("已丢弃");
+			panel.enter(`review ${reviewCode}`);
+			await panel.lineWith("NEED_PREVIEW");
+			panel.enter("draft");
+			await panel.lineWith("没有待核对");
+			expect(panel.lines.join("")).not.toContain("主网 · 真实资金");
+			expect(f.submitted).toEqual([]);
+		} finally {
+			panel.close();
+			await running;
+			expect(existsSync(descriptor)).toBe(false);
 		}
 	});
 	it("waits for the submitted result even if the client leaves and the person immediately stops", async () => {
