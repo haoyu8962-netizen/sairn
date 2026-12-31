@@ -213,7 +213,9 @@ message now waits until nothing is pressed any more (`useAfterPress`); a keyboar
 still shows it at once, and the price is still normalized on blur. The hook tracks each
 pointer separately, so a second finger lifted while the first still holds the slider does
 not end the wait. Like the slider it treats a window blur, a hidden document and a move
-with no button down as the release of a press whose `pointerup` never arrived.
+with no button down as the release of a press whose `pointerup` never arrived. A mouse
+press is recorded once, by its pointer: dragging selected text out of the field ends it
+with `pointercancel` and no `mouseup`. Mouse events on their own count only after a tap.
 
 The leverage editor's max position row (`docs/leverage-position-limit.md`) meets the
 same rule by construction instead of by holding: whether it is mounted depends only on

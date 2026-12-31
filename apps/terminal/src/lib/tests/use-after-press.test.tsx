@@ -103,10 +103,29 @@ describe("useAfterPress", () => {
 		expect(fromKeyboard).toHaveBeenCalledOnce();
 	});
 
+	it("takes the start of a native drag for the release, which no mouseup follows", () => {
+		const run = vi.fn();
+		send("pointerdown");
+		send("mousedown");
+		send("pointercancel");
+		runAfterPress(run);
+		expect(run).toHaveBeenCalledOnce();
+	});
+
+	it("clears a mouse press left without a mouseup when the pointer moves with no button down", () => {
+		const run = vi.fn();
+		send("mousedown");
+		runAfterPress(run);
+		send("pointermove");
+		vi.runAllTimers();
+		expect(run).toHaveBeenCalledOnce();
+	});
+
 	it("does not take a drag, another pointer's hover or a field's blur for the release", () => {
 		const run = vi.fn();
 		const field = document.body.appendChild(document.createElement("input"));
 		send("pointerdown", { id: 1 });
+		send("mousedown");
 		runAfterPress(run);
 		send("pointermove", { id: 1, buttons: 1 });
 		send("pointermove", { id: 2 });

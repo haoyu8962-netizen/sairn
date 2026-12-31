@@ -841,7 +841,7 @@ PR #88 的首次 CI 在订单簿、手机市场列表、手机摘要与账户控
 | 桌面杠杆弹窗取消与确认的宽度差 | 26 | 0 |
 | 桌面现货兑换：方向箭头；圆按钮到金额框 | 6×14；1，并碰到「可用」文字 | 14×14；7 |
 
-**测试。** `mobile-trade-all-orders.pw.ts`：五种订单 × 14 种语言 × 320、360、375、390px 的标签、六位数价格与数量、摘要数值靠行尾；320px 市价单的下单按钮在标记价 9,999 到 999,999 之间不动（14 种语言）。`mobile-form-layout.pw.ts`：TP/SL 数量滑杆在 1440×1200 逐帧不动；桌面限价平仓第一次点 × 就关闭、按下滑杆不移动、键盘离开价格框仍立即提示；桌面 TP/SL 的空白滚动与阿拉伯文对齐；杠杆按钮等宽与兑换按钮。单测：`position-limit-close-modal`、`position-market-close-modal`、`position-tpsl-modal`、`trade-form-scale-mid`。
+**测试。** `mobile-trade-all-orders.pw.ts`：五种订单 × 14 种语言 × 320、360、375、390px 的标签、六位数价格与数量、摘要数值靠行尾；320px 市价单的下单按钮在标记价 9,999 到 999,999 之间不动（14 种语言）。`mobile-form-layout.pw.ts`：TP/SL 数量滑杆在 1440×1200 逐帧不动；桌面限价平仓第一次点 × 就关闭、按下滑杆不移动、键盘离开价格框仍立即提示（选中的文字被拖出去之后也是）；桌面 TP/SL 的空白滚动与阿拉伯文对齐；杠杆按钮等宽与兑换按钮。单测：`position-limit-close-modal`、`position-market-close-modal`、`position-tpsl-modal`、`trade-form-scale-mid`、`use-after-press`。
 
 **不保证。**
 

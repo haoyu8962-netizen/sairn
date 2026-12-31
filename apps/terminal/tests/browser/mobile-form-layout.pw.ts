@@ -335,6 +335,33 @@ test("the desktop Limit Close dialog closes on the first press and asks for a pr
 	await expect(message).toBeVisible();
 });
 
+test("the desktop Limit Close dialog still asks for a price after its text was dragged away", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const dialog = await openDesktopPosition(page, DESKTOP_LIMIT_CLOSE_TRIGGER);
+	const price = dialog.locator('input[id^="position-limit-close-price"]');
+	await price.fill("12345");
+	await price.selectText();
+	await page.evaluate(() => {
+		const seen: string[] = [];
+		Object.assign(window, { __dragEvents: seen });
+		for (const type of ["dragstart", "pointercancel", "mouseup"]) window.addEventListener(type, () => seen.push(type), true);
+	});
+	const box = await price.boundingBox();
+	if (!box) throw new Error("The price field is not visible");
+	await page.mouse.move(box.x + 30, box.y + box.height / 2);
+	await page.mouse.down();
+	// Chromium on macOS drags a selection only after the button has been held for 150ms.
+	await page.waitForTimeout(250);
+	await page.mouse.move(box.x + 30, box.y - 60, { steps: 8 });
+	await page.mouse.up();
+	expect(await page.evaluate(() => Reflect.get(window, "__dragEvents"))).toEqual(["dragstart", "pointercancel"]);
+	await price.focus();
+	await price.fill("");
+	await page.keyboard.press("Tab");
+	await expect(price).not.toBeFocused();
+	await expect(page.getByText("Enter limit price", { exact: true })).toBeVisible();
+});
+
 test("the desktop TP/SL dialog scrolls only its fields and aligns every number alike in Arabic", async ({ page }) => {
 	for (const viewport of [
 		{ width: 1440, height: 600 },

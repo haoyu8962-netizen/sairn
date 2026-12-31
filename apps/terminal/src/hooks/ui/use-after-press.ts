@@ -28,7 +28,9 @@ export function useAfterPress() {
 		}
 
 		function handlePress(event: MouseEvent) {
-			if (event.button === 0) held.add(getPress(event));
+			if (event.button !== 0) return;
+			const press = getPress(event);
+			if (press !== "mouse" || held.size === 0) held.add(press);
 		}
 
 		function handleRelease(event: MouseEvent) {
@@ -37,9 +39,9 @@ export function useAfterPress() {
 		}
 
 		function handleMove(event: PointerEvent) {
-			if (event.buttons !== 0 || !held.delete(event.pointerId)) return;
-			held.delete("mouse");
-			scheduleRun();
+			if (event.buttons !== 0) return;
+			const pointerWasHeld = held.delete(event.pointerId);
+			if (held.delete("mouse") || pointerWasHeld) scheduleRun();
 		}
 
 		function releaseAll() {
