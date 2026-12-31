@@ -560,6 +560,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/trading-action-button-label-contract.test.ts \
   src/lib/tests/trading-action-button.test.tsx \
   src/lib/tests/position-limit-close-modal.test.tsx \
+  src/lib/tests/use-after-press.test.tsx \
   src/lib/tests/position-tpsl-modal.test.tsx \
   src/lib/tests/leverage-modal.test.tsx \
   src/lib/tests/margin-mode-modal.test.tsx \

@@ -209,8 +209,11 @@ A press that starts a gesture must not move the slider either. Limit Close opens
 empty price field focused, and pressing the slider blurred that field: the "Enter limit
 price" message appeared between press and release and the centred dialog moved up by
 29.8px, so the slider left the pointer (and a first press on × missed the button). The
-message now waits for the release (`useAfterPress`); a keyboard blur still shows it at
-once, and the price is still normalized on blur.
+message now waits until nothing is pressed any more (`useAfterPress`); a keyboard blur
+still shows it at once, and the price is still normalized on blur. The hook tracks each
+pointer separately, so a second finger lifted while the first still holds the slider does
+not end the wait. Like the slider it treats a window blur, a hidden document and a move
+with no button down as the release of a press whose `pointerup` never arrived.
 
 The leverage editor's max position row (`docs/leverage-position-limit.md`) meets the
 same rule by construction instead of by holding: whether it is mounted depends only on

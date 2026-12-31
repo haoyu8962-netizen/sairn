@@ -10,10 +10,11 @@
   "summary": "接 Issue #146、#147，把当时留下的桌面小问题和等决定的手机截断一并修完（Issue #148）。复核时多发现一处影响操作的缺陷：桌面限价平仓打开后焦点在空价格框，按下任何控件都会先冒出「请输入限价」并把弹窗上移 29.8px，第一次点 × 关不掉，滑杆也跳走；改为指针松开后再提示。TP/SL、市价平仓、限价平仓在拖动数量滑杆时保持原有提示，松手再更新。手机下单区在 320px 起 14 种语言的标签完整、六位数价格与数量完整。没有真机、Safari 或 Firefox 读数。没有推送、开 PR 或发布。",
   "thread": null,
   "baseCommit": "e30ac514b",
-  "commits": ["4e02e7a9b"],
+  "commits": ["4e02e7a9b", "56755f985"],
   "sources": [
     { "path": "apps/terminal/src/lib/ui/trading-input.ts" },
     { "path": "apps/terminal/src/hooks/ui/use-after-press.ts" },
+    { "path": "apps/terminal/src/lib/tests/use-after-press.test.tsx" },
     { "path": "apps/terminal/src/components/trade/positions/position-limit-close-modal.tsx" },
     { "path": "apps/terminal/src/components/trade/mobile/mobile-trade-summary-view.tsx" },
     { "path": "apps/terminal/tests/browser/mobile-trade-all-orders.pw.ts" },
@@ -63,6 +64,11 @@
 - **修复前会失败。** 把 `components` 与 `lib/ui` 的源码换回 `e30ac514b` 后运行新用例：浏览器 9 条（五种订单的标签与六位数；TP/SL 滑杆 1440×1200；桌面限价平仓；桌面 TP/SL 滚动与对齐；杠杆与兑换按钮）和单测 5 条都失败，随后还原到提交。「下单按钮在订单价值多一位数字时不动」在旧源码上也通过：旧版标签截断、只有一行，这条用来防止折行带来跳动。
 - **桌面没有顺带变化。** 用一次性脚本把两版源码逐像素对比 62 种状态：八种订单类型在 1440（英、阿）、1100（英）、1001（俄），以及限价平仓、市价平仓、TP/SL、杠杆、保证金模式、兑换、发送、划转弹窗在 1440×900、1440×1200、1001×700。有差别的只有杠杆的两个按钮、兑换弹窗、阿拉伯文 TP/SL 的限价输入框、阿拉伯文订单摘要的数值；1001×700 的 TP/SL 有 103 个像素、色差不超过 12 的出入（外层滚动消失）。其余出入不超过 55 个像素，同一份源码拍两次也会出现。
 - **看过的成图。** 手机分批与市价：英、葡、俄、阿、法，320 与 390px，浅色与深色；桌面兑换、杠杆、TP/SL：英与阿，浅色。
+- **第一轮对抗审查（GPT‑6.3，轻度，只读，`56755f985`）：8.5/10，要求修改。** 独立跑了四个单测文件（223 条）和两组定向浏览器用例（7、6 条），都通过。两条意见都在 `useAfterPress`，都成立：
+  - 按下后切换窗口、收不到松开事件时，「按下」状态一直留着，之后用键盘离开空价格框也不提示。改为窗口失焦、页面隐藏、或指针移动时已没有按键，都算松开，与 `TradeSlider` 的收尾一致。
+  - 第二根手指松开会提前触发提示，而第一根还按着滑杆。用浏览器的触摸协议注入复现：桌面限价平仓的滑杆在手势中上移 29.8px；改为分别记录每个指针，同一探针读数为 0（一次性脚本）。
+  - 新增 `use-after-press.test.tsx` 10 条，其中 6 条在 `56755f985` 的 hook 上失败。
+  - 修改后重跑：终端全量 Vitest 15131 通过、1 跳过；`mobile-form-layout` 36、`position-close-all` 85 通过；类型检查与 biome 通过。其他浏览器套件没有重跑，这次只改了这个 hook，只有限价平仓使用它。
 
 ## 后续与替代关系
 
