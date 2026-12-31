@@ -107,7 +107,7 @@ describe("TpSlSection framed order-panel card", () => {
 				expect(input?.parentElement?.className).toContain("h-8.25");
 				expect(input?.parentElement?.className).not.toContain("h-11");
 				expect(input?.className).not.toContain("h-11");
-				if (mobileTouchSafe) expect(input?.className).toContain("max-[1000px]:text-base");
+				if (mobileTouchSafe) expect(input?.className).toContain("max-[1001px]:text-base");
 			}
 			const unitTriggers = container.querySelectorAll<HTMLButtonElement>('[role="combobox"]');
 			expect(unitTriggers).toHaveLength(2);

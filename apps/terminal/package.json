@@ -26,6 +26,7 @@
 		"test:browser:order-type-locales": "playwright test --config tests/browser/order-type-locales.playwright.config.ts",
 		"test:browser:trade-cta": "playwright test --config tests/browser/trade-cta-real-panel.playwright.config.ts",
 		"test:browser:low-risk-layout": "playwright test --config tests/browser/low-risk-layout.playwright.config.ts",
+		"test:browser:mobile-form-layout": "playwright test --config tests/browser/mobile-form-layout.playwright.config.ts",
 		"test:browser:market-selector-layout": "playwright test --config tests/browser/market-selector-layout.playwright.config.ts",
 		"test:browser:connection-dialog-shift": "playwright test --config tests/browser/connection-dialog-shift.playwright.config.ts",
 		"typecheck": "tsc --noEmit --pretty false",

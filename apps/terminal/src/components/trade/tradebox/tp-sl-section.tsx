@@ -220,7 +220,7 @@ export function TpSlSection({
 	}
 
 	return (
-		<div className="min-w-0 space-y-4 py-1">
+		<div className={cn("min-w-0 space-y-4 py-1", mobileTouchSafe && "max-[1001px]:space-y-3")}>
 			<PriceInputWithPercent
 				label={t`Take Profit`}
 				icon={TrendUpIcon}
@@ -274,7 +274,12 @@ export function TpSlSection({
 			/>
 
 			{riskRewardDisplay && (
-				<div className="rounded-8 space-y-2 border border-stroke-weak/40 bg-surface p-2.5">
+				<div
+					className={cn(
+						"rounded-8 space-y-2 border border-stroke-weak/40 bg-surface p-2.5",
+						mobileTouchSafe && "max-[1001px]:rounded-20",
+					)}
+				>
 					<div className="flex min-w-0 items-center justify-between gap-2">
 						<span className="min-w-0 truncate text-xs text-fg">{t`Risk/Reward`}</span>
 						<span
@@ -377,7 +382,11 @@ function FramedTpSlRow({
 		!displayError && pnl !== null ? (
 			<span
 				data-slot="trade-tpsl-pnl"
-				className={cn("min-w-0 max-w-full text-2xs font-semibold tabular-nums [overflow-wrap:anywhere]", pnlToneClass)}
+				className={cn(
+					"min-w-0 max-w-full text-2xs font-semibold tabular-nums [overflow-wrap:anywhere]",
+					mobileSafe && "leading-tight",
+					pnlToneClass,
+				)}
 				title={t`Estimated PnL after trigger`}
 			>
 				<span className="sr-only">{t`Estimated PnL after trigger`}: </span>≈ <bdi dir="ltr">{formatPnlValue(pnl)}</bdi>
@@ -389,7 +398,9 @@ function FramedTpSlRow({
 			<div
 				className={cn(
 					"grid w-full min-w-0 gap-x-1.5 gap-y-1",
+					mobileSafe && "gap-x-1",
 					returnInput ? "grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" : "grid-cols-1",
+					returnInput && mobileSafe && "grid-cols-[minmax(4.5rem,0.8fr)_minmax(0,1.2fr)]",
 				)}
 			>
 				<label htmlFor={inputId} className="min-w-0 text-2xs leading-tight text-trading-panel-subtle">
@@ -407,6 +418,7 @@ function FramedTpSlRow({
 					data-slot="trade-tpsl-input-frame"
 					className={cn(
 						framedFrameClass,
+						mobileSafe && "px-1",
 						!disabled &&
 							"hover:not-data-disabled:border-trading-panel-stroke-control hover:not-data-disabled:bg-transparent focus-within:border-trading-panel-focus focus-within:bg-transparent",
 						!!error &&
@@ -433,6 +445,7 @@ function FramedTpSlRow({
 						data-slot="trade-tpsl-input-frame"
 						className={cn(
 							framedFrameClass,
+							mobileSafe && "px-1",
 							!returnDisabled &&
 								"hover:not-data-disabled:border-trading-panel-stroke-control hover:not-data-disabled:bg-transparent focus-within:border-trading-panel-focus focus-within:bg-transparent",
 							!!returnError &&

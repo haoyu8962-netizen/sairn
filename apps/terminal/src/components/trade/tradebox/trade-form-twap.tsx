@@ -16,7 +16,12 @@ import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { getTwapStopPriceLabel } from "@/lib/trade/twap-labels";
 import type { Side } from "@/lib/trade/types";
-import { tradingInputFrameClass, tradingInputFrameErrorClass } from "@/lib/ui/trading-input";
+import {
+	mobileFieldFrameClass,
+	mobileFieldLabelClass,
+	tradingInputFrameClass,
+	tradingInputFrameErrorClass,
+} from "@/lib/ui/trading-input";
 import {
 	useOrderEntryActions,
 	useTwapAdvancedEnabled,
@@ -52,7 +57,6 @@ const durationLabelClass = "me-2 shrink-0 whitespace-nowrap text-xs text-trading
 const priceLabelClass = "me-2 shrink-0 cursor-text whitespace-nowrap text-xs text-trading-panel-subtle";
 const inputClass =
 	"h-9 min-w-0 flex-1 bg-transparent px-0 text-right text-base font-semibold tabular-nums text-trading-panel-fg";
-const compactFrameClass = "h-8 px-2.5";
 const compactDurationLabelClass = "me-1.5 text-2xs";
 const compactPriceLabelClass = "me-1.5 min-w-0 shrink truncate text-2xs";
 const compactInputClass = "h-7";
@@ -117,11 +121,14 @@ export function TradeFormTwap({
 		triggerDirection === "above" ? aboveTriggerHint : triggerDirection === "below" ? belowTriggerHint : "";
 	const hoursLabel = t`Hour(s)`;
 	const minutesLabel = t`Minute(s)`;
-	const durationFrameClass = cn(twapFrameClass, "min-w-min", compact && compactFrameClass, desktop && "h-9 px-2.5");
+	const durationFrameClass = cn(twapFrameClass, "min-w-min", compact && mobileFieldFrameClass, desktop && "h-9 px-2.5");
 	const durationTextClass = cn(durationLabelClass, (compact || desktop) && compactDurationLabelClass);
-	const priceFieldClass = cn(priceFrameClass, compact && compactFrameClass, desktop && "h-9");
-	const priceTextClass = cn(priceLabelClass, (compact || desktop) && compactPriceLabelClass);
+	const priceFieldClass = cn(priceFrameClass, compact && mobileFieldFrameClass, desktop && "h-9");
+	const priceTextClass = compact
+		? cn(mobileFieldLabelClass, "cursor-text")
+		: cn(priceLabelClass, desktop && compactPriceLabelClass);
 	const fieldInputClass = cn(inputClass, compact && compactInputClass, desktop && "h-8");
+	const priceInputClass = cn(fieldInputClass, compact && "basis-15");
 	const quoteUnitClass = compact || desktop ? "trade-card-label-full" : undefined;
 
 	const optionProps = {
@@ -264,7 +271,7 @@ export function TradeFormTwap({
 							aria-invalid={triggerPriceInvalid || undefined}
 							aria-describedby={triggerPriceErrorMessage ? triggerErrorId : undefined}
 							onChange={(e) => setTwapTriggerPrice(e.target.value)}
-							className={fieldInputClass}
+							className={priceInputClass}
 							disabled={priceFieldsDisabled || !advancedEnabled}
 							mobileSafe={mobileSafe}
 						/>
@@ -316,7 +323,7 @@ export function TradeFormTwap({
 						aria-invalid={stopPriceInvalid || undefined}
 						aria-describedby={stopPriceErrorMessage ? stopErrorId : undefined}
 						onChange={(e) => setTwapStopPrice(e.target.value)}
-						className={fieldInputClass}
+						className={priceInputClass}
 						disabled={priceFieldsDisabled || !advancedEnabled}
 						mobileSafe={mobileSafe}
 					/>

@@ -77,13 +77,13 @@ describe("TpSlSection position ROE shortcuts", () => {
 
 		const inputs = container.querySelectorAll<HTMLInputElement>('input[placeholder="Price"]');
 		expect(inputs).toHaveLength(2);
-		for (const input of inputs) expect(input.className).toContain("max-[1000px]:h-11");
+		for (const input of inputs) expect(input.className).toContain("max-[1001px]:h-11");
 
 		const shortcutButtons = container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Set to"]');
 		expect(shortcutButtons.length).toBeGreaterThan(0);
 		for (const button of shortcutButtons) {
-			expect(button.className).toContain("max-[1000px]:min-h-11");
-			expect(button.className).toContain("max-[1000px]:min-w-11");
+			expect(button.className).toContain("max-[1001px]:min-h-11");
+			expect(button.className).toContain("max-[1001px]:min-w-11");
 		}
 	});
 
@@ -159,7 +159,7 @@ describe("TpSlSection position ROE shortcuts", () => {
 		const toggles = container.querySelectorAll<HTMLButtonElement>('button[aria-label="Toggle profit and loss unit"]');
 		expect(toggles).toHaveLength(2);
 		for (const toggle of toggles) {
-			expect(toggle.className).toContain("max-[1000px]:min-h-11");
+			expect(toggle.className).toContain("max-[1001px]:min-h-11");
 			expect(toggle.textContent).toBe("%");
 			expect(toggle.getAttribute("aria-pressed")).toBe("true");
 		}
@@ -196,14 +196,14 @@ describe("TpSlSection position ROE shortcuts", () => {
 		const toggles = container.querySelectorAll<HTMLButtonElement>('button[role="combobox"][aria-label$="return unit"]');
 		expect(priceInput?.parentElement?.className).toContain("h-8.25");
 		expect(returnInput?.parentElement?.className).toContain("h-8.25");
-		expect(priceInput?.parentElement?.className).not.toContain("max-[1000px]:h-11");
-		expect(returnInput?.parentElement?.className).not.toContain("max-[1000px]:h-11");
+		expect(priceInput?.parentElement?.className).not.toContain("max-[1001px]:h-11");
+		expect(returnInput?.parentElement?.className).not.toContain("max-[1001px]:h-11");
 		expect(priceInput?.className).toContain("text-xs");
 		expect(returnInput?.className).toContain("text-xs");
-		expect(priceInput?.className).not.toContain("max-[1000px]:h-11");
-		expect(returnInput?.className).not.toContain("max-[1000px]:h-11");
-		expect(priceInput?.className).toContain("max-[1000px]:text-base");
-		expect(returnInput?.className).toContain("max-[1000px]:text-base");
+		expect(priceInput?.className).not.toContain("max-[1001px]:h-11");
+		expect(returnInput?.className).not.toContain("max-[1001px]:h-11");
+		expect(priceInput?.className).toContain("max-[1001px]:text-base");
+		expect(returnInput?.className).toContain("max-[1001px]:text-base");
 		expect(priceInput?.getAttribute("aria-invalid")).toBe("true");
 		expect(returnInput?.getAttribute("aria-invalid")).toBe("false");
 		expect(returnInput?.getAttribute("aria-describedby")).toBeNull();

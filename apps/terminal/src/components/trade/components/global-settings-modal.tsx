@@ -164,8 +164,8 @@ export function GlobalSettingsModal() {
 									<span className="text-xs text-fg-muted">%</span>
 								</div>
 							</div>
-							<div className="flex items-center justify-between gap-3">
-								<span id={slippageRangeId} className="text-2xs tabular-nums text-fg-muted">
+							<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+								<span id={slippageRangeId} className="whitespace-nowrap text-2xs tabular-nums text-fg-muted">
 									{formatNumber(MARKET_ORDER_SLIPPAGE_MIN_PERCENT)}% – {formatNumber(MARKET_ORDER_SLIPPAGE_MAX_PERCENT)}
 									%
 								</span>
@@ -318,7 +318,7 @@ function SettingRow({ label, hint, children }: SettingRowProps) {
 		<div className="space-y-1">
 			<div className="flex items-center justify-between gap-3 min-h-7">
 				<span className="text-xs text-fg min-w-0">{label}</span>
-				<div className="shrink-0">{children}</div>
+				<div className="shrink-0 max-[1000px]:flex max-[1000px]:items-center">{children}</div>
 			</div>
 			{hint && <p className="text-2xs text-fg-muted text-pretty">{hint}</p>}
 		</div>

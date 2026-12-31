@@ -19,6 +19,7 @@ import {
 	type PositionLimitCloseTarget,
 	usePositionLimitCloseSubmit,
 } from "@/hooks/trade/use-position-limit-close-submit";
+import { useAfterPress } from "@/hooks/ui/use-after-press";
 import { useLingeringValue } from "@/hooks/use-lingering-value";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
@@ -143,10 +144,12 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 	const { submit } = usePositionLimitCloseSubmit(openingTarget);
 	const [sizingIntent, setSizingIntentState] = useState<PositionCloseSizingIntent>({ kind: "max" });
 	const sizingInteractionActiveRef = useRef(false);
+	const [heldSizingError, setHeldSizingError] = useState<{ value: string | null } | null>(null);
 	const submittedRef = useRef(false);
 	const [isSubmitted, setIsSubmitted] = useState(false);
 	const [priceInput, setPriceInput] = useState("");
 	const [showPriceError, setShowPriceError] = useState(false);
+	const runAfterPress = useAfterPress();
 
 	const openingPosition = resolvePositionMarketClosePercent({
 		signedPositionSize: position.signedPositionSize,
@@ -214,9 +217,10 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 		? getPositionMarketCloseErrorMessage(sizing.errors[0], (descriptor) => t(descriptor))
 		: null;
 	const visibleSizingError = isEmptyOrZeroSizingIntent(sizingIntent) ? null : sizingError;
+	const shownSizingError = heldSizingError ? heldSizingError.value : visibleSizingError;
 	const canEdit = !isSubmitted && positionStatus === null;
 	const isSizingPaused = !isSubmitted && isPositionDataPending(positionStatus);
-	const visibleError = positionStatusMessage ?? (positionStatus === null ? (priceError ?? visibleSizingError) : null);
+	const visibleError = positionStatusMessage ?? (positionStatus === null ? (priceError ?? shownSizingError) : null);
 	const canSubmit = canEdit && priceValid && sizing.errors.length === 0;
 	const errorId = `position-limit-close-error-${position.assetId}`;
 	const helperId = `position-limit-close-helper-${position.assetId}`;
@@ -296,7 +300,7 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 	}
 
 	function handlePriceBlur() {
-		setShowPriceError(true);
+		runAfterPress(() => setShowPriceError(true));
 		if (priceValid && !priceValue?.eq(normalizedPrice)) {
 			setPriceInput(formatPriceForInput(priceInput, { assetId: position.assetId, szDecimals: position.szDecimals }));
 		}
@@ -308,6 +312,7 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 
 	function handleSizingInteractionChange(interacting: boolean) {
 		sizingInteractionActiveRef.current = interacting;
+		setHeldSizingError(interacting ? { value: visibleSizingError } : null);
 	}
 
 	function isSizingGestureActive() {
@@ -338,9 +343,9 @@ function PositionLimitCloseModalBody({ position, openingTarget, open, onOpenChan
 			closeLabel={t`Close`}
 		>
 			<PositionCloseDialogHeader>
-				<div className="flex min-w-0 items-center max-[1000px]:pe-10">
+				<div className="flex min-w-0 items-center">
 					<ModalTitle className="flex h-6 min-w-0 items-baseline gap-1.5 text-[17px] leading-6 font-bold text-market-close-fg min-[1001px]:h-auto min-[1001px]:text-[18px] min-[1001px]:leading-[25px]">
-						<span>{t`Limit Close`}</span>
+						<span className="shrink-0">{t`Limit Close`}</span>
 						<span className="truncate text-[13px] font-medium text-market-close-muted min-[1001px]:hidden">
 							{sizeSymbol}
 						</span>

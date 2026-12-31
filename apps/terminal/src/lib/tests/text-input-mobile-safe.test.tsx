@@ -25,8 +25,8 @@ describe("TextInput mobile-safe typography", () => {
 
 		const input = container.querySelector<HTMLInputElement>("input");
 		expect(input?.className).toContain("text-xs");
-		expect(input?.className).toContain("max-[1000px]:text-base");
-		expect(input?.className).toContain("max-[1000px]:leading-5");
+		expect(input?.className).toContain("max-[1001px]:text-base");
+		expect(input?.className).toContain("max-[1001px]:leading-5");
 		expect(input?.hasAttribute("mobileSafe")).toBe(false);
 	});
 
@@ -35,6 +35,6 @@ describe("TextInput mobile-safe typography", () => {
 
 		const input = container.querySelector<HTMLInputElement>("input");
 		expect(input?.className).toContain("text-xs");
-		expect(input?.className).not.toContain("max-[1000px]:text-base");
+		expect(input?.className).not.toContain("max-[1001px]:text-base");
 	});
 });

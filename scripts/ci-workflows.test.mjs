@@ -35,6 +35,7 @@ const BROWSER_JOB_CONFIGS = [
 	"tests/browser/top-nav-connected.playwright.config.ts",
 	"tests/browser/trade-cta-real-panel.playwright.config.ts",
 	"tests/browser/low-risk-layout.playwright.config.ts",
+	"tests/browser/mobile-form-layout.playwright.config.ts",
 ];
 const SHARD_FLAGS = `--fully-parallel --shard=\${{ matrix.shard }}/${BROWSER_SHARDS}`;
 const PULL_REQUEST_WORKFLOWS = [
@@ -389,7 +390,7 @@ test("shards every browser invocation by test, in four browser jobs, the selecto
 	assert.deepEqual(
 		playwrightConfigsOfJob(jobs["terminal-browser"]),
 		BROWSER_JOB_CONFIGS,
-		"the browser job runs exactly its ten steps, in order, and none of the suites that have their own job",
+		"the browser job runs exactly its eleven steps, in order, and none of the suites that have their own job",
 	);
 	assert.deepEqual(
 		playwrightConfigsOfJob(jobs["selector-connection-layout"]),
@@ -577,8 +578,8 @@ test("runs the number bidi browser regression in an unconditional, unfiltered st
 });
 
 /**
- * The browser specs and suites the 2026-12-07 UI audit added (batches 2, 3, 6, 13, 14, 15 and 19), with the workflow
- * and job that run each and that job's shard count. Deleting a step, a listed spec, a config's `testMatch` entry or
+ * The browser specs and suites the 2026-12-07 UI audit added (batches 2, 3, 6, 13, 14, 15 and 19) and the phone form
+ * suite of issue #146, with the workflow and job that run each and that job's shard count. Deleting a step, a listed spec, a config's `testMatch` entry or
  * the shard flags fails here; `number-bidi.pw.ts` (batch 1) has its own test above.
  */
 const UI_AUDIT_BROWSER_RUNS = [
@@ -586,6 +587,7 @@ const UI_AUDIT_BROWSER_RUNS = [
 	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/mobile-trade-all-orders.playwright.config.ts", "tests/browser/order-entry-stability.pw.ts"],
 	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/trade-cta-real-panel.playwright.config.ts", "tests/browser/trade-cta-real-panel.pw.ts"],
 	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/low-risk-layout.playwright.config.ts", "tests/browser/low-risk-layout.pw.ts"],
+	["slider-browser.yml", "terminal-browser", BROWSER_SHARDS, "tests/browser/mobile-form-layout.playwright.config.ts", "tests/browser/mobile-form-layout.pw.ts"],
 	["slider-browser.yml", "selector-connection-layout", SELECTOR_CONNECTION_SHARDS, "tests/browser/market-selector-layout.playwright.config.ts", "tests/browser/market-selector-layout.e2e.ts"],
 	["slider-browser.yml", "selector-connection-layout", SELECTOR_CONNECTION_SHARDS, "tests/browser/connection-dialog-shift.playwright.config.ts", "tests/browser/connection-dialog-shift.e2e.ts"],
 	["slider-browser.yml", "account-control-stability", ACCOUNT_CONTROL_SHARDS, ACCOUNT_CONTROL_CONFIG, "tests/browser/account-control-stability.e2e.ts"],

@@ -84,8 +84,10 @@ describe("TradeFormScale Mid controls", () => {
 		expect(midButtons.every((button) => button.className.includes("min-w-11"))).toBe(true);
 		expect(midButtons.every((button) => button.className.includes("after:inset-0"))).toBe(true);
 		expect(midButtons.every((button) => !button.className.includes("after:size-11"))).toBe(true);
-		expect(midButtons.every((button) => button.className.includes("ms-1"))).toBe(true);
-		expect(midButtons.every((button) => !button.className.includes("ml-1"))).toBe(true);
+		for (const button of midButtons) {
+			expect(button.classList.contains("pe-2.5")).toBe(true);
+			expect(button.closest(".h-8.pe-0")).not.toBeNull();
+		}
 
 		act(() => midButtons[0]?.click());
 		act(() => midButtons[1]?.click());
@@ -108,8 +110,8 @@ describe("TradeFormScale Mid controls", () => {
 		for (const input of inputs) {
 			expect(input.classList.contains("h-7")).toBe(true);
 			expect(input.closest(".h-8")).not.toBeNull();
-			expect(input.classList.contains("max-[1000px]:text-base")).toBe(true);
-			expect(input.classList.contains("max-[1000px]:leading-5")).toBe(true);
+			expect(input.classList.contains("max-[1001px]:text-base")).toBe(true);
+			expect(input.classList.contains("max-[1001px]:leading-5")).toBe(true);
 			expect(input.disabled).toBe(false);
 		}
 		const midButtons = [...container.querySelectorAll<HTMLButtonElement>("button")];

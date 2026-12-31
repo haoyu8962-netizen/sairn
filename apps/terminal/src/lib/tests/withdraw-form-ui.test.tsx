@@ -21,6 +21,7 @@ describe("WithdrawForm UI", () => {
 			onDestinationChange: vi.fn(),
 			destinationRequired: false,
 			destinationError: null,
+			isMobile: false,
 			available: "12.34",
 			maxAmount: "12.34",
 			route: "arbitrum-cctp",
@@ -84,6 +85,7 @@ describe("WithdrawForm UI", () => {
 						onDestinationChange={onDestinationChange}
 						destinationRequired
 						destinationError={null}
+						isMobile={false}
 						available="12.34"
 						maxAmount="12.34"
 						route="arbitrum-cctp"
@@ -236,14 +238,40 @@ describe("WithdrawForm UI", () => {
 		expect(onAmountChange).toHaveBeenCalledWith("1000000000000000.99");
 	});
 
-	it("shows the exact external owner destination read-only with a persistent label", async () => {
+	it("keeps the external owner destination a focusable read-only field on desktop", async () => {
 		const destination = "0x1111111111111111111111111111111111111111";
 		await renderForm({ destination, destinationRequired: false });
 		const input = container.querySelector<HTMLInputElement>('input[aria-label="Destination address"]');
 		expect(input?.value).toBe(destination);
 		expect(input?.readOnly).toBe(true);
+		expect(input?.disabled).toBe(false);
 		expect(input?.dir).toBe("ltr");
 		expect(container.querySelector(`label[for="${input?.id}"]`)?.textContent).toBe("Destination address");
+		expect(container.querySelector('[data-slot="withdraw-destination"]')).toBeNull();
+	});
+
+	it("wraps the external owner destination as text on the phone layout", async () => {
+		const destination = "0x1111111111111111111111111111111111111111";
+		await renderForm({ destination, destinationRequired: false, isMobile: true });
+		expect(container.querySelector('input[aria-label="Destination address"]')).toBeNull();
+		const address = container.querySelector<HTMLElement>('[data-slot="withdraw-destination"]');
+		expect(address?.textContent).toBe(destination);
+		expect(address?.dir).toBe("ltr");
+		expect(address?.firstElementChild?.className).toContain("break-all");
+		expect(address?.previousElementSibling?.textContent).toBe("Destination address");
+	});
+
+	it("keeps an email wallet's destination editable on the phone layout", async () => {
+		const { onDestinationChange } = await renderForm({ destinationRequired: true, isMobile: true });
+		const input = container.querySelector<HTMLInputElement>('input[aria-label="Destination address"]');
+		expect(input?.readOnly).toBe(false);
+		expect(container.querySelector('[data-slot="withdraw-destination"]')).toBeNull();
+		const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+		await act(async () => {
+			setValue?.call(input, "0x2222222222222222222222222222222222222222");
+			input?.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		expect(onDestinationChange).toHaveBeenCalledWith("0x2222222222222222222222222222222222222222");
 	});
 
 	it("shows a visible focus style on the amount field container in normal and error states", async () => {

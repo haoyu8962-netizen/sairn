@@ -562,12 +562,12 @@ export function MobilePositionCard({
 					</div>
 
 					<div className="flex items-center border-t border-market-close-stroke-card pt-1">
-						<div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+						<div className="flex min-w-0 items-center gap-x-4">
 							<button
 								type="button"
 								aria-label={t`Limit Close ${displayName}`}
 								className={cn(
-									"relative min-h-11 shrink-0 cursor-pointer text-2sm font-semibold leading-[18px] text-market-close-fg transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:text-fg-muted focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
+									"relative min-h-11 cursor-pointer text-start text-2sm font-semibold leading-[18px] text-market-close-fg transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:text-fg-muted focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
 									TOUCH_PRESS_FADE_CLASS,
 								)}
 								onClick={handleLimitClose}
@@ -579,7 +579,7 @@ export function MobilePositionCard({
 								type="button"
 								aria-label={t`Market Close ${displayName}`}
 								className={cn(
-									"relative min-h-11 shrink-0 cursor-pointer text-2sm font-semibold leading-[18px] text-market-close-danger transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:opacity-80 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
+									"relative min-h-11 cursor-pointer text-start text-2sm font-semibold leading-[18px] text-market-close-danger transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:opacity-80 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
 									TOUCH_PRESS_FADE_CLASS,
 									"aria-disabled:cursor-not-allowed aria-disabled:text-fg-disabled aria-disabled:active:opacity-100",
 								)}
@@ -594,7 +594,7 @@ export function MobilePositionCard({
 								aria-label={t`Reverse ${displayName} position`}
 								aria-describedby={reverseReason ? reverseReasonId : undefined}
 								className={cn(
-									"relative min-h-11 shrink-0 cursor-pointer text-2sm font-semibold leading-[18px] text-market-close-danger transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:opacity-80 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
+									"relative min-h-11 cursor-pointer text-start text-2sm font-semibold leading-[18px] text-market-close-danger transition-colors duration-[120ms] after:absolute after:top-1/2 after:left-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] min-[1001px]:hover:opacity-80 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:text-fg-disabled",
 									TOUCH_PRESS_FADE_CLASS,
 								)}
 								onClick={handleReverse}

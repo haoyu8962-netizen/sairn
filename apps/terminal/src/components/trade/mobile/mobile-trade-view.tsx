@@ -1356,7 +1356,9 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 					/>
 				)}
 				{geoRestriction.isResolved && buttonContent.disabledReason ? (
-					<output className="mt-2 text-center text-xs text-trading-panel-muted">{buttonContent.disabledReason}</output>
+					<output className="mt-2 block text-center text-xs text-trading-panel-muted">
+						{buttonContent.disabledReason}
+					</output>
 				) : null}
 				{!embedded && <MobileBottomNavSpacer />}
 			</MobileTradeCtaFrameView>

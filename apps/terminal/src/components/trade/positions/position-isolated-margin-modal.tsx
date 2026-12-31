@@ -483,11 +483,17 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 				</div>
 
 				{supportsTargetLeverage ? (
-					<SegmentedControls value={mode} onValueChange={handleModeChange} fullWidth>
-						<SegmentedControlItem value="amount" className="max-[1000px]:min-h-11">
+					<SegmentedControls
+						value={mode}
+						onValueChange={handleModeChange}
+						fullWidth
+						className="max-[1000px]:rounded-20"
+						indicatorClassName="max-[1000px]:rounded-20"
+					>
+						<SegmentedControlItem value="amount" className="max-[1000px]:min-h-11 max-[1000px]:rounded-20">
 							{t`Amount`}
 						</SegmentedControlItem>
-						<SegmentedControlItem value="target" className="max-[1000px]:min-h-11">
+						<SegmentedControlItem value="target" className="max-[1000px]:min-h-11 max-[1000px]:rounded-20">
 							{t`Target Leverage`}
 						</SegmentedControlItem>
 					</SegmentedControls>
@@ -495,11 +501,21 @@ function PositionIsolatedMarginModalBody({ open, isMobile, position, onOpenChang
 
 				{mode === "amount" ? (
 					<div className="space-y-3">
-						<SegmentedControls value={direction} onValueChange={handleDirectionChange} fullWidth>
-							<SegmentedControlItem value="add" className="max-[1000px]:min-h-11">
+						<SegmentedControls
+							value={direction}
+							onValueChange={handleDirectionChange}
+							fullWidth
+							className="max-[1000px]:rounded-20"
+							indicatorClassName="max-[1000px]:rounded-20"
+						>
+							<SegmentedControlItem value="add" className="max-[1000px]:min-h-11 max-[1000px]:rounded-20">
 								{t`Add`}
 							</SegmentedControlItem>
-							<SegmentedControlItem value="remove" disabled={!allowsRemoval} className="max-[1000px]:min-h-11">
+							<SegmentedControlItem
+								value="remove"
+								disabled={!allowsRemoval}
+								className="max-[1000px]:min-h-11 max-[1000px]:rounded-20"
+							>
 								{t`Remove`}
 							</SegmentedControlItem>
 						</SegmentedControls>

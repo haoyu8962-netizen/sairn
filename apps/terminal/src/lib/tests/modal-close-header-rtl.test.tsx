@@ -122,10 +122,10 @@ function resolveUtilityValue(tokens: string[], matcher: RegExp, viewport: "mobil
 	let matched: number | undefined;
 	for (const raw of tokens) {
 		const isDesktop = raw.startsWith("min-[1001px]:");
-		const isMobile = raw.startsWith("max-[1000px]:");
+		const isMobile = /^max-\[100[01]px\]:/.test(raw);
 		if (viewport === "mobile" && isDesktop) continue;
 		if (viewport === "desktop" && isMobile) continue;
-		const stripped = raw.replace(/^(?:min-\[1001px\]|max-\[1000px\]):/, "");
+		const stripped = raw.replace(/^(?:min-\[1001px\]|max-\[100[01]px\]):/, "");
 		const result = matcher.exec(stripped);
 		if (result?.[1]) matched = parseSpacingPx(result[1]);
 	}
@@ -360,7 +360,7 @@ describe("Modal close button and ModalHeader RTL/LTR alignment", () => {
 		const tpslModal = readSrc("components/trade/positions/position-tpsl-modal.tsx");
 		expect(tpslModal).not.toMatch(/<ModalHeader[^>]*\bpr-/);
 		expect(tpslModal).toContain(
-			'className="pe-4 max-[1000px]:gap-1 max-[1000px]:border-b-0 max-[1000px]:pt-7 max-[1000px]:pb-0"',
+			'className="pe-4 max-[1001px]:gap-1 max-[1001px]:border-b-0 max-[1001px]:pt-7 max-[1001px]:pb-2"',
 		);
 
 		const isolatedModal = readSrc("components/trade/positions/position-isolated-margin-modal.tsx");

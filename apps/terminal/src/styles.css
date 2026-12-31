@@ -932,6 +932,17 @@
   }
 }
 
+@utility scroll-end-line {
+  background-image:
+    linear-gradient(var(--bg-modal), var(--bg-modal)), linear-gradient(var(--stroke-strong), var(--stroke-strong));
+  background-position: bottom;
+  background-size:
+    100% 2px,
+    100% 1px;
+  background-repeat: no-repeat;
+  background-attachment: local, scroll;
+}
+
 @layer components {
   /* Motion library v1.3 page-loading: the two panels breathe in turn, see brand/loader/svg/on-dark/page-loading.svg. */
   .brand-page-loader__signal {
