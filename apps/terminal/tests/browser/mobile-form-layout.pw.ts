@@ -32,6 +32,7 @@ const STATES = [
 const CARD = '[data-panel="mobileAccount"] :is(article, [data-account-card])';
 const TP_SL_TRIGGER = /TP\/SL|止盈止损|停利\/停損/;
 const DESKTOP_TP_SL_TRIGGER = /^(?:Edit TP\/SL(?: for BTC-USDC)?|(?:(?:Add|Edit) )?TP\/SL for BTC)$/;
+const DESKTOP_LIMIT_CLOSE_TRIGGER = /^Limit Close(?: BTC(?:-USDC)?)?$/;
 const MIN_TARGET = 44;
 
 async function openPositions(page: Page, locale: string) {
@@ -227,10 +228,10 @@ for (const locale of LOCALES) {
 	});
 }
 
-for (const viewport of [PHONES[1], OTHER_PHONES[1], { width: 1000, height: 900 }]) {
-	test(`the phone TP/SL amount slider stays under the pointer down to zero at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+for (const viewport of [PHONES[1], OTHER_PHONES[1], { width: 1000, height: 900 }, { width: 1440, height: 1200 }]) {
+	test(`the TP/SL amount slider stays under the pointer down to zero at ${viewport.width}×${viewport.height}`, async ({ page }) => {
 		await page.setViewportSize(viewport);
-		const dialog = await openTpSl(page, "en");
+		const dialog = viewport.width > 1000 ? await openDesktopPosition(page, DESKTOP_TP_SL_TRIGGER) : await openTpSl(page, "en");
 		await setOption(dialog.getByRole("checkbox").nth(0), true);
 		await settle(page);
 		const slider = dialog.locator("[data-trade-slider-control]");
@@ -244,18 +245,7 @@ for (const viewport of [PHONES[1], OTHER_PHONES[1], { width: 1000, height: 900 }
 			const thumb = await slider.locator("[data-trade-slider-thumb]").boundingBox();
 			if (!box || !thumb) throw new Error("The slider is not visible");
 			const y = box.y + box.height / 2;
-			await slider.evaluate((element) => {
-				const tops = new Set<number>();
-				const read = () => {
-					tops.add(Math.round(element.getBoundingClientRect().top * 10) / 10);
-					frame = requestAnimationFrame(read);
-				};
-				let frame = requestAnimationFrame(read);
-				(window as unknown as { stopReading: () => number[] }).stopReading = () => {
-					cancelAnimationFrame(frame);
-					return [...tops];
-				};
-			});
+			const stop = await watchTop(slider);
 			await page.mouse.move(thumb.x + thumb.width / 2, y);
 			await page.mouse.down();
 			for (const { share, value } of stops) {
@@ -263,7 +253,7 @@ for (const viewport of [PHONES[1], OTHER_PHONES[1], { width: 1000, height: 900 }
 				await expect(percent).toHaveValue(value);
 				await settle(page);
 			}
-			const tops = await page.evaluate(() => (window as unknown as { stopReading: () => number[] }).stopReading());
+			const tops = await stop();
 			const shown = await message.isVisible();
 			await page.mouse.up();
 			await settle(page);
@@ -286,31 +276,129 @@ for (const viewport of [PHONES[1], OTHER_PHONES[1], { width: 1000, height: 900 }
 	});
 }
 
-test("the desktop TP/SL dialog names an empty amount while the pointer is still down", async ({ page }) => {
-	await page.setViewportSize({ width: 1440, height: 900 });
-	await page.goto("/locale-dialogs.html?locale=en&theme=light");
-	await page.locator('[data-panel="accountTable"]').getByRole("button", { name: DESKTOP_TP_SL_TRIGGER }).first().click();
+/** Records every vertical position an element is painted at until the returned reader is called. */
+async function watchTop(target: Locator) {
+	await target.evaluate((element) => {
+		const tops = new Set<number>();
+		const read = () => {
+			tops.add(Math.round(element.getBoundingClientRect().top * 10) / 10);
+			frame = requestAnimationFrame(read);
+		};
+		let frame = requestAnimationFrame(read);
+		(window as unknown as { stopReading: () => number[] }).stopReading = () => {
+			cancelAnimationFrame(frame);
+			return [...tops];
+		};
+	});
+	return () => target.page().evaluate(() => (window as unknown as { stopReading: () => number[] }).stopReading());
+}
+
+async function openDesktopPosition(page: Page, trigger: RegExp, locale = "en") {
+	await page.goto(`/locale-dialogs.html?locale=${locale}&theme=light`);
+	await page.locator('[data-panel="accountTable"]').getByRole("button", { name: trigger }).first().click();
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
 	await settle(page);
-	await setOption(dialog.getByRole("checkbox").nth(0), true);
+	return dialog;
+}
+
+test("the desktop Limit Close dialog closes on the first press and asks for a price only after one", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	let dialog = await openDesktopPosition(page, DESKTOP_LIMIT_CLOSE_TRIGGER);
+	const message = page.getByText("Enter limit price", { exact: true });
+	await expect(dialog.locator('input[id^="position-limit-close-price"]')).toBeFocused();
+	const close = await dialog.getByRole("button", { name: "Close", exact: true }).boundingBox();
+	if (!close) throw new Error("The close button is not visible");
+	await page.mouse.move(close.x + close.width / 2, close.y + close.height / 2);
+	await page.mouse.down();
 	await settle(page);
+	await page.mouse.up();
+	await expect(dialog).toHaveCount(0);
+
+	dialog = await openDesktopPosition(page, DESKTOP_LIMIT_CLOSE_TRIGGER);
 	const slider = dialog.locator("[data-trade-slider-control]");
-	const percent = slider.locator("input[type=range]");
-	const message = dialog.getByText(/^Amount must be greater than zero/);
 	const box = await slider.boundingBox();
 	if (!box) throw new Error("The slider is not visible");
 	const y = box.y + box.height / 2;
-
-	await page.mouse.move(box.x + box.width / 2, y);
+	const stop = await watchTop(slider);
+	await page.mouse.move(box.x + box.width * 0.98, y);
 	await page.mouse.down();
-	await page.mouse.move(box.x - 5, y, { steps: 5 });
-	await expect(percent).toHaveValue("0");
-	await expect(message).toBeVisible();
 	await page.mouse.move(box.x + box.width / 2, y, { steps: 5 });
-	await expect(percent).toHaveValue(/^[1-9]\d?$/);
+	await settle(page);
+	expect(await stop()).toHaveLength(1);
 	await expect(message).toHaveCount(0);
 	await page.mouse.up();
+	await expect(message).toBeVisible();
+
+	dialog = await openDesktopPosition(page, DESKTOP_LIMIT_CLOSE_TRIGGER);
+	await page.keyboard.press("Tab");
+	await expect(message).toBeVisible();
+});
+
+test("the desktop TP/SL dialog scrolls only its fields and aligns every number alike in Arabic", async ({ page }) => {
+	for (const viewport of [
+		{ width: 1440, height: 600 },
+		{ width: 1001, height: 700 },
+	]) {
+		await page.setViewportSize(viewport);
+		const dialog = await openDesktopPosition(page, DESKTOP_TP_SL_TRIGGER);
+		const blank = await dialog.evaluate((element) => element.scrollHeight - element.clientHeight);
+		expect(blank, `${viewport.width}×${viewport.height}`).toBe(0);
+	}
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const dialog = await openDesktopPosition(page, TP_SL_TRIGGER, "ar");
+	await setOption(dialog.getByRole("checkbox"), true);
+	const sides = await dialog.locator("input:not([type=range], [type=checkbox])").evaluateAll((inputs) =>
+		inputs
+			.filter((input) => input.checkVisibility() && (input as HTMLElement).offsetWidth > 1)
+			.map((input) => {
+				const { direction, textAlign } = getComputedStyle(input);
+				return textAlign === "start" ? (direction === "rtl" ? "right" : "left") : textAlign;
+			}),
+	);
+	expect(sides).toHaveLength(8);
+	expect(new Set(sides)).toEqual(new Set(["right"]));
+});
+
+test("the desktop leverage buttons share one width and the swap button clears the text around it", async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	for (const locale of ["en", "ru", "ar"]) {
+		await page.goto(`/locale-dialogs.html?locale=${locale}&theme=light`);
+		await page.getByRole("button", { name: "Open leverage", exact: true }).click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog).toBeVisible();
+		await settle(page);
+		const widths = await dialog.locator("button.min-h-10").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+		expect(widths, locale).toHaveLength(2);
+		expect(Math.abs(widths[0] - widths[1]), locale).toBeLessThan(0.5);
+
+		await page.goto(`/locale-dialogs.html?locale=${locale}&theme=light`);
+		await page.getByRole("button", { name: "Open swap", exact: true }).click();
+		await expect(dialog).toBeVisible();
+		await settle(page);
+		const swap = await dialog.evaluate((element) => {
+			const flip = [...element.querySelectorAll("button")].find((button) => button.matches(".size-8.rounded-full"));
+			const icon = flip?.querySelector("svg")?.getBoundingClientRect();
+			if (!flip || !icon) throw new Error("The swap direction button is missing");
+			const circle = flip.getBoundingClientRect();
+			const touching = [...element.querySelectorAll("input, button, span")]
+				.filter((other) => !flip.contains(other) && !other.contains(flip) && other.checkVisibility() && !other.matches(".sr-only"))
+				.filter((other) => {
+					const box = other.getBoundingClientRect();
+					const clear = 3;
+					return (
+						box.width > 1 &&
+						box.left < circle.right &&
+						box.right > circle.left &&
+						box.top < circle.bottom + clear &&
+						box.bottom > circle.top - clear
+					);
+				})
+				.map((other) => other.textContent || other.tagName);
+			return { icon: [icon.width, icon.height], touching };
+		});
+		expect(swap, locale).toEqual({ icon: [14, 14], touching: [] });
+	}
 });
 
 /** Runs in the page: the Market Close dialog, whose title, figures and option share one content column. */

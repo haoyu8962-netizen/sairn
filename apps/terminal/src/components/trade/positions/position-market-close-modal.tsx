@@ -49,6 +49,7 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 	const [dismissFutureConfirmation, setDismissFutureConfirmation] = useState(false);
 	const [isClosing, setIsClosing] = useState(false);
 	const sizingInteractionActiveRef = useRef(false);
+	const [heldSizingError, setHeldSizingError] = useState<{ value: string | null } | null>(null);
 	const session = usePositionMarketCloseSession();
 	const actions = usePositionMarketCloseActions();
 	const userPositions = useUserPositions();
@@ -127,7 +128,8 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 		? getPositionMarketCloseErrorMessage(sizing.errors[0], (descriptor) => t(descriptor))
 		: null;
 	const visibleSizingError = isEmptyOrZeroSizingIntent(sizingIntent) ? null : sizingError;
-	const visibleError = positionStatusMessage ?? (positionStatus === null ? visibleSizingError : null);
+	const shownSizingError = heldSizingError ? heldSizingError.value : visibleSizingError;
+	const visibleError = positionStatusMessage ?? (positionStatus === null ? shownSizingError : null);
 	const canSubmit = canEdit && sizing.errors.length === 0;
 	const showPositionSizeChanged =
 		canEdit &&
@@ -215,6 +217,7 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 
 	function handleSizingInteractionChange(interacting: boolean) {
 		sizingInteractionActiveRef.current = interacting;
+		setHeldSizingError(interacting ? { value: visibleSizingError } : null);
 	}
 
 	function isSizingGestureActive() {

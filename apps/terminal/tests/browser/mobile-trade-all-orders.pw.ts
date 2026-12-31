@@ -1205,6 +1205,50 @@ test("keeps a mobile Limit draft and the margin mode through hot switches across
 	await expect(page.getByRole("button", { name: "Cross", exact: true })).toBeVisible();
 });
 
+/** Runs in the page: every label or option of the form that is cut off by its own box. */
+function readCutLabels(form: Element) {
+	return [...form.querySelectorAll<HTMLElement>("*")]
+		.filter((element) => !element.matches("input, svg, svg *, .sr-only") && element.checkVisibility() && element.clientWidth > 2)
+		.filter((element) => /hidden|clip/.test(getComputedStyle(element).overflowX) && element.scrollWidth > element.clientWidth)
+		.map((element) => `"${element.textContent?.trim()}" shows ${element.clientWidth} of ${element.scrollWidth}px`);
+}
+
+/** Runs in the page: summary rows whose value is not at the end of the row, or shares pixels with its label. */
+function readLooseSummaryValues(summary: Element) {
+	const box = (element: Element) => {
+		const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		const boxes: DOMRect[] = [];
+		while (texts.nextNode()) {
+			if (texts.currentNode.parentElement?.closest(".sr-only")) continue;
+			const range = document.createRange();
+			range.selectNodeContents(texts.currentNode);
+			boxes.push(range.getBoundingClientRect());
+		}
+		for (const icon of element.querySelectorAll("svg")) boxes.push(icon.getBoundingClientRect());
+		return {
+			left: Math.min(...boxes.map((part) => part.left)),
+			right: Math.max(...boxes.map((part) => part.right)),
+			top: Math.min(...boxes.map((part) => part.top)),
+			bottom: Math.max(...boxes.map((part) => part.bottom)),
+		};
+	};
+	const rows = [...summary.querySelectorAll("div")].filter((row) => row.children.length === 2 && row.firstElementChild?.matches("span"));
+	const rtl = getComputedStyle(summary).direction === "rtl";
+	const loose = rows.flatMap((row) => {
+		const [label, value] = [box(row.children[0]), box(row.children[1])];
+		const edge = row.getBoundingClientRect();
+		const gap = rtl ? value.left - edge.left : edge.right - value.right;
+		const sameLine = value.top < label.bottom - 1 && label.top < value.bottom - 1;
+		const apart = rtl ? label.left - value.right : value.left - label.right;
+		const name = row.children[0]?.textContent;
+		return [
+			...(Math.abs(gap) > 0.5 ? [`"${name}" ends ${gap.toFixed(1)}px before the row's edge`] : []),
+			...(sameLine && apart < 0 ? [`"${name}" overlaps its value by ${(-apart).toFixed(1)}px`] : []),
+		];
+	});
+	return { rows: rows.length, loose };
+}
+
 /** Runs in the page: every filled text field whose value is wider than the room its own padding leaves. */
 function readCutValues(form: Element) {
 	const cut: string[] = [];
@@ -1225,6 +1269,14 @@ function readCutValues(form: Element) {
 }
 
 for (const { order, fill } of [
+	{ order: "Market", fill: async () => undefined },
+	{
+		order: "Scale",
+		fill: async (form: Locator) => {
+			await form.getByRole("textbox", { name: "Start Price" }).fill("104235");
+			await form.getByRole("textbox", { name: "End Price" }).fill("115000");
+		},
+	},
 	{
 		order: "Stop Limit",
 		fill: async (form: Locator) => {
@@ -1249,7 +1301,7 @@ for (const { order, fill } of [
 		},
 	},
 ]) {
-	test(`shows six-digit ${order} prices whole at 320px in every language`, async ({ page }) => {
+	test(`shows ${order} labels and six-digit prices and sizes whole on narrow phones in every language`, async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 852 });
 		await openFixture(page, "?quiet-audit&lang=en");
 		await page.evaluate(() => {
@@ -1260,19 +1312,58 @@ for (const { order, fill } of [
 		});
 		const form = page.locator("[data-fixture-form]");
 		await selectOrder(page, order);
+		await form.getByRole("button", { name: "BTC", exact: true }).first().click();
+		await form.getByRole("textbox", { name: "Size", exact: true }).fill("104235");
 		await fill(form);
 		const filled = await form.evaluate(
 			(node) => [...node.querySelectorAll("input")].filter((input) => /^(104235|115000|99500)$/.test(input.value)).length,
 		);
-		expect(filled).toBeGreaterThanOrEqual(2);
+		expect(filled).toBeGreaterThanOrEqual(order === "Market" ? 1 : 3);
 		const problems: string[] = [];
 		for (const locale of Object.keys(phoneSideLabels)) {
 			await activateLocale(page, locale);
-			for (const problem of await form.evaluate(readCutValues)) problems.push(`${locale}: ${problem}`);
+			for (const width of [320, 360, 375, 390]) {
+				await page.setViewportSize({ width, height: 852 });
+				const summary = await form.locator('[data-slot="mobile-order-summary"]').evaluate(readLooseSummaryValues);
+				if (summary.rows < 3) problems.push(`${locale} ${width}px: ${summary.rows} summary rows`);
+				for (const problem of [...(await form.evaluate(readCutValues)), ...(await form.evaluate(readCutLabels)), ...summary.loose]) {
+					problems.push(`${locale} ${width}px: ${problem}`);
+				}
+			}
 		}
 		expect(problems).toEqual([]);
 	});
 }
+
+test("keeps the phone order button in place while the order value gains and loses a digit", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 852 });
+	await openFixture(page, "?quiet-audit&lang=en");
+	await page.evaluate(() => {
+		const fixture = window.__orderEntryFixture;
+		fixture?.setMarkPx("100000");
+		fixture?.setAvailableBalance(1_000_000);
+		fixture?.setMaxTradeSize(1_000);
+	});
+	const form = page.locator("[data-fixture-form]");
+	await form.getByRole("textbox", { name: "Size", exact: true }).fill("1");
+	const summary = form.locator('[data-slot="mobile-order-summary"]');
+	const button = page.locator('[data-slot="mobile-order-cta"] button');
+	const moved: string[] = [];
+	const values = new Set<number>();
+	for (const locale of Object.keys(phoneSideLabels)) {
+		await activateLocale(page, locale);
+		const tops = new Set<number>();
+		for (const markPx of ["9999", "10001", "99999", "100001", "999999"]) {
+			await page.evaluate((price) => window.__orderEntryFixture?.setMarkPx(price), markPx);
+			await expect(summary).toContainText(Number(markPx).toLocaleString("en-US"));
+			values.add(((await summary.textContent()) ?? "").length);
+			tops.add((await button.boundingBox())?.y ?? Number.NaN);
+		}
+		if (tops.size !== 1) moved.push(`${locale}: ${[...tops].join(", ")}`);
+	}
+	expect(values.size).toBeGreaterThan(1);
+	expect(moved).toEqual([]);
+});
 
 test("lines up the controls of the phone leverage and max slippage sheets", async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 568 });

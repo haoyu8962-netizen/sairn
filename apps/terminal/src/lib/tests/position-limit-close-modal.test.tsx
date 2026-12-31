@@ -637,6 +637,67 @@ describe("PositionLimitCloseModal", () => {
 		expect(testState.submit).toHaveBeenCalledWith({ price: "123.46", size: "2.5" });
 	});
 
+	it("asks for a price only after the press that left the field is released", () => {
+		vi.useFakeTimers();
+		try {
+			render();
+			const blur = () => act(() => (testState.priceInputProps?.onBlur as () => void)());
+			const press = (type: string) => act(() => void window.dispatchEvent(new MouseEvent(type, { button: 0 })));
+
+			press("pointerdown");
+			press("mousedown");
+			blur();
+			expect(container.textContent).not.toContain("Enter limit price");
+			press("pointerup");
+			press("mouseup");
+			expect(container.textContent).not.toContain("Enter limit price");
+			act(() => void vi.runAllTimers());
+			expect(container.textContent).toContain("Enter limit price");
+			expect(testState.priceInputProps?.["aria-invalid"]).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("asks for a price at once when the keyboard leaves the field", () => {
+		render();
+		act(() => (testState.priceInputProps?.onBlur as () => void)());
+		expect(container.textContent).toContain("Enter limit price");
+	});
+
+	it("holds the size message for the length of a slider gesture and keeps validating underneath", () => {
+		testState.livePosition = { szi: "0.005", entryPx: "100", unrealizedPnl: "0" };
+		render();
+		enterPrice("101");
+		const message = "Close size is below market precision";
+		const slide = (value: number) =>
+			act(() => (testState.sliderProps?.onPercentChange as (value: number) => void)(value));
+
+		act(() => (testState.sliderProps?.onPercentInteractionStart as () => void)());
+		slide(1);
+		expect(container.textContent).not.toContain(message);
+		expect(testState.sliderProps?.ariaDescribedBy).toBeUndefined();
+		expect(testState.sliderProps?.ariaInvalid).toBe(true);
+		expect(testState.actionButtonProps?.disabled).toBe(true);
+		act(() => (testState.sliderProps?.onPercentInteractionEnd as () => void)());
+		expect(container.textContent).toContain(message);
+
+		act(() => (testState.sliderProps?.onPercentInteractionStart as () => void)());
+		slide(50);
+		expect(container.textContent).toContain(message);
+		expect(testState.actionButtonProps?.disabled).toBe(false);
+		act(() => (testState.sliderProps?.onPercentInteractionEnd as () => void)());
+		expect(container.textContent).not.toContain(message);
+	});
+
+	it("keeps a closed position's message live during a slider gesture", () => {
+		render();
+		act(() => (testState.sliderProps?.onPercentInteractionStart as () => void)());
+		testState.livePosition = { szi: "0", entryPx: "100", unrealizedPnl: "0" };
+		render();
+		expect(container.textContent).toContain("This position is no longer open.");
+	});
+
 	it("keeps a legal typed price as typed on blur and pads a price the tick rounds", () => {
 		render();
 		const priceValue = () => container.querySelector<HTMLInputElement>('input[aria-label="Limit Price"]')?.value;

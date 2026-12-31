@@ -1101,7 +1101,7 @@ function PositionTpSlForm({
 
 	function handleAmountPercentStart() {
 		setSlippageWarningHeld(showSlippageWarning);
-		if (isMobile) setHeldErrors(shownErrors);
+		setHeldErrors(shownErrors);
 		if (!canEditConfiguredAmount()) return;
 		const current = amountEditingRef.current;
 		amountInteractionSnapshotRef.current = { identity: current.identity, sizeInput: current.sizeInput };
@@ -1474,7 +1474,7 @@ function PositionTpSlForm({
 					</div>
 				</ModalContent>
 
-				<div className="px-4 pb-4 max-[1001px]:pt-2 max-[1001px]:pb-3 min-[1001px]:min-h-0 min-[1001px]:overflow-y-auto">
+				<div className="px-4 pb-4 max-[1001px]:pt-2 max-[1001px]:pb-3 min-[1001px]:relative min-[1001px]:min-h-0 min-[1001px]:overflow-y-auto">
 					<TpSlSection
 						disabled={isSubmitting}
 						side={side}
@@ -1634,7 +1634,7 @@ function PositionTpSlForm({
 										}}
 										min={0}
 										mobileSafe
-										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums max-[1001px]:rtl:text-right"
+										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums rtl:text-right"
 										disabled={isSubmitting || !hasTp}
 									/>
 									{shownErrors.tpLimit ? (
@@ -1658,7 +1658,7 @@ function PositionTpSlForm({
 										}}
 										min={0}
 										mobileSafe
-										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums max-[1001px]:rtl:text-right"
+										className="h-11 rounded-[10px] border-market-close-stroke-input bg-modal font-semibold tabular-nums rtl:text-right"
 										disabled={isSubmitting || !hasSl}
 									/>
 									{shownErrors.slLimit ? (

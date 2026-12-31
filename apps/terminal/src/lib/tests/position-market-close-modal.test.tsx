@@ -540,6 +540,23 @@ describe("PositionMarketCloseModal", () => {
 		});
 	});
 
+	it("holds the size message for the length of a slider gesture and keeps validating underneath", () => {
+		testState.livePosition = { szi: "0.005", entryPx: "100000", unrealizedPnl: "0" };
+		testState.session.position.signedPositionSize = "0.005";
+		render();
+		const message = "Close size is below market precision";
+
+		act(() => (testState.sliderProps?.onPercentInteractionStart as () => void)());
+		testState.session.sizingIntent = { kind: "percent", value: "1" };
+		render();
+		expect(container.textContent).not.toContain(message);
+		expect(testState.sliderProps?.ariaDescribedBy).toBeUndefined();
+		expect(testState.sliderProps?.ariaInvalid).toBe(true);
+		expect(testState.actionButtonProps?.disabled).toBe(true);
+		act(() => (testState.sliderProps?.onPercentInteractionEnd as () => void)());
+		expect(container.textContent).toContain(message);
+	});
+
 	it.each(["cancel", "commit", "no-move"])(
 		"ignores confirm during a slider gesture ending with %s without greying the button",
 		async (ending) => {

@@ -17,6 +17,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
   Close All list a line shows that more follows below.
 - Six-digit limit, trigger, TWAP and attached TP/SL prices stay whole in the phone's order form at 320px, and Withdraw
   shows the full destination address on phones.
+- Limit Close now closes on the first click of ×. Pressing anything while the price was empty used to show a message that
+  moved the dialog away from the pointer. Messages in TP/SL, Market Close and Limit Close also wait until you let go of
+  the amount slider, so the slider no longer moves during a drag.
+- Labels in the phone's order form and order summary are shown in full in every language, and six-digit sizes and Scale
+  prices stay whole at 320px. In Arabic, summary values now line up at the end of the row.
+- On desktop, the TP/SL dialog no longer scrolls its title away in a short window and aligns all its numbers in Arabic,
+  the two leverage buttons are the same width, and the swap arrow is no longer squeezed.
 - Tidied phone controls that were out of line: the figures and title of Market Close and Limit Close, the position card
   actions, the leverage and max slippage buttons, the settings switches, and notices that sat against a button.
 - The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends

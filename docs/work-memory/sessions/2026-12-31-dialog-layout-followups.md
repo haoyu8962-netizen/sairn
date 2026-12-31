@@ -1,0 +1,66 @@
+<!-- work-memory
+{
+  "schemaVersion": 1,
+  "id": "2026-12-31-dialog-layout-followups",
+  "date": "2026-12-31",
+  "title": "弹窗与手机下单表单的余下布局缺陷",
+  "kind": "task",
+  "status": "recorded",
+  "topics": ["order-entry"],
+  "summary": "接 Issue #146、#147，把当时留下的桌面小问题和等决定的手机截断一并修完（Issue #148）。复核时多发现一处影响操作的缺陷：桌面限价平仓打开后焦点在空价格框，按下任何控件都会先冒出「请输入限价」并把弹窗上移 29.8px，第一次点 × 关不掉，滑杆也跳走；改为指针松开后再提示。TP/SL、市价平仓、限价平仓在拖动数量滑杆时保持原有提示，松手再更新。手机下单区在 320px 起 14 种语言的标签完整、六位数价格与数量完整。没有真机、Safari 或 Firefox 读数。没有推送、开 PR 或发布。",
+  "thread": null,
+  "baseCommit": "e30ac514b",
+  "commits": [],
+  "sources": [
+    { "path": "apps/terminal/src/lib/ui/trading-input.ts" },
+    { "path": "apps/terminal/src/hooks/ui/use-after-press.ts" },
+    { "path": "apps/terminal/src/components/trade/positions/position-limit-close-modal.tsx" },
+    { "path": "apps/terminal/src/components/trade/mobile/mobile-trade-summary-view.tsx" },
+    { "path": "apps/terminal/tests/browser/mobile-trade-all-orders.pw.ts" },
+    { "path": "apps/terminal/tests/browser/mobile-form-layout.pw.ts" },
+    { "path": "docs/layout-integrity.md" },
+    { "path": "docs/slider-interactions.md" },
+    { "url": "https://github.com/haoyu8962-netizen/sairn/issues/148" }
+  ],
+  "supersedes": []
+}
+-->
+# 弹窗与手机下单表单的余下布局缺陷（2026-12-31）
+
+## 背景与范围
+
+`2026-12-31-mobile-tpsl-layout.md` 留下三类后续：等运营方决定的手机截断（普通订单摘要标签、数量框、Scale 起止价），以及只影响桌面的几处原有问题。运营方随后要求「继续剩下的问题」，这里把它们全部处理。
+
+工作树 `.claude/worktrees/mobile-tpsl-layout`，分支 `fix/dialog-layout-followups`，叠在 `fix/mobile-tpsl-layout` 的 `e30ac514b` 上。下单、校验、签名与资金逻辑不在范围内；校验提示只改出现的时机，不改内容、`aria-invalid` 与确认按钮的可用条件。
+
+## 结论与依据
+
+- **原先列出的问题逐条重量，都是真的。** 数字在 Issue #148 和 `docs/layout-integrity.md`「弹窗与下单表单的余下缺陷」。
+- **多发现一处影响操作的缺陷。** 用脚本在各桌面弹窗里「按下别的控件」并逐帧读位置，只有限价平仓会动：打开后焦点自动在空价格框，按下时失焦提示立刻出现，居中的弹窗上移 29.8px，松手时指针已不在 × 上，所以第一次点关不掉；按下滑杆时滑杆自己也从 738.5 跳到 708.8。
+- **小仓位的平仓滑杆同样会被推走。** 仓位少于 100 个最小单位时，低百分比舍入成 0，拖动途中出现「below market precision」。
+- **阿拉伯文的摘要数值贴着标签。** `ms-auto` 写在 `dir="ltr"` 的元素上，解析成左外边距。桌面全部订单类型与手机分批、TWAP 共用这个组件。
+- **不是缺陷的一处。** 截图里阿拉伯文滑杆的刻度点偏右半个点。原因是夹具没有套 `BaseUiDirectionProvider`，滑杆按从左到右画；应用里有这个组件，两者方向一致。没有改。
+
+## 做法与取舍
+
+- **手机字段：数字先占位，标签让位。** 输入从 60px 起算，标签在词间折行，最多让到它最长的一个词；Mid 与单位按钮的 44px 点击区伸进框的右内边距。没有缩小字号（iOS 输入框低于 16px 会自动放大页面），没有缩短译文（会丢信息，且要改 14 份目录），也没有把标签移到框外（手机表单会变高约一行）。
+- **摘要：标签折行，数值放不下就换到下一行靠行尾。** 数值有 14ch 的最小宽度，所以金额从五位变到六位时行数不变，下单按钮不跳。金额到 1,000,000 以上仍可能多一行，没有再加宽，否则常见金额也会提前换行。
+- **失焦提示等指针松开。** 新增一个小 hook `useAfterPress`：指针按下期间的回调延到松开之后，没有按下时立即执行，所以键盘离开价格框仍然马上提示。没有取消自动聚焦（键盘用户依赖它），也没有给提示预留空位（常态会多一行空白，见 style-ui-guide「State changes inside an open dialog」）。
+- **手势期间保持提示。** 三个弹窗各用一个局部状态记下按下时的提示，松手清除。上一批只在手机抽屉保持，是为了不顺带改桌面；这次桌面的 18px 位移也在范围内，所以两端一致。仓位状态提示（已平仓、已变化、数据等待）不保持。
+
+## 验证与限制
+
+环境：macOS，夹具数据，Playwright 注入的指针与键盘。浏览器套件用 Playwright 自带的 Chromium（`CI=1`）：本机 Chrome 会顺带启动 Google 更新程序，占住输出管道，让 Playwright 收尾时卡住不退出。以下是提交前工作树的结果。
+
+| 检查 | 结果 |
+| --- | --- |
+| 终端全量 Vitest | 15121 通过、1 跳过 |
+| 浏览器 `mobile-form-layout`、`mobile-trade-all-orders`、`locale-dialogs` | 36、208、24 通过 |
+| 浏览器 `position-close-all`、`account-actions` | 85、112 通过 |
+| 浏览器 `order-type-locales`、`trade-cta-real-panel`、滑杆套件 | 5、5、22 通过 |
+| 类型检查、改动文件的 biome、`pnpm memory:check`、`git diff --check` | 通过 |
+
+## 后续与替代关系
+
+- `2026-12-31-mobile-tpsl-layout.md`「后续」里的手机截断与桌面各项由本记录处理完；其中 `max-[1000px]:` 在恰好 1000px 宽时不生效一条仍然有效，没有改。
+- `docs/order-entry-surface-parity.md` 的 C-R11 已修复；A-R5、A-R6 仍待决定。
