@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 /**
@@ -1287,6 +1288,7 @@ test.describe("phone market selector icons", () => {
 	const LIGHT_PLATE = "rgb(255, 255, 255)";
 	const DARK_PLATE = "rgb(13, 23, 28)";
 	const NO_PLATE = "rgba(0, 0, 0, 0)";
+	const DISC = { size: 26, inside: true, colors: ["rgb(63, 81, 93)", "rgb(255, 255, 255)"] };
 	const ICON_MARKETS = [
 		["ETH", "perp", "ETH-USDC"],
 		["S", "perp", "S-USDC"],
@@ -1299,6 +1301,10 @@ test.describe("phone market selector icons", () => {
 		["@260", "spot", "XMR1/USDC", "0x00000000000000000000000000000001"],
 		["xyz:NATGAS", "builderPerp", "NATGAS-USDC"],
 		["xyz:GIGADEV", "builderPerp", "GIGADEV-USDC"],
+		["io:LMT", "builderPerp", "LMT-USDC"],
+		["xyz:NOICON", "builderPerp", "NOICON-USDC"],
+		["@281", "spot", "WWB/USDC", "0x00000000000000000000000000000002"],
+		["@357", "spot", "KITTEN/USDC", "0x3bd699153fef2806ffe90f3175d916db"],
 	].map(([name, kind, pairName, tokenId], index) => ({
 		name,
 		kind,
@@ -1307,12 +1313,12 @@ test.describe("phone market selector icons", () => {
 		szDecimals: 2,
 		markPx: "10",
 		prevDayPx: "9",
-		dayNtlVlm: String(12_000_000 - index * 1_000_000),
+		dayNtlVlm: String(20_000_000 - index * 1_000_000),
 		openInterest: "1000",
 	}));
 
 	for (const theme of ["light", "dark"] as const) {
-		test(`loads each market's icon file on its plate, ${theme}`, async ({ browser }) => {
+		test(`loads each market's icon file on its plate, or draws its ticker, ${theme}`, async ({ browser }) => {
 			const { context, page } = await openFixture(browser, 390, 844);
 			try {
 				let releaseEth = () => {};
@@ -1338,18 +1344,34 @@ test.describe("phone market selector icons", () => {
 				const readIcons = () =>
 					page.evaluate(() =>
 						Object.fromEntries(
-							[...document.querySelectorAll<HTMLElement>('[role="listbox"] .rounded-full.overflow-hidden')].map((disc) => {
-								const image = disc.querySelector("img");
-								const label = image?.alt || disc.textContent || "";
+							[...document.querySelectorAll<HTMLElement>('[role="listbox"] .rounded-full.overflow-hidden')].map((icon) => {
+								const image = icon.querySelector("img");
+								if (image) {
+									return [
+										image.alt,
+										{
+											file: decodeURIComponent(image.src.split("/coins/")[1]),
+											loaded: image.complete && image.naturalWidth > 0,
+											plate: getComputedStyle(image).backgroundColor,
+										},
+									];
+								}
+								const [drawing, disc, ticker] = ["svg", "circle", "text"].map(
+									(selector) => icon.querySelector(selector) as SVGElement,
+								);
+								const outer = drawing.getBoundingClientRect();
+								const inner = ticker.getBoundingClientRect();
 								return [
-									label,
-									image
-										? {
-												file: decodeURIComponent(image.src.split("/coins/")[1]),
-												loaded: image.complete && image.naturalWidth > 0,
-												plate: getComputedStyle(image).backgroundColor,
-											}
-										: null,
+									drawing.getAttribute("aria-label"),
+									{
+										ticker: ticker.textContent,
+										size: outer.width,
+										inside:
+											inner.width > 0 &&
+											Math.hypot(inner.width / 2, Number.parseFloat(getComputedStyle(ticker).fontSize) * 0.35 * (outer.width / 56)) <
+												outer.width / 2,
+										colors: [disc, ticker].map((shape) => getComputedStyle(shape).fill),
+									},
 								];
 							}),
 						),
@@ -1359,12 +1381,16 @@ test.describe("phone market selector icons", () => {
 					BTC: { file: "BTC.svg", loaded: true, plate: NO_PLATE },
 					kPEPE: { file: "PEPE.svg", loaded: true, plate: NO_PLATE },
 					NVDA: { file: "xyz:NVDA.svg", loaded: true, plate: NO_PLATE },
-					SM: null,
+					SMH: { ticker: "SMH", ...DISC },
 					"CC/USDC": { file: "CC_spot.svg", loaded: true, plate: NO_PLATE },
 					"XMR2/USDC": { file: "XMR.svg", loaded: true, plate: NO_PLATE },
-					XM: null,
+					"XMR1/USDC": { ticker: "XMR1", ...DISC },
+					LMT: { file: "lockheed-martin.svg", loaded: true, plate: NO_PLATE },
+					NOICON: { ticker: "NO", ...DISC },
+					"WWB/USDC": { ticker: "WWB", ...DISC },
+					"KITTEN/USDC": { file: "kittenswap.webp", loaded: true, plate: NO_PLATE },
 					NATGAS: { file: "natural-gas.svg", loaded: true, plate: NO_PLATE },
-					GIGADEV: { file: "giga.svg", loaded: true, plate: NO_PLATE },
+					GIGADEV: { file: "gigadevice.webp", loaded: true, plate: NO_PLATE },
 				};
 				await expect.poll(readIcons).toEqual({ ...settled, ETH: { file: "ETH.svg", loaded: false, plate: NO_PLATE } });
 				releaseEth();
@@ -1376,4 +1402,70 @@ test.describe("phone market selector icons", () => {
 			}
 		});
 	}
+
+	test("decodes every icon file of this repository, opaque over the whole disc", async ({ browser }) => {
+		const { context, page } = await openFixture(browser, 390, 844);
+		try {
+			const files = readdirSync(new URL("../../public/coins/", import.meta.url)).filter((file) => !file.endsWith(".txt"));
+			expect(files.length).toBeGreaterThan(30);
+			const problems = await page.evaluate(async (names) => {
+				const found: string[] = [];
+				for (const name of names) {
+					const image = new Image();
+					image.src = `/coins/${name}`;
+					if (!(await image.decode().then(() => true, () => false))) {
+						found.push(`${name}: not an image`);
+						continue;
+					}
+					const canvas = document.createElement("canvas");
+					canvas.width = canvas.height = 56;
+					const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+					context.drawImage(image, 0, 0, 56, 56);
+					const clear = Array.from({ length: 72 }, (_, step) => (step * Math.PI) / 36).filter((angle) => {
+						const [x, y] = [Math.cos(angle), Math.sin(angle)].map((side) => Math.floor(28 + side * 26));
+						return context.getImageData(x, y, 1, 1).data[3] < 250;
+					});
+					if (clear.length > 0) found.push(`${name}: ${clear.length} clear points`);
+				}
+				return found;
+			}, files);
+			expect(problems).toEqual([]);
+		} finally {
+			await context.close();
+		}
+	});
+
+	test("loads the icons that failed offline once the network returns", async ({ browser }) => {
+		const { context, page } = await openFixture(browser, 390, 844);
+		try {
+			let requests = 0;
+			let reachable = false;
+			await page.route("https://app.hyperliquid.xyz/coins/**", (route) => {
+				requests += 1;
+				return reachable
+					? route.fulfill({
+							contentType: "image/svg+xml",
+							body: '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56"/>',
+						})
+					: route.abort("internetdisconnected");
+			});
+			await page.evaluate(
+				(markets) => window.renderMarketSelectorFixture({ surface: "sheet", markets: markets as never, theme: "dark" }),
+				ICON_MARKETS.filter(({ name }) => name === "BTC" || name === "S"),
+			);
+			await waitForSheet(page, 2);
+			const discs = page.locator('[role="listbox"] svg[role="img"]');
+			const images = page.locator('[role="listbox"] .rounded-full.overflow-hidden img');
+			await expect(discs).toHaveCount(2);
+			await context.setOffline(true);
+			reachable = true;
+			expect(requests).toBe(2);
+			await context.setOffline(false);
+			await expect(images).toHaveCount(2);
+			await expect(discs).toHaveCount(0);
+			expect(requests).toBe(4);
+		} finally {
+			await context.close();
+		}
+	});
 });

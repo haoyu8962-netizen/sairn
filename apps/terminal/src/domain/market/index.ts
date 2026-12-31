@@ -28,6 +28,7 @@ export {
 	getMarketIconPlate,
 	getSharedIconUrl,
 	getSharedSpotIconUrl,
+	getTickerDiscText,
 	getTokenTransferDecimals,
 	isTokenInCategory,
 	type MarketCategory,
