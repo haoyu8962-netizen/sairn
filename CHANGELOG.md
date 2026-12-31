@@ -8,6 +8,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Personal trading now settles an order that filled only in part when the exchange's first reply was lost. It stayed
+  unresolved before, which blocked new entries until you reviewed it by hand. Looking it up now shows how much filled
+  and checks the stop.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.

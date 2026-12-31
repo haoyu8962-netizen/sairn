@@ -115,6 +115,9 @@ export function readStatus(
 	};
 	if (status === "open") return { state: "open", ...facts };
 	if (status === "filled" && filled.eq(plan.size)) return { state: "filled", ...facts };
+	// The exchange also calls an IOC that ran out of liquidity `filled`. Its remainder cannot rest, so this is its end.
+	const isIoc = "limit" in plan.orderType && plan.orderType.limit.tif === "Ioc";
+	if (status === "filled" && isIoc && filled.gt(0)) return { state: "partial", ...facts };
 	if (status === "triggered") return { state: "triggered", oid };
 	if (canceled) return { state: "canceled", ...facts };
 	if (status === "rejected" || status.endsWith("Rejected"))
