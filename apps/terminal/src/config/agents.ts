@@ -3,6 +3,8 @@ import { msg } from "@lingui/core/macro";
 import { BRAND_FILE_STEM, BRAND_PRIMARY_DOMAINS } from "./brand";
 import type { PublicNetwork } from "./public-origins";
 
+export const PERSONAL_EXECUTOR_GUIDE = `https://github.com/haoyu8962-netizen/${BRAND_FILE_STEM}/blob/main/packages/${BRAND_FILE_STEM}-auto/PERSONAL.md`;
+
 /** One connection address per network, on the `mcp.` subdomain of the primary domain (plan §21.5). */
 export function getAgentsConnectionUrl(network: PublicNetwork): string {
 	return `https://mcp.${BRAND_PRIMARY_DOMAINS.apex}/v1/${network}`;

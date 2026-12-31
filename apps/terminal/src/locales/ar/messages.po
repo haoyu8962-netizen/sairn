@@ -911,6 +911,10 @@ msgstr "الموافقة على مفتاح تداول الهاتف"
 msgid "Approving {symbol}..."
 msgstr "جارٍ اعتماد {symbol}..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "تمنح الموافقة على محفظة API صلاحية التداول على مستوى الحساب بالكامل. لا تحميك الحدود المحلية إذا تسرّب المفتاح."
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "افتراضياً، ينطبق TP/SL على المركز بأكمله �
 msgid "Bybit-HL Arb"
 msgstr "مراجحة Bybit-HL"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "استدعِ get_status على {network}. اعرض الشبكة والحدود والطلبات التي لم تُحسم نتيجتها. لا تضع أي أوامر."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "فشل الوصول إلى الكاميرا. اسمح بالوصول إلى الكاميرا وحاول مرة أخرى، أو امسح رمز QR بكاميرا نظامك."
@@ -1505,6 +1513,10 @@ msgstr "رمز التحقق"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "راجع سجل إجراءات العوائد قبل إعادة المحاولة."
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "تحقّق من آخر أمر باستخدام معرّف الطلب الأصلي. اعرض الكمية المنفّذة والمتبقية. لا تُعد إرسال الأمر."
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "اربط محفظة على هذا الهاتف، أو امسح مفتا�
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "اربط حساباً يتوفر له تخزين المتصفح لإدارة هذا التفضيل."
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "ربط برنامج التنفيذ المحلي"
@@ -2095,6 +2108,7 @@ msgstr "ربط المحفظة"
 msgid "Connect wallet to view positions"
 msgstr "اربط المحفظة لعرض المراكز"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "اربط الذكاء الاصطناعي الخاص بك"
@@ -3533,6 +3547,10 @@ msgstr "عكس اتجاه التحويل"
 msgid "Following {0} days"
 msgstr "متابعة منذ {0} أيام"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "لمراجعة مسودة خاصة، اكتب draft في برنامج التنفيذ لمعرفة تفاصيل الأمر والوقت المتبقي. أنت وحدك من يستطيع إرساله هناك."
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "للمستخدمين المتقدمين الذين يريدون مرونة وكفاءة رأسمالية أعلى. يتم توحيد تداول السبوت والعقود الدائمة بالكامل، ويمكن استخدام أصول الضمان المؤهلة مثل HYPE و BTC مباشرة كضمان للعقود الدائمة دون تحويلها إلى أصل التسوية."
@@ -3941,6 +3959,10 @@ msgstr "مهم: أرسل إلى هذا العنوان USDC الأصلي على A
 msgid "Importing replaces the current trading session on this phone."
 msgstr "يؤدي الاستيراد إلى استبدال جلسة التداول الحالية على هذا الهاتف."
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "في «محفظة API»، اختر «ربط برنامج التنفيذ المحلي». الصق رمز الحساب في برنامج التنفيذ الخاص بك فقط. لا ترسله أبدًا إلى الذكاء الاصطناعي."
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "في إعدادات تطبيق الذكاء الاصطناعي، أضف خادم MCP أو موصلًا مخصصًا."
@@ -4096,6 +4118,10 @@ msgstr "تاريخ الانضمام"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "استمر في الضغط لمدة {remainingSeconds} ث"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "اترك برنامج التنفيذ مفتوحًا. افتح {launcher} مرة أخرى واختر الشبكة نفسها ثم اختر تطبيقك."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "هذا التحويل وحده يبدأ طابور شبكة الاختب
 msgid "Open"
 msgstr "مفتوح"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "افتح {launcher} على جهاز Mac. اختر {network} ثم 1 لتطبيق محلي أو 2 لنفق خاص."
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "فتح محفظة API"
@@ -5914,6 +5946,10 @@ msgstr "هامش صيانة العقود الدائمة"
 msgid "Perps PNL"
 msgstr "أرباح وخسائر العقود الدائمة"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "برنامج التنفيذ الشخصي"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "انتهى وصول الهاتف للحساب {account}"
@@ -6157,6 +6193,10 @@ msgstr "جارٍ تجهيز المعاملة..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "جارٍ تجهيز عرض السعر..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "اسألني أولًا عن السوق والمبلغ. اعرض معاينة لأمر شراء فوري تتضمن الكمية والحد الأقصى للسعر. لا ترسله."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "تعيين إلى {p}%"
 msgid "Settings"
 msgstr "الإعدادات"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "دليل الربط"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "طابور لمدة سبعة أيام"
@@ -8343,6 +8387,7 @@ msgstr "شروط الاستخدام وسياسة الخصوصية وسياسة �
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "تعذر إكمال إعداد محفظتك. تحقق من اتصالك 
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "تعذر التحقق من الحالة القانونية لهذه المحفظة. تحقق من اتصالك وحاول مرة أخرى."
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "مسودات الويب"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "تمت إحالة حسابك بواسطة"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "الذكاء الاصطناعي الخاص بك"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "يمكن للذكاء الاصطناعي الاطّلاع على بيانات الحساب المرتبط. يتطلّب النفق الخاص موافقتك على كل طلب ويتيح فقط القراءة وإعداد المسودات. أكّد كل عملية تداول على جهازك."
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

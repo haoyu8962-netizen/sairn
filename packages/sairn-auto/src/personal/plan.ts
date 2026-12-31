@@ -183,7 +183,13 @@ export function decide(p: ActiveProfile, intent: Intent, inputs: Inputs, approve
 	const position = account.positions.find((pos) => pos.coin === m.coin);
 	const signed = Big(position?.size ?? 0);
 	const orders = account.orders.filter((o) => o.coin === m.coin);
-	const common = { intent, coin: m.coin, asset: m.assetId, position: signed.toFixed() };
+	const { closeAll, ...fixed } = intent;
+	const common = {
+		intent: closeAll ? { ...fixed, size: signed.abs().toFixed() } : intent,
+		coin: m.coin,
+		asset: m.assetId,
+		position: signed.toFixed(),
+	};
 	if (action === "cancel") {
 		const target = orders.find((o) => o.oid === intent.oid);
 		ensure(
@@ -256,7 +262,7 @@ export function decide(p: ActiveProfile, intent: Intent, inputs: Inputs, approve
 	const sizingPrice = action === "open_short" && intent.notional ? Big(costPrice).times("1.005").toFixed() : costPrice;
 	const size = checkedSize(
 		m,
-		intent.size ??
+		common.intent.size ??
 			(trigger
 				? signed.abs().toFixed()
 				: approved?.type === "order"
@@ -325,6 +331,30 @@ export function decide(p: ActiveProfile, intent: Intent, inputs: Inputs, approve
 		charge: increasesRisk(intent) ? estimate.toFixed() : "0",
 	};
 }
+/** Structured display fields only. Never pass through the plan, exchange IDs of new orders or signing payloads. */
+export function previewDetails({ plan, estimate }: Decision) {
+	const { market, action } = plan.intent;
+	if (plan.type === "updateLeverage") return { market, action, before: plan.before, after: plan.after };
+	if (plan.type === "cancel") {
+		const { oid, size, limitPrice, reduceOnly, buy } = plan.target;
+		return { market, action, oid, size, limitPrice, reduceOnly, side: buy ? "buy" : "sell" };
+	}
+	return {
+		market,
+		action,
+		side: plan.buy ? "buy" : "sell",
+		size: plan.size,
+		limitPrice: plan.limitPrice,
+		reduceOnly: plan.reduceOnly,
+		estimatedNotionalUSDC: estimate,
+		...("trigger" in plan.orderType
+			? { triggerPrice: plan.orderType.trigger.triggerPx, triggerMarket: plan.orderType.trigger.isMarket }
+			: { timeInForce: "IOC" }),
+		...(plan.stop ? { stopLoss: plan.stop.trigger } : {}),
+		...(plan.currentLeverage ? { leverage: plan.currentLeverage } : {}),
+	};
+}
+
 export function describePlan(decision: Decision) {
 	const { plan, estimate } = decision;
 	const lines = [`${plan.intent.market}  ${ACTIONS[plan.intent.action]}`];

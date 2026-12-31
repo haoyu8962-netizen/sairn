@@ -30,6 +30,8 @@ export interface Intent {
 	action: Action;
 	market: Market;
 	size?: string;
+	/** Preview-only. The decision fixes a concrete quantity before it is shown or journalled. */
+	closeAll?: true;
 	notional?: string;
 	limitPrice?: string;
 	stopLoss?: string;
@@ -113,19 +115,23 @@ export function readIntent(input: Record<string, unknown>): Intent {
 		const trigger = action === "take_profit" || action === "stop_loss";
 		validInput(perp === (action !== "buy_spot" && action !== "sell_spot"));
 		const open = action === "open_long" || action === "open_short";
+		const close = action === "close_long" || action === "close_short";
 		exactKeys(input, [
 			...base,
 			"size",
 			"limitPrice",
 			...(trigger ? ["triggerPrice"] : ["notional"]),
 			...(open ? ["stopLoss"] : []),
+			...(close ? ["closeAll"] : []),
 		]);
 		for (const field of ["size", "notional", "limitPrice", "triggerPrice", "stopLoss"]) {
 			const value = input[field];
 			if (Object.hasOwn(input, field))
 				validInput(typeof value === "string" && AMOUNT_PATTERN.test(value) && !/^0(?:\.0+)?$/.test(value));
 		}
-		if (trigger) validInput(input.triggerPrice !== undefined);
+		if (Object.hasOwn(input, "closeAll"))
+			validInput(close && input.closeAll === true && input.size === undefined && input.notional === undefined);
+		else if (trigger) validInput(input.triggerPrice !== undefined);
 		else {
 			validInput((input.size === undefined) !== (input.notional === undefined));
 			if (input.notional !== undefined)

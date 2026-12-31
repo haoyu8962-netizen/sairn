@@ -160,6 +160,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Added
 
+- The Mac launcher can start a dedicated Claude Code session, copy a Claude Desktop configuration
+  or start a configured private ChatGPT tunnel. The executor shows private drafts and their time
+  left. Only the person at the executor can submit a private draft. A request to close an entire
+  long or short position on one market now previews the exact quantity. A change in position
+  requires a fresh preview. The AI Trading page separates web drafts from personal setup.
+
 - You can ask a personal MCP client to propose trade parameters for your review. Perpetual quotes
   can calculate the smallest order that meets both the entry and stop minimums at the proposed prices.
   Each order still needs a separate preview and your confirmation on the executor device.

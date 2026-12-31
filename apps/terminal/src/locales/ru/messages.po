@@ -911,6 +911,10 @@ msgstr "Одобрить ключ мобильной торговли"
 msgid "Approving {symbol}..."
 msgstr "Одобрение {symbol}..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "Одобрив API-кошелёк, вы разрешаете торговлю на всём аккаунте. При утечке ключа локальные лимиты не защитят вас."
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "По умолчанию TP/SL применяется ко всей по�
 msgid "Bybit-HL Arb"
 msgstr "Арбитраж Bybit-HL"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "Вызови get_status в сети {network}. Покажи сеть, лимиты и запросы с неизвестным результатом. Не размещай ордера."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "Не удалось получить доступ к камере. Разрешите доступ к камере и повторите попытку или отсканируйте QR-код системной камерой."
@@ -1505,6 +1513,10 @@ msgstr "Код проверки"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "Проверьте историю операций Earn перед повторной попыткой."
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "Проверь последний ордер по исходному ID запроса. Покажи исполненный объём и остаток. Не отправляй ордер повторно."
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "Подключите кошелек на этом телефоне ил�
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "Подключите аккаунт с доступным хранилищем браузера, чтобы управлять этой настройкой."
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "Подключить локальный исполнитель"
@@ -2095,6 +2108,7 @@ msgstr "Подключить кошелек"
 msgid "Connect wallet to view positions"
 msgstr "Подключите кошелек, чтобы посмотреть позиции"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "Подключите свой ИИ"
@@ -3533,6 +3547,10 @@ msgstr "Поменять направление перевода"
 msgid "Following {0} days"
 msgstr "Участие: {0} дн."
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "Введите draft в исполнителе, чтобы проверить ордер из приватного черновика и оставшееся время. Отправить его там можете только вы."
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "Для опытных пользователей, которым нужны более высокая гибкость и эффективность капитала. Спотовая и фьючерсная торговля полностью объединены, а подходящие активы обеспечения, такие как HYPE и BTC, можно напрямую использовать в качестве обеспечения для фьючерсов без конвертации в расчетный актив."
@@ -3941,6 +3959,10 @@ msgstr "Важно: отправляйте на этот адрес только
 msgid "Importing replaces the current trading session on this phone."
 msgstr "Импорт заменит текущую торговую сессию на этом телефоне."
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "В разделе «API-кошелек» выберите «Подключить локальный исполнитель». Вставляйте код аккаунта только в свой исполнитель. Не отправляйте его ИИ."
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "В настройках приложения ИИ добавьте собственный MCP-сервер или коннектор."
@@ -4096,6 +4118,10 @@ msgstr "Дата присоединения"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "Удерживайте еще {remainingSeconds} с"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "Оставьте исполнитель открытым. Снова откройте {launcher}, выберите ту же сеть и нужный клиент."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "Только этот перевод запускает очередь �
 msgid "Open"
 msgstr "Открыт"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Откройте {launcher} на Mac. Выберите сеть {network}, затем 1 для локального клиента или 2 для приватного туннеля."
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "Открыть API-кошелек"
@@ -5914,6 +5946,10 @@ msgstr "Поддерживающая маржа по фьючерсам"
 msgid "Perps PNL"
 msgstr "PnL по фьючерсам"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "Личный исполнитель"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "Доступ с телефона завершен для {account}"
@@ -6157,6 +6193,10 @@ msgstr "Подготовка транзакции..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "Подготовка котировки..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "Сначала спроси у меня рынок и сумму. Покажи предварительный расчёт покупки на споте с количеством и предельной ценой. Не отправляй ордер."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "Установить {p}%"
 msgid "Settings"
 msgstr "Настройки"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "Как подключиться"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "Очередь на 7 дней"
@@ -8343,6 +8387,7 @@ msgstr "Условия использования, Политика конфид
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "Не удалось завершить настройку кошельк
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "Не удалось проверить юридический статус этого кошелька. Проверьте подключение и повторите попытку."
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "Веб-черновики"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "Вас пригласил"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "Ваш ИИ"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "Ваш ИИ видит данные связанного аккаунта. Приватный туннель разрешает только чтение и подготовку черновиков. Каждый запрос требует вашего согласия. Подтверждайте каждую сделку на своём компьютере."
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

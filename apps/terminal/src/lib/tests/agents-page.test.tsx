@@ -25,6 +25,7 @@ const testState = vi.hoisted(() => ({
 	agents: { enabled: false, autoEnabled: false },
 	boot: vi.fn(() => Promise.resolve()),
 	tradeRestricted: false,
+	resolving: false,
 	writeText: vi.fn(async (_text: string) => {}),
 }));
 
@@ -35,7 +36,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 vi.mock("@/config/agents-features", () => ({ AGENTS_FEATURES: testState.agents }));
 vi.mock("@/lib/navigation/boot-dashboard-route", () => ({ bootDashboardRoute: testState.boot }));
 vi.mock("@/hooks/use-geo-restriction", () => ({
-	useGeoRestriction: () => ({ tradeRestricted: testState.tradeRestricted }),
+	useGeoRestriction: () => ({
+		tradeRestricted: testState.tradeRestricted,
+		actionsBlocked: testState.tradeRestricted || testState.resolving,
+	}),
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -91,7 +95,9 @@ describe("AI trading page", () => {
 	beforeEach(() => {
 		i18n.loadAndActivate({ locale: "en", messages: {} });
 		testState.tradeRestricted = false;
+		testState.resolving = false;
 		testState.agents.enabled = false;
+		testState.agents.autoEnabled = false;
 		testState.boot.mockClear();
 		sessionStorage.clear();
 		testState.writeText.mockClear();
@@ -217,11 +223,57 @@ describe("AI trading page", () => {
 
 	it("says above the connection steps that orders are unavailable in a restricted region", () => {
 		testState.tradeRestricted = true;
+		testState.agents.autoEnabled = true;
 		act(() => root.render(<AgentsView network="mainnet" />));
 		const note = container.querySelector("[data-agents-region-note]");
 		expect(note?.textContent).toContain("Your AI can still look up markets.");
 		expect(note?.compareDocumentPosition(setupValue() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(container.textContent).not.toContain("Personal executor");
 	});
+
+	it("waits for the regional decision before offering a personal connection", () => {
+		testState.agents.enabled = testState.agents.autoEnabled = true;
+		testState.resolving = true;
+		act(() => root.render(<AgentsView network="mainnet" />));
+		expect(container.textContent).not.toContain("Personal executor");
+		expect(setupValue()?.textContent).toBe(MAINNET_URL);
+	});
+
+	it.each(["mainnet", "testnet"] as const)(
+		"keeps %s public drafts distinct from personal setup and copies a read-only check",
+		async (network) => {
+			testState.agents.enabled = testState.agents.autoEnabled = true;
+			const page = createRootRoute({ component: () => <AgentsView network={network} /> });
+			const router = createRouter({ routeTree: page, history: createMemoryHistory({ initialEntries: ["/"] }) });
+			await act(async () => {
+				await router.load();
+				root.render(<RouterProvider router={router} />);
+			});
+			const radios = container.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+			expect(radios.length).toBe(2);
+			// At 320px the Russian and Vietnamese options wrap. Preserve room for the 44px touch targets.
+			expect(radios[0].closest('[role="radiogroup"]')?.classList.contains("gap-y-7")).toBe(true);
+			expect(setupValue()?.textContent).toBe(getAgentsConnectionUrl(network));
+			expect(container.querySelector("[data-personal-setup]")).toBeNull();
+			act(() => radios[1].click());
+			const setup = container.querySelector("[data-personal-setup]");
+			expect(setup?.textContent).toContain(network);
+			expect(setup?.querySelector('a[href="/api-wallet"]')).toBeTruthy();
+			expect(setup?.querySelector('a[target="_blank"]')?.getAttribute("rel")).toContain("noreferrer");
+			expect(setupValue()).toBeNull();
+			expect(container.textContent).not.toContain("tell it your account address");
+			const prompt = container.querySelector<HTMLElement>("li p");
+			await act(async () => copyButtonFor(prompt)?.click());
+			expect(testState.writeText).toHaveBeenLastCalledWith(expect.stringContaining(`get_status on ${network}`));
+			const id = createHash("sha256").update("Personal executor\x1f").digest("base64").slice(0, 6);
+			act(() => i18n.loadAndActivate({ locale: "zh", messages: { [id]: "个人执行器" } }));
+			expect(container.textContent).toContain("个人执行器");
+			expect(container.querySelector("[data-personal-setup]")).toBe(setup);
+			act(() => radios[0].click());
+			expect(setupValue()?.textContent).toBe(getAgentsConnectionUrl(network));
+			expect(container.querySelector("[data-personal-setup]")).toBeNull();
+		},
+	);
 
 	it.each([
 		[false, "unavailable"],

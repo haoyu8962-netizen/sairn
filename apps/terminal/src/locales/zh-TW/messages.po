@@ -911,6 +911,10 @@ msgstr "授權行動裝置交易金鑰"
 msgid "Approving {symbol}..."
 msgstr "正在授權 {symbol}..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "核准 API 錢包會授予整個帳戶的交易權限。金鑰若外洩，本機限額無法提供保護。"
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "預設情況下，停利/停損將套用於全部部位，並在標記�
 msgid "Bybit-HL Arb"
 msgstr "Bybit-HL 套利"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "請在 {network} 呼叫 get_status，顯示網路、限額及結果未明的請求。不要下單。"
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "無法存取相機。請允許相機權限後再試，或使用系統相機掃描 QR Code。"
@@ -1505,6 +1513,10 @@ msgstr "核對碼"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "重試前請先確認 Earn 操作紀錄。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "用上一筆訂單的原始請求編號查詢，顯示成交及剩餘數量。不要重新提交。"
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "請在此手機上連結錢包，或掃描桌面版已核准的交易金
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "請在瀏覽器儲存空間可用的情況下連結帳戶，以管理此偏好設定。"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "連接本機執行器"
@@ -2095,6 +2108,7 @@ msgstr "連結錢包"
 msgid "Connect wallet to view positions"
 msgstr "連結錢包以檢視部位"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "連接你的 AI"
@@ -3533,6 +3547,10 @@ msgstr "切換劃轉方向"
 msgid "Following {0} days"
 msgstr "已跟隨 {0} 天"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "如要核對私人草稿，請在執行器輸入 draft 查看訂單及剩餘時間。只有你本人能在那裡提交。"
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "適合希望獲得更高彈性與資金效率的進階使用者。現貨與永續合約交易完全統一，符合條件的擔保品資產（如 HYPE 與 BTC）可直接作為永續合約擔保品，無須轉換為結算資產。"
@@ -3941,6 +3959,10 @@ msgstr "重要：請僅透過 Arbitrum 網路向此地址發送原生 USDC。發
 msgid "Importing replaces the current trading session on this phone."
 msgstr "匯入將會取代這支手機上目前的交易工作階段。"
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "在「API 錢包」選擇「連接本機執行器」。帳戶碼只貼到你自己的執行器，切勿傳給 AI。"
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "在 AI 應用程式的設定裡，新增一個自訂 MCP 伺服器或連接器。"
@@ -4096,6 +4118,10 @@ msgstr "加入時間"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "繼續按住 {remainingSeconds} 秒"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "保持執行器運作。再次開啟 {launcher}，選擇相同網路，再選擇用戶端。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "僅此劃轉會啟動約需 5 分鐘的測試網佇列。Hyperliquid 每
 msgid "Open"
 msgstr "未成交"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "在 Mac 開啟 {launcher}，選擇 {network}。本機用戶端選 1，私人通道選 2。"
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "開啟 API 錢包"
@@ -5914,6 +5946,10 @@ msgstr "永續維持保證金"
 msgid "Perps PNL"
 msgstr "永續損益"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "個人執行器"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "{account} 的手機存取權限已結束"
@@ -6157,6 +6193,10 @@ msgstr "正在準備交易..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "正在準備報價..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "請先問我市場及金額，再預覽一筆現貨買單。顯示數量及價格上限，不要提交。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "設為 {p}%"
 msgid "Settings"
 msgstr "設定"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "連線指南"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "7 天佇列"
@@ -8343,6 +8387,7 @@ msgstr "使用條款、隱私權政策與 Cookie 政策"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "我們無法完成您的錢包設定。請檢查網路連線後重試，
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "我們無法驗證此錢包的法律狀態。請檢查網路連線後重試。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "網頁起草"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "您的帳戶推薦人"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "你的 AI"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "你的 AI 看得到已綁定帳戶的資料。私人通道只能查詢和起草，每次請求都需要你同意。每筆交易都要在自己的電腦上確認。"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

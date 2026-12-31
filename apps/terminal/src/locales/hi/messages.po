@@ -911,6 +911,10 @@ msgstr "मोबाइल ट्रेडिंग कुंजी स्वी
 msgid "Approving {symbol}..."
 msgstr "{symbol} स्वीकृत किया जा रहा है..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "API वॉलेट को मंज़ूरी देने से पूरे खाते में ट्रेड करने का अधिकार मिलता है। कुंजी लीक होने पर स्थानीय सीमाएँ आपकी सुरक्षा नहीं कर सकतीं।"
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "डिफ़ॉल्ट रूप से, TP/SL पूरी पोज�
 msgid "Bybit-HL Arb"
 msgstr "Bybit-HL आर्बिट्राज"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "{network} पर get_status चलाएँ। नेटवर्क, सीमाएँ और वे अनुरोध दिखाएँ जिनका नतीजा स्पष्ट नहीं है। कोई ऑर्डर न दें।"
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "कैमरा एक्सेस विफल रहा। कैमरा एक्सेस की अनुमति देकर फिर से प्रयास करें, या अपने सिस्टम कैमरे से QR स्कैन करें।"
@@ -1505,6 +1513,10 @@ msgstr "मिलान कोड"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "दोबारा प्रयास करने से पहले अर्न कार्रवाई इतिहास देखें।"
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "मूल अनुरोध आईडी से पिछला ऑर्डर जाँचें। पूरी हुई और बची हुई मात्रा दिखाएँ। ऑर्डर दोबारा न भेजें।"
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "इस फ़ोन पर एक वॉलेट कनेक्ट क
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "इस प्राथमिकता को प्रबंधित करने के लिए ऐसा खाता कनेक्ट करें जिसमें ब्राउज़र स्टोरेज उपलब्ध हो।"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "स्थानीय एक्ज़ीक्यूटर से कनेक्ट करें"
@@ -2095,6 +2108,7 @@ msgstr "वॉलेट कनेक्ट करें"
 msgid "Connect wallet to view positions"
 msgstr "पोज़िशन देखने के लिए वॉलेट कनेक्ट करें"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "अपना AI कनेक्ट करें"
@@ -3533,6 +3547,10 @@ msgstr "ट्रांसफर दिशा पलटें"
 msgid "Following {0} days"
 msgstr "{0} दिनों से अनुसरण"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "निजी ड्राफ़्ट के लिए एक्ज़ीक्यूटर में draft लिखकर ऑर्डर और बचा समय जाँचें। वहाँ केवल आप ही इसे भेज सकते हैं।"
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "उन उन्नत उपयोगकर्ताओं के लिए जो अधिक लचीलापन और पूंजी दक्षता चाहते हैं। Spot और perps trading पूरी तरह unified हैं, और HYPE व BTC जैसे योग्य collateral assets को settlement asset में बदले बिना सीधे perp collateral के रूप में इस्तेमाल किया जा सकता है।"
@@ -3941,6 +3959,10 @@ msgstr "महत्वपूर्ण: इस पते पर केवल Arb
 msgid "Importing replaces the current trading session on this phone."
 msgstr "इम्पोर्ट करने से इस फ़ोन पर मौजूदा ट्रेडिंग सत्र बदल जाएगा।"
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "API वॉलेट में ‘स्थानीय एक्ज़ीक्यूटर से कनेक्ट करें’ चुनें। खाते का कोड केवल अपने एक्ज़ीक्यूटर में पेस्ट करें। इसे कभी भी AI को न भेजें।"
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "अपने AI ऐप की सेटिंग में एक कस्टम MCP सर्वर या कनेक्टर जोड़ें।"
@@ -4096,6 +4118,10 @@ msgstr "शामिल होने का समय"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "{remainingSeconds} सेकंड और दबाकर रखें"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "एक्ज़ीक्यूटर खुला रखें। {launcher} फिर से खोलें, वही नेटवर्क चुनें और फिर अपना क्लाइंट चुनें।"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "केवल यह ट्रांसफ़र टेस्टनेट
 msgid "Open"
 msgstr "खुला"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "अपने Mac पर {launcher} खोलें। {network} चुनें और फिर स्थानीय क्लाइंट के लिए 1 या निजी टनल के लिए 2 चुनें।"
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "API वॉलेट खोलें"
@@ -5914,6 +5946,10 @@ msgstr "परपेचुअल रखरखाव मार्जिन"
 msgid "Perps PNL"
 msgstr "परपेचुअल PNL"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "निजी एक्ज़ीक्यूटर"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "{account} के लिए फ़ोन एक्सेस समाप्त हो गया"
@@ -6157,6 +6193,10 @@ msgstr "लेन-देन तैयार किया जा रहा है
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "आपका कोट तैयार किया जा रहा है..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "पहले मुझसे बाज़ार और राशि पूछें। स्पॉट खरीद का पूर्वावलोकन दिखाएँ जिसमें मात्रा और अधिकतम कीमत हो। ऑर्डर न भेजें।"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "{p}% पर सेट करें"
 msgid "Settings"
 msgstr "सेटिंग्स"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "सेटअप गाइड"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "सात-दिन की कतार"
@@ -8343,6 +8387,7 @@ msgstr "उपयोग की शर्तें, गोपनीयता न�
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "हम आपके वॉलेट का सेटअप पूरा 
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "हम इस वॉलेट की कानूनी स्थिति सत्यापित नहीं कर सके। अपना कनेक्शन जाँचें और फिर प्रयास करें।"
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "वेब ड्राफ़्ट"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "आपके खाते को रेफ़र किया"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "आपका AI"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "आपका AI जुड़े खाते का डेटा देख सकता है। निजी टनल में हर अनुरोध के लिए आपकी सहमति ज़रूरी है और यह केवल डेटा पढ़ सकती है और ड्राफ़्ट बना सकती है। हर ट्रेड की पुष्टि अपने कंप्यूटर पर करें।"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

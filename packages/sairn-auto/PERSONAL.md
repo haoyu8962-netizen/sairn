@@ -2,6 +2,20 @@
 
 Sairn 网页已提供连接入口和账户码。本机执行器随项目源码提供，尚未发布 npm 安装包。已在 Mac 上完成 [主网 SOL 永续多空逐笔开平和止损覆盖核对](../../docs/work-memory/sessions/2026-12-27-personal-sol-mainnet-acceptance.md)，未实测止损触发、部分成交和撤权。**主网操作会使用真实资产。** 首次使用建议选测试网，先验证本人能看到确认、拒绝后没有委托、断开后能查单并撤权。不要把账户码、连接请求、校验码、钱包签名、密钥或助记词发给智能体。
 
+## 在 Mac 上快速连接
+
+1. 安装 Node.js 24。使用自己构建或已核实来源的 `Sairn-Mac.zip` 时，先比对独立可信来源的 SHA-256，完整解压到固定目录。压缩包内有依赖、说明和第三方许可，无需克隆仓库。它没有内置 Node、Claude、隧道客户端、账户或授权，也没有经过 Apple 签名公证。系统阻止打开时请核对来源，不要关闭系统保护。
+2. 打开 [Sairn.command](Sairn.command)。选 `T` 测试网或 `M` 主网，再选 `1`。需要 ChatGPT 私有起草则选 `2`。首次使用按照下方步骤在 Sairn 绑定。已绑定同一账户且授权有效时，无需重新签名绑定。已显示 `Sairn >` 时保留原窗口，输入 `status` 核对网络、限额、有效期、未明请求和停止状态。
+3. 再打开一次同一个 `Sairn.command`，选相同网络。根据下表操作。新窗口先通过本机连接核实运行状态，不查询交易所。此时仍需在选定的客户端核实连接和登录。
+
+| 第二个窗口 | 用途 | 如何核对 |
+| --- | --- | --- |
+| `C` | 启动新的 Claude Code 专用会话 | 在刚打开的会话里输入 `/mcp`，核对下方个人服务名。旧对话不变。 |
+| `D` | 将 Claude Desktop 单服务配置复制到剪贴板 | 在 [Claude Desktop 设置](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop) 的 Developer → Edit Config 合并 `mcpServers` 中的那一项，保留其他配置。完全退出后重开，在新对话检查工具。 |
+| `G` | 启动已配置的 ChatGPT 私有隧道 | 须先按下文准备本人专用配置，在能使用隧道运行凭据的终端打开脚本。原窗口须选过 `2` 或 `6`。每次数据访问都要在原执行器同意。 |
+
+在新会话中先说「只用 Sairn 个人执行器调用一次 get_status，告诉我网络、限额、是否停机和有无未明请求。不要下单」。核对 `access`，Claude 本机连接应为 `local`，ChatGPT 私有连接应为 `preview`。旧版执行器没有快捷连接，仍可在原窗口输入下表命令。若移动安装目录，请重新生成客户端配置。换绑账户后，旧配置不能切换到新绑定。
+
 ## 选择连接方式
 
 | 客户端 | 在执行器窗口输入 | 工具范围 |
@@ -17,7 +31,9 @@ Sairn 网页已提供连接入口和账户码。本机执行器随项目源码�
 
 ## 首次绑定和启动
 
-需要可信的 macOS 或 Linux 环境。首次安装项目使用 Node.js 24 和仓库锁定的 pnpm，在仓库根目录运行 `pnpm install --frozen-lockfile`。用单独且可信的操作系统会话保管执行器，避免在同一用户下运行有任意文件或命令权限的智能体。
+需要可信的 macOS 或 Linux 环境。用单独且可信的操作系统会话保管执行器，避免在同一用户下运行有任意文件或命令权限的智能体。**API 钱包有账户级交易权限，密钥泄露时本机限额无法保护你。**
+
+从源码安装时，使用 Node.js 24 和仓库锁定的 pnpm，在仓库根目录运行 `pnpm install --frozen-lockfile`。下文的 pnpm 命令针对源码安装。在 Mac 上可用 `pnpm --filter @sairn/auto bundle:personal` 生成 `packages/sairn-auto/dist/Sairn-Mac.zip` 和校验文件。解压版用菜单即可，也可在解压后的 Sairn 目录用 `node src/cli/personal.mjs` 代替 `pnpm --filter @sairn/auto personal`。
 
 在 Mac 上打开 [Sairn.command](Sairn.command)，输入 `T` 选择测试网，或输入 `M` 选择使用真实资金的主网，按回车。也可输入 `testnet` 或 `mainnet`。核对显示的网络后，输入 `1` 连接本机客户端。两个菜单都没有默认选项。输错或直接回车会留在当前菜单，输入 `0` 退出。
 
@@ -27,6 +43,9 @@ Sairn 网页已提供连接入口和账户码。本机执行器随项目源码�
 - `ALREADY_RUNNING` 表示另一个窗口占用此网络，请先检查原窗口。
 - `DECLINED` 表示本次确认没有通过。
 - `NO_PROFILE` 表示所选网络缺少完整绑定，请先核对网络。
+- `NO_SESSION`、`EXECUTOR_NOT_RUNNING` 或 `SESSION_CHANGED` 时，回原窗口核对版本、网络和 `status`。不要重新授权。若是旧版，先使用原窗口的手动命令。
+- `PREVIEW_DISABLED` 表示本次未启用私有起草。确认没有未明操作且可停机后，输入 `stop`，再用选项 `2` 或 `6` 启动。不要改用本机权限接入隧道。
+- `CLAUDE_MISSING` 或 `TUNNEL_MISSING` 表示新窗口找不到相应命令。在已安装对应客户端的终端进入解压目录，运行 `./Sairn.command`。客户端的安装、登录和工作区权限需本人处理。
 
 下面是测试网的等价终端入口。
 
@@ -66,7 +85,7 @@ pnpm --filter @sairn/auto personal setup --network testnet
 仅适用于已经完成绑定的个人执行器。**本次金额上限适用于该绑定的所有已开放市场和本机客户端，可高于或低于原设置。** 不会延长授权、增加市场或修改杠杆。仍需逐笔确认。不要把终端控制权交给智能体。
 
 1. 在原窗口输入 `status`，若有未明请求先按原编号核对。开仓时授权剩余时间须超过 24 小时，改额度不能延长期限。若绑定后又添加了其他具名授权（如手机端），本次调整无法启动，可以保留原运行状态。确认可以停机后输入 `stop`。停止不会平仓、撤单或撤权。
-2. 打开 [Sairn.command](Sairn.command)，选原网络，再选 **5**。命令行等价入口为 `pnpm --filter @sairn/auto personal session --network testnet`，使用真实资金时须明确选择 `mainnet`。金额只在本机交互输入，不接受命令行数值。选项 5 仅开放本机客户端，若同时需要私有隧道起草，请用上述命令另加 `--allow-preview`。
+2. 打开 [Sairn.command](Sairn.command)，选原网络，再选 **5**。命令行等价入口为 `pnpm --filter @sairn/auto personal session --network testnet`，使用真实资金时须明确选择 `mainnet`。金额只在本机交互输入，不接受命令行数值。选项 5 仅开放本机客户端，若同时需要私有隧道起草，改选 **6** 或在命令另加 `--allow-preview`。
 3. 输入本人可接受的单笔名义金额上限。只填一个数时，滚动 24 小时的累计上限为这个数的两倍，永续总仓位上限等于单笔上限。这是金额预算，不能限制为恰好两笔，已有用量也会占用预算。也可以用空格分隔，依次填写单笔、滚动 24 小时、永续总仓位三项。没有默认值，输入 `q` 退出。
 4. 比较原设置和本次设置，核对账户、网络、市场、金额和截止时间。查看按本机时间估算的滚动 24 小时已用金额、剩余额度和剩余次数。账户余额需另查，预览和提交时会按交易所时间复核额度。仅在本人认可时输入窗口显示的完整启动确认词，其他输入取消。若存在其他具名授权，或授权、账户归属、地区、条款复核失败，不会启动本次服务。原来可查询、减仓和撤销普通限价单的用户仍可从选项 1 按原条件启动。
 5. 看到「本次临时上限」后，原绑定的本机客户端可重新查询 `get_status`。核对 `sessionLimits` 为 `true`、`policy` 为本次值。旧预览失效，请按需要重新预览。本次运行结束后，下次正常启动使用原限额，已用金额和回执仍保留。不要删除交易日志。
@@ -74,7 +93,7 @@ pnpm --filter @sairn/auto personal setup --network testnet
 ### 从执行器打开 Claude Code
 
 1. 在显示 `Sairn >` 的窗口输入 `status`。核对 `policy` 的四项限额符合本人意愿、`stopped` 为 `false` 且 `unresolved` 为空数组。有未明请求时按原编号查单，不要重发。只需改本次运行的金额时，按上节操作，无须撤权。
-2. 核对无误后输入 `claude`。这一步只生成命令。保留原窗口，另开一个可信终端窗口（Mac 终端按 ⌘N），将从 `claude --restricted` 开头的整行复制到新窗口的命令行运行。不要发到聊天里。核对命令包含 `--restricted`、`--tools ''` 和 `--strict-mcp-config`。客户端需要支持这些[命令行选项](https://code.claude.com/docs/en/cli-reference)，缺少选项时先更新客户端。
+2. 核对无误后，用第二个 Mac 窗口选 `C` 直接启动。也可在原窗口输入 `claude`，这只会生成命令。保留原窗口，另开一个可信终端窗口（Mac 终端按 ⌘N），将从 `claude --restricted` 开头的整行复制到新窗口的命令行运行。不要发到聊天里。核对命令包含 `--restricted`、`--tools ''` 和 `--strict-mcp-config`。客户端需要支持这些[命令行选项](https://code.claude.com/docs/en/cli-reference)，缺少选项时先更新客户端。
 3. 在刚启动的会话输入 [`/mcp`](https://code.claude.com/docs/en/mcp)，核对下表中的个人服务已连接。先让 Claude 只运行 `get_status`，确认网络、限额、有效期和未明请求。再让它查询账户和目标市场的报价。查询账户时会重新核对授权。网络不对、显示未启动或绑定已变更时，先回到执行器核对。
 4. 核对无误后再提出自己的订单条件。逐笔核对时，以执行器写出的网络、账户、方向、数量、风险和价格为准。ChatGPT 的接法见下方「ChatGPT 私有起草」。
 
@@ -100,6 +119,10 @@ pnpm --filter @sairn/auto personal setup --network testnet
 > 在测试网预览 SOL 永续开多。你来拟定限价和止损，按这个止损计算最小可下数量。说明依据和风险，我来确认。不要改杠杆或限额。
 
 > 用原请求编号查刚才的结果。分别告诉我已成交多少、有没有剩余、有没有核实止损，不要重下。
+
+> 只预览平掉我现在的 SOL 永续多仓，显示实际数量和最差卖价。不要开反向仓，不要提交。
+
+单市场全平可用 `close_long` 或 `close_short` 配合 `closeAll: true`，不再填写数量或金额。执行器在预览时读取指定方向的实际持仓，锁定数量并只减仓。若确认前仓位变化，需要重新预览。成交可能不完整，仍须查单核对余量和保护委托。没有跨市场全平、自动反手或自动补单。
 
 本机工具有 `get_status`、`get_account`、`get_quote`、`get_order`、`preview_order`、`place_order`、`stop_trading`。预览不签名，仅保留最近一份，120 秒内有效。请求提交只传原编号和预览编号。macOS 默认再弹出本机确认，默认按钮是取消，30 秒未明确同意即拒绝。Linux 或加 `--terminal` 时在执行器终端核对并输入当次确认词。客户端中的同意不能代替执行器的确认。若客户端发送了 MCP 取消通知，仍在等待的本机确认会失效。并非每个客户端的停止按钮都会通知服务器，拿不准时请在执行器拒绝或输入 `stop`。本机核对之后再检查行情和账户，签名有 15 秒有效期，不会自动重试。
 
@@ -128,9 +151,11 @@ pnpm --filter @sairn/auto personal setup --network testnet
 仅在你自己的私有连接中使用，需要工作区允许自定义 MCP 和 [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)。请本人完成登录、隧道创建与权限核对。[自定义 MCP 连接](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) 的可用性因工作区而异。本实现没有申请上架。[公开插件规则](https://developers.openai.com/apps-sdk/app-submission-guidelines/) 限制执行投资交易。
 
 1. 按 [OpenAI 官方接入说明](https://github.com/openai/tunnel-client/blob/master/docs/onboarding.md) 安装 `tunnel-client`，由本人在可用的工作区建立专用隧道并配置其运行凭证。隧道凭证与交易 API 钱包分别保管。不要把凭证、隧道标识或账户码贴到对话中。
-2. Mac 入口选 2，或启动时加 `--allow-preview`。在执行器窗口输入 `chatgpt`，在另一个终端使用输出的命令。首次配置时在本机将 `YOUR_TUNNEL_ID` 换成自己的隧道标识，再依次执行 `init`、`doctor` 和 `run`。同一绑定已有正确配置时可跳过 `init`。换绑后需要更新配置，先核对旧配置的用途。检查通过后保持执行器和隧道运行。
-3. 在 ChatGPT 中选择 Plugins → Add custom MCP server → Tunnel，选择本人专用隧道。核对只有前五个工具。若不具备该能力，选择上表的公共起草路径。
-4. 本人确认本次数据访问后，客户端可以起草。想执行时，回到运行中的执行器输入 `review` 和这次显示的八位编号。逐项核对本机显示的订单，另行确认。该短码用于找草稿，不能签名。任何本机 MCP 提交请求都不能直接提交这份私有草稿。
+2. Mac 入口选 `2` 或 `6`，或启动时加 `--allow-preview`。在原窗口输入 `chatgpt`。首次配置时，在另一个可信终端将命令里的 `YOUR_TUNNEL_ID` 替换为本人专用隧道标识，执行 `init` 和 `doctor`。默认配置引用隧道客户端运行环境中的 `CONTROL_PLANE_API_KEY`，由你按官方说明提供。请在同一环境中检查和启动，切勿把凭据写入启动器、MCP 配置或聊天。每次绑定都有独立的配置名，换绑后请停用原连接并新建专用隧道。不要复用其他账户或网络的隧道。
+3. 检查通过后，在配置好运行环境的终端运行 `./Sairn.command`，选择相同网络和 `G`，或单独运行原窗口生成的 `run` 命令。两种方式只选一种。以后同一绑定可直接选 `G`。保持两个窗口运行。在 ChatGPT 中选择 Plugins → Add custom MCP server → Tunnel，选择本人专用隧道。核对只有 `get_status`、`get_account`、`get_quote`、`get_order`、`preview_order`。若不具备该能力，选择上表的公共起草路径。
+4. 仅在本人刚发起查询或预览时同意当次数据访问。看到 `not_submitted` 时，订单还没发出。回原窗口找本机自动显示的摘要，输入 `draft` 可再次查看。请核对网络、市场、请求编号、方向、数量、价格、止损和剩余时间。只保留一份预览，更新预览会替换上一份。单独输入 `review` 也只显示摘要。
+5. 决定提交时，输入本机显示的 `review <八位编号>`，再在独立确认框或终端逐项核对。短码只定位草稿。拒绝后不得沿用。若不想提交，输入 `discard <八位编号>` 即可丢弃草稿，已提交的委托不受影响。不要把本机确认词发给 AI。
+6. 用原请求编号让 ChatGPT 调用 `get_order`，或自己在执行器输入 `lookup <请求编号>`。结果未明时切勿重发。私有隧道没有提交和停机工具，本机 MCP 也不能替它提交这份草稿。结束后在隧道窗口按 Ctrl-C，再按下文核对并停止执行器。
 
 ## 支持范围与限制
 

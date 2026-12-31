@@ -81,3 +81,4 @@ ADR 记录采用某个方案的理由、备选方案和后果，完整实现契�
 | [0075](0075-personal-account-mcp.md) | PR #135 已合入，网页账户码随 [p50](../work-memory/sessions/2026-12-27-cloudfront-release-p50.md) 上线 | 独立个人账户入口，短时账户码、多客户端接入、主网逐笔操作及私有起草 |
 | [0076](0076-personal-session-limits.md) | 已实现，随个人执行器源码提供 | 个人执行器由本人按本次运行重新确认三项金额上限，保留 API 钱包、绑定和滚动用量 |
 | [0077](0077-personal-agent-proposals.md) | 已实现，见[主网 SOL 逐笔验收](../work-memory/sessions/2026-12-27-personal-sol-mainnet-acceptance.md) | 本人可委托智能体拟定参数，报价可计算附止损的最小永续开仓量，每笔仍在本机确认 |
+| [0078](0078-personal-client-launch-and-review.md) | 已实现，客户端登录和实际使用另验 | Mac 客户端快捷连接、个人执行器独立打包、私有草稿本机核对和单个永续市场全平预览 |

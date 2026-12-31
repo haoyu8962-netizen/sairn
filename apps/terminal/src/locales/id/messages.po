@@ -911,6 +911,10 @@ msgstr "Setujui kunci trading seluler"
 msgid "Approving {symbol}..."
 msgstr "Menyetujui {symbol}..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "Menyetujui dompet API memberi izin untuk berdagang di seluruh akun. Batas lokal tidak melindungi Anda jika kunci bocor."
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "Secara default, TP/SL berlaku untuk seluruh posisi dan mengirimkan order
 msgid "Bybit-HL Arb"
 msgstr "Arb Bybit-HL"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "Panggil get_status di {network}. Tampilkan jaringan, batas, dan permintaan yang belum terselesaikan. Jangan pasang order."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "Akses kamera gagal. Izinkan akses kamera dan coba lagi, atau pindai QR dengan kamera sistem Anda."
@@ -1505,6 +1513,10 @@ msgstr "Kode pemeriksaan"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "Periksa riwayat tindakan Earn sebelum mencoba lagi."
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "Periksa order terakhir dengan ID permintaan awal. Tampilkan jumlah yang terpenuhi dan sisanya. Jangan ajukan ulang."
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "Hubungkan dompet di ponsel ini, atau pindai kunci trading yang disetujui
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "Hubungkan akun dengan penyimpanan browser yang tersedia untuk mengelola preferensi ini."
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "Hubungkan eksekutor lokal"
@@ -2095,6 +2108,7 @@ msgstr "Hubungkan dompet"
 msgid "Connect wallet to view positions"
 msgstr "Hubungkan dompet untuk melihat posisi"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "Hubungkan AI Anda"
@@ -3533,6 +3547,10 @@ msgstr "Balikkan arah transfer"
 msgid "Following {0} days"
 msgstr "Di vault selama {0} hari"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "Untuk memeriksa draf pribadi, ketik draft di eksekutor agar order dan sisa waktu terlihat. Hanya Anda yang bisa mengirimkannya di sana."
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "Untuk pengguna tingkat lanjut yang menginginkan fleksibilitas dan efisiensi modal lebih tinggi. Trading Spot dan Perps sepenuhnya terpadu, dan aset kolateral yang memenuhi syarat seperti HYPE dan BTC dapat digunakan langsung sebagai kolateral Perp tanpa mengonversinya ke aset penyelesaian."
@@ -3941,6 +3959,10 @@ msgstr "Penting: kirim hanya USDC asli di Arbitrum ke alamat ini. Aset lain, ter
 msgid "Importing replaces the current trading session on this phone."
 msgstr "Mengimpor akan menggantikan sesi trading saat ini di ponsel ini."
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "Di Dompet API, pilih Hubungkan eksekutor lokal. Tempel kode akun hanya ke eksekutor Anda. Jangan pernah mengirimkannya ke AI."
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "Di pengaturan aplikasi AI Anda, tambahkan server MCP atau konektor kustom."
@@ -4096,6 +4118,10 @@ msgstr "Bergabung"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "Terus tahan selama {remainingSeconds} detik"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "Biarkan eksekutor terbuka. Buka lagi {launcher}, pilih jaringan yang sama, lalu pilih klien Anda."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "Hanya transfer ini yang memulai antrean Testnet, yang memakan waktu seki
 msgid "Open"
 msgstr "Terbuka"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Buka {launcher} di Mac. Pilih {network}, lalu 1 untuk klien lokal atau 2 untuk terowongan pribadi."
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "Buka dompet API"
@@ -5914,6 +5946,10 @@ msgstr "Margin pemeliharaan Perps"
 msgid "Perps PNL"
 msgstr "PNL Perps"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "Eksekutor pribadi"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "Akses ponsel berakhir untuk {account}"
@@ -6157,6 +6193,10 @@ msgstr "Menyiapkan transaksi..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "Menyiapkan kuotasi Anda..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "Tanyakan pasar dan jumlah dana kepada saya dulu. Tampilkan pratinjau pembelian spot beserta kuantitas dan batas harga. Jangan kirim order."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "Atur ke {p}%"
 msgid "Settings"
 msgstr "Pengaturan"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "Panduan koneksi"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "Antrean tujuh hari"
@@ -8343,6 +8387,7 @@ msgstr "Ketentuan Penggunaan, Kebijakan Privasi, dan Kebijakan Cookie"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "Kami tidak dapat menyelesaikan penyiapan dompet Anda. Periksa koneksi An
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "Kami tidak dapat memverifikasi status hukum untuk dompet ini. Periksa koneksi Anda lalu coba lagi."
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "Draf web"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "Akun Anda mendapat referral dari"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "AI Anda"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "AI Anda bisa melihat data akun yang ditautkan. Terowongan pribadi memerlukan persetujuan Anda untuk setiap permintaan dan hanya bisa membaca data serta membuat draf. Konfirmasikan setiap transaksi di komputer Anda."
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

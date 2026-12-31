@@ -911,6 +911,10 @@ msgstr "Phê duyệt khóa giao dịch di động"
 msgid "Approving {symbol}..."
 msgstr "Đang phê duyệt {symbol}..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "Phê duyệt ví API sẽ cấp quyền giao dịch trên toàn tài khoản. Hạn mức cục bộ không thể bảo vệ bạn nếu khóa bị lộ."
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "Mặc định, TP/SL áp dụng cho toàn bộ vị thế và gửi lệ
 msgid "Bybit-HL Arb"
 msgstr "Chênh lệch Bybit-HL"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "Gọi get_status trên {network}. Hiển thị mạng, hạn mức và các yêu cầu chưa rõ kết quả. Không đặt lệnh."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "Không thể truy cập camera. Hãy cấp quyền truy cập camera và thử lại, hoặc quét mã QR bằng camera hệ thống."
@@ -1505,6 +1513,10 @@ msgstr "Mã đối chiếu"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "Kiểm tra Lịch sử thao tác Earn trước khi thử lại."
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "Kiểm tra lệnh gần nhất bằng ID yêu cầu ban đầu. Hiển thị khối lượng đã khớp và còn lại. Không gửi lại lệnh."
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "Kết nối ví trên điện thoại này hoặc quét khóa giao dịc
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "Kết nối tài khoản khi bộ nhớ trình duyệt khả dụng để quản lý tùy chọn này."
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "Kết nối trình thực thi cục bộ"
@@ -2095,6 +2108,7 @@ msgstr "Kết nối ví"
 msgid "Connect wallet to view positions"
 msgstr "Kết nối ví để xem vị thế"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "Kết nối AI của bạn"
@@ -3533,6 +3547,10 @@ msgstr "Đảo chiều chuyển"
 msgid "Following {0} days"
 msgstr "Đã theo dõi {0} ngày"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "Với bản nháp riêng tư, nhập draft trong trình thực thi để kiểm tra lệnh và thời gian còn lại. Chỉ bạn mới có thể gửi lệnh ở đó."
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "Dành cho người dùng nâng cao muốn linh hoạt và tối ưu hiệu quả vốn hơn. Giao dịch giao ngay và vĩnh cửu được hợp nhất hoàn toàn, và các tài sản thế chấp đủ điều kiện như HYPE và BTC có thể dùng trực tiếp làm tài sản thế chấp vĩnh cửu mà không cần chuyển đổi sang tài sản thanh toán."
@@ -3941,6 +3959,10 @@ msgstr "Quan trọng: chỉ gửi USDC gốc trên Arbitrum đến địa chỉ 
 msgid "Importing replaces the current trading session on this phone."
 msgstr "Việc nhập sẽ thay thế phiên giao dịch hiện tại trên điện thoại này."
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "Trong Ví API, chọn Kết nối trình thực thi cục bộ. Chỉ dán mã tài khoản vào trình thực thi của bạn. Tuyệt đối không gửi cho AI."
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "Trong phần cài đặt của ứng dụng AI, thêm một máy chủ MCP hoặc trình kết nối tùy chỉnh."
@@ -4096,6 +4118,10 @@ msgstr "Ngày tham gia"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "Tiếp tục giữ trong {remainingSeconds} giây"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "Giữ trình thực thi mở. Mở lại {launcher}, chọn cùng mạng rồi chọn ứng dụng của bạn."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "Chỉ lệnh chuyển này mới bắt đầu hàng đợi Testnet, mấ
 msgid "Open"
 msgstr "Đang mở"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Mở {launcher} trên máy Mac. Chọn {network}, sau đó chọn 1 cho ứng dụng cục bộ hoặc 2 cho đường hầm riêng tư."
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "Mở ví API"
@@ -5914,6 +5946,10 @@ msgstr "Ký quỹ duy trì vĩnh cửu"
 msgid "Perps PNL"
 msgstr "PNL vĩnh cửu"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "Trình thực thi cá nhân"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "Quyền truy cập điện thoại đã kết thúc cho {account}"
@@ -6157,6 +6193,10 @@ msgstr "Đang chuẩn bị giao dịch..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "Đang chuẩn bị báo giá..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "Hỏi tôi về thị trường và số tiền trước. Cho xem trước lệnh mua giao ngay với số lượng và giá tối đa. Không gửi lệnh."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "Đặt thành {p}%"
 msgid "Settings"
 msgstr "Cài đặt"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "Hướng dẫn kết nối"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "Hàng đợi 7 ngày"
@@ -8343,6 +8387,7 @@ msgstr "Điều khoản sử dụng, Chính sách quyền riêng tư và Chính 
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "Chúng tôi không thể hoàn tất thiết lập ví của bạn. Hãy
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "Chúng tôi không thể xác minh trạng thái pháp lý cho ví này. Hãy kiểm tra kết nối và thử lại."
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "Bản nháp web"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "Tài khoản của bạn được giới thiệu bởi"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "AI của bạn"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "AI của bạn có thể xem dữ liệu tài khoản đã liên kết. Đường hầm riêng tư cần bạn đồng ý cho từng yêu cầu và chỉ cho phép xem và soạn nháp. Hãy xác nhận từng giao dịch trên máy tính của bạn."
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

@@ -226,7 +226,8 @@ export class PersonalBook {
 				);
 				const intent = readIntent(plan.intent as unknown as Record<string, unknown>);
 				requireBook(
-					!this.find(intent.requestId) &&
+					intent.closeAll === undefined &&
+						!this.find(intent.requestId) &&
 						p.policy.markets.includes(intent.market) &&
 						["cancel", "order", "updateLeverage"].includes(plan.type),
 				);

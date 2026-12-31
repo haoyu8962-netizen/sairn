@@ -911,6 +911,10 @@ msgstr "모바일 거래 키 승인"
 msgid "Approving {symbol}..."
 msgstr "{symbol} 승인 중..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "API 지갑을 승인하면 계정 전체에 대한 거래 권한이 부여됩니다. 키가 유출되면 로컬 한도로 보호할 수 없습니다."
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "기본적으로 TP/SL은 전체 포지션에 적용되며 마크 가격�
 msgid "Bybit-HL Arb"
 msgstr "Bybit-HL 차익"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "{network}에서 get_status를 호출해 네트워크, 한도, 결과가 확정되지 않은 요청을 보여 주세요. 주문하지 마세요."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "카메라 접근에 실패했습니다. 카메라 권한을 허용하고 다시 시도하거나 시스템 카메라로 QR을 스캔하세요."
@@ -1505,6 +1513,10 @@ msgstr "확인 코드"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "다시 시도하기 전에 Earn 작업 내역을 확인하세요."
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "원래 요청 ID로 마지막 주문을 조회하고 체결 수량과 남은 수량을 보여 주세요. 다시 제출하지 마세요."
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "이 휴대전화에서 지갑을 연결하거나 데스크톱에서 승�
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "이 설정을 관리하려면 브라우저 저장소를 사용할 수 있는 상태에서 계정을 연결하세요."
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "로컬 실행기 연결"
@@ -2095,6 +2108,7 @@ msgstr "지갑 연결"
 msgid "Connect wallet to view positions"
 msgstr "포지션을 보려면 지갑을 연결하세요"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "AI 연결하기"
@@ -3533,6 +3547,10 @@ msgstr "이체 방향 전환"
 msgid "Following {0} days"
 msgstr "{0}일 팔로우 중"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "비공개 초안의 주문 내용과 남은 시간은 실행기에 draft를 입력해 확인하세요. 본인만 그곳에서 제출할 수 있습니다."
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "더 높은 유연성과 자본 효율성을 원하는 고급 사용자에게 적합합니다. 현물과 무기한 선물 거래가 완전히 통합되며, HYPE 및 BTC와 같은 적격 담보 자산을 결제 자산으로 전환하지 않고 바로 무기한 선물 담보로 사용할 수 있습니다."
@@ -3941,6 +3959,10 @@ msgstr "중요: 이 주소로는 Arbitrum 네트워크의 네이티브 USDC만 �
 msgid "Importing replaces the current trading session on this phone."
 msgstr "가져오기를 진행하면 이 휴대폰의 현재 거래 세션이 대체됩니다."
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "API 지갑에서 ‘로컬 실행기 연결’을 선택하세요. 계정 코드는 본인의 실행기에만 붙여넣고 AI에게 보내지 마세요."
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "AI 앱 설정에서 사용자 지정 MCP 서버 또는 커넥터를 추가하세요."
@@ -4096,6 +4118,10 @@ msgstr "가입일"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "{remainingSeconds}초 더 길게 누르세요"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "실행기를 열어 둔 상태로 {launcher}을 다시 열고 같은 네트워크를 선택한 뒤 클라이언트를 선택하세요."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "이 이체를 실행해야만 약 5분 소요되는 테스트넷 대기�
 msgid "Open"
 msgstr "미체결"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Mac에서 {launcher}을 열고 {network} 선택 후 로컬 클라이언트는 1, 비공개 터널은 2를 선택하세요."
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "API 지갑 열기"
@@ -5914,6 +5946,10 @@ msgstr "무기한 선물 유지 증거금"
 msgid "Perps PNL"
 msgstr "무기한 선물 손익"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "개인 실행기"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "{account}의 휴대폰 액세스가 종료되었습니다"
@@ -6157,6 +6193,10 @@ msgstr "트랜잭션 준비 중..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "견적 준비 중..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "먼저 시장과 금액을 물어본 뒤 현물 매수 주문을 미리 보여 주세요. 수량과 가격 상한을 표시하고 제출하지 마세요."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "{p}%로 설정"
 msgid "Settings"
 msgstr "설정"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "설정 가이드"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "7일 대기열"
@@ -8343,6 +8387,7 @@ msgstr "이용약관, 개인정보 처리방침 및 쿠키 정책"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "지갑 설정을 완료할 수 없습니다. 연결 상태를 확인한 
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "이 지갑의 법적 상태를 확인할 수 없습니다. 연결 상태를 확인한 후 다시 시도하세요."
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "웹 초안"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "내 계정 추천인"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "사용 중인 AI"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "AI가 연결된 계정의 데이터를 볼 수 있습니다. 비공개 터널은 요청할 때마다 동의가 필요하며 조회와 초안 작성만 허용합니다. 각 거래는 본인 컴퓨터에서 확인하세요."
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

@@ -1,5 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { createExecutorAccountCode, readExecutorPairing } from "@sairn/hl-core/executor-pairing";
@@ -7,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TerminalConfirmation } from "../cli/personal-confirm.ts";
 import { clientSettings, connection } from "../cli/personal-connect.ts";
 import { accountFromInput, bindAccount, removeAccount, reviewUnknown } from "../cli/personal-operator.ts";
+import { offerSession } from "../cli/personal-session.ts";
 import type { Prompt } from "../cli/prompt.ts";
 import { listAgents } from "../keys/agent-key.ts";
 import { requestPersonal } from "../mcp/personal-server.ts";
@@ -20,14 +23,18 @@ afterEach(async () => {
 	for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-/** Run the shipped entry point in a real node child. Only that child's OS account is synthetic. */
-async function clientOn(f: Fixture, home: string, access: Access) {
-	const config = clientSettings(f, access);
+function isolatedHome(home: string, interactive = false) {
 	const mock =
 		"import os from 'node:os';import {syncBuiltinESMExports} from 'node:module';os.userInfo=()=>({homedir:" +
 		JSON.stringify(home) +
-		"});syncBuiltinESMExports()";
-	const args = ["--import", `data:text/javascript,${encodeURIComponent(mock)}`, ...config.args];
+		"});syncBuiltinESMExports()" +
+		(interactive ? ";Object.defineProperty(process.stdin,'isTTY',{value:true})" : "");
+	return ["--import", `data:text/javascript,${encodeURIComponent(mock)}`];
+}
+
+/** Run the shipped entry point in a real node child. Only that child's OS account is synthetic. */
+async function clientOn(f: Fixture, home: string, access: Access, config = clientSettings(f, access)) {
+	const args = [...isolatedHome(home), ...config.args];
 	const client = new Client({ name: "fixture", version: "1.0.0" });
 	await client.connect(
 		new StdioClientTransport({ command: config.command, args, cwd: "/", env: { PATH: "/usr/bin" } }),
@@ -40,6 +47,10 @@ async function clientOn(f: Fixture, home: string, access: Access) {
 		expect(first.text).not.toContain(f.owner);
 		expect(first.text).not.toContain(f.agent);
 		const parts = first.text.split("\n");
+		if (first.text.length <= 16_001) {
+			// Some clients use only the structured representation, including for receipts and refusal reasons.
+			expect(result.structuredContent).toMatchObject({ message: parts.slice(0, -1).join("\n") });
+		}
 		return {
 			isError: result.isError === true,
 			text: first.text,
@@ -58,6 +69,77 @@ async function serve(f: Fixture) {
 	expect(statSync(socketPath(root)).mode & 0o777).toEqual(0o600);
 	return home;
 }
+
+it.skipIf(!existsSync("/usr/bin/zip") || !existsSync("/usr/bin/unzip"))(
+	"runs the unpacked launcher and Claude server outside the checkout without any node_modules",
+	async () => {
+		const f = new Fixture("testnet");
+		const home = await serve(f);
+		const env = { HOME: home, PATH: "/usr/bin:/bin" };
+		const opts = { cwd: home, env, timeout: 20000, encoding: "utf8" as const };
+		const path = join(home, "个人 · it's mine");
+		const root = join(path, "Sairn");
+		const archive = join(home, "dist/Sairn-Mac.zip");
+		const build = join(import.meta.dirname, "../../scripts/bundle-personal.mjs");
+		const run = promisify(execFile);
+		await run(process.execPath, [build], opts);
+		const firstArchive = readFileSync(archive);
+		await run(process.execPath, [build], opts);
+		expect(firstArchive.equals(readFileSync(archive))).toBe(true);
+		const files = execFileSync("/usr/bin/unzip", ["-Z1", archive], opts).trim().split("\n");
+		expect(files.filter((file) => !file.endsWith("/")).sort()).toEqual([
+			"Sairn/PERSONAL.md",
+			"Sairn/Sairn.command",
+			"Sairn/THIRD-PARTY-NOTICES.txt",
+			"Sairn/src/cli/personal-launch.mjs",
+			"Sairn/src/cli/personal.mjs",
+			"Sairn/src/mcp/personal-main.mjs",
+		]);
+		execFileSync("/usr/bin/unzip", ["-q", archive, "-d", path], opts);
+		expect(statSync(join(root, "Sairn.command")).mode & 0o100).toBeTruthy();
+		expect(readFileSync(join(root, "THIRD-PARTY-NOTICES.txt"), "utf8")).toContain("big.js@");
+		const help = await run(
+			process.execPath,
+			[...isolatedHome(home), join(root, "src/cli/personal.mjs"), "--help"],
+			opts,
+		);
+		expect(help.stdout).toContain("Sairn 个人交易");
+		const withdraw = offerSession(join(home, ".sairn-trading-testnet"), f, true);
+		try {
+			const launch = async (client: string) =>
+				(
+					await run(
+						process.execPath,
+						[...isolatedHome(home, true), join(root, "src/cli/personal-launch.mjs"), "testnet", client],
+						opts,
+					)
+				).stdout;
+			const flags = (await launch("claude")).split("\0");
+			expect(flags[flags.indexOf("--tools") + 1]).toBe("");
+			const config = JSON.parse(flags[flags.indexOf("--mcp-config") + 1]);
+			expect(JSON.parse(await launch("desktop"))).toEqual(config);
+			const server = config.mcpServers["sairn-personal-testnet"];
+			expect(server.command).toBe(process.execPath);
+			expect(server.args[2]).toBe(realpathSync(join(root, "src/mcp/personal-main.mjs")));
+			const tunnel = (await launch("chatgpt")).split("\0");
+			expect(tunnel[1]).toBe(`sairn-personal-testnet-preview-${f.profileId}`);
+			expect(tunnel[3]).toMatch(/personal-main\.mjs.*--access preview$/);
+			const client = await clientOn(f, home, "local", server);
+			expect((await client.call("get_status")).data).toMatchObject({
+				network: "testnet",
+				access: "local",
+				stopped: false,
+			});
+			expect((await client.client.listTools()).tools.map((t) => t.name)).toContain("place_order");
+			expect(f.calls).toBe(0);
+			expect(f.reads).toEqual([]);
+		} finally {
+			withdraw();
+		}
+	},
+	30000,
+);
+
 function promptFor(lines: (string | (() => string))[]): Prompt {
 	return {
 		ended: noAbort(),
@@ -537,6 +619,85 @@ describe("the same local executor across clients", () => {
 			"EXECUTOR_NOT_RUNNING",
 		);
 	});
+	it.each(["local", "preview"] as const)(
+		"exposes consent and typed preview details on %s without copying signing fields",
+		async (access) => {
+			const f = new Fixture();
+			const { client, call } = await clientOn(f, await serve(f), access);
+			f.now = Date.now();
+			expect((await call("get_status")).data).toMatchObject({
+				network: f.network,
+				access,
+				confirmation: access === "preview" ? "operator_review" : "local_confirmation",
+				estimatedBudget: { spent: "0", remaining: f.book.active?.policy.maxDaily },
+			});
+			const response = await client.callTool({ name: "preview_order", arguments: LONG });
+			const data = response.structuredContent;
+			expect(data).toMatchObject({ message: expect.stringContaining("部分成交可能没有保护") });
+			expect(data).toMatchObject({
+				message: expect.stringContaining(access === "preview" ? "聊天中不能提交" : "征得用户明确确认"),
+			});
+			expect(data).toMatchObject({
+				state: "not_submitted",
+				requestId: LONG.requestId,
+				expiresInSeconds: 120,
+				expiresAt: f.now + 120_000,
+				order: {
+					market: LONG.market,
+					action: LONG.action,
+					size: LONG.size,
+					timeInForce: "IOC",
+					reduceOnly: false,
+					stopLoss: LONG.stopLoss,
+				},
+			});
+			for (const value of [f.owner, f.agent, f.profileId, "cloid", "signature", "nonce"])
+				expect(JSON.stringify(response)).not.toContain(value);
+			expect(data).not.toHaveProperty(access === "preview" ? "previewId" : "reviewCode");
+			const before = f.weight;
+			const pending = await call("get_order", { requestId: LONG.requestId });
+			expect(pending.data).toMatchObject({ state: "not_submitted" });
+			expect(pending.data).not.toHaveProperty("previewId");
+			expect(pending.data).not.toHaveProperty("reviewCode");
+			expect(f.weight).toBe(before);
+			expect(f.calls).toBe(0);
+		},
+	);
+	it.each(["long", "short"])(
+		"lets a private client draft only the actual %s partial fill, then checks the human's local exit",
+		async (side) => {
+			const f = new Fixture();
+			const { call } = await clientOn(f, await serve(f), "preview");
+			f.now = Date.now();
+			f.incomplete = true;
+			f.stopExists = false;
+			const entry = await f.place({ ...LONG, action: `open_${side}`, stopLoss: side === "long" ? "96000" : "104000" });
+			expect(entry.data).toMatchObject({ state: "partial", protection: "unverified" });
+			f.incomplete = false;
+			const requestId = "exit-full";
+			const draft = await call("preview_order", {
+				requestId,
+				market: LONG.market,
+				action: `close_${side}`,
+				closeAll: true,
+			});
+			expect(draft.data).toMatchObject({
+				nextStep: "operator_review",
+				state: "not_submitted",
+				order: { size: "0.0001", reduceOnly: true, timeInForce: "IOC" },
+			});
+			expect(f.submitted).toHaveLength(1);
+			const code = String(draft.data.reviewCode);
+			expect(f.service.privateDraft()).toContain(`review ${code}`);
+			expect((await f.service.review(code)).data.state).toBe("filled");
+			expect(f.submitted[1].action.orders).toMatchObject([{ r: true, s: "0.0001", b: side === "short" }]);
+			expect((await call("get_order", { requestId })).data).toMatchObject({ state: "filled", filledSize: "0.0001" });
+			expect(f.book.find(requestId)?.plan.intent).not.toHaveProperty("closeAll");
+			f.restart();
+			expect(f.book.find(requestId)?.plan.intent.size).toBe("0.0001");
+			expect(f.submitted).toHaveLength(2);
+		},
+	);
 	it("generates network-pinned client settings with no identity or key and no global changes", () => {
 		const f = new Fixture();
 		for (const client of ["claude", "desktop", "codex", "stdio", "chatgpt"] as const) {

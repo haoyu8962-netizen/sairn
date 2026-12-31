@@ -18,7 +18,7 @@ import {
 	readScope,
 	validInput,
 } from "./contract.ts";
-import { type Decision, decide, describePlan, openingLimitWarning } from "./plan.ts";
+import { type Decision, decide, describePlan, openingLimitWarning, previewDetails } from "./plan.ts";
 import { type ActiveProfile, usableUntil } from "./profile.ts";
 
 type AbstractWallet = Parameters<PersonalVenue["send"]>[0];
@@ -124,6 +124,30 @@ export class TradingService {
 		this.#preview = undefined;
 		return reply("本次运行已停止新签名。已发出的请求、交易所挂单和 API 钱包授权仍需另行核对。", { stopped: true });
 	}
+	#remaining(preview: Preview) {
+		return Math.ceil(Math.max(0, PREVIEW_MS - ageOf(preview.at, this.#venue.clock)) / 1000);
+	}
+	/** For the local operator only. Displaying a draft never consumes or promotes it. */
+	privateDraft() {
+		const preview = this.#preview;
+		if (!preview?.localOnly) return "没有待核对的私有草稿。已提交的操作请用 lookup 和原请求编号查单。";
+		const seconds = this.#remaining(preview);
+		if (!seconds) return "私有草稿已过期，无法提交。请重新核对并预览。";
+		const code = preview.id.slice(0, 8);
+		return [
+			`私有草稿 · ${this.#profile.network} · 未提交 · 剩余约 ${seconds} 秒`,
+			describePlan(preview.decision),
+			`请求编号 ${preview.decision.plan.intent.requestId}`,
+			`输入 review ${code} 逐笔核对，或 discard ${code} 丢弃。此处尚未签名。`,
+		].join("\n");
+	}
+	discardPrivate(code: string) {
+		if (this.#busy) return "正在核对操作，未丢弃。请在当前提示中取消。";
+		const preview = this.#preview;
+		if (!preview?.localOnly || preview.id.slice(0, 8) !== code) return "未找到对应的私有草稿。";
+		this.#preview = undefined;
+		return "已丢弃这份未提交的私有草稿。交易所委托未变。";
+	}
 	async answer(input: unknown, disconnected: AbortSignal): Promise<ExecutorAnswer> {
 		let ownsSlot = false;
 		try {
@@ -154,8 +178,12 @@ export class TradingService {
 			if (method === "get_status") {
 				exactKeys(args, []);
 				const warning = openingLimitWarning(p.policy);
-				return reply("本机绑定状态。交易所授权会在实际操作前重查。", {
+				return reply("本机绑定状态。滚动额度按本机时间估算，交易所授权和额度会在实际操作前重查。", {
 					network: p.network,
+					access,
+					privateDraftsEnabled: this.#allowPreview,
+					confirmation: localOnly ? "operator_review" : "local_confirmation",
+					estimatedBudget: this.#book.estimateBudget(p.policy.maxDaily, v.clock.wallNow()),
 					mode: p.mode,
 					policy: p.policy,
 					...(this.#book.hasSessionLimits ? { sessionLimits: true } : {}),
@@ -185,6 +213,22 @@ export class TradingService {
 				exactKeys(args, ["requestId"]);
 				validInput(isRequestId(args.requestId));
 				const attempt = this.#book.find(args.requestId);
+				const draft = this.#preview;
+				if (
+					!attempt &&
+					draft &&
+					draft.localOnly === localOnly &&
+					draft.decision.plan.intent.requestId === args.requestId
+				) {
+					const seconds = this.#remaining(draft);
+					ensure(seconds > 0, "STALE_PREVIEW", "本次预览已过期，未提交。");
+					return reply("该编号仍为待确认的预览，未提交。", {
+						requestId: args.requestId,
+						state: "not_submitted",
+						expiresInSeconds: seconds,
+						nextStep: localOnly ? "operator_review" : "local_confirmation",
+					});
+				}
 				ensure(attempt, "UNKNOWN_REQUEST", "本机没有该请求的提交记录。不要据此认定交易所没有订单。");
 				return await this.#lookup(attempt);
 			}
@@ -200,13 +244,16 @@ export class TradingService {
 				const id = randomUUID();
 				this.#preview = { id, decision, at: momentOf(v.clock), localOnly };
 				const next = localOnly
-					? `要执行请本人在 Sairn 执行器终端输入 review ${id.slice(0, 8)} 并独立确认。`
+					? `请本人在 Sairn 执行器查看 draft，核对后输入 review ${id.slice(0, 8)} 并独立确认。聊天中不能提交。`
 					: "请展示以下条件并征得用户明确确认。";
 				return reply(`预览，尚未下单。${next}\n${describePlan(decision)}`, {
 					network: p.network,
-					...(localOnly ? {} : { previewId: id }),
+					...(localOnly ? { reviewCode: id.slice(0, 8) } : { previewId: id }),
+					nextStep: localOnly ? "operator_review" : "local_confirmation",
+					order: previewDetails(decision),
 					requestId: intent.requestId,
 					expiresInSeconds: PREVIEW_MS / 1000,
+					expiresAt: this.#preview.at.wall + PREVIEW_MS,
 					state: "not_submitted",
 				});
 			}
@@ -297,6 +344,7 @@ export class TradingService {
 			p.network === "mainnet" ? "主网 · 真实资金" : "测试网 · 测试币",
 			`账户 ${p.owner}`,
 			...(book.hasSessionLimits ? ["本次运行使用临时金额上限。"] : []),
+			...(preview.localOnly ? [`本人核对私有草稿 ${preview.id.slice(0, 8)} · 确认后将提交`] : []),
 			...(book.unresolved.some((a) => a.plan.intent.market === plan.intent.market)
 				? ["本市场仍有未明操作，请先核对最新仓位和委托。此次为独立操作，不会解除原记录。"]
 				: []),

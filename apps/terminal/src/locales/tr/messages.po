@@ -911,6 +911,10 @@ msgstr "Mobil işlem anahtarını onayla"
 msgid "Approving {symbol}..."
 msgstr "{symbol} onaylanıyor..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "API cüzdanını onaylamak tüm hesapta işlem yetkisi verir. Anahtar sızarsa yerel limitler sizi koruyamaz."
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "Varsayılan olarak TP/SL, pozisyonun tamamına uygulanır ve işaret fiy
 msgid "Bybit-HL Arb"
 msgstr "Bybit-HL arbitraj"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "{network} ağında get_status çağrısı yap. Ağı, limitleri ve sonucu belirsiz istekleri göster. Emir verme."
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "Kamera erişimi başarısız oldu. Kamera erişimine izin verip tekrar deneyin veya QR kodunu sistem kameranızla tarayın."
@@ -1505,6 +1513,10 @@ msgstr "Kontrol kodu"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "Tekrar denemeden önce Earn işlem geçmişini kontrol edin."
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "Son emri ilk istek kimliğiyle sorgula. Gerçekleşen ve kalan miktarı göster. Emri yeniden gönderme."
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "Bu telefonda bir cüzdan bağlayın veya masaüstünde onaylanmış bir 
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "Bu tercihi yönetmek için tarayıcı depolaması kullanılabilir durumda olan bir hesap bağlayın."
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "Yerel yürütücüyü bağla"
@@ -2095,6 +2108,7 @@ msgstr "Cüzdan bağla"
 msgid "Connect wallet to view positions"
 msgstr "Pozisyonları görmek için cüzdan bağlayın"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "Yapay zekânızı bağlayın"
@@ -3533,6 +3547,10 @@ msgstr "Transfer yönünü değiştir"
 msgid "Following {0} days"
 msgstr "{0} gündür takip ediyor"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "Özel bir taslaktaki emri ve kalan süreyi görmek için yürütücüye draft yazın. Emri yalnızca siz oradan gönderebilirsiniz."
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "Daha yüksek esneklik ve sermaye verimliliği isteyen ileri düzey kullanıcılar içindir. Spot ve sürekli vadeli işlemler tamamen birleşiktir; HYPE ve BTC gibi uygun teminat varlıkları, uzlaşma varlığına dönüştürülmeden doğrudan sürekli vadeli teminatı olarak kullanılabilir."
@@ -3941,6 +3959,10 @@ msgstr "Önemli: Bu adrese yalnızca Arbitrum üzerindeki yerel USDC gönderin. 
 msgid "Importing replaces the current trading session on this phone."
 msgstr "İçe aktarma, bu telefondaki mevcut işlem oturumunu değiştirir."
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "API cüzdanı bölümünde Yerel yürütücüyü bağla seçeneğini seçin. Hesap kodunu yalnızca kendi yürütücünüze yapıştırın. Yapay zekâya asla göndermeyin."
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "Yapay zekâ uygulamanızın ayarlarında özel bir MCP sunucusu veya bağlayıcı ekleyin."
@@ -4096,6 +4118,10 @@ msgstr "Katılım tarihi"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "{remainingSeconds}s daha basılı tutun"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "Yürütücüyü açık tutun. {launcher} dosyasını yeniden açıp aynı ağı ve ardından istemcinizi seçin."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "Yalnızca bu transfer, yaklaşık beş dakika süren Testnet kuyruğunu 
 msgid "Open"
 msgstr "Açık"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Mac’inizde {launcher} dosyasını açın. {network} ağını seçin, ardından yerel istemci için 1 veya özel tünel için 2 girin."
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "API cüzdanını aç"
@@ -5914,6 +5946,10 @@ msgstr "Vadeli sürdürme marjini"
 msgid "Perps PNL"
 msgstr "Vadeli PnL"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "Kişisel yürütücü"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "{account} için telefon erişimi sona erdi"
@@ -6157,6 +6193,10 @@ msgstr "İşlem hazırlanıyor..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "Teklifiniz hazırlanıyor..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "Önce bana piyasayı ve tutarı sor. Spot alım emrinin önizlemesinde miktarı ve fiyat üst sınırını göster. Emri gönderme."
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "{p}% olarak ayarla"
 msgid "Settings"
 msgstr "Ayarlar"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "Bağlantı kılavuzu"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "Yedi günlük kuyruk"
@@ -8343,6 +8387,7 @@ msgstr "Kullanım Koşulları, Gizlilik Politikası ve Çerez Politikası"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "Cüzdan kurulumunuzu tamamlayamadık. Bağlantınızı kontrol edip tekr
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "Bu cüzdanın yasal durumunu doğrulayamadık. Bağlantınızı kontrol edip tekrar deneyin."
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "Web taslakları"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "Hesabınızı davet eden"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "Yapay zekânız"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "Yapay zekânız bağlı hesabın verilerini görebilir. Özel tünelde her istek onayınızı gerektirir ve yalnızca sorgulama ve taslak hazırlama yapılabilir. Her işlemi kendi bilgisayarınızda onaylayın."
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"

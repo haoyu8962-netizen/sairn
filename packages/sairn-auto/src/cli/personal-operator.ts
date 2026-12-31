@@ -15,6 +15,7 @@ import { describeExecutorApproval } from "./executor-approval.ts";
 import { confirmDialog, TerminalConfirmation } from "./personal-confirm.ts";
 import { claudeSessionName, connection } from "./personal-connect.ts";
 import { askPolicy, askSessionAmounts, describePolicy } from "./personal-policy.ts";
+import { offerSession } from "./personal-session.ts";
 import { type Prompt, PromptClosedError } from "./prompt.ts";
 
 const PAGE = { mainnet: "https://app.sairn.ai/api-wallet", testnet: "https://testnet.sairn.ai/api-wallet" };
@@ -243,11 +244,15 @@ async function servePersonal(
 	// let the caller release the journal lock before the final receipt is saved.
 	const pending = new Set<ReturnType<TradingService["answer"]>>();
 	const listener = await listenOnSocket(directory, (input, signal) => {
-		const task = service.answer(input, signal);
+		const task = service.answer(input, signal).then((answer) => {
+			if (!answer.isError && answer.data.reviewCode) write(`\n${service.privateDraft()}\nSairn > `);
+			return answer;
+		});
 		pending.add(task);
 		return task.finally(() => pending.delete(task));
 	});
 	let foreground: Promise<void> | undefined;
+	let withdraw: (() => void) | undefined;
 	const display = (answer: ReturnType<TradingService["answer"]>, status = false) => {
 		foreground = answer
 			.then((r) => {
@@ -266,18 +271,33 @@ async function servePersonal(
 			});
 	};
 	try {
+		try {
+			withdraw = offerSession(directory, p, allowPreview);
+		} catch {
+			write("快捷连接不可用，仍可在本窗口输入客户端名称查看手动配置。");
+		}
 		write(
 			`已启动 ${p.network} · ${dialog ? "macOS 逐笔弹窗" : "本终端逐笔确认"}${book.hasSessionLimits ? " · 本次临时上限" : ""}。不要关闭此窗口。`,
 		);
+		if (withdraw)
+			write(
+				`Mac 快捷连接 · 再打开一次 Sairn.command，选择 ${p.network}，输入 C 启动 Claude Code、D 复制桌面版配置${allowPreview ? "、G 启动 ChatGPT 私有起草" : ""}。`,
+			);
 		write(
 			"输入 claude、desktop、codex、stdio" +
-				(allowPreview ? "、chatgpt 或 review 八位编号" : "") +
+				(allowPreview ? "、chatgpt。draft 查看私有草稿，review 八位编号 核对，discard 八位编号 丢弃" : "") +
 				"。status 查状态，lookup 请求编号 查单。输入 stop 或按 Ctrl-C 停止。",
 		);
 		while (!prompt.ended.aborted) {
 			const line = await prompt.ask("Sairn > ");
 			if (line === "stop") break;
 			if (panel.answer(line)) continue;
+			if (line === "chatgpt" && !allowPreview) {
+				write(
+					"本次没有开启 ChatGPT 私有起草。请先用 status 和原编号核对未明操作。确认可停机后用菜单 2 或 6 启动，无需重新绑定。",
+				);
+				continue;
+			}
 			if (
 				line === "claude" ||
 				line === "desktop" ||
@@ -294,6 +314,14 @@ async function servePersonal(
 					);
 				}
 				write(connection(p, line));
+				continue;
+			}
+			if (allowPreview && (line === "draft" || line === "review")) {
+				write(service.privateDraft());
+				continue;
+			}
+			if (allowPreview && /^discard [0-9a-f]{8}$/.test(line)) {
+				write(service.discardPrivate(line.slice(8)));
 				continue;
 			}
 			if (!foreground && allowPreview && /^review [0-9a-f]{8}$/.test(line)) {
@@ -324,6 +352,11 @@ async function servePersonal(
 		service.stop();
 		await Promise.all([listener.close(), foreground]);
 		await Promise.allSettled(pending);
+		try {
+			withdraw?.();
+		} catch {
+			write("未能清理连接提示。执行器已关闭，旧提示无法启动交易。");
+		}
 		write(`已停止新签名。已提交订单请在 Sairn 核对。撤销 API 钱包请打开 ${PAGE[p.network]}`);
 	}
 }

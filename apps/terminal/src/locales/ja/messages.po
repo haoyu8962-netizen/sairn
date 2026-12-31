@@ -911,6 +911,10 @@ msgstr "モバイル取引キーを承認"
 msgid "Approving {symbol}..."
 msgstr "{symbol} を承認中..."
 
+#: src/components/agents/agents-view.tsx
+msgid "Approving an API wallet grants account-wide trading access. Local limits cannot protect a leaked key."
+msgstr "API ウォレットを承認すると、口座全体の取引権限が付与されます。鍵が漏えいした場合、ローカルの上限では保護できません。"
+
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
 #: src/components/vaults/vaults-list.tsx
@@ -1287,6 +1291,10 @@ msgstr "デフォルトでは TP/SL はポジション全体に適用され、�
 msgid "Bybit-HL Arb"
 msgstr "Bybit-HL 裁定"
 
+#: src/components/agents/agents-view.tsx
+msgid "Call get_status on {network}. Show the network, limits and unresolved requests. Do not place orders."
+msgstr "{network} で get_status を呼び出し、ネットワーク、上限、結果が未確定のリクエストを表示してください。発注はしないでください。"
+
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Camera access failed. Allow camera access and try again, or scan the QR with your system camera."
 msgstr "カメラにアクセスできませんでした。カメラへのアクセスを許可して再試行するか、端末のカメラで QR コードを読み取ってください。"
@@ -1505,6 +1513,10 @@ msgstr "照合コード"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Check Earn Action History before retrying."
 msgstr "再試行する前に Earn の操作履歴を確認してください。"
+
+#: src/components/agents/agents-view.tsx
+msgid "Check the last order by its original request ID. Show the fill and remaining quantity. Do not resubmit."
+msgstr "元のリクエスト ID で直近の注文を照会し、約定数量と残数量を表示してください。再送しないでください。"
 
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Check the request, code, account, network and both devices’ clocks. Requests expire in 10 minutes."
@@ -2036,6 +2048,7 @@ msgstr "このスマートフォンでウォレットを接続するか、デス
 msgid "Connect an account with browser storage available to manage this preference."
 msgstr "この設定を管理するには、ブラウザーストレージが利用可能な状態でアカウントを接続してください。"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-view.tsx
 msgid "Connect local executor"
 msgstr "ローカル実行プログラムに接続"
@@ -2095,6 +2108,7 @@ msgstr "ウォレットを接続"
 msgid "Connect wallet to view positions"
 msgstr "接続するとポジションを表示します"
 
+#: src/components/agents/agents-view.tsx
 #: src/components/agents/agents-view.tsx
 msgid "Connect your AI"
 msgstr "AI を接続"
@@ -3533,6 +3547,10 @@ msgstr "振替方向を反転"
 msgid "Following {0} days"
 msgstr "フォロー {0} 日"
 
+#: src/components/agents/agents-view.tsx
+msgid "For a private draft, type draft in the executor to check the order and time left. Only you can submit it there."
+msgstr "非公開の下書きは、実行プログラムに draft と入力すると注文内容と残り時間を確認できます。そこで送信できるのは本人だけです。"
+
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "For advanced users who want higher flexibility and capital efficiency. Spot and perps trading are fully unified, and eligible collateral assets such as HYPE and BTC can be used directly as perp collateral without converting to the settlement asset."
 msgstr "高い柔軟性と資本効率を求める上級ユーザー向けです。現物と無期限先物の取引が完全に統合され、HYPE や BTC などの適格担保資産を、決済資産に交換せずに無期限先物の担保として直接使用できます。"
@@ -3941,6 +3959,10 @@ msgstr "重要：このアドレスには Arbitrum 上のネイティブ USDC �
 msgid "Importing replaces the current trading session on this phone."
 msgstr "インポートすると、このスマートフォンの現在の取引セッションが置き換えられます。"
 
+#: src/components/agents/agents-view.tsx
+msgid "In API Wallet, choose Connect local executor. Paste the account code only into your executor. Never send it to AI."
+msgstr "「API ウォレット」で「ローカル実行プログラムに接続」を選択します。口座コードは自分の実行プログラムにのみ貼り付け、AI には送らないでください。"
+
 #: src/config/agents.ts
 msgid "In your AI app's settings, add a custom MCP server or connector."
 msgstr "AI アプリの設定で、カスタム MCP サーバーまたはコネクタを追加します。"
@@ -4096,6 +4118,10 @@ msgstr "参加日"
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "あと{remainingSeconds}秒長押し"
+
+#: src/components/agents/agents-view.tsx
+msgid "Keep the executor open. Open {launcher} again, select the same network and choose your client."
+msgstr "実行プログラムは開いたまま、もう一度 {launcher} を開き、同じネットワークと利用するクライアントを選びます。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
@@ -4517,6 +4543,7 @@ msgstr "LTV"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -5500,6 +5527,11 @@ msgstr "約5分のテストネット待機は、この振替を行ったとき�
 msgid "Open"
 msgstr "未約定"
 
+#: src/components/agents/agents-view.tsx
+msgid "Open {launcher} on your Mac. Select {network}, then 1 for a local client or 2 for a private tunnel."
+msgstr "Mac で {launcher} を開き、{network} を選びます。ローカルクライアントは 1、非公開トンネルは 2 を選択します。"
+
+#: src/components/agents/agents-view.tsx
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Open API Wallet"
 msgstr "API ウォレットを開く"
@@ -5914,6 +5946,10 @@ msgstr "無期限先物維持証拠金"
 msgid "Perps PNL"
 msgstr "無期限先物損益"
 
+#: src/components/agents/agents-view.tsx
+msgid "Personal executor"
+msgstr "個人用実行プログラム"
+
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "{account} のスマートフォンアクセスが終了しました"
@@ -6157,6 +6193,10 @@ msgstr "トランザクションを準備中..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "見積もりを準備中..."
+
+#: src/components/agents/agents-view.tsx
+msgid "Preview a spot purchase. Ask me for the market and amount first. Show the quantity and price limit. Do not submit."
+msgstr "市場と金額を先に私に確認し、現物買い注文のプレビューに数量と上限価格を表示してください。送信しないでください。"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7350,6 +7390,10 @@ msgstr "{p}% に設定"
 msgid "Settings"
 msgstr "設定"
 
+#: src/components/agents/agents-view.tsx
+msgid "Setup guide"
+msgstr "接続ガイド"
+
 #: src/components/staking/staking-action-modal.tsx
 msgid "Seven-day queue"
 msgstr "7日間の待機"
@@ -8343,6 +8387,7 @@ msgstr "利用規約、プライバシーポリシー、Cookie ポリシー"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
+#: src/components/agents/agents-view.tsx
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -10533,6 +10578,10 @@ msgstr "ウォレットの設定を完了できませんでした。接続を確
 msgid "We could not verify the legal status for this wallet. Check your connection and try again."
 msgstr "このウォレットの法的状態を確認できませんでした。接続を確認して再試行してください。"
 
+#: src/components/agents/agents-view.tsx
+msgid "Web drafts"
+msgstr "ウェブ下書き"
+
 #: src/components/trade/components/market-asset-info.tsx
 #: src/components/trade/components/spot-market-social-links.tsx
 #: src/lib/tests/spot-market-social-links.test.tsx
@@ -10814,6 +10863,10 @@ msgstr "紹介元"
 #: src/components/agents/agents-client-setup.tsx
 msgid "Your AI"
 msgstr "あなたの AI"
+
+#: src/components/agents/agents-view.tsx
+msgid "Your AI can see data from the linked account. A private tunnel requires your consent for each request and can only read and draft. Confirm each trade on your computer."
+msgstr "AI は連携した口座のデータを参照できます。非公開トンネルは照会と下書きのみ可能で、リクエストごとに同意が必要です。取引は毎回ご自身のパソコンで確認してください。"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Your all-time PNL"
