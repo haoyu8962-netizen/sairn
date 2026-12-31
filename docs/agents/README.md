@@ -1,6 +1,6 @@
 # AI 交易：现状与索引
 
-> 核对于：2026-12-31 · 代码基线：`39a22d1c7` · 线上版本：`cloudfront-2026-12-27-p51`
+> 核对于：2026-12-31 · 代码基线：`9d36289b2` · 线上版本：`cloudfront-2026-12-27-p51`
 
 开始任何和 Sairn for Agents 有关的工作，先读这一页。它只写现在是什么样、接下来做什么、细节在哪里；怎样实现由代码、测试和 [ADR](../adr/README.md) 说了算。
 
@@ -11,11 +11,13 @@
 | 路径 | 谁下单 | 网络和市场 | 状态 |
 | --- | --- | --- | --- |
 | **逐笔确认**：AI 给链接，用户在 Sairn 网页核对并确认 | 用户自己的终端会话 | 主网、测试网；全部主 DEX 的 USDC 永续和 4 种现货 | 已上线（p46 起），上线验收没做完 |
-| **个人执行器**：本人的账户，每笔在自己电脑上确认 | 本机执行器，确认后签名 | 主网、测试网；BTC、ETH、SOL、HYPE 的现货和永续 | 源码可用（p50 起）；主网只验收过 SOL 永续 |
+| **个人执行器**，本人的账户，每笔在自己电脑上确认 | 本机执行器，确认后签名 | 主网、测试网，BTC、ETH、SOL、HYPE 的现货和永续 | 网页账户码从 p50 起可用。源码可构建 Mac 测试包。主网只验收过 SOL 永续 |
 | **限额内自动交易**：AI 在限额内直接下单 | 本机执行器，用专用账户 | 只有测试网，只做现货 | 代码已合入；测试网还没有成交过。主网关闭 |
 | **iOS App** | 手机上本人确认 | 手动交易覆盖主要市场；AI 只起草 BTC/USDC 现货限价单 | 只在本地分支 `design/ios-agent-prototype`（0.7.0），没有推送或上架，真机和真实提交没有验收 |
 
 远程 MCP 地址 `mcp.sairn.ai` 只读公开数据和起草链接，没有钥匙，也没有下单接口。它单独部署，不随网页发布。
+
+个人账户按[执行器操作手册](../../packages/sairn-auto/PERSONAL.md)连接。本人启动执行器后，第二个 Mac 窗口可用 `C` 启动 Claude Code、`D` 复制 Claude Desktop 配置、`G` 启动已配置的 ChatGPT 私有隧道。本机客户端能请求逐笔提交。私有隧道只有查询与起草能力，须由本人在执行器核对草稿并提交。新的网页个人连接引导与 Mac 包尚未发布。隔离验证和登录实测分开记录在[验收清单](acceptance.md)。
 
 ## 线上是什么
 
@@ -43,7 +45,7 @@
 | 改或部署远程地址 | [ADR 0068](../adr/0068-stateless-remote-mcp.md) | [入口](../../apps/remote-mcp/README.md)、[部署步骤](../../deploy/remote-mcp/README.md) |
 | 改自动交易 | [自动交易](auto-trading.md) | [ADR 0066](../adr/0066-local-executor-core.md)、[ADR 0070](../adr/0070-testnet-executor.md)、[sairn-auto](../../packages/sairn-auto/README.md) |
 | 改授权和撤权的页面 | [ADR 0074](../adr/0074-sairn-executor-approval.md) | [sairn-auto](../../packages/sairn-auto/README.md) |
-| 改个人执行器 | [ADR 0075](../adr/0075-personal-account-mcp.md) | [操作手册](../../packages/sairn-auto/PERSONAL.md)、[ADR 0076](../adr/0076-personal-session-limits.md)、[ADR 0077](../adr/0077-personal-agent-proposals.md) |
+| 改个人执行器 | [ADR 0075](../adr/0075-personal-account-mcp.md) | [操作手册](../../packages/sairn-auto/PERSONAL.md)、[ADR 0076](../adr/0076-personal-session-limits.md)、[ADR 0077](../adr/0077-personal-agent-proposals.md)、[快捷连接和私有草稿核对](../adr/0078-personal-client-launch-and-review.md) |
 | 写依赖交易所规则的代码 | [协议事实](protocol-facts.md) | [SDK 核对流程](../hyperliquid-sdk-reference.md) |
 | 做验收，或判断能不能开放主网 | [验收](acceptance.md) | 对应的任务记录 |
 
