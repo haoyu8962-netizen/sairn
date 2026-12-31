@@ -7,6 +7,7 @@ const dataMock = fileURLToPath(new URL("./market-selector-layout.browser.ts", im
 export default mergeConfig(
 	{ ...shared, resolve: undefined, optimizeDeps: undefined },
 	{
+		publicDir: fileURLToPath(new URL("../../public", import.meta.url)),
 		cacheDir: fileURLToPath(new URL("../../node_modules/.vite-market-selector-layout", import.meta.url)),
 		optimizeDeps: { entries: ["market-selector-layout.html"] },
 		resolve: {

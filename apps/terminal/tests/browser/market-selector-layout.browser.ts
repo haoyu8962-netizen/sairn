@@ -33,7 +33,7 @@ function noop() {
 
 export function useMarkets() {
 	const all = useSyncExternalStore(subscribe, getMarkets);
-	return { all, getMarket: noop, getToken: noop };
+	return { all, getMarket: (name: string) => all.find((market) => market.name === name), getToken: noop };
 }
 
 export function useMarketsInfo() {
