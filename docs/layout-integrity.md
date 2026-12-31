@@ -42,7 +42,7 @@
 | Portfolio 概览（14 日成交量、费率、汇总、收益曲线，有数据），1440 / 1100 / 390 / 320px，14 种语言；三个下拉框逐个选过每个值，各读一次展开的选项列表；每次选值后汇总金额不得换行，页面不得横向滚动（`scrollWidth <= innerWidth`），两张指标卡片头部的每个子元素（盒子与其中文字）不得超出卡片内容区（边框盒减去边框与内边距）的水平范围、彼此不得重叠（容差 1px），宽于 1000px 时头部的子元素保持在同一行 | `tests/browser/portfolio-overview.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:portfolio-overview`，端口 4193，缓存 `node_modules/.vite-portfolio-overview`，约 5 分钟） | 直接断言零发现（2026-12-01；2026-12-03 加 320px 与几何断言，见下） |
 | 手机下单首行（订单类型、保证金、杠杆）与订单类型菜单，320 / 375 / 390px，14 种语言，全仓与逐仓，八种订单类型逐个选中；桌面下单头部（保证金、杠杆、账户卡片与市价 / 限价 / 高级页签）与高级订单菜单，1440 / 1100px | `tests/browser/order-type-locales.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:order-type-locales`，端口 4195，与订单录入夹具共用 `node_modules/.vite-mobile-trade-all-orders` 缓存，不要和订单录入套件同时跑；约 25 分钟） | 手机直接断言零发现且不超过两行；桌面直接断言零发现（2026-12-01 修复后），见下 |
 | 弹窗与菜单（有账户数据）：持仓行打开的市价平仓、限价平仓、反向开仓、TP/SL、逐仓保证金、盈亏分享，夹具打开的杠杆、保证金模式、划转、发送、存款、提款；账户各页签工具栏的筛选菜单；1440 与 390px，14 种语言 | `tests/browser/locale-dialogs.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:locale-dialogs`，端口 4194，缓存 `node_modules/.vite-locale-dialogs`，约 11 分钟） | 英文与各语言清单都为空（2026-12-01） |
-| 手机弹窗表单（持仓 TP/SL、持仓卡片操作行、市价平仓、逐仓保证金），320–430px 与 844×390 横屏，14 种语言 | `tests/browser/mobile-form-layout.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:mobile-form-layout`，端口 4353，与弹窗夹具共用 `locale-dialogs` 夹具页；CI 在 `slider-browser.yml`） | 直接断言零发现（2026-12-31），见「手机弹窗表单」 |
+| 手机弹窗表单：持仓 TP/SL（320、393px，14 种语言；375、430px 与 844×390 横屏，英、中、俄、阿）、持仓卡片操作行与市价平仓（320–393px，14 种语言）、逐仓保证金的圆角（393px，英文）；另有桌面限价平仓、TP/SL、杠杆、兑换弹窗 | `tests/browser/mobile-form-layout.pw.ts`（独立配置，`pnpm --dir apps/terminal test:browser:mobile-form-layout`，端口 4353，与弹窗夹具共用 `locale-dialogs` 夹具页；CI 在 `slider-browser.yml`） | 直接断言零发现（2026-12-31），见「手机弹窗表单」 |
 
 原 2026-11-21 / 2026-11-24 在手机历史卡片上登记的截断与裁切问题（强平方向、订单状态、触发价裁切、大额金额与表头市场/时间/数量/仓位/类型）已在 2026-11-26 通过两列展开布局与表头双行排布修复，并从待处理清单移除。
 
@@ -815,6 +815,8 @@ PR #88 的首次 CI 在订单簿、手机市场列表、手机摘要与账户控
 - 账户类型弹窗的说明与链接仍固定在底部，没有移进滚动区。移进去会改变桌面的顺序。
 - 横屏下订单确认仍要滚动才能看完 13 行。
 - 320px 俄文的逐仓保证金弹窗，账户页仍是整张弹窗滚动。
+- 手机 TP/SL 勾选「Configure amount」后，滑杆旁的百分比输入框仍高 32px，没有加大点击区；这是修复前就有的尺寸，`mobile-form-layout.pw.ts` 的 44px 检查跳过它。
+- 提款地址只有外部钱包的只读地址改成整段显示。邮箱钱包的用户自己填写的地址仍在单行输入框里，手机上放不下 42 个字符，要横向滚动才能看完。
 
 ### 弹窗与下单表单的余下缺陷（2026-12-31）
 

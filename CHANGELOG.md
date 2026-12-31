@@ -15,13 +15,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Phone dialogs no longer hide what you need to read. The order confirmation shows all its rows on a 375 × 667 phone, the
   terms dialog keeps both required options reachable in landscape, and in those two, the account type dialog and the
   Close All list a line shows that more follows below.
-- Six-digit limit, trigger, TWAP and attached TP/SL prices stay whole in the phone's order form at 320px, and Withdraw
-  shows the full destination address on phones.
+- Six-digit limit, trigger, TWAP and attached TP/SL prices stay whole in the phone's order form at 320px. With an
+  external wallet, Withdraw shows the full destination address on phones.
 - Limit Close now closes on the first click of ×. Pressing anything while the price was empty used to show a message that
   moved the dialog away from the pointer. Messages in TP/SL, Market Close and Limit Close also wait until you let go of
   the amount slider, so the slider no longer moves during a drag.
-- Labels in the phone's order form and order summary are shown in full in every language, and six-digit sizes and Scale
-  prices stay whole at 320px. In Arabic, summary values now line up at the end of the row.
+- Labels in the phone's order form and order summary are shown in full in every language, and six-digit Scale
+  prices and sizes stay whole at 320px, except sizes with a long coin name such as FARTCOIN. In Arabic, summary values now
+  line up at the end of the row.
 - On desktop, the TP/SL dialog no longer scrolls its title away in a short window and aligns all its numbers in Arabic,
   the two leverage buttons are the same width, and the swap arrow is no longer squeezed.
 - Tidied phone controls that were out of line: the figures and title of Market Close and Limit Close, the position card
