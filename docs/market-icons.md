@@ -1,6 +1,6 @@
 # Market icons
 
-Owner of where a market's icon comes from, which markets share one, which are drawn from this repository, and which icons get a plate. Implemented 2026-12-28 and 2026-12-30; the evidence is in the task records on [the source and the shared icons](work-memory/sessions/2026-12-28-market-icon-sources.md), [the spot and local icons](work-memory/sessions/2026-12-28-market-icon-artwork.md) and [the generated discs](work-memory/sessions/2026-12-30-market-ticker-disc.md).
+Owner of where a market's icon comes from, which markets share one, which are drawn from this repository, and which icons get a plate. Implemented 2026-12-28 to 2026-12-31; the evidence is in the task records on [the source and the shared icons](work-memory/sessions/2026-12-28-market-icon-sources.md), [the spot and local icons](work-memory/sessions/2026-12-28-market-icon-artwork.md), [the generated discs](work-memory/sessions/2026-12-30-market-ticker-disc.md) and [the remaining companies](work-memory/sessions/2026-12-31-remaining-company-icons.md).
 
 ## Source
 
@@ -64,15 +64,15 @@ FXRP and CFX0 also have a USDH pair. Neither traded that day, so their marks (1.
 
 `LOCAL_MARKET_ICONS` maps a market to a file in `apps/terminal/public/coins/`, for markets no other market can lend an icon. It is keyed by the full market name, or by the token id for a spot token, and tried after the source and the shared icon. The files are served from the application's own origin (`/coins/*` is an asset path of the distribution).
 
-**Ticker discs.** As on the official terminal, a fund is a navy disc (`#22344f`) with its ticker in amber (`#ffc233`): `xyz:EWT`, `xyz:KSTR`, `xyz:URNM`, `io:NVDL`, `para:GDX`, `para:IGV`. `para:SMH`, a semiconductor index, is drawn the same way. US Treasury yields (`para:2Y`, `10Y`, `30Y`) and the volatility index `mkts:BVIV`, delisted on 2026-12-28 and now seen in history only, are blue with white text. `xyz:NATGAS` is a drawn flame. A company whose mark this repository may not add gets its ticker in white on slate (`#3f515d`): `xyz:ARM`, `xyz:QCOM`, `xyz:MRNA`, `xyz:BOT`, `xyz:GIGADEV` (GIGA), and `xyz:PURRDAT` (PURR). The letters are outlines of IBM Plex Sans (OFL), so no font is loaded. A disc holds at most four characters.
+**Ticker discs.** As on the official terminal, a fund is a navy disc (`#22344f`) with its ticker in amber (`#ffc233`): `xyz:EWT`, `xyz:KSTR`, `xyz:URNM`, `io:NVDL`, `io:UVXY`, `para:GDX`, `para:IGV`. `para:SMH`, a semiconductor index, is drawn the same way. US Treasury yields (`para:2Y`, `10Y`, `30Y`) and the volatility index `mkts:BVIV`, delisted on 2026-12-28 and now seen in history only, are blue with white text. `xyz:NATGAS` is a drawn flame. A company whose mark this repository may not add gets its ticker in white on slate (`#3f515d`): `xyz:ARM`, `xyz:QCOM`, `xyz:MRNA`, `xyz:BOT`, `xyz:GIGADEV` (GIGA), and `xyz:PURRDAT` (PURR). The letters are outlines of IBM Plex Sans (OFL), so no font is loaded. A disc holds at most four characters.
 
 **Company marks.** The rule for a mark this repository adds, by the operator's decision of 2026-12-28:
 
-1. Only an official file from the company's own site, with its shape and colours unchanged, on a white disc.
+1. Only an official file from the company's own site, with its shape and colours unchanged, on a white disc, or on the site's own background when the mark itself is white (Smartbird, on `#121212`).
 2. Only to identify the market; [the terms](../legal/terms.md) §10 say that showing a mark means no affiliation, sponsorship or endorsement.
 3. A company whose published rules require permission gets no mark until it gives permission in writing.
 
-What each company publishes, read on 2026-12-28 (not legal advice). Read the site's own terms of use for every company, not only its press or trademark pages: GigaDevice's rule stands only there, and the first pass missed it.
+What each company publishes, read on 2026-12-28, and from Smartbird down on 2026-12-31 (not legal advice). Read the site's own terms of use for every company, not only its press or trademark pages: GigaDevice's rule stands only there, and the first pass missed it.
 
 | Company | Published rule | Icon from this repository |
 | --- | --- | --- |
@@ -87,8 +87,19 @@ What each company publishes, read on 2026-12-28 (not legal advice). Read the sit
 | Kalshi | [Developer agreement](https://assets.kalshi.com/Kalshi-Developer-Agreement.pdf): marks only as it authorizes. Its brand kit page was behind a bot check and was not read | none; `io` takes the source's |
 | Polymarket | [Builder code of conduct](https://builders.polymarket.com/code-of-conduct): name and logo only with written approval. Its brand page answered 451 and was not read | none; `io` takes the source's |
 | Hyperliquid Strategies | [Press kit](https://hypestrat.xyz/press-kit): for press and media, at least 20px tall, not boxed in; the smaller icons here cannot meet that | disc |
+| Smartbird (formerly Allbirds) | None found, read 2026-12-31: no terms, brand or press page on [its site](https://www.smartbird.ai/), only "All Rights Reserved". Its investor site refused access, so a rule there cannot be excluded | own mark: the site's icon |
+| IonQ | [Terms](https://ionq.com/terms) 8.7: marks not "without our prior written consent" | generated disc |
+| Cipher Digital | [Terms](https://cipherdigital.com/terms-of-use/) 3 and 4: no use of its marks "for any purpose" without prior written permission | generated disc |
+| eBay | [Intellectual property policy](https://www.ebay.com.sg/help/policies/member-behavior-policies/ebays-intellectual-property-policy?id=4261): the logo only with "an express written trademark license"; its [guidelines](https://brandpermission.ebay.com/guidelines) allow the name in plain text | generated disc |
+| Xiaomi | [User agreement](https://www.mi.com/global/about/agreement/): logos not displayed or used "without written consent" | generated disc |
+| SHEIN | [Terms](https://us.shein.com/Terms-and-Conditions-a-399.html) 6.2: marks only with express written permission; [group terms](https://www.sheingroup.com/terms-conditions) 5.3: content not displayed without prior written consent | generated disc |
+| SoFi | [Terms](https://www.sofi.com/terms-of-use/), items 3 and 20, archive copy of 2026-12-23: nothing from the site, logos included, republished without its consent. The logo download of its press page carries no licence | generated disc |
+| Lockheed Martin | [Disclaimer](https://www.lockheedmartin.com/en-us/contact/disclaimer.html) 8: the logo not "in any way" without prior written permission | generated disc |
+| AppLovin | [Terms](https://legal.applovin.com/terms/) 7, archive copy of 2026-12-04: trademarks not shown in public without prior written consent. Its [brand page](https://www.applovin.com/en/brand) offers the logo for download with drawing rules, but does not say who may use it and links to the same terms | generated disc |
+| Accenture | [Terms](https://www.accenture.com/en/support/terms-of-use): site content, graphic images included, not copied or republished without prior written consent; no logo rule in public | generated disc |
+| Boeing | [Brand page](https://www.boeing.com/company/brand): the logo "may only be used with written permission" and not copied for websites | generated disc |
 
-"No rule on use by others" is not a licence: Bloom Energy keeps all rights, and showing its mark rests on naming the market only. A disc shows the market's ticker as the exchange lists it; some of these rules also cover names, and showing the ticker is this project's judgement, not something they allow. To withdraw a mark, replace its file with a ticker disc, and check that the branch to be pushed does not carry the file in its history: the repository is public.
+"No rule on use by others" is not a licence: Bloom Energy and Smartbird keep all rights, and showing their marks rests on naming the market only. A disc shows the market's ticker as the exchange lists it; some of these rules also cover names, and showing the ticker is this project's judgement, not something they allow. To withdraw a mark, replace its file with a ticker disc, and check that the branch to be pushed does not carry the file in its history: the repository is public.
 
 **Marks from the icon source.** The rule above does not filter the source. The market's own file always comes first, and the source has company marks for many listed stocks, whose rules were not read. On 2026-12-28 it added files for `xyz:ANDURIL`, `xyz:KALSHI`, `xyz:KRAKEN` and `xyz:POLY`, so those markets show the companies' marks, as on the official terminal. The operator decided on 2026-12-30 to keep showing the source's own marks, those of companies that require permission included, and asked the same day for real icons instead of drawn ones, so the four `io` markets on the same companies now take them too.
 
@@ -126,7 +137,7 @@ A scan on 2026-12-28 of the icon files the listed markets use (504, of which 501
 
 ## Not covered
 
-- On 2026-12-31, 136 of 760 listed markets have no real icon (123 spot pairs and 13 HIP-3 markets; 0.014% of the day's volume, 104 without a trade), down from 173. They show a generated disc. Of the 13, 11 are listed or private companies (IONQ, Cipher, eBay, Xiaomi, SHEIN, SoFi, Smartbird, Lockheed Martin, AppLovin, Accenture, Boeing) whose published rules were not read; the others are Variational above and `io:UVXY`, a fund. A search of the source under every dex prefix, as a spot file and by company name found no file for them.
+- On 2026-12-31, 134 of 760 listed markets have neither a source nor a local icon and show a generated disc: 123 spot pairs and 11 HIP-3 markets. The 11 are the ten companies above whose rules require permission and Variational. A search of the source under every dex prefix, as a spot file and by company name, and of its testnet host found no file for them. Three things would change that: the source adds a file (it then shows by itself), a company permits the use in writing, or the operator changes the rule.
 - Spot tokens with an image only on CoinGecko or DEX Screener (for example COOK, RIVER, XAUM, RZR) were left out: their sites could not be read or have no icon, and they trade less than $300 a day together.
 - A failure the browser does not report as offline (the icon host alone is down) is retried only when the icon mounts again.
 - The icon host sends no CORS header, so neither the page nor the service worker can tell a stored missing-file answer from an icon. The worker answers from its store and refreshes it in the background: an icon the source adds can appear one view late. Left as it is: asking the network first would slow every icon down to correct a rare case once.

@@ -113,9 +113,10 @@ const REVIEWED_LOCAL_DRAWINGS = {
 	"us10y.svg": ["para:10Y"],
 	"us2y.svg": ["para:2Y"],
 	"us30y.svg": ["para:30Y"],
+	"uvxy.svg": ["io:UVXY"],
 };
 
-/** Projects' own icons, by file: the market, or the spot token's id. */
+/** Projects' and companies' own icons kept as pictures, by file: the market, or the spot token's id. */
 const REVIEWED_PROJECT_ICONS = {
 	"constitutiondao.webp": "PEOPLE",
 	"heyanon.webp": "0x5b56ac883c628df1fe24d463b3ac82ac",
@@ -127,6 +128,7 @@ const REVIEWED_PROJECT_ICONS = {
 	"lisk.svg": "0x772eafcad4949799f23ad7098081094e",
 	"mog.webp": "0xe839668425f85cc7d6ed2fb1edee3e88",
 	"pearl.webp": "io:PRL",
+	"smartbird.webp": "xyz:BIRD",
 	"usduc.webp": "0xc263817e2b4140ee3f6d94e036bcf4a7",
 };
 
