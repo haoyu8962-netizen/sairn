@@ -16,9 +16,11 @@ var zh={Testnet:[Rh(1129,`UNIT`,`BTC`), …],Mainnet:[Rh(197,`UBTC`,`BTC`), …]
 … var xne=yne(zh[Ln.chain]),Sne=bne(zh[Ln.chain]);function Cne(e){return xne[e]}function wne(e){return Sne[e]}
 ```
 
+On 2026-12-28 the table was read again from `config-Q6dDRcUb.js` (`tg`): one new mainnet entry, `(1255, LZCC, CC)`, and no other change on either network.
+
 The spot catalog keys it by token index (`i=Hn(Cne(r)??n.name)`); `wne` (by protocol name) is only the fallback of `Og` before `spotMeta` loads. `packages/hl-core/src/spot-token-display-names.ts` (moved from `apps/terminal/src/config/` into the shared `@sairn/hl-core` package on 2026-12-17, ADR 0065) is the single copy: `[index, tokenName, displayName]` per network, in the official order, the `tokenName` being the official `l1Name`.
 
-Mainnet (all 28 official entries; every recorded name matched `spotMeta` on 2026-11-01):
+Mainnet (all 29 official entries; every recorded name matched `spotMeta` on 2026-12-28):
 
 | Index | Protocol name | Display name | Strip-U rule before |
 | --- | --- | --- | --- |
@@ -50,6 +52,7 @@ Mainnet (all 28 official entries; every recorded name matched `spotMeta` on 2026
 | 451 | UAVAX | AVAX | AVAX |
 | 513 | ONEAR | NEAR | ONEAR |
 | 842 | HNIL | NIL | HNIL |
+| 1255 | LZCC | CC | LZCC |
 
 Tokens outside the table that the strip-U rule used to rename now keep their protocol name, as on the official terminal: `UMOG`, `USPYX`, `UWLD`, `UMEGA` and `UDOGE` on mainnet, `UBONK`, `USPY`, `UZEC` and `UVIRT` on testnet. On the full `spotMeta` of 2026-11-01 every token and pair name is unique on both networks (1,677 testnet tokens and 1,343 pairs, 511 mainnet tokens and 348 pairs).
 
@@ -62,7 +65,7 @@ Implemented by `getSpotTokenDisplayNames` (`domain/market/tokens.ts`) and `creat
 1. A token takes the table's display name when the token at that index carries the recorded protocol name; otherwise it keeps its protocol name. An entry never applies to a different token (fail closed).
 2. A token outside the table whose protocol name a table entry displays is shown as `<name>-<index>`, the form the official table itself uses for `PUMP-26`, `ANSEM-19` and `PEAR-71`. On mainnet (2026-11-01) this never happens; on testnet it names `BTC-69`, `SPX-1020` and `MON-1127`. The official terminal shows both tokens with the same name there.
 3. A pair is `<base display>/<quote display>` and its address is that name. Pair names are unique on both networks; if two pairs ever shared a name, both addresses would fall back to the API coin (`/trade/@N`), which still resolves.
-4. A token's icon is `/coins/<display name>_spot.svg` (`USDC.svg` for USDC), as the official `Zie` builds it.
+4. A token's icon is `/coins/<display name>_spot.svg` (`USDC.svg` for USDC), as the official `Zie` builds it ([market icons](market-icons.md)).
 5. `getToken(name)` and `getTokenDisplayName(name)` look a token up by its protocol name first; a display name only matches when no protocol name equals it.
 
 A token listed after the last sync shows its protocol name until the table is re-synced, and takes rule 2 if its name collides with a table name.
@@ -109,6 +112,8 @@ Deviations and why:
 
 Addresses whose meaning changed on mainnet (`spotMeta` 2026-11-01): `/trade/PEAR/USDC` now opens `@1118` instead of `@114`; `DZ`, `FART`, `HNIL`, `HPENGU`, `HSEI`, `MEGA`, `MMOVE`, `ONEAR`, `PAIR`, `VIRT`, `WLD` and `WMNT` against USDC used to open a market and now go to the default market; `2Z`, `ANSEM`, `ANSEM-19`, `FARTCOIN`, `MNT`, `MOG`, `MON`, `MONPRO`, `MOVE`, `NEAR`, `NIL`, `PEAR-71`, `PENGU`, `PUMP`, `PUMP-26`, `SEI`, `SPYX`, `UMEGA`, `UMOG`, `USPYX`, `UWLD` and `VIRTUAL` against USDC used to answer 404 and now open their pair.
 
+Changed on 2026-12-28: `/trade/CC/USDC` opens `@1121` (Canton Coin); `/trade/LZCC/USDC`, its address until then, goes to the default market, as for every protocol name the table renames.
+
 ## Re-sync and verification
 
 The table is copied by hand; nothing fetches official assets at runtime.
@@ -124,7 +129,7 @@ The table is copied by hand; nothing fetches official assets at runtime.
    ```
 
    The last argument lists the official testnet indexes left out of the table, so the contract test can show why.
-3. Run `pnpm --dir apps/terminal exec vitest run src/lib/tests/spot-token-display-names-contract.test.ts`. It fails when the table differs from the official copy other than by the testnet entries left out, when an entry's protocol name is not the token at that index (leave the entry out and record it above), when a display name repeats on a network, when a mainnet token would need an index suffix (the official table has not caught up with a listing; record it), when a market's address does not resolve back to it, or when one of the fixed official addresses (`/trade/NIL/USDC`, `/trade/PEAR/USDC`, `/trade/PEAR-71/USDC`, `/trade/PUMP/USDC`, `/trade/PUMP-26/USDC`) opens another market. The other tests that pin these rules are `market-catalog`, `market-route`, `market-route-canonical` and `trade-terminal-page-boot`.
+3. Run `pnpm --dir apps/terminal exec vitest run src/lib/tests/spot-token-display-names-contract.test.ts`. It fails when the table differs from the official copy other than by the testnet entries left out, when an entry's protocol name is not the token at that index (leave the entry out and record it above), when a display name repeats on a network, when a mainnet token would need an index suffix (the official table has not caught up with a listing; record it), when a market's address does not resolve back to it, or when one of the fixed official addresses (`/trade/NIL/USDC`, `/trade/CC/USDC`, `/trade/PEAR/USDC`, `/trade/PEAR-71/USDC`, `/trade/PUMP/USDC`, `/trade/PUMP-26/USDC`) opens another market. The other tests that pin these rules are `market-catalog`, `market-route`, `market-route-canonical` and `trade-terminal-page-boot`.
 4. Check the changed names read-only on the official site (no wallet): open `/trade/<BASE>/<QUOTE>` and compare `localStorage.activeCoin` with the pair's API coin.
 
 Risk: the official team edits its table without notice; until the next sync this terminal shows the older names and may resolve a new or renamed address differently.

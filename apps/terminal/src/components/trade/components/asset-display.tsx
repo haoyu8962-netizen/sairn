@@ -1,6 +1,13 @@
 import { Avatar } from "@sairn/ui";
 import type { ReactNode } from "react";
-import { BUILDER_DEX_SEPARATOR, getIconUrlFromMarketName } from "@/domain/market";
+import {
+	BUILDER_DEX_SEPARATOR,
+	getIconUrlFromMarketName,
+	getLocalIconUrl,
+	getMarketIconPlate,
+	getSharedIconUrl,
+	getSharedSpotIconUrl,
+} from "@/domain/market";
 import { cn } from "@/lib/cn";
 import type { SpotToken, UnifiedMarket } from "@/lib/hyperliquid/markets";
 import { getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
@@ -39,7 +46,7 @@ function getBuilderBaseIconUrl(coin: string): string | undefined {
 	if (!coin.includes(BUILDER_DEX_SEPARATOR)) return undefined;
 	const base = coin.split(BUILDER_DEX_SEPARATOR).pop();
 	if (!base || base === coin) return undefined;
-	return getIconUrlFromMarketName(base, "perp");
+	return getIconUrlFromMarketName(base, "builderPerp");
 }
 
 function uniqueUrls(urls: (string | undefined)[]): string[] {
@@ -55,8 +62,28 @@ function resolveIconUrls(
 	const namespacedBuilderIcon = coin.includes(BUILDER_DEX_SEPARATOR)
 		? getIconUrlFromMarketName(coin, "builderPerp")
 		: undefined;
-	const baseBuilderIcon = getBuilderBaseIconUrl(market?.name ?? coin);
-	return uniqueUrls([iconUrlOverride, market?.iconUrl, token?.iconUrl, namespacedBuilderIcon, baseBuilderIcon]);
+	const marketName = market?.name ?? coin;
+	const spotToken = market?.kind === "spot" ? market.tokensInfo[0] : token;
+	return uniqueUrls([
+		iconUrlOverride,
+		market?.iconUrl,
+		token?.iconUrl,
+		namespacedBuilderIcon,
+		getSharedIconUrl(marketName),
+		spotToken && getSharedSpotIconUrl(spotToken.tokenId),
+		getLocalIconUrl(marketName),
+		getBuilderBaseIconUrl(marketName),
+	]);
+}
+
+const ICON_PLATE_CLASS = {
+	light: "bg-market-icon-plate-light",
+	dark: "bg-market-icon-plate-dark",
+} as const;
+
+function getIconPlateClass(iconUrl: string): string | undefined {
+	const plate = getMarketIconPlate(iconUrl);
+	return plate && ICON_PLATE_CLASS[plate];
 }
 
 function getFallbackText(name: string): string {
@@ -95,6 +122,7 @@ export function AssetDisplay({
 			fallbackSrcs={fallbackIconUrls}
 			alt={name}
 			initials={fallbackText}
+			getImageClassName={getIconPlateClass}
 		/>
 	);
 
