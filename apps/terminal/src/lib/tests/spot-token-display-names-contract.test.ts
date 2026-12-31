@@ -23,8 +23,8 @@ const OFFICIAL_TESTNET_ENTRIES_LEFT_OUT = [
 ] as const;
 
 /**
- * The official terminal's display-name table as its production bundle of 2026-10-31 ships it
- * (`config-BhZylSmU.js`), written out here apart from the table under test so that a changed or
+ * The official terminal's display-name table as its production bundle of 2026-12-28 ships it
+ * (`config-Q6dDRcUb.js`), written out here apart from the table under test so that a changed or
  * mistyped entry in either one fails (docs/spot-market-names.md).
  */
 const OFFICIAL_TABLE: Record<HyperliquidEnv, readonly (readonly [number, string, string])[]> = {
@@ -57,6 +57,7 @@ const OFFICIAL_TABLE: Record<HyperliquidEnv, readonly (readonly [number, string,
 		[451, "UAVAX", "AVAX"],
 		[513, "ONEAR", "NEAR"],
 		[842, "HNIL", "NIL"],
+		[1255, "LZCC", "CC"],
 	],
 	Testnet: [
 		[1129, "UNIT", "BTC"],
@@ -149,6 +150,7 @@ describe("spot display-name table contract", () => {
 
 	it.each([
 		["/trade/NIL/USDC", 842],
+		["/trade/CC/USDC", 1255],
 		["/trade/PEAR/USDC", 293],
 		["/trade/PEAR-71/USDC", 71],
 		["/trade/PUMP/USDC", 299],

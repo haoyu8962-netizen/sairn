@@ -26,6 +26,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
   the two leverage buttons are the same width, and the swap arrow is no longer squeezed.
 - Tidied phone controls that were out of line: the figures and title of Market Close and Limit Close, the position card
   actions, the leverage and max slippage buttons, the settings switches, and notices that sat against a button.
+- More markets show their icon: kPEPE, kSHIB, kBONK, kLUNC, kFLOKI and kNEIRO, and 23 HIP-3 markets such as io:NVDA,
+  which now use the icon of another deployer's market on the same company, fund or commodity. Icons that were hard to see on one
+  of the themes, such as ETH, XRP and NEAR in dark, now have a background. The spot market LZCC is now called CC, as
+  on Hyperliquid, and its address is `/trade/CC/USDC`.
+- More markets show an icon instead of letters: natural gas, US Treasury yields, funds such as EWT and GDX, stocks such as Arm and
+  Qualcomm, and spot tokens that wrap Monero, XRP and Conflux. Most of these stocks and funds show their ticker on a coloured disc.
+  The Terms of Use now say that names and marks are shown only to identify a market and imply no affiliation or endorsement.
 - The order book on desktop and the phone's full order book update about twice a second again. Hyperliquid now sends
   the stream they used only about every 18 seconds, so prices stood still and the book then went blank for a moment,
   again and again. Every order book now uses the live stream the phone's compact book already used, with 20 levels per
@@ -290,6 +297,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Phone account tabs have fewer lines: the filter buttons (also in the phone order book header), Close all, the TWAP
   Terminate button and the Balances buttons no longer have an outline. Filters sit on a light fill and Close all is
   plain red text like Cancel all; sizes, touch areas and behaviour are unchanged.
+- The selected category under the phone market selector's tabs (All, Stocks, Indices and so on) no longer has an
+  outline either; it is marked by its fill. Sizes and touch areas are unchanged, and so is the desktop selector.
 - Phone position cards are shorter: each column shows two lines (market and
   side, size and unit, PNL and return) without the repeated headings, which screen readers still read. Expanded cards
   put the entry, mark and liquidation prices on one line. The phone account cards have one light fill instead of an
