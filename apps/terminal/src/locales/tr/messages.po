@@ -410,10 +410,6 @@ msgstr "Hesap"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "{user} hesabının Hyperliquid üzerinde bakiyesi yok. Önce yatırma işlemi yapın."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "Hesap / API cüzdanı"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "Hesap etkinleştirme ücreti"
@@ -495,10 +491,6 @@ msgstr "Hesap düzeyinde Agent onayı"
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "İşlem"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "İşlem geçmişi doğrulanmış sahip ile sınırlıdır."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -799,10 +791,6 @@ msgstr "Kabul edilen bir emir sonradan iptal edildi. Tekrar denemeden önce aç�
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "Bir hesap yalnızca hem hesap değeri ${accountValueLimit} altında hem de tüm zamanlar hacmi ${volumeLimit} altında olduğunda hariç tutulur. ROI, mevcut resmi uygulama veri kaynağının bildirdiği değerdir. Kasa hesapları, ağla eşleşen kasa veri kümesi kullanılarak hariç tutulur. İncelenmiş bir protokol ve hazine adresi politikası bulunmadığından, bu sıralama Hyperliquid'in resmi liderlik tablosuyla tam eşleşme iddiasında bulunmaz."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "Bir hesap yalnızca hem hesap değeri $100,000'ın hem de tüm zamanlar hacmi $10,000,000'ın altındaysa hariç tutulur. ROI, mevcut resmi uygulama veri kaynağının bildirdiği değerdir. Kasa hesapları, ağla eşleşen kasa veri kümesi kullanılarak hariç tutulur. İncelenmiş bir protokol ve hazine adresi politikası bulunmadığından, bu sıralama Hyperliquid'in resmi liderlik tablosuyla tam eşleşme iddiasında bulunmaz."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Yapay zekâ taslağı TWAP veya Kademeli emir olarak gönderilemez. Emir türünü geri alın ya da bu emri kendiniz vermek için formu temizleyin."
@@ -922,10 +910,6 @@ msgstr "Mobil işlem anahtarını onayla"
 #: src/lib/lifi/use-bridge.ts
 msgid "Approving {symbol}..."
 msgstr "{symbol} onaylanıyor..."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "Yaklaşık değer: SDK, ham toplamı bir JavaScript sayısı olarak ayrıştırır."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1577,11 +1561,6 @@ msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "Circle CCTP yatırma işlemleri transfer başına {limit} USDC ile sınırlıdır."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "Circle CCTP yatırma işlemleri transfer başına 10,000,000 USDC ile sınırlıdır."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -1609,11 +1588,6 @@ msgstr "Circle, USDC tutarınızı Hyperliquid'e iletiyor. Bu yatırma işlemini
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Circle Testnet yatırma işlemleri transfer başına {limit} USDC ile sınırlıdır."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Circle Testnet yatırma işlemleri transfer başına 1,000 USDC ile sınırlıdır."
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1943,14 +1917,6 @@ msgstr "Emtia"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "İki adresi de yürütücünüzdeki adreslerle baştan sona karşılaştırın. Bu anahtar tüm bakiyeyle işlem yapabilir."
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "Seçtiğiniz zaman aralığında herkese açık hesap performanslarını karşılaştırın."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "Protokol aşamalarını tamamlayın, ardından resmi Hyperliquid referans bağlantınızı paylaşın."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2331,10 +2297,6 @@ msgstr "Hyperliquid üzerinde işlemlerin etkinleştirilip etkinleştirilmediği
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "Hyperliquid üzerindeki onay kontrol edilemedi. Hiçbir şey içe aktarılmadı. Tekrar deneyin."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "Token bakiyeleriniz alınamadı"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "Cüzdan dışa aktarma açılamadı. Aynı e-posta ile aynı {BRAND_NAME} sitesini sistem tarayıcınızda açarak tekrar deneyin."
@@ -2524,10 +2486,6 @@ msgstr "Konsensüsü desteklemek ve ödül kazanmak için doğrulayıcılara HYP
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "Konsensüsü desteklemek ve ödül kazanmak için doğrulayıcılara HYPE delege edin. Delegasyonu kaldırmak HYPE'ı kullanılabilir staking bakiyesine döndürür; yaklaşık beş dakika süren Testnet sırasını yalnızca Spot'a yapılan ayrı bir transfer başlatır."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "Delege edildi"
-
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
 msgstr "{amount} HYPE delege edildi"
@@ -2684,10 +2642,6 @@ msgstr "Yatırımcı"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "Yatırımcılar"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "Gösterilen yatırımcılar"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3392,14 +3346,6 @@ msgstr "İşlem geçmişi dışa aktarılamadı."
 msgid "Failed to export TWAP fill history."
 msgstr "TWAP gerçekleşme geçmişi dışa aktarılamadı."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "Bakiyeler yüklenemedi"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "Piyasa kategorileri yüklenemedi."
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "Pozisyonlar yüklenemedi."
@@ -3684,10 +3630,6 @@ msgstr "Fonlama dönemi"
 msgid "Funding Rate"
 msgstr "Fonlama oranı"
 
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "Borsalar arasındaki fonlama oranı farkları."
-
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
 msgstr "Fonlama oranı geçmişi"
@@ -3889,11 +3831,6 @@ msgstr "Hyperliquid belgelerine göre son HLP yatırma işleminden sonra dört g
 #: src/lib/errors/action-error.ts
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "Hyperliquid şu anda bu hesabı referans kodu oluşturmaya uygun göstermiyor."
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Hyperliquid, aktif TWAP emirlerini duraklatmayı desteklemez."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4426,10 +4363,6 @@ msgstr "Yetkilendirilmiş API cüzdanları yükleniyor"
 msgid "Loading balances"
 msgstr "Bakiyeler yükleniyor"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "Tüm zincirlerdeki bakiyeler yükleniyor..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -4795,10 +4728,6 @@ msgstr "piyasa"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "Piyasalar"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "Piyasalar / Liderlik tablosu"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5391,21 +5320,9 @@ msgstr "Borsadan yanıt alınamadı"
 msgid "No reward assets are currently reported for this account."
 msgstr "Bu hesap için şu anda bildirilen ödül varlığı yok."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "Bu hesap için ödül kaydı döndürülmedi."
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "Kullanılabilir rota yok. Farklı bir tutar veya varlık deneyin."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "Bağlı ayrı bir staking hesabı yok."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "Bu hesap için staking işlem kaydı döndürülmedi."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5903,16 +5820,6 @@ msgstr "Kısmen gerçekleşti {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "Bağlantı adresini yapıştırın. Oturum açmak gerekmez: sorulursa kimlik doğrulama yok seçeneğini seçin."
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "Duraklat"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Duraklatma kullanılamıyor: Hyperliquid etkin TWAP emirlerinin duraklatılmasını desteklemez."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5940,10 +5847,6 @@ msgstr "Bekleyen fon işlemi"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Pending operation needs verification"
 msgstr "Bekleyen işlemin doğrulanması gerekiyor"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "Bekleyen Spot transferi"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6096,10 +5999,6 @@ msgid "Portfolio account scope"
 msgstr "Portföy hesap kapsamı"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "Portföy geçmişi"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
 msgstr "Portföy geçmişi grafiği"
 
@@ -6161,10 +6060,6 @@ msgstr "Gönderim öncesinde pozisyon değişti. Yalnızca azalt miktarını ve 
 #: src/lib/tests/position-submit-feedback.test.ts
 msgid "Position data is unavailable"
 msgstr "Pozisyon verileri kullanılamıyor"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "Pozisyon verileri kullanılamıyor. Marjin modunu değiştirmeden önce hesap bağlantısının düzelmesini bekleyin."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
@@ -6424,10 +6319,6 @@ msgstr "Orantılı pozisyon kapatma"
 msgid "Protection price"
 msgstr "Koruma fiyatı"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "Herkese açık doğrulayıcı verileri görünür kalır. Hesap bakiyeleri ve işlemler için doğrulanmış bir hesap sahibi gerekir."
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
@@ -6456,10 +6347,6 @@ msgstr "Teklif yenilenemedi. Onaylamadan önce tekrar deneyin."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "Teklif güncellendi. Onaylamadan önce yeni tutarı inceleyin."
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "Kotasyon varlığı ödülleri ayrı gösterilir ve hiçbir zaman USD olarak toplanmaz."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6497,10 +6384,6 @@ msgstr "Oranlar eşit"
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Read official referral rules"
 msgstr "Resmi referans kurallarını oku"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "Salt okunur"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6633,11 +6516,6 @@ msgstr "Referans kodu oluşturuldu"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "Kümülatif işlem hacmi ${limit} tutarını aştıktan sonra referans kodu uygulanamaz."
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "Kümülatif işlem hacmi $10,000 tutarını aştıktan sonra referans kodu uygulanamaz."
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "Referans kodları 1 ile 20 karakter arasında olmalıdır."
@@ -6661,10 +6539,6 @@ msgstr "Referans talebi tamamlanamadı."
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "Referans talebi artık etkin değil."
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "Referans aşamaları, ödüller, indirim ve talep geçmişi yalnızca Hyperliquid hesabınız için geçerlidir."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7108,10 +6982,6 @@ msgid "Reward assets"
 msgstr "Ödül varlıkları"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "Ödül geçmişi yalnızca doğrulanmış hesap sahibine özeldir."
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward source"
 msgstr "Ödül kaynağı"
 
@@ -7135,10 +7005,6 @@ msgstr "Ödül alımı"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "Ödüller alındı"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "Ödüller otomatik olarak bileşik getiri sağlar"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7602,10 +7468,6 @@ msgstr "İmzalayıcı hazır değil"
 msgid "Signing account"
 msgstr "İmzalama hesabı"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "İmzalamaya hazır"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
 msgstr "E-posta cüzdanınızla imzalanıyor"
@@ -8061,10 +7923,6 @@ msgstr "{currentNetwork} ağında kal"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "Masaüstündeki ana cüzdandan iptal etmediğiniz sürece {0} tarihine kadar bu telefonda kalır."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "Adım {currentStep} / 3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8783,10 +8641,6 @@ msgstr "Sayfa yeni bir kasa defter kaydını ve yenilenen hesap durumunu eşleş
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "Bu sayfa son gerçekleşmelerden tek bir anlık görüntü yükler. Erişilebilir daha geniş bir geçmiş istemek için CSV dışa aktarın."
 
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "Aradığınız sayfa mevcut değil."
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
 msgstr "Ödeme sağlayıcısı işlemi hâlâ işliyor. Tamamlandığında USDC Arbitrum üzerindeki cüzdanınıza ulaşır; ardından Yatır ekranını açın."
@@ -8896,10 +8750,6 @@ msgstr "Seçilen piyasa değişti. Marjini ayarlamadan önce marjin penceresini 
 #: src/lib/errors/action-error.ts
 msgid "The server rejected the request. Try again later."
 msgstr "Sunucu isteği reddetti. Daha sonra tekrar deneyin."
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "İmzalanmış {action} isteği yalnızca bir kez gönderilir ve otomatik olarak tekrar denenmez."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
@@ -9070,10 +8920,6 @@ msgstr "Bu yapay zekâ taslağı daha önce gönderilmiş olabilir. Bu kez hiçb
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "Bu yapay zekâ taslağı zaten gönderildi ({0}). Önce emirlerinizi kontrol edin."
-
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "Bu yapay zekâ taslağı bu tarayıcıdan zaten gönderildiği için artık geçerli değil. Emir vermeden önce formu temizleyin."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
@@ -10175,10 +10021,6 @@ msgstr "Delegasyon kaldırma"
 msgid "Underlying asset"
 msgstr "Dayanak varlık"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "Onay sınırını anlayın"
-
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
 msgstr "Birleşik"
@@ -10300,10 +10142,6 @@ msgstr "USD değeri"
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "USDC"
 msgstr "USDC"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "USDC tutarı"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"

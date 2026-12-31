@@ -410,10 +410,6 @@ msgstr "帳戶"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "帳戶 {user} 在 Hyperliquid 上無餘額。請先存入資金。"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "帳戶 / API 錢包"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "帳戶啟用手續費"
@@ -495,10 +491,6 @@ msgstr "帳戶層級 Agent 授權"
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "操作"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "操作紀錄僅限於已驗證的所有者。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -799,10 +791,6 @@ msgstr "已接受的委託隨後遭到取消。重試前請先確認目前委託
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "僅當帳戶價值低於 ${accountValueLimit} 且全部期間交易量低於 ${volumeLimit} 時，該帳戶才會被排除。ROI 為目前官方應用程式資料來源所回報的數值。金庫帳戶會透過對應網路的金庫資料集排除。由於尚無經審核的協議與國庫地址政策，此排行榜不保證與 Hyperliquid 官方排行榜完全一致。"
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "僅當帳戶價值低於 $100,000 且全部期間交易量低於 $10,000,000 時，該帳戶才會被排除。ROI 為目前官方應用程式資料來源所回報的數值。金庫帳戶會透過對應網路的金庫資料集排除。由於尚無經審核的協議與國庫地址政策，此排行榜不保證與 Hyperliquid 官方排行榜完全一致。"
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "AI 草稿不能作為 TWAP 或分段委託送出。請改回原本的委託類型，或清空表單後自行下單。"
@@ -922,10 +910,6 @@ msgstr "授權行動裝置交易金鑰"
 #: src/lib/lifi/use-bridge.ts
 msgid "Approving {symbol}..."
 msgstr "正在授權 {symbol}..."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "近似值：SDK 會將原始總量解析為 JavaScript 數值。"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1577,11 +1561,6 @@ msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "每筆 Circle CCTP 存入上限為 {limit} USDC。"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "每筆 Circle CCTP 存入上限為 10,000,000 USDC。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -1609,11 +1588,6 @@ msgstr "Circle 正在將您的 USDC 轉送至 Hyperliquid。請勿重複送出�
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Circle 測試網每筆存入上限為 {limit} USDC。"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Circle 測試網每筆存入上限為 1,000 USDC。"
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1943,14 +1917,6 @@ msgstr "大宗商品"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "請與執行器逐字核對兩個完整地址。這把金鑰可動用全部餘額交易。"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "比較公開帳戶在您所選期間內的績效。"
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "完成協定階段後，即可分享您的官方 Hyperliquid 推薦連結。"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2331,10 +2297,6 @@ msgstr "無法在 Hyperliquid 上確認交易是否已啟用。未簽署任何�
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "無法在 Hyperliquid 上確認授權狀態。未匯入任何內容。請再試一次。"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "無法取得您的代幣餘額"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "無法開啟錢包匯出介面。請在系統瀏覽器中開啟相同的 {BRAND_NAME} 網站，並使用相同的電子郵件重試。"
@@ -2524,10 +2486,6 @@ msgstr "將 HYPE 委任給驗證者以支援共識並賺取獎勵。解除委任
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "將 HYPE 委任給驗證者以支援共識並賺取獎勵。解除委任會將 HYPE 退回至質押可用餘額；僅在另行劃轉至現貨時，才會啟動測試網佇列，約需 5 分鐘。"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "已委任"
-
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
 msgstr "已委任 {amount} HYPE"
@@ -2684,10 +2642,6 @@ msgstr "存入者"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "存入者"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "顯示的存入者"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3392,14 +3346,6 @@ msgstr "匯出成交紀錄失敗。"
 msgid "Failed to export TWAP fill history."
 msgstr "匯出 TWAP 成交紀錄失敗。"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "載入餘額失敗"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "載入市場分類失敗。"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "載入部位失敗。"
@@ -3684,10 +3630,6 @@ msgstr "資金費率期間"
 msgid "Funding Rate"
 msgstr "資金費率"
 
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "各交易所之間的資金費率差異。"
-
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
 msgstr "資金費率紀錄"
@@ -3889,11 +3831,6 @@ msgstr "Hyperliquid 文件說明，最近一次存入 HLP 後會鎖定 4 天，�
 #: src/lib/errors/action-error.ts
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "Hyperliquid 目前未顯示此帳戶符合建立推薦碼的資格。"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Hyperliquid 不支援暫停執行中的 TWAP 委託。"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4426,10 +4363,6 @@ msgstr "正在載入已授權的 API 錢包"
 msgid "Loading balances"
 msgstr "正在載入餘額"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "正在載入所有鏈上的餘額..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -4795,10 +4728,6 @@ msgstr "個市場"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "市場"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "市場 / 排行榜"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5391,21 +5320,9 @@ msgstr "交易所無回應"
 msgid "No reward assets are currently reported for this account."
 msgstr "目前未回報此帳戶的任何獎勵資產。"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "未回傳此帳戶的獎勵紀錄。"
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "目前無可用路徑。請嘗試其他金額或資產。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "未連結獨立的質押帳戶。"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "未回傳此帳戶的質押操作紀錄。"
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5903,16 +5820,6 @@ msgstr "部分成交 {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "貼上連線地址。不需要登入，如果詢問驗證方式，選「無」。"
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "暫停"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "無法暫停：Hyperliquid 不支援暫停執行中的 TWAP 委託。"
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5940,10 +5847,6 @@ msgstr "待處理資金操作"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Pending operation needs verification"
 msgstr "待處理操作需要驗證"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "待處理現貨劃轉"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6096,10 +5999,6 @@ msgid "Portfolio account scope"
 msgstr "投資組合帳戶範圍"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "投資組合紀錄"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
 msgstr "投資組合紀錄圖表"
 
@@ -6161,10 +6060,6 @@ msgstr "送出前部位已變動，請重新檢視僅減倉數量與方向。"
 #: src/lib/tests/position-submit-feedback.test.ts
 msgid "Position data is unavailable"
 msgstr "部位資料無法使用"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "部位資料無法使用。請等待帳戶連線恢復後再變更保證金模式。"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
@@ -6424,10 +6319,6 @@ msgstr "按比例平倉"
 msgid "Protection price"
 msgstr "保護價"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "公開驗證者資料仍可檢視。檢視帳戶餘額與執行操作需經由已驗證的擁有者。"
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
@@ -6456,10 +6347,6 @@ msgstr "報價重新整理失敗，請重試後再確認。"
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "報價已更新，請核對新金額後再確認。"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "不同報價資產的獎勵將分別顯示，不會加總為 USD 金額。"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6497,10 +6384,6 @@ msgstr "費率相同"
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Read official referral rules"
 msgstr "閱讀官方推薦規則"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "唯讀"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6633,11 +6516,6 @@ msgstr "推薦碼已建立"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "累計交易量超過 ${limit} 後無法套用推薦碼。"
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "累計交易量超過 $10,000 後無法套用推薦碼。"
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "推薦碼長度必須為 1–20 個字元。"
@@ -6661,10 +6539,6 @@ msgstr "無法完成推薦請求。"
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "此推薦請求已失效。"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "推薦階段、獎勵、折扣與領取紀錄均僅適用於您的 Hyperliquid 帳戶。"
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7108,10 +6982,6 @@ msgid "Reward assets"
 msgstr "獎勵資產"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "獎勵紀錄僅顯示已驗證所有者的資料。"
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward source"
 msgstr "獎勵來源"
 
@@ -7135,10 +7005,6 @@ msgstr "領取獎勵"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "獎勵已領取"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "獎勵自動複利"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7602,10 +7468,6 @@ msgstr "簽署器尚未就緒"
 msgid "Signing account"
 msgstr "簽署帳戶"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "簽署已就緒"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
 msgstr "正在使用您的電子郵件錢包簽署"
@@ -8061,10 +7923,6 @@ msgstr "留在 {currentNetwork}"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "此金鑰將保留在此手機直到 {0}，除非您在桌面版主錢包中撤銷。"
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "第 {currentStep} 步，共 3 步"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8783,10 +8641,6 @@ msgstr "頁面正在比對新的金庫帳本事件與重新整理後的帳戶狀
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "此頁面會載入一份近期成交快照。請匯出 CSV 以請求更完整的可存取紀錄。"
 
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "您尋找的頁面不存在。"
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
 msgstr "付款服務商仍在處理中。完成後 USDC 會匯入您在 Arbitrum 上的錢包，屆時請開啟「存入」。"
@@ -8896,10 +8750,6 @@ msgstr "所選市場已變更。調整保證金前請重新開啟保證金視窗
 #: src/lib/errors/action-error.ts
 msgid "The server rejected the request. Try again later."
 msgstr "伺服器拒絕了該請求，請稍後再試。"
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "已簽署的 {action} 請求只會送出一次，不會自動重試。"
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
@@ -9070,10 +8920,6 @@ msgstr "這份 AI 草稿可能已經送出過。這次沒有送出訂單。請�
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "這份 AI 草稿已經提交過（{0}）。請先核對訂單。"
-
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "這份 AI 草稿已在本瀏覽器送出過，不再適用。請先清除表單再下單。"
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
@@ -10175,10 +10021,6 @@ msgstr "解除委任"
 msgid "Underlying asset"
 msgstr "標的資產"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "了解授權範圍"
-
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
 msgstr "統一"
@@ -10300,10 +10142,6 @@ msgstr "USD 價值"
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "USDC"
 msgstr "USDC"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "USDC 金額"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"

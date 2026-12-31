@@ -44,26 +44,10 @@ msgstr "{0} مدرج كسوق عقود دائمة أصلي على Hyperliquid."
 msgid "{0} of {1}"
 msgstr "{0} من {1}"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "{0} of {1} close orders fully filled. Review positions before retrying."
-#~ msgstr "تم تنفيذ {0} من أصل {1} من أوامر الإغلاق بالكامل. راجع المراكز قبل إعادة المحاولة."
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{0} of {1} close orders were accepted. Review positions before retrying."
-#~ msgstr "تم قبول {0} من أصل {1} من أوامر الإغلاق. راجع المراكز قبل إعادة المحاولة."
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "{0} of {1} orders were accepted. Review open orders before retrying."
-#~ msgstr "تم قبول {0} من أصل {1} أوامر. راجع الأوامر المفتوحة قبل إعادة المحاولة."
-
 #. placeholder {0}: code.length
 #: src/components/referrals/referral-action-modal.tsx
 msgid "{0}/20 characters"
 msgstr "{0}/20 حرفًا"
-
-#: src/lib/trade/position-submit-feedback.ts
-#~ msgid "{acceptedCount} of {totalCount} close orders were accepted. Review positions before retrying."
-#~ msgstr "تم قبول {acceptedCount} من أصل {totalCount} من أوامر الإغلاق. راجع المراكز قبل إعادة المحاولة."
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "{acceptedCount} of {totalCount} close orders were fully filled. Review positions before retrying."
@@ -108,10 +92,6 @@ msgid "{FUNDING_HISTORY_WINDOW_DAYS}-day API window"
 msgstr "نافذة API لمدة {FUNDING_HISTORY_WINDOW_DAYS} يومًا"
 
 #: src/components/vaults/vault-performance-chart.tsx
-#~ msgid "{label} history"
-#~ msgstr ""
-
-#: src/components/vaults/vault-performance-chart.tsx
 msgid "{label} over {periodLabel}."
 msgstr "{label} خلال {periodLabel}."
 
@@ -126,10 +106,6 @@ msgstr "{label} خلال {periodLabel}. أحدث قيمة <0>{latestValue}</0>. 
 #: src/components/vaults/vault-performance-chart.tsx
 msgid "{label} over {periodLabel}. No performance history."
 msgstr "{label} خلال {periodLabel}. لا يتوفر سجل أداء."
-
-#: src/components/vaults/vault-performance-chart.tsx
-#~ msgid "{label} trend"
-#~ msgstr ""
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "{market} order canceled"
@@ -172,16 +148,8 @@ msgid "{positionCount, plural, one {# position} other {# positions}}"
 msgstr "{positionCount, plural, zero {# مركز} one {# مركز} two {مركزان} few {# مراكز} many {# مركزًا} other {# مركز}}"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{positionCount, plural, one {Close # position} other {Close # positions}}"
-#~ msgstr "{positionCount, plural, one {إغلاق # مركز} other {إغلاق # مراكز}}"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
 msgid "{positionCount, plural, one {This submits a market close for the open position. Each order is confirmed separately and fills cannot be reversed.} other {This submits market closes for all # open positions. Each order is confirmed separately and fills cannot be reversed.}}"
 msgstr "{positionCount, plural, one {يرسل هذا أمر إغلاق بسعر السوق للمركز المفتوح. يتم تأكيد كل أمر على حدة ولا يمكن التراجع عن التنفيذات.} other {يرسل هذا أوامر إغلاق بسعر السوق لجميع المراكز المفتوحة البالغ عددها #. يتم تأكيد كل أمر على حدة ولا يمكن التراجع عن التنفيذات.}}"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{positionCount} positions were closed at market."
-#~ msgstr "تم إغلاق {positionCount} من المراكز بسعر السوق."
 
 #: src/components/trade/positions/position-close-sizing-controls.tsx
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
@@ -249,18 +217,6 @@ msgstr "تغيّر 24h"
 msgctxt "Market overview"
 msgid "24h Change"
 msgstr "التغير خلال 24 ساعة"
-
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "24H VOL"
-#~ msgstr "24H VOL"
-
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/market-overview.tsx
-#~ msgctxt "Market overview"
-#~ msgid "24H VOL"
-#~ msgstr "حجم التداول خلال 24 ساعة"
 
 #: src/config/market-header.ts
 msgid "24h Volume"
@@ -454,10 +410,6 @@ msgstr "الحساب"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "لا يوجد رصيد للحساب {user} على Hyperliquid. أودع أولاً."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "الحساب / محفظة API"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "رسوم تفعيل الحساب"
@@ -487,14 +439,6 @@ msgstr "وضع الحساب"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Account mode changed before the request was submitted. Review balances and try again."
 msgstr "تغيّر وضع الحساب قبل إرسال الطلب. راجع الأرصدة وحاول مرة أخرى."
-
-#: src/components/trade/tradebox/account-mode-modal.tsx
-#~ msgid "Account mode updated"
-#~ msgstr "تم تحديث وضع الحساب"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Account staking data unavailable"
-#~ msgstr "بيانات تخزين الحساب غير متاحة"
 
 #: src/components/staking/staking-view.tsx
 msgid "Account staking status"
@@ -533,10 +477,6 @@ msgstr "تغير قيمة الحساب"
 msgid "Account Value weighted by LTV / Borrowed Amount. If this number is below 100%, the account cannot borrow more."
 msgstr "قيمة الحساب المرجّحة بنسبة LTV / المبلغ المقترض. إذا كانت أقل من 100% فلا يمكن للحساب اقتراض المزيد."
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Account Vault data could not be verified"
-#~ msgstr "تعذّر التحقق من بيانات خزائن الحساب"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Account-level agent approval"
 msgstr "تفويض الوكيل على مستوى الحساب"
@@ -553,10 +493,6 @@ msgid "Action"
 msgstr "الإجراء"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "يقتصر سجل الإجراءات على المالك الذي تم التحقق منه."
-
-#: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/positions-tab.tsx
@@ -569,17 +505,9 @@ msgid "Activate DEX"
 msgstr "تفعيل DEX"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Activates when mark ≤ {0}"
-#~ msgstr "يُفعّل عندما يكون السعر العادل ≤ {0}"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "يُفعّل عندما يكون السعر العادل ≤ {triggerPrice}"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Activates when mark ≥ {0}"
-#~ msgstr "يُفعّل عندما يكون السعر العادل ≥ {0}"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -687,10 +615,6 @@ msgstr "الإعدادات المتقدمة"
 msgid "After removal"
 msgstr "بعد الإزالة"
 
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "After the funds arrive, return here and select Deposit to move them into your trading account."
-#~ msgstr "بعد وصول الأموال، عد إلى هنا واختر إيداع لنقلها إلى حساب التداول الخاص بك."
-
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "Age"
@@ -737,28 +661,14 @@ msgstr "التداول بالذكاء الاصطناعي"
 msgid "All"
 msgstr "الكل"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "All close orders filled"
-#~ msgstr "تم تنفيذ جميع أوامر الإغلاق"
-
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "All cross positions share the same cross margin as collateral. In the event of liquidation, your cross margin balance and any remaining open positions may be forfeited."
 msgstr "تتشارك جميع مراكز هامش المحفظة (cross) في نفس هامش المحفظة كضمان. في حال التصفية، قد تفقد رصيد هامش المحفظة وأي مراكز مفتوحة متبقية."
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "All currently available referral rewards are claimed to your Spot balance."
-#~ msgstr "تتم المطالبة بجميع مكافآت الإحالة المتاحة حاليًا وإيداعها في رصيد Spot."
 
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
 msgid "All directions"
 msgstr "جميع الاتجاهات"
-
-#: src/components/trade/mobile/mobile-funding-tab.tsx
-#: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-orders-history-tab.tsx
-#~ msgid "All Directions"
-#~ msgstr "جميع الاتجاهات"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -881,10 +791,6 @@ msgstr "أُلغي أمر مقبول لاحقًا. راجع الأوامر ال�
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "يُستبعد الحساب فقط عندما تقل قيمة حسابه عن {accountValueLimit} دولار ويقل حجم تداوله لكل الوقت عن {volumeLimit} دولار معًا. العائد على الاستثمار (ROI) هو القيمة التي يوردها مصدر بيانات التطبيق الرسمي الحالي. وتُستبعد حسابات الخزائن باستخدام مجموعة بيانات الخزائن المطابقة للشبكة. لا تتوفر سياسة مُراجعة لعناوين البروتوكولات والخزائن المالية، لذلك لا يدّعي هذا التصنيف التطابق التام مع لوحة صدارة Hyperliquid الرسمية."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "يُستبعد الحساب فقط عندما تقل قيمة حسابه عن 100,000 دولار ويقل حجم تداوله لكل الوقت عن 10,000,000 دولار معًا. العائد على الاستثمار (ROI) هو القيمة التي يوردها مصدر بيانات التطبيق الرسمي الحالي. وتُستبعد حسابات الخزائن باستخدام مجموعة بيانات الخزائن المطابقة للشبكة. لا تتوفر سياسة مُراجعة لعناوين البروتوكولات والخزائن المالية، لذلك لا يدّعي هذا التصنيف التطابق التام مع لوحة صدارة Hyperliquid الرسمية."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "لا يمكن إرسال مسودة الذكاء الاصطناعي كأمر TWAP أو تدرّج. ارجع إلى نوع أمرها، أو امسح النموذج لتضع هذا الأمر بنفسك."
@@ -922,14 +828,6 @@ msgstr "لا تزال عملية أموال أخرى قيد التنفيذ له�
 msgid "Another Market Close is still in progress. Try again when it finishes."
 msgstr "لا يزال إغلاق آخر بسعر السوق قيد التنفيذ. حاول مرة أخرى عند اكتماله."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Another mobile approval is already in progress for this wallet."
-#~ msgstr "هناك موافقة هاتف أخرى قيد التنفيذ بالفعل لهذه المحفظة."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Another mobile approval is being prepared for this wallet."
-#~ msgstr "يجري تجهيز موافقة هاتف أخرى لهذه المحفظة."
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
 msgstr "لا يزال تأكيد أمر آخر لأحد هذه الأسواق جارياً."
@@ -955,10 +853,6 @@ msgstr "هناك موافقة أخرى في المحفظة قيد التنفيذ
 #: src/config/tooltips.ts
 msgid "Any portion that is not immediately filled will be canceled."
 msgstr "سيتم إلغاء أي جزء لا يُنفَّذ فورًا."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Anyone who scans or captures the QR can trade as this Agent."
-#~ msgstr "يمكن لأي شخص يمسح رمز QR أو يلتقطه أن يتداول بصفته هذا الوكيل."
 
 #: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/trade/mobile/mobile-nav-drawer.tsx
@@ -997,33 +891,13 @@ msgstr "التفويض"
 msgid "Approval and removal require the matching master wallet."
 msgstr "يتطلب التفويض والإزالة المحفظة الرئيسية المطابقة."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approval verification pending"
-#~ msgstr "التحقق من الموافقة قيد الانتظار"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve a mobile trading key"
-#~ msgstr "الموافقة على مفتاح تداول للهاتف"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve a trading key on this desktop and move it to your phone only through the QR code."
-#~ msgstr ""
-
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Approve access"
 msgstr "الموافقة على الوصول"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve builder fee"
-#~ msgstr ""
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Approve in wallet"
 msgstr "وافق في المحفظة"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve in wallet..."
-#~ msgstr "وافق في المحفظة..."
 
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Approve mobile trading access"
@@ -1033,21 +907,9 @@ msgstr "الموافقة على الوصول إلى التداول عبر اله
 msgid "Approve mobile trading key"
 msgstr "الموافقة على مفتاح تداول الهاتف"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve QR code with wallet..."
-#~ msgstr ""
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Approving {symbol}..."
 msgstr "جارٍ اعتماد {symbol}..."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approving a new mobile key replaces the previous mobile key."
-#~ msgstr "تؤدي الموافقة على مفتاح هاتف جديد إلى استبدال مفتاح الهاتف السابق."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "تقريبي: تحلّل حزمة SDK الإجمالي الخام كرقم JavaScript."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1197,10 +1059,6 @@ msgstr "لم يتم التحقق من المبلغ المتاح"
 msgid "Available for delegation"
 msgstr "متاح للتفويض"
 
-#: src/hooks/trade/use-account-overview-labels.ts
-#~ msgid "Available funds are in Spot"
-#~ msgstr "الأموال المتاحة في Spot"
-
 #: src/components/staking/staking-view.tsx
 msgid "Available in Spot"
 msgstr "متاح في التداول الفوري"
@@ -1275,10 +1133,6 @@ msgstr "العودة إلى الخزائن"
 msgid "Backstop Liquidation: {direction}"
 msgstr "تصفية احتياطية: {direction}"
 
-#: src/config/ui-text.ts
-#~ msgid "Balance"
-#~ msgstr "الرصيد"
-
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/tradebox/trade-form-fields.tsx
 msgid "Balance available to trade"
@@ -1289,15 +1143,6 @@ msgstr "الرصيد المتاح للتداول"
 msgid "Balance changed before submission. Review the updated balance and try again."
 msgstr "تغيّر الرصيد قبل الإرسال. راجع الرصيد المحدّث وحاول مرة أخرى."
 
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Balance data is stale."
-#~ msgstr "بيانات الرصيد قديمة."
-
-#: src/components/trade/positions/balances-tab.tsx
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Balance data is stale. Actions are temporarily unavailable."
-#~ msgstr "بيانات الرصيد قديمة. الإجراءات غير متاحة مؤقتًا."
-
 #: src/hooks/trade/use-funds-action-availability.ts
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Balance data is unavailable. Try again after the connection recovers."
@@ -1306,10 +1151,6 @@ msgstr "بيانات الرصيد غير متاحة. حاول مرة أخرى ب
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "الأرصدة"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
-#~ msgstr "تظل الأرصدة غير معروفة وتُعطّل جميع إجراءات التخزين حتى يتم التحقق من بيانات حديثة."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1345,10 +1186,6 @@ msgstr "فائدة الاقتراض"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Borrowed {quantity}"
 msgstr "تم اقتراض {quantity}"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Borrowed {token}"
-#~ msgstr "تم اقتراض {token}"
 
 #: src/components/earn/earn-view.tsx
 msgid "Borrowing is automated in Portfolio Margin mode."
@@ -1402,10 +1239,6 @@ msgstr "مكافآت المنشئ (تراكمية)"
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Builder rewards are a cumulative source breakdown, not an additional reward balance."
 msgstr "مكافآت المنشئ هي تفصيل تراكمي حسب المصدر، وليست رصيد مكافآت إضافيًا."
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Builder totals are cumulative attribution and are not added to claimable rewards."
-#~ msgstr "إجماليات المنشئ هي قيم تراكمية للنسبة ولا تُضاف إلى المكافآت القابلة للمطالبة."
 
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -1584,18 +1417,6 @@ msgstr "أُلغي بسبب التقليل فقط"
 msgid "Canceled due to the open interest cap"
 msgstr "أُلغي بسبب حد العقود المفتوحة"
 
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/cancel-all-orders-modal.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Canceling..."
-#~ msgstr "جارٍ الإلغاء..."
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "Cancellation submitted. Waiting for the open-orders update."
-#~ msgstr "تم إرسال طلب الإلغاء. بانتظار تحديث الأوامر المفتوحة."
-
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
@@ -1640,10 +1461,6 @@ msgstr "تم إرسال الشراء بالبطاقة"
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "CCTP deposits are awaiting funded end-to-end verification for this network."
 msgstr "تنتظر إيداعات CCTP إجراء تحقق شامل ممول على هذه الشبكة."
-
-#: src/components/trade/tradebox/leverage-control.tsx
-#~ msgid "Change leverage"
-#~ msgstr "تغيير الرافعة المالية"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
@@ -1697,19 +1514,11 @@ msgstr "تحقّق من الطلب والرمز والحساب والشبكة و
 msgid "Check the wallet address or display name, or the account may not meet the current criteria."
 msgstr "تحقق من عنوان المحفظة أو اسم العرض، أو قد يكون الحساب غير مستوفٍ للمعايير الحالية."
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Check your balance and withdrawal history before retrying."
-#~ msgstr "تحقق من رصيدك وسجل السحوبات قبل إعادة المحاولة."
-
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Check your balances and the Deposits & Withdrawals history before retrying."
 msgstr "تحقق من أرصدتك وسجل الإيداعات والسحوبات قبل إعادة المحاولة."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Checking account..."
-#~ msgstr "جارٍ التحقق من الحساب..."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Checking fresh API wallet data…"
@@ -1723,29 +1532,13 @@ msgstr "جارٍ التحقق من التوفر الإقليمي. الإيداع
 msgid "Checking regional availability. Funds actions are temporarily unavailable."
 msgstr "جارٍ التحقق من التوفر في منطقتك. عمليات إدارة الأموال غير متاحة مؤقتًا."
 
-#: src/components/trade/tradebox/trade-panel.tsx
-#~ msgid "Checking regional availability. Trading is temporarily unavailable."
-#~ msgstr "جارٍ التحقق من التوفر الإقليمي. التداول غير متاح مؤقتًا."
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Checking regional availability. Vault actions are temporarily unavailable."
-#~ msgstr "جارٍ التحقق من التوفر الإقليمي. إجراءات الخزائن غير متاحة مؤقتًا."
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "Checking the current Hyperliquid deposit route..."
 msgstr "جارٍ التحقق من مسار الإيداع الحالي في Hyperliquid..."
 
-#: src/components/trade/tradebox/deposit/withdraw-form.tsx
-#~ msgid "Checking the current Hyperliquid withdrawal route..."
-#~ msgstr "جارٍ التحقق من مسار السحب الحالي في Hyperliquid..."
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Checking the submitted bridge transaction..."
 msgstr "جارٍ التحقق من معاملة الجسر المرسَلة..."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Checking..."
-#~ msgstr "جارٍ التحقق..."
 
 #: src/components/vaults/vaults-list.tsx
 msgid "Child"
@@ -1766,11 +1559,6 @@ msgstr "اختر عوامل تصفية مختلفة للسوق أو الاتجا
 #: src/lib/errors/action-error.ts
 msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "تقتصر إيداعات Circle CCTP على {limit} USDC لكل تحويل."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "تقتصر إيداعات Circle CCTP على 10,000,000 USDC لكل تحويل."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -1797,24 +1585,9 @@ msgstr "لم تُكمل Circle هذا التحويل. لم تُضَف عملات
 msgid "Circle is forwarding your USDC to Hyperliquid. Do not submit this deposit again."
 msgstr "تقوم Circle بتحويل USDC الخاصة بك إلى Hyperliquid. لا تُرسل هذا الإيداع مرة أخرى."
 
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Circle is minting and forwarding USDC to Hyperliquid. Do not resubmit the same transfer."
-#~ msgstr "تقوم Circle بسك USDC وتحويله إلى Hyperliquid. لا تُعد إرسال التحويل نفسه."
-
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Circle submitted the HyperEVM forwarding transaction. HyperCore credit may take additional time."
-#~ msgstr "أرسلت Circle معاملة التحويل إلى HyperEVM. قد يستغرق قيد HyperCore وقتًا إضافيًا."
-
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "تقتصر إيداعات شبكة Circle التجريبية على {limit} USDC لكل تحويل."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "تقتصر إيداعات شبكة Circle التجريبية على 1,000 USDC لكل تحويل."
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1827,10 +1600,6 @@ msgstr "المعروض المتداول"
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Claim all"
 msgstr "المطالبة بالكل"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Claim all available rewards"
-#~ msgstr "المطالبة بجميع المكافآت المتاحة"
 
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/referrals/referral-dashboard.tsx
@@ -1958,10 +1727,6 @@ msgstr "إغلاق جميع المراكز"
 msgid "Close all positions summary"
 msgstr "ملخص إغلاق جميع المراكز"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Close and reopen this dialog after the position data refreshes."
-#~ msgstr "أغلق مربع الحوار هذا وأعد فتحه بعد تحديث بيانات المركز."
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Close API wallet action"
 msgstr "إغلاق إجراء محفظة API"
@@ -1987,10 +1752,6 @@ msgstr "إغلاق تأكيد الأمر"
 #: src/components/trade/mobile/mobile-order-modification-modal.tsx
 msgid "Close order modification"
 msgstr "إغلاق تعديل الأمر"
-
-#: src/hooks/trade/use-position-market-close-submit.ts
-#~ msgid "Close order submitted"
-#~ msgstr "تم إرسال أمر الإغلاق"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Close orders rejected"
@@ -2157,14 +1918,6 @@ msgstr "السلع"
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "طابق العنوانين بالكامل مع ما يظهر في برنامج التنفيذ. يتيح هذا المفتاح التداول بكامل الرصيد."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "قارن أداء الحسابات العامة خلال الفترة الزمنية التي تختارها."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "أكمل مراحل البروتوكول، ثم شارك رابط إحالتك الرسمي على Hyperliquid."
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -2232,18 +1985,6 @@ msgstr "تأكيد تغيير حجم الأمر"
 msgid "Confirm removal"
 msgstr "تأكيد الإزالة"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm revoke"
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm revoke in wallet"
-#~ msgstr "أكّد الإبطال في المحفظة"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm the approval only in the selected master wallet."
-#~ msgstr "أكّد الموافقة فقط في المحفظة الرئيسية المحددة."
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Confirm the exact public operation in your master wallet."
 msgstr "أكّد العملية العامة المحددة في محفظتك الرئيسية."
@@ -2269,33 +2010,13 @@ msgstr "تأكيد تغيير سعر التفعيل"
 msgid "Confirmed"
 msgstr "مؤكّد"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "confirmed on Arbitrum. Hyperliquid credit usually arrives within a minute."
-#~ msgstr "تم التأكيد على Arbitrum. عادةً ما يصل رصيد Hyperliquid خلال دقيقة."
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "confirming"
-#~ msgstr "جارٍ التأكيد"
-
 #: src/lib/trade/order-notification-copy.ts
 msgid "Confirming — do not resubmit"
 msgstr "جارٍ التأكيد — لا تُعِد الإرسال"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Confirming exchange status..."
-#~ msgstr "جارٍ تأكيد الحالة لدى المنصة..."
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Confirming on destination..."
 msgstr "جارٍ التأكيد في الوجهة..."
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Confirming order status. Do not retry."
-#~ msgstr "جارٍ تأكيد حالة الطلب. لا تحاول مرة أخرى."
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Confirming..."
-#~ msgstr "جارٍ التأكيد..."
 
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu.tsx
@@ -2339,10 +2060,6 @@ msgstr "اتصل بمحفظة المالك للإيداع."
 msgid "Connect the selected master wallet before linking a mobile device."
 msgstr "اربط المحفظة الرئيسية المحددة قبل ربط جهاز محمول."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Connect the selected master wallet before resetting mobile access."
-#~ msgstr "اربط المحفظة الرئيسية المحددة قبل إعادة تعيين وصول الهاتف."
-
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "اتصل بمحفظة المالك التي تم التحقق منها لسحب حقوق الملكية في الخزنة."
@@ -2373,10 +2090,6 @@ msgstr "ربط المحفظة"
 #: src/config/desktop-nav.ts
 msgid "Connect Wallet"
 msgstr "ربط المحفظة"
-
-#: src/components/portfolio/portfolio-page.tsx
-#~ msgid "Connect wallet to view portfolio"
-#~ msgstr "اربط محفظتك لعرض المحفظة الاستثمارية"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Connect wallet to view positions"
@@ -2446,10 +2159,6 @@ msgstr "اربط محفظتك لعرض سجل TWAP."
 msgid "Connect your wallet to view TWAP orders."
 msgstr "اربط محفظتك لعرض أوامر TWAP."
 
-#: src/components/trade/mobile/mobile-account-view.tsx
-#~ msgid "Connect your wallet to view your account, positions, and start trading."
-#~ msgstr "اربط محفظتك لعرض حسابك ومراكزك وبدء التداول."
-
 #: src/config/footer-links.ts
 msgid "Connected"
 msgstr "متصل"
@@ -2511,10 +2220,6 @@ msgstr "تؤدي المتابعة إلى تسليم هذه العملية الع
 #: src/config/market-header.ts
 msgid "Contract"
 msgstr "العقد"
-
-#: src/components/legal/document-chrome.tsx
-#~ msgid "Cookie Policy"
-#~ msgstr "سياسة ملفات تعريف الارتباط"
 
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
@@ -2592,37 +2297,13 @@ msgstr "تعذّر التحقق على Hyperliquid مما إذا كان التد
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "تعذّر التحقق من الموافقة على Hyperliquid. لم يُستورد أي شيء. حاول مرة أخرى."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not check the builder fee approval on Hyperliquid. Nothing was signed. Try again."
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not check this account on Hyperliquid. Nothing was signed. Retry the check."
-#~ msgstr ""
-
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "تعذّر جلب أرصدة رموزك"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Could not import phone access. Retry or create a new desktop QR."
-#~ msgstr "تعذّر استيراد وصول الهاتف. أعد المحاولة أو أنشئ رمز QR جديداً لسطح المكتب."
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "تعذر فتح تصدير المحفظة. أعد المحاولة في متصفح النظام على موقع {BRAND_NAME} نفسه باستخدام البريد الإلكتروني نفسه."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not render QR. Create a new key."
-#~ msgstr "تعذّر عرض رمز QR. أنشئ مفتاحاً جديداً."
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Could not start app installation. Use your browser menu to install, or go back to connect."
 msgstr "تعذّر بدء تثبيت التطبيق. استخدم قائمة المتصفح للتثبيت، أو ارجع للاتصال."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not verify current mobile access."
-#~ msgstr "تعذّر التحقق من وصول الهاتف الحالي."
 
 #: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/agents/order-draft/agent-draft-hint.tsx
@@ -2649,10 +2330,6 @@ msgstr "تعذّر تحميل قائمة الأسواق. تحقق من اتصا�
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
 msgstr "أنشئ رمزًا بعد أن يؤكد Hyperliquid أهليتك. لا يمكن تغييره من هذه الصفحة لاحقًا."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Create a desktop trading key and transfer it only through a QR code."
-#~ msgstr "أنشئ مفتاح تداول لسطح المكتب وانقله فقط عبر رمز QR."
-
 #: src/components/trade/positions/twap-tab.tsx
 msgid "Create a TWAP order from Advanced order settings to execute it in smaller batches."
 msgstr "أنشئ أمر TWAP من إعدادات الأوامر المتقدمة لتنفيذه على دفعات أصغر."
@@ -2660,10 +2337,6 @@ msgstr "أنشئ أمر TWAP من إعدادات الأوامر المتقدمة
 #: src/components/referrals/referral-code-card.tsx
 msgid "Create code"
 msgstr "إنشاء رمز"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Create phone access"
-#~ msgstr "إنشاء وصول الهاتف"
 
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/referrals/referral-code-card.tsx
@@ -2700,10 +2373,6 @@ msgstr "متقاطع"
 msgid "Cross Account Leverage"
 msgstr "رافعة هامش المحفظة"
 
-#: src/config/ui-text.ts
-#~ msgid "Cross Leverage"
-#~ msgstr "الرافعة المتقاطعة"
-
 #: src/config/account-labels.ts
 #: src/hooks/trade/use-account-overview-labels.ts
 msgid "Cross Maintenance Margin"
@@ -2731,10 +2400,6 @@ msgstr "بلغ تصدير CSV حد السجل. لم يتم تضمين بعض ا�
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "CSV exported."
 msgstr "تم تصدير CSV."
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Cumulative builder"
-#~ msgstr "إجمالي Builder التراكمي"
 
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Cumulative funding paid or received since this position was opened."
@@ -2820,10 +2485,6 @@ msgstr "فوّض HYPE إلى جهات التحقق لدعم آلية الإجم�
 #: src/components/staking/staking-view.tsx
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "فوّض HYPE إلى جهات التحقق لدعم آلية الإجماع وكسب المكافآت. يعيد إلغاء التفويض HYPE إلى الرصيد المتاح للتخزين؛ ولا يبدأ طابور شبكة الاختبار، الذي يستغرق نحو خمس دقائق، إلا بتحويل منفصل إلى الحساب الفوري."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "مفوّض"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2922,10 +2583,6 @@ msgstr "أودِع USDC الأصلية على Arbitrum من محفظتك الم�
 msgid "Deposit status unknown"
 msgstr "حالة الإيداع غير معروفة"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Deposit submitted"
-#~ msgstr "تم إرسال الإيداع"
-
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/tests/cctp-deposit-notification-lifecycle.test.tsx
@@ -2960,10 +2617,6 @@ msgstr "تم إرسال معاملة الإيداع لكنها لم تُؤكَّ
 msgid "Deposit unavailable"
 msgstr "الإيداع غير متاح"
 
-#: src/components/trade/mobile/mobile-account-view.tsx
-#~ msgid "Deposit USDC"
-#~ msgstr "إيداع USDC"
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "Deposit USDC from Arbitrum"
@@ -2972,10 +2625,6 @@ msgstr "إيداع USDC من Arbitrum"
 #: src/components/vaults/vaults-list.tsx
 msgid "Deposited"
 msgstr "تم الإيداع"
-
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Deposited and Leading filters fail closed until both account snapshots are available."
-#~ msgstr "تظل عوامل تصفية «تم الإيداع» و«القيادة» غير متاحة احترازيًا حتى تتوفر لقطتا الحساب."
 
 #: src/components/trade/tradebox/deposit/deposit-method-chooser.tsx
 #: src/lib/trade/privy-fiat-funding-feedback.ts
@@ -2993,10 +2642,6 @@ msgstr "المودِع"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "المودِعون"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "المودِعون المعروضون"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3046,10 +2691,6 @@ msgstr "الإيداعات مفتوحة"
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Desktop layout"
 msgstr "تخطيط سطح المكتب"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Desktop QR loaded"
-#~ msgstr "تم تحميل رمز QR الخاص بسطح المكتب"
 
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -3110,10 +2751,6 @@ msgstr "معلومات التشخيص"
 msgid "Direction"
 msgstr "الاتجاه"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Discard"
-#~ msgstr "تجاهل"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Discard local key"
 msgstr "تجاهل المفتاح المحلي"
@@ -3163,10 +2800,6 @@ msgstr "العرض"
 msgid "Display and language"
 msgstr "العرض واللغة"
 
-#: src/components/trade/mobile/mobile-book-view.tsx
-#~ msgid "Display units"
-#~ msgstr "وحدات العرض"
-
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 msgid "Distance from mid"
 msgstr "البُعد عن السعر الوسطي"
@@ -3183,10 +2816,6 @@ msgstr "المسافة إلى سعر العلامة {markDistanceLabel}"
 msgid "Do I need to code?"
 msgstr "هل أحتاج إلى البرمجة؟"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Do not photograph, copy, share, or screen-record the QR code."
-#~ msgstr "لا تلتقط صورة لرمز QR ولا تنسخه أو تشاركه أو تسجّل الشاشة أثناء عرضه."
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
 msgstr "لا ترسل الطلب مرة أخرى أثناء التحقق من سجل Hyperliquid."
@@ -3194,10 +2823,6 @@ msgstr "لا ترسل الطلب مرة أخرى أثناء التحقق من س
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Do not submit again. Verify this operation against the public ledger first."
 msgstr "لا ترسل الطلب مرة أخرى. تحقّق أولًا من هذه العملية بمقارنتها مع السجل العام."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Do not submit another revocation. Retry the read-only verification."
-#~ msgstr "لا ترسل طلب إبطال آخر. أعد محاولة التحقق بوضع القراءة فقط."
 
 #: src/components/staking/staking-view.tsx
 msgid "Do not submit another staking funds operation. The shared recovery panel will keep checking Hyperliquid history."
@@ -3267,10 +2892,6 @@ msgstr "العوائد"
 msgid "Earn Action History"
 msgstr "سجل إجراءات العوائد"
 
-#: src/components/portfolio/portfolio-overview.tsx
-#~ msgid "Earn Balance"
-#~ msgstr "رصيد Earn"
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Earn balances changed before submission. Review the updated amounts and try again."
 msgstr "تغيّرت أرصدة العوائد قبل الإرسال. راجع المبالغ المحدّثة وحاول مرة أخرى."
@@ -3334,10 +2955,6 @@ msgstr "تفعيل"
 #: src/lib/trade/use-button-content.ts
 msgid "Enable Trading"
 msgstr "تفعيل التداول"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Enable trading and approve the builder fee on this desktop before linking a phone."
-#~ msgstr "فعّل التداول ووافق على رسوم المُنشئ على جهاز سطح المكتب هذا قبل ربط هاتف."
 
 #: src/components/trade/components/trading-action-button.tsx
 msgid "Enabling"
@@ -3420,11 +3037,6 @@ msgstr "أدخل إعدادات صالحة لأمر TP/SL."
 msgid "Enter a valid trigger price"
 msgstr "أدخل سعر تفعيل صالحًا"
 
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Enter a valid trigger price using the market's price precision."
-#~ msgstr "أدخل سعر تفعيل صالحاً وفق دقة السعر الخاصة بالسوق."
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Enter an amount."
 msgstr "أدخل مبلغًا."
@@ -3467,14 +3079,6 @@ msgstr "أدخل سعر TP أو SL"
 msgid "Enter trigger price"
 msgstr "أدخل سعر التفعيل"
 
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Entire {token} borrow"
-#~ msgstr "كامل قرض {token}"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Entire {token} supply"
-#~ msgstr "كامل إيداع {token}"
-
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 msgid "Entry price"
@@ -3515,10 +3119,6 @@ msgstr "إنشاء اتصال"
 #: src/components/staking/staking-view.tsx
 msgid "Estimated APR {0}"
 msgstr "معدل العائد السنوي التقديري {0}"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Estimated APR unavailable"
-#~ msgstr "معدل العائد السنوي التقديري غير متاح"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Estimated fee"
@@ -3628,10 +3228,6 @@ msgstr "منتهي الصلاحية"
 msgid "Expires {expiresAt}"
 msgstr "تنتهي الصلاحية: {expiresAt}"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Expires {expiresAtLabel}."
-#~ msgstr "تنتهي الصلاحية {expiresAtLabel}."
-
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Expires today"
@@ -3696,10 +3292,6 @@ msgstr "جارٍ تصدير سجل الصفقات..."
 msgid "Exporting TWAP fill history..."
 msgstr "جارٍ تصدير سجل تنفيذات TWAP..."
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "failed"
-#~ msgstr "فشل"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
@@ -3714,10 +3306,6 @@ msgstr "فشل إنشاء أمر إغلاق"
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Failed to cancel order."
 msgstr "فشل إلغاء الأمر."
-
-#: src/lib/trade/order-submission-feedback.ts
-#~ msgid "Failed to cancel TWAP order."
-#~ msgstr "تعذر إلغاء أمر TWAP."
 
 #: src/components/trade/header/language-switcher.tsx
 #: src/components/trade/header/language-switcher.tsx
@@ -3758,62 +3346,9 @@ msgstr "تعذر تصدير سجل التداول."
 msgid "Failed to export TWAP fill history."
 msgstr "تعذر تصدير سجل تنفيذات TWAP."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "فشل تحميل الأرصدة"
-
-#: src/components/trade/positions/balances-tab.tsx
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Failed to load balances."
-#~ msgstr "فشل في تحميل الأرصدة."
-
-#: src/components/trade/positions/account-transfers-tab.tsx
-#~ msgid "Failed to load deposits and withdrawals."
-#~ msgstr "تعذر تحميل الإيداعات والسحوبات."
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Failed to load funding payments."
-#~ msgstr "فشل تحميل مدفوعات التمويل."
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "تعذر تحميل فئات الأسواق."
-
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Failed to load open orders."
-#~ msgstr "فشل في تحميل الأوامر المفتوحة."
-
-#: src/config/ui-text.ts
-#~ msgid "Failed to load order book."
-#~ msgstr "فشل في تحميل دفتر الأوامر."
-
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Failed to load order history."
-#~ msgstr "فشل تحميل سجل الأوامر."
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "فشل تحميل المراكز."
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Failed to load trade history."
-#~ msgstr "فشل في تحميل سجل التداول."
-
-#: src/components/trade/orderbook/trades-panel.tsx
-#~ msgid "Failed to load trades."
-#~ msgstr "فشل في تحميل الصفقات."
-
-#: src/components/trade/positions/twap-fill-history-table.tsx
-#~ msgid "Failed to load TWAP fill history."
-#~ msgstr "تعذر تحميل سجل تنفيذات TWAP."
-
-#: src/components/trade/positions/twap-history-table.tsx
-#~ msgid "Failed to load TWAP history."
-#~ msgstr "تعذر تحميل سجل TWAP."
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Failed to load TWAP orders."
-#~ msgstr "تعذر تحميل أوامر TWAP."
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -3832,10 +3367,6 @@ msgstr "فشل عكس المركز"
 msgid "Failed to save image"
 msgstr "فشل حفظ الصورة"
 
-#: src/components/trade/positions/position-pnl-share-modal.tsx
-#~ msgid "Failed to save share image"
-#~ msgstr "فشل حفظ صورة المشاركة"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to submit close orders"
 msgstr "فشل إرسال أوامر الإغلاق"
@@ -3844,17 +3375,9 @@ msgstr "فشل إرسال أوامر الإغلاق"
 msgid "Failed to terminate TWAP."
 msgstr "تعذر إنهاء TWAP."
 
-#: src/components/trade/tradebox/account-mode-modal.tsx
-#~ msgid "Failed to update account mode"
-#~ msgstr "فشل تحديث وضع الحساب"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to update isolated margin"
 msgstr "تعذر تحديث الهامش المعزول"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Failed to update TP/SL orders"
-#~ msgstr "فشل تحديث أوامر TP/SL"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Favorites"
@@ -3997,10 +3520,6 @@ msgstr "تصفية سجل التداول حسب النوع"
 msgid "Filter validators"
 msgstr "تصفية جهات التحقق"
 
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Final amount"
-#~ msgstr "المبلغ النهائي"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Finish"
 msgstr "إنهاء"
@@ -4024,20 +3543,9 @@ msgstr "على سبيل المثال: grid-bot"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/tests/cctp-deposit-notification-lifecycle.test.tsx
-#: src/lib/tests/cctp-deposit-tracking-notifier.test.tsx
-#~ msgid "Forward transaction submitted"
-#~ msgstr "تم إرسال معاملة التحويل"
-
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Forwarding deposit"
 msgstr "جارٍ تحويل الإيداع"
-
-#: src/components/trade/tradebox/twap-order-summary.tsx
-#~ msgid "Frequency"
-#~ msgstr "التكرار"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
@@ -4081,12 +3589,6 @@ msgctxt "Cumulative position funding"
 msgid "Funding"
 msgstr "التمويل"
 
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "FUNDING"
-#~ msgstr "FUNDING"
-
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Funding comparison"
 msgstr "مقارنة التمويل"
@@ -4096,10 +3598,6 @@ msgstr "مقارنة التمويل"
 #: src/config/desktop-nav.ts
 msgid "Funding Comparison"
 msgstr "مقارنة التمويل"
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Funding data could not be validated. Refresh and try again."
-#~ msgstr "تعذّر التحقق من صحة بيانات التمويل. حدّث الصفحة وحاول مرة أخرى."
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgid "Funding history interval"
@@ -4114,14 +3612,6 @@ msgstr "مدفوعات التمويل"
 msgid "Funding Payments"
 msgstr "مدفوعات التمويل"
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments are unavailable"
-#~ msgstr "مدفوعات التمويل غير متاحة"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments for {0}"
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Funding payments for <0>{0}</0>"
@@ -4130,10 +3620,6 @@ msgstr "مدفوعات التمويل للحساب <0>{0}</0>"
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Funding payments pagination"
 msgstr "ترقيم صفحات مدفوعات التمويل"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments will load automatically when the connection returns."
-#~ msgstr "ستُحمّل مدفوعات التمويل تلقائيًا عند عودة الاتصال."
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Funding period"
@@ -4144,10 +3630,6 @@ msgstr "فترة التمويل"
 msgid "Funding Rate"
 msgstr "معدل التمويل"
 
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "فروق معدلات التمويل بين المنصات."
-
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
 msgstr "سجل معدلات التمويل"
@@ -4156,10 +3638,6 @@ msgstr "سجل معدلات التمويل"
 #: src/components/trade/positions/funding-tab.tsx
 msgid "Funding shown"
 msgstr "التمويل المعروض"
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Funding updates paused."
-#~ msgstr "تحديثات التمويل متوقفة مؤقتًا."
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Funds action progress"
@@ -4181,10 +3659,6 @@ msgstr "عمليات إدارة الأموال غير متاحة لهذا الح
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Funds are in Spot account"
 msgstr "الأموال في حساب Spot"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Funds arrive after the withdrawal is confirmed on Arbitrum. Check the destination account for receipt."
-#~ msgstr "تصل الأموال بعد تأكيد السحب على Arbitrum. تحقق من الحساب المستلم للتأكد من وصولها."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Funds operation record cannot be read"
@@ -4302,30 +3776,13 @@ msgstr "لا يتنبأ معدل العائد السنوي التاريخي با
 msgid "History"
 msgstr "السجل"
 
-#: src/components/trade/positions/history-tab.tsx
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "History data could not be validated. Refresh and try again."
-#~ msgstr "تعذر التحقق من صحة بيانات السجل. حدّث الصفحة وحاول مرة أخرى."
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Hold for {holdSeconds} seconds to reveal the QR code"
 msgstr "اضغط مع الاستمرار لمدة {holdSeconds} ثوانٍ لإظهار رمز QR"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold for 4 seconds to reveal phone access QR"
-#~ msgstr "اضغط مطولاً لمدة 4 ثوانٍ لإظهار رمز QR الخاص بوصول الهاتف"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold for 4 seconds to reveal the QR code"
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Hold to reveal"
 msgstr "اضغط مع الاستمرار للإظهار"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold to reveal QR"
-#~ msgstr "اضغط مطولاً لإظهار رمز QR"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hour(s)"
@@ -4338,10 +3795,6 @@ msgstr "كل ساعة"
 #: src/components/trade/mobile/mobile-market-bar.tsx
 msgid "Hourly rate paid by longs to shorts (if negative, shorts pay longs). Funding has no associated fee; it is a peer-to-peer transfer between users to push the price toward the spot price. See the documentation for details."
 msgstr "المعدل الساعي الذي يدفعه أصحاب المراكز الطويلة لأصحاب المراكز القصيرة (إذا كان سالبًا، يدفع أصحاب المراكز القصيرة لأصحاب المراكز الطويلة). لا توجد رسوم مرتبطة بالتمويل؛ فهو تحويل مباشر بين المستخدمين لدفع السعر نحو السعر الفوري. راجع الوثائق للمزيد من التفاصيل."
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Hours must be 0-{HOURS_MAX}"
-#~ msgstr "يجب أن تكون الساعات بين 0 و{HOURS_MAX}"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
@@ -4363,10 +3816,6 @@ msgstr "س"
 msgid "HYPE is the native token of Hyperliquid."
 msgstr "HYPE هو الرمز الأصلي لشبكة Hyperliquid."
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Hyperliquid approval could not be checked. Check your connection and retry."
-#~ msgstr "تعذر التحقق من الموافقة لدى Hyperliquid. تحقق من اتصالك وأعد المحاولة."
-
 #: src/components/agents/agents-view.tsx
 msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
 msgstr "الأرصدة والمراكز والصفقات على Hyperliquid علنية. لا تحتاج إلى حساب للاتصال. راجع أيضًا أذونات تطبيق الذكاء الاصطناعي."
@@ -4382,11 +3831,6 @@ msgstr "توثّق Hyperliquid فترة قفل مدتها أربعة أيام ب
 #: src/lib/errors/action-error.ts
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "لا يُظهر Hyperliquid حاليًا أن هذا الحساب مؤهل لإنشاء رمز إحالة."
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "لا يدعم Hyperliquid إيقاف أوامر TWAP النشطة مؤقتًا."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4411,10 +3855,6 @@ msgstr "رفض Hyperliquid الطلب"
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid rejected the verified public request."
 msgstr "رفضت Hyperliquid الطلب العام الذي تم التحقق منه."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hyperliquid reports that this trading key was replaced, changed, or expired."
-#~ msgstr "يفيد Hyperliquid بأن مفتاح التداول هذا تم استبداله أو تغييره أو انتهت صلاحيته."
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Hyperliquid requires at least $1 to stay supplied. Withdraw everything with Max, or leave at least $1."
@@ -4465,10 +3905,6 @@ msgstr "حقبة الهوية"
 msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
 msgstr "إذا أرسل إليك شخص ما هذا الطلب، فتوقف. فقد يخسر رصيدك بالكامل في التداول."
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "If you did not import this yourself, revoke phone access from the master wallet on desktop now."
-#~ msgstr ""
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "If you paid, USDC arrives in your wallet on Arbitrum once the provider completes the purchase. Check the payment provider's email before trying again."
 msgstr "إذا دفعت، فستصل USDC إلى محفظتك على Arbitrum بعد أن يكمل المزوّد عملية الشراء. راجع البريد الإلكتروني من مزوّد الدفع قبل إعادة المحاولة."
@@ -4500,10 +3936,6 @@ msgstr "استيراد وصول الهاتف"
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "Important: send only native USDC on Arbitrum to this address. Other assets, including USDC.e, and transfers on other networks will not be credited to your trading account."
 msgstr "مهم: أرسل إلى هذا العنوان USDC الأصلي على Arbitrum فقط. الأصول الأخرى، بما فيها USDC.e، والتحويلات عبر شبكات أخرى لن تُضاف إلى حساب التداول الخاص بك."
-
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "Important: this address can only receive native USDC on Arbitrum. Do not send USDC.e or assets from other networks. Minimum deposit is {minimumDeposit}."
-#~ msgstr "مهم: يمكن لهذا العنوان استقبال USDC الأصلي على Arbitrum فقط. لا ترسل USDC.e أو أصولاً من شبكات أخرى. الحد الأدنى للإيداع هو {minimumDeposit}."
 
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
@@ -4648,10 +4080,6 @@ msgstr "معزول"
 msgid "Isolated margin"
 msgstr "الهامش المعزول"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Isolated margin updated"
-#~ msgstr "تم تحديث الهامش المعزول"
-
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
 msgid "Jailed"
@@ -4669,25 +4097,9 @@ msgstr "تاريخ الانضمام"
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "استمر في الضغط لمدة {remainingSeconds} ث"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep holding for 4 seconds. Release, leave, blur, or press Escape to cancel."
-#~ msgstr "استمر في الضغط لمدة 4 ثوانٍ. حرر الضغط، أو غادر الصفحة، أو أزل التركيز، أو اضغط Escape للإلغاء."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep holding... {remainingSeconds}s"
-#~ msgstr "استمر في الضغط... {remainingSeconds} ث"
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
 msgstr "أبقِ هذه النافذة مفتوحة وأكّد الطلب أو ارفضه في محفظتك. لا ترسل إيداعًا آخر."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep this window open until Hyperliquid finishes checking the wallet action."
-#~ msgstr "أبقِ هذه النافذة مفتوحة حتى ينتهي Hyperliquid من التحقق من إجراء المحفظة."
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "Keep this window open while Hyperliquid processes the request."
-#~ msgstr "أبقِ هذه النافذة مفتوحة بينما يعالج Hyperliquid الطلب."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Keep this window open."
@@ -4756,10 +4168,6 @@ msgstr "مغادرة هذا السوق"
 #: src/components/trade/tradebox/trade-header.tsx
 msgid "Legacy"
 msgstr "السجل القديم"
-
-#: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
-#~ msgid "Legacy Bridge2 deposits are no longer accepted. Automatic deposits are paused."
-#~ msgstr "لم تعد إيداعات Bridge2 القديمة مقبولة. تم إيقاف الإيداعات التلقائية مؤقتًا."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
@@ -4862,10 +4270,6 @@ msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "إغلاق بأمر محدد لـ {displayName}"
 
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Limit close order placed"
-#~ msgstr "تم وضع أمر الإغلاق المحدد"
-
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Limit execution"
 msgstr "تنفيذ محدد"
@@ -4894,10 +4298,6 @@ msgstr "ربط محفظة سطح المكتب"
 msgid "Link mobile device"
 msgstr "ربط جهاز الجوال"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Linked staking account: {0}."
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(link.stakingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
 msgid "Linked staking account: <0>{0}</0>."
@@ -4925,12 +4325,6 @@ msgstr "سعر التصفية"
 #: src/components/trade/chart/tradingview-chart.tsx
 msgid "Live chart data is rate limited. Retrying shortly."
 msgstr "بيانات الرسم البياني الحية مقيدة بمعدل الطلبات. ستُعاد المحاولة بعد قليل."
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#: src/components/trade/positions/position-market-close-modal.tsx
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Live position data is stale. Wait for the account connection to recover."
-#~ msgstr "بيانات المركز المباشرة قديمة. انتظر حتى يستعيد اتصال الحساب عمله."
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Live position data is unavailable. Wait for the account connection to recover before adjusting margin."
@@ -4969,18 +4363,6 @@ msgstr "جارٍ تحميل محافظ API المصرح بها"
 msgid "Loading balances"
 msgstr "جارٍ تحميل الأرصدة"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "جارٍ تحميل الأرصدة عبر جميع الشبكات..."
-
-#: src/components/trade/positions/balances-tab.tsx
-#~ msgid "Loading balances..."
-#~ msgstr "جارٍ تحميل الأرصدة..."
-
-#: src/components/trade/positions/account-transfers-tab.tsx
-#~ msgid "Loading deposits and withdrawals..."
-#~ msgstr "جارٍ تحميل الإيداعات والسحوبات..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -5006,30 +4388,14 @@ msgstr "جارٍ تحميل الأسواق"
 msgid "Loading markets..."
 msgstr "جارٍ تحميل الأسواق..."
 
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Loading open orders..."
-#~ msgstr "جارٍ تحميل الأوامر المفتوحة..."
-
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Loading order history"
 msgstr "جارٍ تحميل سجل الأوامر"
 
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Loading order history..."
-#~ msgstr "جارٍ تحميل سجل الأوامر..."
-
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Loading position data. Switching to Isolated mode is temporarily unavailable."
 msgstr "جارٍ تحميل بيانات المراكز. التبديل إلى الوضع المعزول غير متاح مؤقتًا."
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Loading position..."
-#~ msgstr "جارٍ تحميل المركز..."
-
-#: src/components/trade/positions/positions-tab.tsx
-#~ msgid "Loading positions..."
-#~ msgstr "جاري تحميل المراكز..."
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Loading QR code"
@@ -5051,11 +4417,6 @@ msgstr "جارٍ تحميل حساب التخزين"
 msgid "Loading staking table"
 msgstr "جارٍ تحميل جدول التخزين"
 
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#: src/components/trade/positions/position-market-close-modal.tsx
-#~ msgid "Loading the latest position..."
-#~ msgstr "جارٍ تحميل أحدث بيانات المركز..."
-
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Loading token metadata..."
 msgstr "جارٍ تحميل البيانات الوصفية للرمز..."
@@ -5065,22 +4426,6 @@ msgstr "جارٍ تحميل البيانات الوصفية للرمز..."
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Loading trade history"
 msgstr "جارٍ تحميل سجل الصفقات"
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Loading trade history..."
-#~ msgstr "جارٍ تحميل سجل التداول..."
-
-#: src/components/trade/positions/twap-fill-history-table.tsx
-#~ msgid "Loading TWAP fill history..."
-#~ msgstr "جارٍ تحميل سجل تنفيذات TWAP..."
-
-#: src/components/trade/positions/twap-history-table.tsx
-#~ msgid "Loading TWAP history..."
-#~ msgstr "جارٍ تحميل سجل TWAP..."
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Loading TWAP orders..."
-#~ msgstr "جارٍ تحميل أوامر TWAP..."
 
 #: src/components/vaults/vaults-page.tsx
 msgid "Loading Vault details"
@@ -5235,27 +4580,11 @@ msgstr "تغيّر وضع الهامش قبل تحديث الرافعة الما
 msgid "Margin mode data is unavailable"
 msgstr "بيانات وضع الهامش غير متاحة"
 
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Margin mode updated"
-#~ msgstr "تم تحديث وضع الهامش"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Margin mode updated. Leverage updated to {leverage}x"
-#~ msgstr "تم تحديث وضع الهامش. تم تحديث الرافعة المالية إلى {leverage}x"
-
-#: src/config/ui-text.ts
-#~ msgid "Margin Ratio"
-#~ msgstr "نسبة الهامش"
-
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/components/trade/tradebox/scale-order-summary.tsx
 #: src/config/trade-panel-labels.ts
 msgid "Margin Req."
 msgstr "الهامش المطلوب"
-
-#: src/config/ui-text.ts
-#~ msgid "Margin Used"
-#~ msgstr "الهامش المستخدم"
 
 #: src/config/market-header.ts
 msgid "Mark"
@@ -5353,10 +4682,6 @@ msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "إغلاق بسعر السوق لـ {displayName}"
 
-#: src/components/trade/positions/position-market-close-modal.tsx
-#~ msgid "Market Close {formattedCloseSize} {sizeSymbol}"
-#~ msgstr "إغلاق بسعر السوق {formattedCloseSize} {sizeSymbol}"
-
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Market close confirmation"
 msgstr "تأكيد الإغلاق بسعر السوق"
@@ -5403,14 +4728,6 @@ msgstr "أسواق"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "الأسواق"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "الأسواق / لوحة المتصدرين"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Master wallet"
-#~ msgstr "المحفظة الرئيسية"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5537,10 +4854,6 @@ msgstr "الحد الأدنى <0>{0}</0>؛ والحد الأقصى <1>{1}</1>."
 msgid "Minimum deposit is {0} USDC"
 msgstr "أدنى إيداع هو {0} USDC"
 
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Minimum deposit is 5 USDC"
-#~ msgstr "أدنى إيداع هو 5 USDC"
-
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Minimum order value is {ORDER_MIN_NOTIONAL_USD} USDC after size rounding."
 msgstr "الحد الأدنى لقيمة الأمر هو {ORDER_MIN_NOTIONAL_USD} USDC بعد تقريب الكمية."
@@ -5563,36 +4876,13 @@ msgid "Minute(s)"
 msgstr "دقيقة/دقائق"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Minutes must be 0-{MINUTES_PER_INPUT_MAX}"
-#~ msgstr "يجب أن تكون الدقائق بين 0 و{MINUTES_PER_INPUT_MAX}"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Minutes must be 0-{TWAP_MINUTES_PER_INPUT_MAX}"
 msgstr "يجب أن تكون الدقائق 0-{TWAP_MINUTES_PER_INPUT_MAX}"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile access revoked. The inaccessible replacement expires at {expiresAtLabel}."
-#~ msgstr "تم إبطال وصول الهاتف. تنتهي صلاحية المفتاح البديل غير القابل للوصول في {expiresAtLabel}."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile QR creation is temporarily unavailable."
-#~ msgstr "إنشاء رمز QR للهاتف غير متاح مؤقتًا."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 #: src/routes/mobile-agent-sync.tsx
 msgid "Mobile QR import is temporarily unavailable."
 msgstr "استيراد رمز QR للهاتف غير متاح مؤقتًا."
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Mobile QR import is unavailable and its temporary copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "استيراد رمز QR للهاتف غير متاح وتعذر مسح نسخته المؤقتة. أغلق علامة التبويب هذه وامسح بيانات هذا الموقع."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile QR reveal is temporarily unavailable. Revoke this key if you no longer need it."
-#~ msgstr "إظهار رمز QR للهاتف غير متاح مؤقتًا. أبطل هذا المفتاح إذا لم تعد بحاجة إليه."
 
 #: src/components/api-wallet/api-wallet-fixture.tsx
 msgid "Mock account"
@@ -5620,10 +4910,6 @@ msgstr "تعديل طلب {marketLabel}"
 #: src/lib/tests/catalog-completeness-contract.test.ts
 msgid "Modify Order for {marketLabel}: {modifyUnavailableReason}"
 msgstr "تعديل طلب {marketLabel}: {modifyUnavailableReason}"
-
-#: src/components/trade/mobile/mobile-order-modification-modal.tsx
-#~ msgid "Modifying..."
-#~ msgstr "جارٍ التعديل..."
 
 #: src/components/trade/mobile/mobile-nav-drawer.tsx
 #: src/config/desktop-nav.ts
@@ -5716,10 +5002,6 @@ msgid "New funds actions are locked until this record is resolved."
 msgstr "إجراءات الأموال الجديدة مقفلة حتى تسوية هذا السجل."
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "New mobile pairing is temporarily unavailable"
-#~ msgstr "إقران هاتف جديد غير متاح مؤقتًا"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "New mobile pairing is temporarily unavailable."
 msgstr "ربط هاتف جديد غير متاح مؤقتًا."
 
@@ -5782,14 +5064,6 @@ msgstr "لا توجد أوامر TWAP نشطة."
 msgid "No API wallets authorized"
 msgstr "لا توجد محافظ API مصرح بها"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "No approved mobile Agent remains."
-#~ msgstr "لم يعد هناك وكيل هاتف معتمد."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "No approved mobile Agent remains. Local mobile access was cleared."
-#~ msgstr "لم يعد هناك وكيل هاتف معتمد. تم مسح وصول الهاتف المحلي."
-
 #: src/lib/errors/definitions/balance.ts
 msgid "No balance"
 msgstr "لا يوجد رصيد"
@@ -5831,14 +5105,6 @@ msgstr "لم يتم تقديم وصف لهذا السوق."
 #: src/components/vaults/vault-detail-view.tsx
 msgid "No description was provided by the Vault."
 msgstr "لم تقدم الخزنة وصفًا."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "No desktop QR is loaded. Return to the terminal scanner or scan a fresh QR with your system camera."
-#~ msgstr "لم يتم تحميل رمز QR لسطح المكتب. عد إلى الماسح في المنصة أو امسح رمز QR جديدًا بكاميرا جهازك."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "No desktop wallet QR was found."
-#~ msgstr "لم يُعثر على رمز QR لمحفظة سطح المكتب."
 
 #: src/components/earn/earn-view.tsx
 msgid "No earn actions yet"
@@ -6054,21 +5320,9 @@ msgstr "لا توجد استجابة من المنصة"
 msgid "No reward assets are currently reported for this account."
 msgstr "لا توجد حاليًا أصول مكافآت معروضة لهذا الحساب."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "لم يتم إرجاع سجلات مكافآت لهذا الحساب."
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "لا يوجد مسار متاح. جرّب مبلغاً أو أصلاً مختلفاً."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "لا يوجد حساب تخزين منفصل مرتبط."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "لم يتم إرجاع سجلات إجراءات التخزين لهذا الحساب."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -6191,10 +5445,6 @@ msgstr "الخزائن الرسمية"
 msgid "Offline"
 msgstr "غير متصل"
 
-#: src/config/ui-text.ts
-#~ msgid "OI"
-#~ msgstr "العقود المفتوحة"
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "On iPhone or iPad, open the Share menu, choose Add to Home Screen, then launch {BRAND_NAME} from your Home Screen."
 msgstr "على iPhone أو iPad، افتح قائمة المشاركة واختر إضافة إلى الشاشة الرئيسية، ثم شغّل {BRAND_NAME} من الشاشة الرئيسية."
@@ -6264,12 +5514,6 @@ msgstr "فتح قائمة الأوامر"
 msgid "Open Deposit to prepare your email wallet."
 msgstr "افتح الإيداع لإعداد محفظة بريدك الإلكتروني."
 
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "OPEN INT"
-#~ msgstr "OPEN INT"
-
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/config/market-header.ts
 msgid "Open Interest"
@@ -6335,14 +5579,6 @@ msgstr "فتح الرمز في المستكشف"
 msgid "Opening your order"
 msgstr "جارٍ فتح أمرك"
 
-#: src/components/staking/staking-action-modal.tsx
-#~ msgid "Operation in progress"
-#~ msgstr "العملية قيد التنفيذ"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Operation verified"
-#~ msgstr "تم التحقق من العملية"
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "OR"
 msgstr "أو"
@@ -6350,10 +5586,6 @@ msgstr "أو"
 #: src/config/market-header.ts
 msgid "Oracle"
 msgstr "أوراكل"
-
-#: src/config/ui-text.ts
-#~ msgid "ORACLE"
-#~ msgstr "أوراكل"
 
 #: src/components/earn/earn-view.tsx
 msgid "Oracle Price"
@@ -6383,11 +5615,6 @@ msgstr "دفتر الأوامر"
 msgid "Order book animations"
 msgstr "رسوم دفتر الأوامر المتحركة"
 
-#: src/components/trade/components/global-settings-modal.tsx
-#: src/components/trade/components/global-settings-modal.tsx
-#~ msgid "Order book in quote asset"
-#~ msgstr "دفتر الأوامر بعملة التسعير"
-
 #: src/config/orderbook-labels.ts
 msgid "Order book view"
 msgstr "عرض دفتر الأوامر"
@@ -6395,10 +5622,6 @@ msgstr "عرض دفتر الأوامر"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Order canceled"
 msgstr "تم إلغاء الأمر"
-
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order cancellation confirmed."
-#~ msgstr "تم تأكيد إلغاء الأمر."
 
 #: src/hooks/trade/use-order-confirmation.ts
 #: src/lib/errors/format.ts
@@ -6410,10 +5633,6 @@ msgstr "تغيرت شروط الأمر قبل تأكيده. راجع الأمر 
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Order confirmation"
 msgstr "تأكيد الأمر"
-
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order confirmed by the exchange."
-#~ msgstr "أكدت المنصة الطلب."
 
 #: src/lib/trade/order-notification-copy.ts
 #: src/lib/trade/order-submission-feedback.ts
@@ -6435,20 +5654,8 @@ msgid "Order History"
 msgstr "سجل الأوامر"
 
 #: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Order history is unavailable"
-#~ msgstr "سجل الأوامر غير متاح"
-
-#: src/components/historical-orders/historical-orders-page.tsx
 msgid "Order history pagination"
 msgstr "ترقيم صفحات سجل الأوامر"
-
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Order history updates paused."
-#~ msgstr "تحديثات سجل الأوامر متوقفة مؤقتًا."
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Order history will load automatically when the connection returns."
-#~ msgstr "سيُحمّل سجل الأوامر تلقائيًا عند عودة الاتصال."
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
@@ -6463,22 +5670,9 @@ msgstr "رابط الأمر"
 msgid "Order market context does not match the submitted asset."
 msgstr "سياق سوق الأمر لا يطابق الأصل المرسل."
 
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order modification confirmed."
-#~ msgstr "تم تأكيد تعديل الأمر."
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "Order modification submitted. Waiting for the open-orders update."
-#~ msgstr "تم إرسال تعديل الأمر. في انتظار تحديث الأوامر المفتوحة."
-
 #: src/lib/errors/definitions/reduce-only.ts
 msgid "Order must reduce your current position"
 msgstr "يجب أن يقلل الأمر مركزك الحالي"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Order Queue"
-#~ msgstr "قائمة الأوامر"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Order results"
@@ -6540,15 +5734,6 @@ msgstr "سيبقى الأمر قائماً حتى يُنفَّذ أو يُلغى
 msgid "Orders"
 msgstr "الأوامر"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Orders from the phone include the {BRAND_NAME} builder fee, which only this wallet can approve. Approve it once, then approve the mobile trading key."
-#~ msgstr ""
-
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Orders with a client order ID cannot be modified here. Cancel and replace the order instead."
-#~ msgstr "لا يمكن هنا تعديل الأوامر التي تحمل معرّف أمر خاصًا بالعميل. ألغِ الأمر وأنشئه من جديد بدلاً من ذلك."
-
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/lib/tests/catalog-completeness-contract.test.ts
@@ -6558,10 +5743,6 @@ msgstr "لا يمكن هنا تعديل الأوامر المرتبطة بأوا
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Orders, cancels and other trading actions expire if the exchange has not accepted them within 15 seconds."
 msgstr "تنتهي صلاحية الأوامر والإلغاءات وغيرها من إجراءات التداول إذا لم تقبلها المنصة خلال 15 ثانية."
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Ordinary order history for {0}"
-#~ msgstr ""
 
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -6593,10 +5774,6 @@ msgstr "تحديث آخر في دفتر الحسابات"
 msgid "Owner"
 msgstr "المالك"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Owner account"
-#~ msgstr "حساب المالك"
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -6617,10 +5794,6 @@ msgstr "الصفحة غير موجودة"
 msgid "Page reloads when changed"
 msgstr "تُعاد تحميل الصفحة عند التغيير"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "partial"
-#~ msgstr "جزئي"
-
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Partial amount"
 msgstr "مبلغ جزئي"
@@ -6628,10 +5801,6 @@ msgstr "مبلغ جزئي"
 #: src/lib/trade/fill-direction.ts
 msgid "Partial Borrow Liquidation"
 msgstr "تصفية جزئية للاقتراض"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Partial result — reopen to retry"
-#~ msgstr "نتيجة جزئية — أعد الفتح لإعادة المحاولة"
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially completed"
@@ -6651,16 +5820,6 @@ msgstr "تنفيذ جزئي {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "الصق عنوان الاتصال. لا حاجة لتسجيل الدخول: إذا طُلب منك، اختر بلا مصادقة."
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "إيقاف مؤقت"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "الإيقاف المؤقت غير متاح: لا يدعم Hyperliquid إيقاف أوامر TWAP النشطة مؤقتًا."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -6678,10 +5837,6 @@ msgid "Payment Token"
 msgstr "رمز الدفعة"
 
 #: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "pending"
-#~ msgstr "قيد الانتظار"
-
-#: src/components/trade/tradebox/order-toast.tsx
 msgid "Pending"
 msgstr "قيد الانتظار"
 
@@ -6694,10 +5849,6 @@ msgid "Pending operation needs verification"
 msgstr "تحتاج العملية المعلقة إلى تحقق"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "تحويل فوري معلق"
-
-#: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
 msgstr "تحويل معلق إلى الحساب الفوري"
 
@@ -6708,10 +5859,6 @@ msgstr "الأداء"
 #: src/components/vaults/vaults-list.tsx
 msgid "Performance period"
 msgstr "فترة الأداء"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Permanent link requested for {0}."
-#~ msgstr ""
 
 #. placeholder {0}: shortenAddress(link.stakingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
@@ -6767,25 +5914,9 @@ msgstr "هامش صيانة العقود الدائمة"
 msgid "Perps PNL"
 msgstr "أرباح وخسائر العقود الدائمة"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access could not be activated or fully removed from this device. Clear this site's data before retrying."
-#~ msgstr "تعذر تفعيل وصول الهاتف أو إزالته بالكامل من هذا الجهاز. امسح بيانات هذا الموقع قبل إعادة المحاولة."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access could not be saved on this device. Check browser storage and retry."
-#~ msgstr "تعذر حفظ وصول الهاتف على هذا الجهاز. تحقق من تخزين المتصفح وأعد المحاولة."
-
-#: src/components/trade/components/mobile-agent-ended-notifier.tsx
-#~ msgid "Phone access ended"
-#~ msgstr ""
-
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "انتهى وصول الهاتف للحساب {account}"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access is ready, but the temporary QR copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "وصول الهاتف جاهز، لكن تعذر مسح النسخة المؤقتة من رمز QR. أغلق علامة التبويب هذه وامسح بيانات هذا الموقع."
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Phone access QR code"
@@ -6794,10 +5925,6 @@ msgstr "رمز QR لوصول الهاتف"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Phone access ready"
 msgstr "وصول الهاتف جاهز"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone-access storage is unavailable. Close this tab and clear this site's data before scanning again."
-#~ msgstr "تخزين وصول الهاتف غير متاح. أغلق علامة التبويب هذه وامسح بيانات هذا الموقع قبل المسح مرة أخرى."
 
 #. placeholder {0}: input.sideLabel
 #: src/lib/trade/use-button-content.ts
@@ -6808,10 +5935,6 @@ msgstr "وضع أمر {0}"
 #: src/components/trade/positions/position-limit-close-modal.tsx
 msgid "Place Limit Close"
 msgstr "وضع إغلاق محدد"
-
-#: src/hooks/trade/use-order-display-labels.ts
-#~ msgid "Placed"
-#~ msgstr "تم الوضع"
 
 #: src/components/staking/staking-fixture.tsx
 msgid "Placeholder validator data for visual review."
@@ -6874,10 +5997,6 @@ msgstr "رافعة حساب المحفظة"
 #: src/components/portfolio/portfolio-overview.tsx
 msgid "Portfolio account scope"
 msgstr "نطاق حساب المحفظة الاستثمارية"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "سجل المحفظة الاستثمارية"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -6943,16 +6062,8 @@ msgid "Position data is unavailable"
 msgstr "بيانات المركز غير متاحة"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "بيانات المركز غير متاحة. انتظر حتى تتم استعادة اتصال الحساب قبل تغيير وضع الهامش."
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
 msgstr "هامش المركز"
-
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Position reversed — {marketLabel}"
-#~ msgstr "تم عكس المركز — {marketLabel}"
 
 #: src/lib/trade/position-market-close-errors.ts
 #: src/lib/trade/position-submit-feedback.ts
@@ -7046,10 +6157,6 @@ msgstr "جارٍ تجهيز المعاملة..."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "جارٍ تجهيز عرض السعر..."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Press and hold for 4 seconds"
-#~ msgstr "اضغط مع الاستمرار لمدة 4 ثوانٍ"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7212,18 +6319,10 @@ msgstr "إغلاق نسبي للمراكز"
 msgid "Protection price"
 msgstr "سعر الحماية"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "تظل بيانات جهة التحقق العامة ظاهرة. تتطلب أرصدة الحساب وإجراءاته مالكًا تم التحقق منه."
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
 msgstr "رمز QR يؤدي إلى سوق {0}"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "QR reveal progress"
-#~ msgstr "تقدّم إظهار رمز QR"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR unavailable"
@@ -7248,10 +6347,6 @@ msgstr "تعذّر تحديث عرض السعر. حاول مرة أخرى قبل
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "تم تحديث عرض السعر. راجع المبلغ الجديد قبل التأكيد."
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "تُعرض مكافآت أصول التسعير كلٌّ على حدة، ولا تُجمع مطلقًا بوصفها USD."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -7290,18 +6385,6 @@ msgstr "المعدلات متساوية"
 msgid "Read official referral rules"
 msgstr "قراءة قواعد الإحالة الرسمية"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "للقراءة فقط"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Ready for verification"
-#~ msgstr "جاهز للتحقق"
-
-#: src/components/trade/twap-history-feedback.tsx
-#~ msgid "Real-time TWAP updates are unavailable. Showing the latest loaded data."
-#~ msgstr "تحديثات TWAP في الوقت الفعلي غير متاحة. يتم عرض أحدث البيانات المحمّلة."
-
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "الأرباح والخسائر المحققة"
@@ -7322,17 +6405,9 @@ msgstr "يتجاوز السجل الحديث حد العرض الآمن. صدّ�
 msgid "Recent reward claims"
 msgstr "المطالبات الحديثة بالمكافآت"
 
-#: src/components/referrals/referral-activity.tsx
-#~ msgid "Recent reward claims could not be verified."
-#~ msgstr "تعذّر التحقق من المطالبات الحديثة بالمكافآت."
-
 #: src/config/orderbook-labels.ts
 msgid "Recent Trades"
 msgstr "الصفقات الأخيرة"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Rechecking approval..."
-#~ msgstr "جارٍ إعادة التحقق من الموافقة..."
 
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "Recommended"
@@ -7371,10 +6446,6 @@ msgstr "أعد ربط حساب التداول قبل تعديل هذا الأم�
 #: src/components/trade/tradebox/deposit/shared-ui.tsx
 msgid "Reconnect wallet"
 msgstr "إعادة توصيل المحفظة"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Recovered in this tab. Expires {expiresAtLabel}."
-#~ msgstr "تمت الاستعادة في علامة التبويب هذه. تنتهي الصلاحية في {expiresAtLabel}."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Recovery could not be saved in this browser. Record the Arbitrum transaction hash before closing."
@@ -7445,18 +6516,9 @@ msgstr "تم إنشاء رمز الإحالة"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "لا يمكن تطبيق رموز الإحالة بعد أن يتجاوز حجم التداول التراكمي {limit} دولار."
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "لا يمكن تطبيق رموز الإحالة بعد أن يتجاوز حجم التداول التراكمي 10,000 دولار."
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "يجب أن تتكون رموز الإحالة من 1 إلى 20 حرفًا."
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral data unavailable"
-#~ msgstr "بيانات الإحالة غير متاحة"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Referral discounts do not apply to vaults or subaccounts."
@@ -7477,10 +6539,6 @@ msgstr "تعذّر إكمال طلب الإحالة."
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "لم يعد طلب الإحالة نشطًا."
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "ترتبط مراحل الإحالة ومكافآتها وخصمها وسجل المطالبات بحسابك على Hyperliquid."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7529,18 +6587,6 @@ msgstr "تحديث"
 msgid "Refresh both devices to update phone access, then create a new QR."
 msgstr "حدّث الصفحة على كلا الجهازين لتحديث وصول الهاتف، ثم أنشئ رمز QR جديدًا."
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Refresh failed. Previously loaded funding payments remain visible."
-#~ msgstr "فشل التحديث. تظل مدفوعات التمويل المحمّلة سابقًا ظاهرة."
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Refresh failed. Previously loaded order history remains visible."
-#~ msgstr "فشل التحديث. يظل سجل الأوامر المحمّل سابقًا ظاهرًا."
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Refresh failed. Previously loaded trade history remains visible."
-#~ msgstr "فشل التحديث. يظل سجل الصفقات المحمّل سابقًا ظاهرًا."
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Refresh quote"
 msgstr "تحديث عرض السعر"
@@ -7548,18 +6594,6 @@ msgstr "تحديث عرض السعر"
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Refresh referral data before submitting another signed request."
 msgstr "حدّث بيانات الإحالة قبل إرسال طلب موقّع آخر."
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Refreshing referral data…"
-#~ msgstr "جارٍ تحديث بيانات الإحالة…"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Refreshing staking data…"
-#~ msgstr "جارٍ تحديث بيانات التخزين…"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Refreshing Vault data. Actions are temporarily unavailable."
-#~ msgstr "جارٍ تحديث بيانات الخزنة. الإجراءات غير متاحة مؤقتًا."
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Refreshing…"
@@ -7635,10 +6669,6 @@ msgstr "رُفض بسبب حد العقود المفتوحة"
 msgid "Rejected due to too many open orders"
 msgstr "رُفض بسبب وجود عدد كبير جدًا من الأوامر المفتوحة"
 
-#: src/components/trade/components/global-settings-modal.tsx
-#~ msgid "Release {APP_RELEASE_ID}"
-#~ msgstr "الإصدار {APP_RELEASE_ID}"
-
 #: src/components/trade/header/user-menu.tsx
 #: src/components/trade/header/user-menu.tsx
 #: src/components/ui/lazy-dialog-boundary.tsx
@@ -7664,10 +6694,6 @@ msgstr "المتبقي"
 #: src/components/trade/positions/twap-tab.tsx
 msgid "Remaining Time"
 msgstr "الوقت المتبقي"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Remote access is revoked, but this browser could not fully clear its local mobile state. Clear this site's data before using mobile access here again."
-#~ msgstr "تم إبطال الوصول عن بُعد، لكن تعذر على هذا المتصفح مسح حالة الهاتف المحلية بالكامل. امسح بيانات هذا الموقع قبل استخدام وصول الهاتف هنا مرة أخرى."
 
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -7695,17 +6721,9 @@ msgstr "سحب الهامش"
 msgid "Removing margin increases liquidation risk. Hyperliquid will reject amounts that breach margin requirements."
 msgstr "يؤدي سحب الهامش إلى زيادة مخاطر التصفية. سيرفض Hyperliquid المبالغ التي تخالف متطلبات الهامش."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Rendering QR"
-#~ msgstr "جارٍ عرض رمز QR"
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid {quantity}"
 msgstr "تم سداد {quantity}"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Repaid {token}"
-#~ msgstr "تم سداد {token}"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid entire {token} borrow"
@@ -7735,14 +6753,6 @@ msgstr "السداد من صفحة العوائد غير متاح في وضع ه
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repays your entire {token} borrow at the moment it executes, including accrued interest."
 msgstr "يسدّد كامل قرضك من {token} لحظة التنفيذ، بما في ذلك الفائدة المتراكمة."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Replaces the current mobile Agent with a temporary inaccessible key."
-#~ msgstr "يستبدل وكيل الهاتف الحالي بمفتاح مؤقت غير قابل للوصول."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Replaces the current mobile key <0>{existingMobileAgentLabel}</0>"
-#~ msgstr ""
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Request not confirmed"
@@ -7856,22 +6866,6 @@ msgstr "استئناف التتبع"
 msgid "Retry"
 msgstr "إعادة المحاولة"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Retry account data"
-#~ msgstr "إعادة محاولة تحميل بيانات الحساب"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry check"
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry read-only verification"
-#~ msgstr "إعادة محاولة التحقق للقراءة فقط"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry verification"
-#~ msgstr "إعادة محاولة التحقق"
-
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "العائد على حقوق الملكية (ROE)"
@@ -7879,11 +6873,6 @@ msgstr "العائد على حقوق الملكية (ROE)"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Return to your executor and press Enter to verify."
 msgstr "ارجع إلى برنامج التنفيذ واضغط على Enter للتحقق."
-
-#: src/components/vaults/vault-detail-view.tsx
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Returned depositors"
-#~ msgstr ""
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Returns delegated HYPE immediately to your available staking balance."
@@ -7911,14 +6900,6 @@ msgctxt "Position row action"
 msgid "Reverse {displayName} position"
 msgstr "عكس مركز {displayName}"
 
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Reverse order filled for {filledSizeLabel}."
-#~ msgstr "تم تنفيذ أمر العكس بمقدار {filledSizeLabel}."
-
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Reverse order filled."
-#~ msgstr "تم تنفيذ أمر العكس."
-
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7927,10 +6908,6 @@ msgstr "عكس المركز"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "Reverse quantity (2× position)"
 msgstr "كمية العكس (2× المركز)"
-
-#: src/components/trade/positions/position-reverse-confirmation-modal.tsx
-#~ msgid "Reversing..."
-#~ msgstr "جارٍ العكس..."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -7946,18 +6923,9 @@ msgstr "مراجعة"
 msgid "Review active TWAP orders before retrying"
 msgstr "راجع أوامر TWAP النشطة قبل إعادة المحاولة"
 
-#: src/components/staking/staking-action-modal.tsx
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "Review again"
-#~ msgstr "المراجعة مرة أخرى"
-
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Review and approve this Hyperliquid Agent permission."
 msgstr "راجع إذن وكيل Hyperliquid هذا ووافق عليه."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Review and import the desktop-approved trading key. No phone wallet is required."
-#~ msgstr "راجع مفتاح التداول المعتمد من سطح المكتب واستورده. لا حاجة إلى محفظة على الهاتف."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Review fresh API wallet data before creating another signed request."
@@ -7971,14 +6939,6 @@ msgstr "مراجعة الدعوة"
 msgid "Review only"
 msgstr "للمراجعة فقط"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review phone access"
-#~ msgstr "مراجعة وصول الهاتف"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review phone access with the selected master wallet before approving it."
-#~ msgstr "راجع وصول الهاتف باستخدام المحفظة الرئيسية المحددة قبل الموافقة عليه."
-
 #: src/lib/trade/order-notification-copy.ts
 msgid "Review positions"
 msgstr "راجع المراكز"
@@ -7987,10 +6947,6 @@ msgstr "راجع المراكز"
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Review request"
 msgstr "مراجعة الطلب"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review revoke"
-#~ msgstr "مراجعة الإبطال"
 
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Review side, size and price before each order is sent."
@@ -8017,18 +6973,6 @@ msgid "Review the pending funds operation before starting another one."
 msgstr "راجع عملية الأموال المعلقة قبل بدء عملية أخرى."
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Review the public fields and try again."
-#~ msgstr "راجع الحقول العامة وحاول مجددًا."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Revocation was submitted but is not yet confirmed."
-#~ msgstr "تم إرسال طلب الإبطال لكنه لم يُؤكد بعد."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Revoke mobile access"
-#~ msgstr "إلغاء وصول الهاتف"
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward"
 msgstr "المكافأة"
 
@@ -8036,14 +6980,6 @@ msgstr "المكافأة"
 #: src/components/referrals/referred-traders.tsx
 msgid "Reward assets"
 msgstr "أصول المكافآت"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "يقتصر سجل المكافآت على المالك الذي تم التحقق منه."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Reward history unavailable"
-#~ msgstr "سجل المكافآت غير متاح"
 
 #: src/components/staking/staking-view.tsx
 msgid "Reward source"
@@ -8069,10 +7005,6 @@ msgstr "المطالبة بالمكافآت"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "تمت المطالبة بالمكافآت"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "تُعاد استثمار المكافآت تلقائيًا"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -8205,14 +7137,6 @@ msgstr "حجم الأمر المتدرج صغير جدًا بالنسبة إلى
 msgid "Scale skew must be {SCALE_SKEW_MIN}-{SCALE_SKEW_MAX}"
 msgstr "يجب أن يتراوح انحراف المقياس بين {SCALE_SKEW_MIN} و{SCALE_SKEW_MAX}"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Scan on your phone"
-#~ msgstr "امسح ضوئيًا بهاتفك"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Scan only with your phone. Anyone who captures this QR can use the trading key."
-#~ msgstr "امسح الرمز بهاتفك فقط. يمكن لأي شخص يلتقط رمز QR هذا استخدام مفتاح التداول."
-
 #: src/routes/mobile-agent-sync.tsx
 msgid "Scan the QR from Link mobile device on your desktop to load a trading key."
 msgstr "امسح رمز QR من ربط جهاز الجوال على سطح المكتب لتحميل مفتاح تداول."
@@ -8220,10 +7144,6 @@ msgstr "امسح رمز QR من ربط جهاز الجوال على سطح ال�
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Scan the QR from the QR icon in the top-right of {BRAND_NAME} on desktop (Link mobile device)."
 msgstr "امسح رمز QR من أيقونة QR في أعلى يمين {BRAND_NAME} على سطح المكتب (ربط جهاز الجوال)."
-
-#: src/components/trade/components/mobile-agent-qr-scanner.tsx
-#~ msgid "Scan the QR shown by Link Mobile Device on your desktop."
-#~ msgstr "امسح رمز QR الذي يعرضه خيار ربط الجهاز المحمول على سطح المكتب."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -8269,23 +7189,6 @@ msgstr "البحث في الخزائن"
 #: src/components/referrals/referral-dashboard.tsx
 msgid "Secure connection established. Continue with the referral action."
 msgstr "تم إنشاء اتصال آمن. تابع إجراء الإحالة."
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the active trading account could not be verified. Please retry."
-#~ msgstr "فشل قطع الاتصال الآمن لتعذر التحقق من حساب التداول النشط. يرجى إعادة المحاولة."
-
-#: src/hooks/wallet/use-wallet-session.ts
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the local trading key could not be removed. Please retry."
-#~ msgstr "فشل قطع الاتصال الآمن لتعذر إزالة مفتاح التداول المحلي. يرجى إعادة المحاولة."
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the local trading session could not be cleared. Please retry."
-#~ msgstr "فشل قطع الاتصال الآمن لتعذر مسح جلسة التداول المحلية. يرجى إعادة المحاولة."
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect requires Web Locks support. Update your browser and try again."
-#~ msgstr "يتطلب قطع الاتصال الآمن دعم Web Locks. حدّث متصفحك وحاول مرة أخرى."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "Secure random number generation is unavailable in this browser. Use a supported browser before placing an order."
@@ -8389,14 +7292,6 @@ msgctxt "phone order side"
 msgid "Sell / Short"
 msgstr "بيع"
 
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Sell amount"
-#~ msgstr "كمية البيع"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Sell amount ({token})"
-#~ msgstr "كمية البيع ({token})"
-
 #: src/config/trade-panel-labels.ts
 msgid "Sell Short"
 msgstr "بيع قصير"
@@ -8431,20 +7326,8 @@ msgid "Send Tokens"
 msgstr "إرسال الرموز"
 
 #: src/components/trade/positions/send-modal.tsx
-#~ msgid "Send tokens to another account on the Hyperliquid L1."
-#~ msgstr "أرسل الرموز إلى حساب آخر على Hyperliquid L1."
-
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "Send USDC to your wallet address below."
-#~ msgstr "أرسل USDC إلى عنوان محفظتك أدناه."
-
-#: src/components/trade/positions/send-modal.tsx
 msgid "Send with Fee"
 msgstr "إرسال مع الرسوم"
-
-#: src/components/trade/positions/send-modal.tsx
-#~ msgid "Sending..."
-#~ msgstr "جارٍ الإرسال..."
 
 #: src/components/trade/positions/send-modal.tsx
 msgid "Sent {sentAmount} {sentToken}"
@@ -8454,10 +7337,6 @@ msgstr "تم إرسال {sentAmount} {sentToken}"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Server unlock time: {0}"
 msgstr "وقت إلغاء القفل حسب الخادم: {0}"
-
-#: src/hooks/trade/use-order-display-labels.ts
-#~ msgid "Set"
-#~ msgstr "تعيين"
 
 #: src/components/trade/tradebox/price-input-with-percent.tsx
 msgid "Set to {p}%"
@@ -8478,10 +7357,6 @@ msgstr "طابور لمدة سبعة أيام"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Share"
 msgstr "مشاركة"
-
-#: src/components/trade/positions/position-pnl-share-modal.tsx
-#~ msgid "Share image saved"
-#~ msgstr "تم حفظ صورة المشاركة"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-row.tsx
@@ -8592,10 +7467,6 @@ msgstr "المُوقِّع غير جاهز"
 #: src/components/staking/staking-action-modal.tsx
 msgid "Signing account"
 msgstr "حساب التوقيع"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "التوقيع جاهز"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8749,10 +7620,6 @@ msgstr "لا يمكن تقييم بعض الأرصدة بالبيانات الح
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Some order markets are unavailable. Refresh and try again."
 msgstr "بعض أسواق الأوامر غير متاحة. حدّث الصفحة وحاول مرة أخرى."
-
-#: src/lib/trade/order-reconciliation-feedback.ts
-#~ msgid "Some orders were accepted. Review open orders before retrying."
-#~ msgstr "تم قبول بعض الأوامر. راجع الأوامر المفتوحة قبل إعادة المحاولة."
 
 #: src/components/pages/application-error-page.tsx
 #: src/components/portfolio/portfolio-performance-chart.tsx
@@ -8913,10 +7780,6 @@ msgid "Staking action history table"
 msgstr "جدول سجل إجراءات التخزين"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Staking action history unavailable"
-#~ msgstr "سجل إجراءات التخزين غير متاح"
-
-#: src/components/staking/staking-view.tsx
 msgid "Staking actions"
 msgstr "إجراءات التخزين"
 
@@ -9048,10 +7911,6 @@ msgstr "الحالة غير مؤكدة"
 msgid "Status unconfirmed"
 msgstr "الحالة غير مؤكدة"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Status unconfirmed. Review orders and positions before retrying."
-#~ msgstr "الحالة غير مؤكدة. راجع الأوامر والمراكز قبل إعادة المحاولة."
-
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "Stay Connected"
 msgstr "البقاء على اتصال"
@@ -9064,14 +7923,6 @@ msgstr "البقاء على {currentNetwork}"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "يبقى على هذا الهاتف حتى {0} ما لم تُلغِه من المحفظة الرئيسية على سطح المكتب."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Stays on this phone until {validUntilLabel} unless you disconnect it here or revoke it from the master wallet on desktop."
-#~ msgstr ""
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "الخطوة {currentStep} من 3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -9169,21 +8020,9 @@ msgstr "تم الإرسال"
 msgid "Submitted limit and trigger orders will appear here."
 msgstr "ستظهر هنا الأوامر المحددة والأوامر المشروطة المُقدَّمة."
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Submitting"
-#~ msgstr "جارٍ الإرسال"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Submitting close orders..."
-#~ msgstr "جارٍ إرسال أوامر الإغلاق..."
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Submitting to Hyperliquid"
 msgstr "جارٍ الإرسال إلى Hyperliquid"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Submitting..."
-#~ msgstr "جارٍ الإرسال..."
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Submitting…"
@@ -9196,10 +8035,6 @@ msgstr "ناجح"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Supplied {quantity}"
 msgstr "تم إيداع {quantity} للإقراض"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Supplied {token}"
-#~ msgstr "تم إيداع {token}"
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -9256,14 +8091,6 @@ msgid "Swap"
 msgstr "مبادلة"
 
 #: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap amount"
-#~ msgstr "كمية المبادلة"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap amount ({token})"
-#~ msgstr "كمية المبادلة ({token})"
-
-#: src/components/trade/components/spot-swap-modal.tsx
 msgid "Swap direction"
 msgstr "اتجاه المبادلة"
 
@@ -9277,10 +8104,6 @@ msgstr "فشلت المبادلة"
 msgid "Swap Stablecoins"
 msgstr "تبديل العملات المستقرة"
 
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap submitted"
-#~ msgstr "تم إرسال المبادلة"
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Swapping on same chain..."
 msgstr "جارٍ التبديل على السلسلة نفسها..."
@@ -9288,10 +8111,6 @@ msgstr "جارٍ التبديل على السلسلة نفسها..."
 #: src/lib/lifi/use-bridge.ts
 msgid "Swapping on source chain..."
 msgstr "جارٍ التبديل على سلسلة المصدر..."
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swapping..."
-#~ msgstr "جارٍ المبادلة..."
 
 #. placeholder {0}: entry.coin
 #. placeholder {0}: fill.coin
@@ -9349,16 +8168,6 @@ msgstr "التبديل إلى سوق {marketName}"
 msgid "Switch to {marketName} market, {sideLabel} order"
 msgstr "التبديل إلى سوق {marketName}، أمر {sideLabel}"
 
-#: src/components/trade/mobile/mobile-trade-view.tsx
-#: src/config/ui-text.ts
-#: src/lib/trade/use-button-content.ts
-#~ msgid "Switch to Arbitrum"
-#~ msgstr "التبديل إلى Arbitrum"
-
-#: src/components/trade/tradebox/deposit/wrong-network-screen.tsx
-#~ msgid "Switch to Arbitrum to deposit USDC to Hyperliquid"
-#~ msgstr "التبديل إلى Arbitrum لإيداع USDC في Hyperliquid"
-
 #: src/config/desktop-nav.ts
 msgid "Switch to dark mode"
 msgstr "التبديل إلى الوضع الداكن"
@@ -9402,12 +8211,6 @@ msgstr "تم التبديل إلى الحساب الموحد"
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Switching network"
 msgstr "جارٍ تبديل الشبكة"
-
-#: src/components/trade/mobile/mobile-trade-view.tsx
-#: src/config/ui-text.ts
-#: src/lib/trade/use-button-content.ts
-#~ msgid "Switching..."
-#~ msgstr "جاري التبديل..."
 
 #: src/components/staking/staking-view.tsx
 msgid "System finalization · hash unavailable"
@@ -9526,11 +8329,6 @@ msgstr "إنهاء أمر TWAP"
 msgid "Terminated"
 msgstr "تم الإنهاء"
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Terminating..."
-#~ msgstr "جارٍ الإنهاء..."
-
 #: src/config/footer-links.ts
 msgid "Terms"
 msgstr "الشروط"
@@ -9562,10 +8360,6 @@ msgstr "معاينة Testnet؛ رابط السوق معطّل"
 #: src/components/staking/staking-action-modal.tsx
 msgid "Testnet queue: approximately five minutes"
 msgstr "طابور شبكة الاختبار: نحو خمس دقائق"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "That link could not be opened safely, so nothing was loaded. Create a new QR on your desktop and scan it again."
-#~ msgstr ""
 
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
@@ -9636,33 +8430,9 @@ msgstr "المبلغ أقل من الحد الأدنى للإيداع في هذ�
 msgid "The API wallet request was rejected."
 msgstr "رُفض طلب محفظة API."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The approval could not be rechecked. The QR remains hidden until read-only verification succeeds."
-#~ msgstr "تعذر إعادة التحقق من الموافقة. يظل رمز QR مخفيًا حتى ينجح التحقق للقراءة فقط."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The approval result is not confirmed. Retry the read-only verification before doing anything else."
-#~ msgstr "نتيجة الموافقة غير مؤكدة. أعد محاولة التحقق للقراءة فقط قبل القيام بأي شيء آخر."
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The approved Agent signs this Vault transfer. Closing is disabled while authorization is active."
-#~ msgstr "يوقّع الوكيل المعتمد تحويل الخزنة هذا. يُعطّل الإغلاق أثناء سريان التصريح."
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "The approved Hyperliquid Agent signs this request. Signed requests are never retried automatically."
-#~ msgstr "يوقّع Agent المعتمد من Hyperliquid هذا الطلب. لا تُعاد محاولة الطلبات الموقّعة تلقائيًا مطلقًا."
-
 #: src/lib/errors/action-error.ts
 msgid "The Arbitrum transaction did not match the reviewed deposit. Check your wallet activity before retrying."
 msgstr "معاملة Arbitrum لا تطابق الإيداع الذي راجعته. تحقّق من نشاط محفظتك قبل إعادة المحاولة."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "The Arbitrum transaction is confirmed, but Circle status is temporarily unavailable. You can close this window; tracking will resume when you return."
-#~ msgstr "تم تأكيد معاملة Arbitrum، لكن حالة Circle غير متاحة مؤقتًا. يمكنك إغلاق هذه النافذة؛ سيُستأنف التتبع عند عودتك."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "The Arbitrum transaction is confirmed. Circle is minting and forwarding USDC to Hyperliquid."
-#~ msgstr "تم تأكيد معاملة Arbitrum. تقوم Circle بسك USDC وتحويله إلى Hyperliquid."
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -9747,14 +8517,6 @@ msgstr "تم إلغاء TP/SL الحالي، لكن لم يتم وضع TP/SL ا�
 msgid "The gas-sponsored wallet is configured for a different Arbitrum network."
 msgstr "محفظة الرسوم المموّلة مهيأة لشبكة Arbitrum مختلفة."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The generated key remains only in this tab. Do not approve another key or reload the page."
-#~ msgstr "يبقى المفتاح المُنشأ في علامة التبويب هذه فقط. لا توافق على مفتاح آخر ولا تُعِد تحميل الصفحة."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The history response could not be verified."
-#~ msgstr "تعذر التحقق من استجابة السجل."
-
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The Hyperliquid deposit route changed before signing. Review the updated route and retry."
 msgstr "تغير مسار إيداع Hyperliquid قبل التوقيع. راجع المسار المحدّث وأعد المحاولة."
@@ -9763,10 +8525,6 @@ msgstr "تغير مسار إيداع Hyperliquid قبل التوقيع. راجع
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The Hyperliquid withdrawal route changed. Review the updated route and fee, then submit again."
 msgstr "تغيّر مسار السحب في Hyperliquid. راجع المسار المحدّث والرسوم المحدّثة، ثم أرسل الطلب مرة أخرى."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The key can trade on this account (orders, cancels, leverage, vault and sub-account moves) but cannot withdraw or send funds out of Hyperliquid; withdrawals and sends still need this master wallet."
-#~ msgstr ""
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "The leader receives the commission shown above from profits."
@@ -9825,14 +8583,6 @@ msgstr "تغيّرت الشبكة، لذا مُسحت مسودة الذكاء ا
 msgid "The network-matched public dataset could not be verified. Your account and trading are unaffected."
 msgstr "تعذر التحقق من مجموعة البيانات العامة المطابقة للشبكة. لا يتأثر حسابك ولا تداولك."
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The one-time QR could not be verified. Check your connection and retry."
-#~ msgstr "تعذر التحقق من رمز QR لمرة واحدة. تحقق من اتصالك وأعد المحاولة."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The one-time QR service is unavailable. Check your connection and retry."
-#~ msgstr "خدمة رمز QR لمرة واحدة غير متاحة. تحقق من اتصالك وأعد المحاولة."
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The operation reference could not be stored safely, so nothing was signed."
 msgstr "تعذّر حفظ مرجع العملية بأمان، لذلك لم يُوقَّع أي شيء."
@@ -9852,10 +8602,6 @@ msgstr "تعذّر مطابقة الأمر فورًا مع أي أوامر قا�
 #: src/components/trade/order-reconciliation.tsx
 msgid "The order is no longer open. Check your fills before retrying."
 msgstr "لم يعد الأمر مفتوحًا. راجع عمليات التنفيذ قبل إعادة المحاولة."
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "The order is still being confirmed."
-#~ msgstr "لا يزال تأكيد الأمر جارياً."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
@@ -9891,17 +8637,9 @@ msgstr "سيزيد الأمر العقود المفتوحة بسرعة كبير�
 msgid "The page is matching a new Vault ledger event and refreshed account state. It will not sign again."
 msgstr "تطابق الصفحة حدثًا جديدًا في دفتر الخزنة مع حالة الحساب المحدّثة. لن توقّع مجددًا."
 
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "The page is refreshing from Hyperliquid. Recent changes can take a moment to appear."
-#~ msgstr "تُحدّث الصفحة بياناتها من Hyperliquid. قد تستغرق التغييرات الحديثة بعض الوقت للظهور."
-
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "تحمّل الصفحة لقطة واحدة لعمليات التنفيذ الأخيرة. صدّر ملف CSV لطلب سجل أوسع متاح."
-
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "الصفحة التي تبحث عنها غير موجودة."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -9929,32 +8667,8 @@ msgid "The prior request may have reached Hyperliquid. Do not submit it again. O
 msgstr "ربما وصل الطلب السابق إلى Hyperliquid. لا ترسله مجددًا. افتح الصفحة ذات الصلة لمتابعة المطابقة للقراءة فقط."
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The private key is created on this desktop and embedded in the QR code."
-#~ msgstr "يُنشأ المفتاح الخاص على جهاز سطح المكتب هذا ويُضمَّن في رمز QR."
-
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "The public Vault feed could not be verified. No cached or cross-network rows are shown in its place."
-#~ msgstr "تعذر التحقق من موجز الخزائن العام. لا تُعرض بدلًا منه صفوف مخزنة مؤقتًا أو من شبكة أخرى."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR can trade but not withdraw. Approving replaces the key on a phone that is already linked. Do not share it, screenshot it or show it while sharing your screen."
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR can trade but not withdraw. Approving replaces the mobile key of a phone that is already linked, including one linked in the Hyperliquid app. Do not share it, screenshot it or show it while sharing your screen."
 msgstr "يمكن لرمز QR التداول لكن لا يمكنه السحب. تؤدي الموافقة إلى استبدال مفتاح الهاتف لهاتف مرتبط بالفعل، بما في ذلك هاتف مرتبط في تطبيق Hyperliquid. لا تشاركه ولا تلتقط له لقطة شاشة ولا تعرضه أثناء مشاركة شاشتك."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR can trade but not withdraw. Do not share it, screenshot it or show it while sharing your screen."
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR closes automatically in about {announcedSeconds} seconds"
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR could not be drawn. Approve a new key to try again."
-#~ msgstr ""
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR could not be drawn. Hold to reveal to try again, or reload the page if it keeps failing."
@@ -9963,10 +8677,6 @@ msgstr "تعذّر رسم رمز QR. اضغط مع الاستمرار للإظه
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "The QR scanner could not load. Check your connection, reload the page and try again."
 msgstr "تعذّر تحميل ماسح رمز QR. تحقق من اتصالك، وأعد تحميل الصفحة، ثم حاول مرة أخرى."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR stays hidden until you deliberately reveal it."
-#~ msgstr "يظل رمز QR مخفيًا حتى تُظهره عمدًا."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "The QR stays on this device and is never uploaded."
@@ -9984,10 +8694,6 @@ msgstr "هوية الخزنة المحدَّثة لا تطابق هذا الإج
 #: src/hooks/trade/use-referral-actions.ts
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "انتهت صلاحية التحقق من التوفر الإقليمي قبل التوقيع. لم يُرسَل طلب الإحالة هذا."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
-#~ msgstr "انتهت صلاحية الاستبدال قبل أن يؤكده Hyperliquid. راجع ووقّع عملية إلغاء جديدة."
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
@@ -10024,27 +8730,6 @@ msgstr "تعذر التحقق من نافذة الثلاثين يومًا الم
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "تعذر التحقق من الاستجابة. لا يُعرض سجل أوامر جزئي."
 
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "The response could not be verified. No referral action is available until fresh data loads."
-#~ msgstr "تعذّر التحقق من الاستجابة. لن يتوفر أي إجراء إحالة حتى يتم تحميل بيانات حديثة."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The response could not be verified. No validator action is available."
-#~ msgstr "تعذر التحقق من الاستجابة. لا يتوفر أي إجراء لجهة التحقق."
-
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "The response was missing, malformed, or could not be verified. No placeholder financial data is shown."
-#~ msgstr "كانت الاستجابة مفقودة أو مشوهة أو تعذر التحقق منها. لا تُعرض بيانات مالية مؤقتة."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The reward response could not be verified."
-#~ msgstr "تعذر التحقق من استجابة المكافآت."
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The saved desktop QR was invalid. Scan a fresh QR."
-#~ msgstr "رمز QR المحفوظ لسطح المكتب غير صالح. امسح رمز QR جديدًا."
-
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "السجل المحفوظ مشوه أو مساحة تخزين المتصفح غير متاحة. قد يمثل طلبًا وصل إلى Hyperliquid، لذلك لن يستبدله التطبيق ولن يتيح إجراء أموال آخر."
@@ -10067,10 +8752,6 @@ msgid "The server rejected the request. Try again later."
 msgstr "رفض الخادم الطلب. حاول مرة أخرى لاحقًا."
 
 #: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "يُرسل طلب {action} الموقّع مرة واحدة ولن تُعاد محاولته تلقائيًا."
-
-#: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
 msgstr "يتم إرسال طلب الإيداع الموقَّع مرة واحدة ولن تُعاد المحاولة تلقائيًا."
 
@@ -10085,19 +8766,6 @@ msgstr "لم تتغير قيمتا البداية والنهاية."
 #: src/lib/lifi/use-bridge.ts
 msgid "The submitted bridge transaction could not be prepared for safe status tracking."
 msgstr "تعذّر تجهيز معاملة الجسر المرسَلة لتتبع حالتها بأمان."
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The temporary phone-access QR could not be cleared. Close this tab and clear this site's data before scanning again."
-#~ msgstr "تعذر مسح رمز QR المؤقت لوصول الهاتف. أغلق علامة التبويب هذه وامسح بيانات هذا الموقع قبل المسح مرة أخرى."
 
 #: src/components/pages/application-error-page.tsx
 msgid "The terminal could not continue safely. Reload it before trading."
@@ -10171,10 +8839,6 @@ msgstr "شبكة المحفظة لا تطابق مسار الجسر هذا. بد
 msgid "The wallet session could not be closed, but the local trading key was removed. Retry disconnecting the wallet."
 msgstr "تعذر إغلاق جلسة المحفظة، لكن تمت إزالة مفتاح التداول المحلي. أعد محاولة قطع اتصال المحفظة."
 
-#: src/lib/errors/format.ts
-#~ msgid "There are no eligible rewards available to claim."
-#~ msgstr "لا توجد مكافآت مؤهلة متاحة للمطالبة."
-
 #: src/lib/errors/action-error.ts
 msgid "There are no unclaimed rewards available to claim."
 msgstr "لا توجد مكافآت غير مطالب بها متاحة للمطالبة."
@@ -10194,10 +8858,6 @@ msgstr "لدى هذا الحساب رمز إحالة بالفعل، ولا يم�
 #: src/lib/errors/exchange-error-text.ts
 msgid "This account already has the {limit} named API wallets its trading volume allows. Remove one on the API Wallet page before approving another."
 msgstr "يحتوي هذا الحساب بالفعل على {limit} من محافظ API المسمّاة، وهو الحد الذي يسمح به حجم تداوله. أزل واحدة من صفحة محفظة API قبل الموافقة على أخرى."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This account already uses the {limit} named API wallets Hyperliquid allows, and none of them is a mobile key, so the approval will be rejected unless your trading volume allows more. Remove one you no longer use first:"
-#~ msgstr ""
 
 #: src/components/trade/components/legal-acceptance-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -10261,10 +8921,6 @@ msgstr "ربما أُرسلت مسودة الذكاء الاصطناعي هذه 
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من قبل ({0}). راجع أوامرك أولًا."
 
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من هذا المتصفح، لذلك لم تعد صالحة. امسح النموذج قبل تقديم أمر."
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
 msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من هذا المتصفح من قبل. راجع أوامرك أولًا."
@@ -10284,14 +8940,6 @@ msgstr "تم إرسال مسودة الذكاء الاصطناعي هذه من �
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
 msgstr "لم تُرسَل مسودة الذكاء الاصطناعي هذه: لا يستطيع هذا المتصفح الاحتفاظ بالسجل الذي يمنع إرسال مسودة الذكاء الاصطناعي مرتين. افتح الرابط في متصفح محدَّث يسمح ببيانات الموقع لـ {BRAND_NAME}."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This approval recovery is no longer active."
-#~ msgstr "استعادة الموافقة هذه لم تعد نشطة."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This approval recovery is no longer available."
-#~ msgstr "استعادة الموافقة هذه لم تعد متاحة."
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "This bridge can only be resumed by the wallet that started it."
@@ -10364,35 +9012,9 @@ msgstr "هذا التأكيد مطلوب قبل الإنهاء."
 msgid "This description was supplied by the third-party market deployer. Treat it as unverified information."
 msgstr "تم تقديم هذا الوصف بواسطة جهة خارجية ناشرة للسوق. تعامل معه على أنه معلومات غير متحقق منها."
 
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR expired, but its temporary copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "انتهت صلاحية رمز QR لمحفظة سطح المكتب هذا، لكن تعذر مسح نسخته المؤقتة. أغلق علامة التبويب هذه وامسح بيانات هذا الموقع."
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR expired."
-#~ msgstr "انتهت صلاحية رمز QR لمحفظة سطح المكتب هذا."
-
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This desktop wallet QR expired. Create a new QR on desktop."
 msgstr "انتهت صلاحية رمز QR لمحفظة سطح المكتب هذا. أنشئ رمز QR جديدًا على سطح المكتب."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR is damaged or incomplete. Scan a new QR."
-#~ msgstr "رمز QR لمحفظة سطح المكتب هذا تالف أو غير مكتمل. امسح رمز QR جديدًا."
-
-#: src/components/trade/components/mobile-agent-qr-scanner.tsx
-#~ msgid "This device could not securely hold the QR. Check browser storage and retry."
-#~ msgstr "تعذر على هذا الجهاز الاحتفاظ برمز QR بأمان. تحقق من مساحة تخزين المتصفح وأعد المحاولة."
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This device could not securely hold the QR. Check browser storage and scan again."
-#~ msgstr "تعذر على هذا الجهاز الاحتفاظ برمز QR بأمان. تحقق من مساحة تخزين المتصفح وامسح مرة أخرى."
 
 #: src/components/agents/agents-order-view.tsx
 msgid "This draft has expired. Ask your AI to draft it again."
@@ -10411,10 +9033,6 @@ msgstr "تمت تعبئة هذا النموذج من مسودة ذكاء اصط�
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "ينشئ هذا التوقيع المعفى من رسوم الغاز محفظة API مخصصة للتداول السريع. ولا يمكنها سحب الأموال."
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "This interface may return at most a subset of all depositors."
-#~ msgstr ""
 
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
@@ -10468,25 +9086,9 @@ msgstr "يدعم هذا السوق وضع الهامش المعزول فقط"
 msgid "This market only supports isolated margin mode."
 msgstr "يدعم هذا السوق وضع الهامش المعزول فقط."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This mobile trading key has expired."
-#~ msgstr "انتهت صلاحية مفتاح التداول الخاص بالهاتف."
-
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "This name already exists. A duplicate would replace the existing API wallet."
 msgstr "هذا الاسم موجود بالفعل. سيؤدي التكرار إلى استبدال محفظة API الحالية."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This one-time QR closes automatically within 60 seconds."
-#~ msgstr "يُغلق رمز QR لمرة واحدة هذا تلقائيًا خلال 60 ثانية."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This one-time QR could not be created. Try revealing a new QR."
-#~ msgstr "تعذر إنشاء رمز QR هذا. حاول إظهار رمز جديد."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This one-time QR was already used or is no longer active. Scan a new QR."
-#~ msgstr "رمز QR لمرة واحدة هذا استُخدم بالفعل أو لم يعد نشطًا. امسح رمز QR جديدًا."
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -10519,10 +9121,6 @@ msgstr "تعذّر تحميل هذه اللوحة. أعد المحاولة أو 
 #: src/routes/mobile-agent-sync.tsx
 msgid "This phone could not store the trading key. Clear this site's data and scan again."
 msgstr "تعذّر على هذا الهاتف حفظ مفتاح التداول. احذف بيانات هذا الموقع ثم امسح الرمز ضوئيًا مرة أخرى."
-
-#: src/lib/trade/owner-approval-message.ts
-#~ msgid "This phone uses a desktop-approved trading key. Approve trading with the master wallet on desktop first: open Link mobile device there."
-#~ msgstr ""
 
 #: src/hooks/trade/use-deposit-availability.ts
 #: src/hooks/trade/use-funds-action-availability.ts
@@ -10568,20 +9166,8 @@ msgid "This price is {deviation} from the market price, more than the {limit} al
 msgstr "يبتعد هذا السعر عن سعر السوق بنسبة {deviation}، أي أكثر من {limit} المسموح بها. اطلب من مساعدك الذكي صياغة الأمر مجددًا."
 
 #: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR belongs to a different network. Switch networks or create a new QR on desktop."
-#~ msgstr ""
-
-#: src/routes/mobile-agent-sync.tsx
 msgid "This QR belongs to a different network. Use the same network on both devices, then scan a new QR from desktop."
 msgstr "رمز QR هذا يخص شبكة أخرى. استخدم الشبكة نفسها على كلا الجهازين، ثم امسح رمز QR جديدًا من سطح المكتب."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR belongs to a different owner account."
-#~ msgstr "ينتمي رمز QR هذا إلى حساب مالك مختلف."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This QR enables trading on your phone, but not deposits or withdrawals. Do not share the QR or screenshots of it with anyone. Make sure you are not sharing your screen."
-#~ msgstr ""
 
 #: src/routes/mobile-agent-sync.tsx
 #: src/routes/mobile-agent-sync.tsx
@@ -10596,18 +9182,6 @@ msgstr "رمز QR هذا غير صالح أو غير مكتمل. أنشئ رمز
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This QR is not a valid desktop wallet link."
 msgstr "رمز QR هذا ليس رابط محفظة سطح مكتب صالحًا."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was already imported on this phone. Create a new desktop QR to link again."
-#~ msgstr ""
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was created for a different network."
-#~ msgstr "أُنشئ رمز QR هذا لشبكة مختلفة."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was created for a different site."
-#~ msgstr "أُنشئ رمز QR هذا لموقع مختلف."
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 #: src/routes/mobile-agent-sync.tsx
@@ -10632,10 +9206,6 @@ msgstr "يُتاح هذا الأصل الفوري بشكل مستقل بواسط
 msgid "This spot market trades {0} against {1} on Hyperliquid."
 msgstr "يتداول هذا السوق الفوري {0} مقابل {1} على Hyperliquid."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "This staking account controls trading account {0}."
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(link.tradingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
 msgid "This staking account controls trading account <0>{0}</0>."
@@ -10649,10 +9219,6 @@ msgstr "لا يسمح هذا السوق المعزول الصارم بسحب ا�
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "This terminal has not enabled new portfolio margin activation. Existing accounts can switch to another mode."
 msgstr "لم تفعّل هذه المنصة فتح حسابات جديدة بهامش المحفظة. يمكن للحسابات الحالية التبديل إلى وضع آخر."
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This trading key is not the currently approved Mobile Agent. Create a new desktop QR."
-#~ msgstr "مفتاح التداول هذا ليس Mobile Agent المعتمد حاليًا. أنشئ رمز QR جديدًا على سطح المكتب."
 
 #: src/components/trade/positions/send-modal.tsx
 msgid "This transfer will incur a one-time fee of {reviewFee} in a USD stablecoin to activate the destination account."
@@ -10681,10 +9247,6 @@ msgstr "كان هذا اختبارًا في البيئة التجريبية: ل�
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "This will close the current position and open an equal position in the opposite direction at market price."
 msgstr "سيؤدي هذا إلى إغلاق المركز الحالي وفتح مركز مساوٍ له في الاتجاه المعاكس بسعر السوق."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This will replace any current mobile trading key with an inaccessible key. Existing phones will stop trading after Hyperliquid confirms the replacement."
-#~ msgstr "سيستبدل هذا أي مفتاح تداول حالي للهاتف بمفتاح يتعذر الوصول إليه. ستتوقف الهواتف الحالية عن التداول بعد أن يؤكد Hyperliquid الاستبدال."
 
 #: src/components/trade/tradebox/trade-form-tif.tsx
 #: src/components/trade/tradebox/trade-form-tif.tsx
@@ -10746,10 +9308,6 @@ msgstr "للمتابعة، راجع ما يلي ووافق عليه:"
 msgid "To Spot"
 msgstr "إلى Spot"
 
-#: src/components/trade/mobile/mobile-book-view.tsx
-#~ msgid "Toggle display units"
-#~ msgstr "تبديل وحدات العرض"
-
 #: src/components/trade/tradebox/price-input-with-percent.tsx
 msgid "Toggle profit and loss unit"
 msgstr "تبديل وحدة الأرباح والخسائر"
@@ -10772,10 +9330,6 @@ msgstr "معرّف الرمز"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Token metadata could not be loaded."
 msgstr "تعذر تحميل البيانات الوصفية للرمز."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Too many mobile approvals are awaiting recovery in this tab. Resolve or revoke one first."
-#~ msgstr "هناك عدد كبير جدًا من موافقات الهاتف بانتظار الاستعادة في علامة التبويب هذه. قم بحل إحداها أو إلغائها أولاً."
 
 #: src/lib/errors/action-error.ts
 msgid "Too many requests. Wait a moment and try again."
@@ -10803,10 +9357,6 @@ msgstr "الإجمالي ({sizeToken})"
 #: src/components/earn/earn-view.tsx
 msgid "Total Borrowed"
 msgstr "إجمالي المقترض"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Total claimable"
-#~ msgstr "إجمالي المكافآت القابلة للمطالبة"
 
 #: src/components/portfolio/portfolio-overview.tsx
 msgid "Total Equity"
@@ -10907,10 +9457,6 @@ msgid "TP/SL may have changed. Review this position's TP/SL before retrying."
 msgstr "ربما تغيّر جني الربح / وقف الخسارة. راجع جني الربح / وقف الخسارة لهذا المركز قبل إعادة المحاولة."
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "TP/SL orders updated"
-#~ msgstr "تم تحديث أوامر TP/SL"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "TP/SL size scope"
 msgstr "نطاق حجم TP/SL"
 
@@ -10938,30 +9484,14 @@ msgstr "سجل الصفقات"
 msgid "Trade History"
 msgstr "سجل التداول"
 
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history for {0}"
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Trade history for <0>{0}</0>"
 msgstr "سجل الصفقات لـ <0>{0}</0>"
 
 #: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history is unavailable"
-#~ msgstr "سجل الصفقات غير متاح"
-
-#: src/components/trade-history/trade-history-page.tsx
 msgid "Trade history pagination"
 msgstr "ترقيم صفحات سجل الصفقات"
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Trade history updates paused."
-#~ msgstr "تحديثات سجل الصفقات متوقفة مؤقتًا."
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history will load automatically when the connection returns."
-#~ msgstr "سيُحمّل سجل الصفقات تلقائيًا عند عودة الاتصال."
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Trade on Hyperliquid"
@@ -11054,14 +9584,6 @@ msgstr "التداول غير متاح في منطقتك"
 msgid "Trading is not connected in this browser. Reconnect to create or replace its trading key."
 msgstr "التداول غير متصل في هذا المتصفح. أعد الاتصال لإنشاء مفتاح التداول أو استبداله."
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Trading key"
-#~ msgstr "مفتاح التداول"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Trading key approved"
-#~ msgstr "تمت الموافقة على مفتاح التداول"
-
 #: src/components/referrals/referral-code-card.tsx
 #: src/components/referrals/referral-code-card.tsx
 msgid "Trading volume progress"
@@ -11136,10 +9658,6 @@ msgstr "تحويل USDC"
 msgctxt "Deposit method"
 msgid "Transfer USDC"
 msgstr "إرسال USDC"
-
-#: src/components/trade/positions/transfer-modal.tsx
-#~ msgid "Transferring..."
-#~ msgstr "جارٍ التحويل..."
 
 #: src/hooks/trade/use-funds-action-availability.ts
 msgid "Transfers between Spot and Perps are unavailable in shared-balance account modes."
@@ -11240,27 +9758,6 @@ msgstr "TWAP"
 msgid "TWAP activity"
 msgstr "نشاط TWAP"
 
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP cancellation confirmed."
-#~ msgstr "تم تأكيد إلغاء TWAP."
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "TWAP cancellation submitted. Waiting for the active TWAP update."
-#~ msgstr "تم إرسال طلب إلغاء TWAP. بانتظار تحديث أوامر TWAP النشطة."
-
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP cancellation was not confirmed. Review active TWAP orders before retrying."
-#~ msgstr "لم يُؤكد إلغاء TWAP. راجع أوامر TWAP النشطة قبل إعادة المحاولة."
-
-#: src/lib/trade/order-submission-feedback.ts
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "TWAP cancellation was submitted, but its status could not be confirmed. Check the active TWAP list before retrying."
-#~ msgstr "تم إرسال طلب إلغاء TWAP، ولكن تعذر تأكيد حالته. تحقق من قائمة أوامر TWAP النشطة قبل إعادة المحاولة."
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "TWAP data may be stale while the connection recovers."
-#~ msgstr "قد تكون بيانات TWAP قديمة أثناء استعادة الاتصال."
-
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
 msgid "TWAP execution progress"
@@ -11290,10 +9787,6 @@ msgstr "لم يعد TWAP نشطًا. راجع سجل TWAP قبل إعادة ال
 #: src/lib/trade/order-submission-feedback.ts
 msgid "TWAP minutes must be {TWAP_MINUTES_MIN}-{TWAP_MINUTES_MAX}"
 msgstr "يجب أن تكون دقائق TWAP {TWAP_MINUTES_MIN}-{TWAP_MINUTES_MAX}"
-
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP order confirmed by the exchange."
-#~ msgstr "أكدت المنصة أمر TWAP."
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "TWAP order state is still loading. Please retry in a moment."
@@ -11438,10 +9931,6 @@ msgstr "تعذّر التحقق من التوفر الإقليمي. لم يُر�
 msgid "Unable to verify regional availability. Trading is temporarily unavailable."
 msgstr "تعذر التحقق من التوفر الإقليمي. التداول غير متاح مؤقتًا."
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Unable to verify regional availability. Vault actions are temporarily unavailable."
-#~ msgstr "تعذر التحقق من التوفر الإقليمي. إجراءات الخزنة غير متاحة مؤقتًا."
-
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -11458,10 +9947,6 @@ msgstr "تعذّر التحقق من وضع الحساب الحالي. لم يت
 msgid "Unable to verify the current Circle CCTP fee and Fast Transfer capacity."
 msgstr "تعذر التحقق من رسوم Circle CCTP الحالية وسعة Fast Transfer."
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Unable to verify the current HyperCore USDC destination."
-#~ msgstr "تعذر التحقق من وجهة USDC الحالية على HyperCore."
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "Unable to verify the current Hyperliquid deposit route. Automatic deposits are paused."
 msgstr "تعذّر التحقق من مسار الإيداع الحالي في Hyperliquid. تم إيقاف الإيداعات التلقائية مؤقتًا."
@@ -11474,10 +9959,6 @@ msgstr "تعذّر التحقق من مسار الإيداع الحالي في H
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Unable to verify the current Hyperliquid withdrawal route."
 msgstr "تعذّر التحقق من مسار السحب الحالي في Hyperliquid."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Unable to verify withdrawal eligibility."
-#~ msgstr "تعذر التحقق من أهلية السحب."
 
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
@@ -11501,10 +9982,6 @@ msgstr "غير مطالب بها"
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Unclaimed USDC"
 msgstr "USDC غير مطالب به"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "unconfirmed"
-#~ msgstr "غير مؤكد"
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Unconfirmed"
@@ -11543,10 +10020,6 @@ msgstr "إلغاء التفويض"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Underlying asset"
 msgstr "الأصل الأساسي"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "فهم حدود الموافقة"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
@@ -11658,15 +10131,6 @@ msgstr "تم التحديث"
 msgid "Updated live"
 msgstr "تحديث مباشر"
 
-#: src/components/trade/tradebox/leverage-modal.tsx
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Updated to {displayLeverage}x"
-#~ msgstr "تم التحديث إلى {displayLeverage}x"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Updating..."
-#~ msgstr "جارٍ التحديث..."
-
 #: src/components/staking/staking-view.tsx
 msgid "Uptime"
 msgstr "مدة التشغيل"
@@ -11679,21 +10143,9 @@ msgstr "القيمة بالدولار"
 msgid "USDC"
 msgstr "USDC"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "مبلغ USDC"
-
-#: src/components/referrals/referral-summary-cards.tsx
-#~ msgid "USDC claimable"
-#~ msgstr "مكافآت USDC القابلة للمطالبة"
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
 msgstr "تم تأكيد إيداع USDC على Arbitrum"
-
-#: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
-#~ msgid "USDC deposit submitted to Hyperliquid"
-#~ msgstr "تم إرسال إيداع USDC إلى Hyperliquid"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
@@ -11706,10 +10158,6 @@ msgstr "في طلب السوق بمبلغ USDC تُحسب الكمية مع ال
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"
 msgstr "USDC على HyperCore"
-
-#: src/components/referrals/referral-summary-cards.tsx
-#~ msgid "USDC rewards"
-#~ msgstr "مكافآت USDC"
 
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "USDC sent to this address is automatically deposited into your trading account."
@@ -11779,14 +10227,6 @@ msgstr "خزائن المستخدم"
 msgid "Valid until"
 msgstr "صالح حتى"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Validating positions..."
-#~ msgstr "جارٍ التحقق من المراكز..."
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Validating..."
-#~ msgstr "جارٍ التحقق من الصحة..."
-
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/staking/staking-view.tsx
 msgid "Validator"
@@ -11795,10 +10235,6 @@ msgstr "جهة التحقق"
 #: src/components/staking/staking-view.tsx
 msgid "Validator commission"
 msgstr "عمولة جهة التحقق"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Validator data unavailable"
-#~ msgstr "بيانات جهة التحقق غير متاحة"
 
 #: src/components/staking/staking-view.tsx
 msgid "Validator performance"
@@ -11847,10 +10283,6 @@ msgstr "إغلاق مركز الخزنة"
 msgid "Vault Commission"
 msgstr "عمولة الخزنة"
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Vault data is unavailable"
-#~ msgstr "بيانات الخزنة غير متاحة"
-
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Vault deposit"
 msgstr "إيداع في الخزنة"
@@ -11867,10 +10299,6 @@ msgstr "تم تأكيد الإيداع في الخزنة"
 msgid "Vault depositors"
 msgstr "مودعو الخزنة"
 
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Vault details are unavailable"
-#~ msgstr "تفاصيل الخزنة غير متاحة"
-
 #: src/config/account-ledger.ts
 msgid "Vault Distribution"
 msgstr "توزيع الخزنة"
@@ -11886,10 +10314,6 @@ msgstr "حالة قفل الخزنة"
 #: src/components/vaults/vaults-page.tsx
 msgid "Vault not found"
 msgstr "لم يتم العثور على الخزنة"
-
-#: src/components/vaults/use-vault-action-controller.ts
-#~ msgid "Vault operation failed."
-#~ msgstr "فشلت عملية الخزنة."
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Vault operation failed. Verify current balances and history before trying again."
@@ -11910,10 +10334,6 @@ msgstr "فشل طلب الخزنة"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Vault risk"
 msgstr "مخاطر الخزنة"
-
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Vault transfer confirmed"
-#~ msgstr "تم تأكيد تحويل الخزنة"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Vault value"
@@ -11943,10 +10363,6 @@ msgstr "الخزائن"
 msgid "Verification reference"
 msgstr "مرجع التحقق"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Verified Vault details are unavailable."
-#~ msgstr "تفاصيل الخزنة المتحقق منها غير متاحة."
-
 #. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
@@ -11962,10 +10378,6 @@ msgstr "تحقق"
 msgid "Verify again"
 msgstr "تحقق مجددًا"
 
-#: src/components/vaults/use-vault-action-controller.ts
-#~ msgid "Verify the pending funds operation before starting another one."
-#~ msgstr "تحقق من عملية الأموال المعلقة قبل بدء عملية أخرى."
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Verifying"
 msgstr "جارٍ التحقق"
@@ -11975,18 +10387,9 @@ msgstr "جارٍ التحقق"
 msgid "Verifying access..."
 msgstr "جارٍ التحقق من الوصول..."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Verifying approval..."
-#~ msgstr "جارٍ التحقق من الموافقة..."
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Verifying from history"
 msgstr "جارٍ التحقق من السجل"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Verifying the owner Vault balance before enabling withdrawals."
-#~ msgstr "جارٍ التحقق من رصيد المالك في الخزنة قبل إتاحة عمليات السحب."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Verifying the result"
@@ -12021,10 +10424,6 @@ msgstr "عرض معلومات الأصل"
 msgid "View on explorer"
 msgstr "العرض على المستكشف"
 
-#: src/config/ui-text.ts
-#~ msgid "VOL"
-#~ msgstr "الحجم"
-
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/portfolio/portfolio-overview.tsx
 #: src/components/referrals/referred-traders.tsx
@@ -12033,21 +10432,9 @@ msgstr "العرض على المستكشف"
 msgid "Volume"
 msgstr "الحجم"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Wait for the account check to finish before approving a mobile trading key."
-#~ msgstr ""
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Waiting for chain confirmation"
 msgstr "بانتظار التأكيد على الشبكة"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "Waiting for confirmation"
-#~ msgstr "في انتظار التأكيد"
-
-#: src/components/trade/mobile/mobile-order-modification-modal.tsx
-#~ msgid "Waiting for confirmation..."
-#~ msgstr "في انتظار التأكيد..."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/config/orderbook-labels.ts
@@ -12062,10 +10449,6 @@ msgstr "في انتظار توقيع المحفظة"
 msgid "Wallet"
 msgstr "المحفظة"
 
-#: src/components/trade/tradebox/bridge/confirmation-screen.tsx
-#~ msgid "Wallet ({0})"
-#~ msgstr "المحفظة ({0})"
-
 #. placeholder {0}: shortenAddress(address)
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Wallet (<0>{0}</0>)"
@@ -12074,10 +10457,6 @@ msgstr "المحفظة (<0>{0}</0>)"
 #: src/lib/errors/action-error.ts
 msgid "Wallet approval timed out. Check your wallet and try again."
 msgstr "انتهت مهلة الموافقة في المحفظة. تحقّق من محفظتك ثم حاول مرة أخرى."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Wallet approval unavailable"
-#~ msgstr "موافقة المحفظة غير متاحة"
 
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -12285,10 +10664,6 @@ msgstr "سياسة السحب"
 msgid "Withdrawal remains locked until the server-reported unlock time."
 msgstr "يظل السحب مقفلًا حتى وقت إلغاء القفل الذي أبلغ عنه الخادم."
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Withdrawal remains unavailable until the owner balance is verified."
-#~ msgstr "يظل السحب غير متاح حتى التحقق من رصيد المالك."
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Withdrawal status unknown"
 msgstr "حالة السحب غير معروفة"
@@ -12317,10 +10692,6 @@ msgstr "يسحب كامل إيداعك من {token} لحظة التنفيذ، ب
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew {quantity}"
 msgstr "تم سحب {quantity}"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Withdrew {token}"
-#~ msgstr "تم سحب {token}"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew entire {token} supply"
@@ -12354,18 +10725,6 @@ msgid "You are eligible to create a referral code."
 msgstr "أنت مؤهل لإنشاء رمز إحالة."
 
 #: src/components/funding-history/funding-history-page.tsx
-#: src/components/historical-orders/historical-orders-page.tsx
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "You are offline"
-#~ msgstr "أنت غير متصل"
-
-#: src/components/trade/positions/funding-tab.tsx
-#: src/components/trade/positions/history-tab.tsx
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "You are offline."
-#~ msgstr "أنت غير متصل."
-
-#: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "You are offline. Funding payments will load when the connection returns."
 msgstr "أنت غير متصل. ستُحمّل مدفوعات التمويل عند عودة الاتصال."
@@ -12374,18 +10733,6 @@ msgstr "أنت غير متصل. ستُحمّل مدفوعات التمويل ع�
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "You are offline. Order history will load when the connection returns."
 msgstr "أنت غير متصل. سيُحمّل سجل الأوامر عند عودة الاتصال."
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "You are offline. Previously loaded funding payments remain visible."
-#~ msgstr "أنت غير متصل. تظل مدفوعات التمويل المحمّلة سابقًا ظاهرة."
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "You are offline. Previously loaded order history remains visible."
-#~ msgstr "أنت غير متصل. يظل سجل الأوامر المحمّل سابقًا ظاهرًا."
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "You are offline. Previously loaded trade history remains visible."
-#~ msgstr "أنت غير متصل. يظل سجل الصفقات المحمّل سابقًا ظاهرًا."
 
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -12411,10 +10758,6 @@ msgstr "قد تخسر كامل أصل المبلغ المودع. عوائد ال
 #: src/components/vaults/vault-action-modal.tsx
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "قد تخسر كامل أصل المبلغ، ولا يتنبأ معدل العائد السنوي التاريخي بالعوائد المستقبلية."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "You can still verify and revoke existing mobile access below."
-#~ msgstr "لا يزال بإمكانك التحقق من وصول الهاتف الحالي وإلغائه أدناه."
 
 #: src/components/agents/agents-view.tsx
 msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
@@ -12505,10 +10848,6 @@ msgstr "ساعة جهازك غير متزامنة. صحّح التاريخ وا�
 msgid "Your email wallet is unavailable. Disconnect, then log in again with the same email."
 msgstr "محفظة البريد الإلكتروني غير متاحة. اقطع الاتصال، ثم سجّل الدخول مجددًا باستخدام البريد الإلكتروني نفسه."
 
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Your email wallet is unavailable. Sign out and log in again with the same email, then retry."
-#~ msgstr "محفظة البريد الإلكتروني غير متاحة. سجّل الخروج ثم سجّل الدخول مجددًا باستخدام البريد الإلكتروني نفسه وأعد المحاولة."
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Your email wallet signs the reviewed request automatically. Nothing changes before Hyperliquid accepts it."
 msgstr "توقّع محفظة بريدك الإلكتروني الطلب الذي راجعته تلقائيًا. لا يتغير شيء قبل أن يقبله Hyperliquid."
@@ -12534,10 +10873,6 @@ msgstr "الفائدة التي كسبتها"
 #: src/components/earn/earn-view.tsx
 msgid "Your Interest Owed"
 msgstr "الفائدة المستحقة عليك"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Your master wallet approves one trading key. The key cannot withdraw funds."
-#~ msgstr "توافق محفظتك الرئيسية على مفتاح تداول واحد. لا يمكن للمفتاح سحب الأموال."
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Your position changed since you opened this dialog. Review the amounts before confirming."
@@ -12578,10 +10913,6 @@ msgstr "توقّع محفظة التداول الخاصة بك تحويل الخ
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "Your transaction is being processed"
 msgstr "جارٍ معالجة معاملتك"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Your Vault balance could not be verified. Account values and withdrawal remain unavailable."
-#~ msgstr "تعذر التحقق من رصيدك في الخزنة. تظل قيم الحساب والسحب غير متاحة."
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."

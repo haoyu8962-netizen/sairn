@@ -410,10 +410,6 @@ msgstr "계정"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "계정 {user}의 Hyperliquid 잔고가 없습니다. 먼저 입금하세요."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "계정 / API 지갑"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "계정 활성화 수수료"
@@ -495,10 +491,6 @@ msgstr "계정 단위 에이전트 승인"
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "작업"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "작업 내역은 확인된 소유자 기준으로만 표시됩니다."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -799,10 +791,6 @@ msgstr "접수된 주문이 이후 취소되었습니다. 다시 시도하기 �
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "계정 평가액이 ${accountValueLimit} 미만이고 전체 기간 거래량이 ${volumeLimit} 미만인 경우에만 해당 계정이 제외됩니다. ROI는 현재 공식 앱 데이터 소스에서 보고하는 값입니다. 볼트 계정은 네트워크가 일치하는 볼트 데이터셋을 사용하여 제외됩니다. 검토된 프로토콜 및 트레저리 주소 정책이 없으므로 이 순위는 Hyperliquid 공식 리더보드와 정확히 일치함을 보장하지 않습니다."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "계정 평가액이 $100,000 미만이고 전체 기간 거래량이 $10,000,000 미만인 경우에만 해당 계정이 제외됩니다. ROI는 현재 공식 앱 데이터 소스에서 보고하는 값입니다. 볼트 계정은 네트워크가 일치하는 볼트 데이터셋을 사용하여 제외됩니다. 검토된 프로토콜 및 트레저리 주소 정책이 없으므로 이 순위는 Hyperliquid 공식 리더보드와 정확히 일치함을 보장하지 않습니다."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "AI 초안은 TWAP 또는 스케일 주문으로 보낼 수 없습니다. 원래 주문 유형으로 되돌리거나, 양식을 지우고 직접 주문하세요."
@@ -922,10 +910,6 @@ msgstr "모바일 거래 키 승인"
 #: src/lib/lifi/use-bridge.ts
 msgid "Approving {symbol}..."
 msgstr "{symbol} 승인 중..."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "근사치: SDK가 원시 합계를 JavaScript 숫자로 파싱합니다."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1577,11 +1561,6 @@ msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "Circle CCTP 입금은 1회당 최대 {limit} USDC로 제한됩니다."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "Circle CCTP 입금은 1회당 최대 10,000,000 USDC로 제한됩니다."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -1609,11 +1588,6 @@ msgstr "Circle에서 USDC를 Hyperliquid로 전달하고 있습니다. 이 입�
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Circle 테스트넷 입금은 1회당 최대 {limit} USDC로 제한됩니다."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Circle 테스트넷 입금은 1회당 최대 1,000 USDC로 제한됩니다."
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1943,14 +1917,6 @@ msgstr "원자재"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "실행기에 표시된 두 주소를 끝까지 대조하세요. 이 키로 잔액 전부를 거래할 수 있습니다."
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "선택한 기간 동안 공개 계정의 성과를 비교합니다."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "프로토콜 단계를 완료한 후 공식 Hyperliquid 추천 링크를 공유하세요."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2331,10 +2297,6 @@ msgstr "Hyperliquid에서 거래 활성화 여부를 확인할 수 없습니다.
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "Hyperliquid에서 승인 여부를 확인할 수 없습니다. 가져온 내용은 없습니다. 다시 시도하세요."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "토큰 잔고를 불러올 수 없습니다"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "지갑 내보내기를 열 수 없습니다. 시스템 브라우저에서 동일한 {BRAND_NAME} 사이트를 열고 같은 이메일로 다시 시도하세요."
@@ -2524,10 +2486,6 @@ msgstr "검증인에게 HYPE를 위임하여 합의에 참여하고 리워드를
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "검증인에게 HYPE를 위임하여 합의에 참여하고 리워드를 받으세요. 위임 해제 시 HYPE는 스테이킹 사용 가능 잔고로 돌아오며, 현물로 별도 이체할 때만 약 5분 소요되는 테스트넷 대기열이 시작됩니다."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "위임됨"
-
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
 msgstr "{amount} HYPE 위임됨"
@@ -2684,10 +2642,6 @@ msgstr "예치자"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "예치자"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "표시된 예치자"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3392,14 +3346,6 @@ msgstr "체결 내역을 내보내지 못했습니다."
 msgid "Failed to export TWAP fill history."
 msgstr "TWAP 체결 내역을 내보내지 못했습니다."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "잔고 불러오기 실패"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "마켓 카테고리를 불러오지 못했습니다."
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "포지션을 불러오지 못했습니다."
@@ -3684,10 +3630,6 @@ msgstr "펀딩 주기"
 msgid "Funding Rate"
 msgstr "펀딩 비율"
 
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "거래소 간 펀딩 비율 차이입니다."
-
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
 msgstr "펀딩 비율 내역"
@@ -3889,11 +3831,6 @@ msgstr "Hyperliquid 문서에 따르면 마지막 HLP 입금 후 4일, 사용자
 #: src/lib/errors/action-error.ts
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "현재 Hyperliquid에서 이 계정은 추천 코드 생성 대상이 아닌 것으로 표시됩니다."
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Hyperliquid는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4426,10 +4363,6 @@ msgstr "승인된 API 지갑을 불러오는 중"
 msgid "Loading balances"
 msgstr "잔고 불러오는 중"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "모든 체인의 잔고를 불러오는 중..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -4795,10 +4728,6 @@ msgstr "마켓"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "마켓"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "마켓 / 리더보드"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5391,21 +5320,9 @@ msgstr "거래소에서 응답이 없습니다"
 msgid "No reward assets are currently reported for this account."
 msgstr "현재 이 계정에 보고된 리워드 자산이 없습니다."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "이 계정의 리워드 기록이 반환되지 않았습니다."
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "사용 가능한 경로가 없습니다. 다른 금액이나 자산을 시도해 보세요."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "별도의 스테이킹 계정이 연동되어 있지 않습니다."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "이 계정의 스테이킹 작업 기록이 반환되지 않았습니다."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5903,16 +5820,6 @@ msgstr "부분 체결 {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "연결 주소를 붙여 넣으세요. 로그인은 필요 없으며, 인증 방식을 물으면 '없음'을 선택하세요."
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "일시정지"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "일시정지 불가: Hyperliquid에서는 진행 중인 TWAP 주문의 일시정지를 지원하지 않습니다."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5940,10 +5847,6 @@ msgstr "대기 중인 자금 작업"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Pending operation needs verification"
 msgstr "대기 중인 작업 확인 필요"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "대기 중인 현물 이체"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6096,10 +5999,6 @@ msgid "Portfolio account scope"
 msgstr "포트폴리오 계정 범위"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "포트폴리오 내역"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
 msgstr "포트폴리오 내역 차트"
 
@@ -6161,10 +6060,6 @@ msgstr "제출 전에 포지션이 변경되었습니다. 축소 전용 수량�
 #: src/lib/tests/position-submit-feedback.test.ts
 msgid "Position data is unavailable"
 msgstr "포지션 데이터를 사용할 수 없습니다"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "포지션 데이터를 사용할 수 없습니다. 계정 연결이 복구된 후 마진 모드를 변경하세요."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
@@ -6424,10 +6319,6 @@ msgstr "비례 포지션 종료"
 msgid "Protection price"
 msgstr "보호 가격"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "공개 검증인 데이터는 계속 표시됩니다. 계정 잔고 확인 및 작업에는 검증된 소유자가 필요합니다."
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
@@ -6456,10 +6347,6 @@ msgstr "견적 새로고침에 실패했습니다. 확인하기 전에 다시 �
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "견적이 업데이트되었습니다. 확인하기 전에 새 금액을 검토하세요."
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "결제 자산별 리워드는 개별적으로 표시되며 USD로 합산되지 않습니다."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6497,10 +6384,6 @@ msgstr "비율 동일"
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Read official referral rules"
 msgstr "공식 추천 규칙 읽기"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "읽기 전용"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6633,11 +6516,6 @@ msgstr "추천 코드 생성됨"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "누적 거래량이 ${limit}를 초과하면 추천 코드를 적용할 수 없습니다."
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "누적 거래량이 $10,000를 초과하면 추천 코드를 적용할 수 없습니다."
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "추천 코드는 1~20자여야 합니다."
@@ -6661,10 +6539,6 @@ msgstr "추천 요청을 완료할 수 없습니다."
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "추천 요청이 더 이상 유효하지 않습니다."
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "추천 단계, 리워드, 할인 및 수령 내역은 회원님의 Hyperliquid 계정에 한정됩니다."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7108,10 +6982,6 @@ msgid "Reward assets"
 msgstr "리워드 자산"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "리워드 내역은 인증된 소유자에게만 표시됩니다."
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward source"
 msgstr "리워드 출처"
 
@@ -7135,10 +7005,6 @@ msgstr "리워드 수령"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "리워드 수령됨"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "리워드 자동 복리 적용"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7602,10 +7468,6 @@ msgstr "서명자 준비 안 됨"
 msgid "Signing account"
 msgstr "서명 계정"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "서명 준비 완료"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
 msgstr "이메일 지갑으로 서명 중"
@@ -8061,10 +7923,6 @@ msgstr "{currentNetwork}에 머무르기"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "데스크톱의 마스터 지갑에서 철회하지 않는 한 {0}까지 이 휴대폰에 유지됩니다."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "3단계 중 {currentStep}단계"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8783,10 +8641,6 @@ msgstr "페이지에서 새 볼트 원장 이벤트와 새로고침된 계정 �
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "이 페이지는 최근 체결 스냅샷 1건을 불러옵니다. 조회 가능한 전체 내역을 더 넓게 확인하려면 CSV를 내보내세요."
 
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "찾으시는 페이지가 존재하지 않습니다."
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
 msgstr "결제 서비스 제공업체에서 아직 처리 중입니다. 완료되면 Arbitrum의 지갑으로 USDC가 입금되며, 이후 '입금'을 여세요."
@@ -8896,10 +8750,6 @@ msgstr "선택한 마켓이 변경되었습니다. 증거금을 조정하기 전
 #: src/lib/errors/action-error.ts
 msgid "The server rejected the request. Try again later."
 msgstr "서버에서 요청을 거부했습니다. 나중에 다시 시도하세요."
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "서명된 {action} 요청은 한 번만 전송되며 자동으로 재시도되지 않습니다."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
@@ -9070,10 +8920,6 @@ msgstr "이 AI 초안은 이미 제출되었을 수 있습니다. 이번에는 �
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "이 AI 초안은 이미 제출되었습니다({0}). 먼저 주문을 확인하세요."
-
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "이 AI 초안은 이 브라우저에서 이미 제출되어 더 이상 쓸 수 없습니다. 주문하기 전에 양식을 지우세요."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
@@ -10175,10 +10021,6 @@ msgstr "위임 해제"
 msgid "Underlying asset"
 msgstr "기초 자산"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "승인 범위 이해"
-
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
 msgstr "통합"
@@ -10300,10 +10142,6 @@ msgstr "USD 가치"
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "USDC"
 msgstr "USDC"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "USDC 금액"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"

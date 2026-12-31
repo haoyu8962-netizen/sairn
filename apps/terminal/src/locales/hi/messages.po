@@ -44,26 +44,10 @@ msgstr "{0} Hyperliquid के मूल परपेचुअल मार्�
 msgid "{0} of {1}"
 msgstr "{1} में से {0}"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "{0} of {1} close orders fully filled. Review positions before retrying."
-#~ msgstr "{1} में से {0} क्लोज़ ऑर्डर पूरी तरह निष्पादित हुए। दोबारा प्रयास करने से पहले पोज़िशन जाँचें।"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{0} of {1} close orders were accepted. Review positions before retrying."
-#~ msgstr "{1} में से {0} क्लोज़ ऑर्डर स्वीकार किए गए। पुनः प्रयास करने से पहले पोज़िशन जाँचें।"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "{0} of {1} orders were accepted. Review open orders before retrying."
-#~ msgstr "{1} में से {0} ऑर्डर स्वीकार किए गए। पुनः प्रयास करने से पहले खुले ऑर्डर जाँचें।"
-
 #. placeholder {0}: code.length
 #: src/components/referrals/referral-action-modal.tsx
 msgid "{0}/20 characters"
 msgstr "{0}/20 वर्ण"
-
-#: src/lib/trade/position-submit-feedback.ts
-#~ msgid "{acceptedCount} of {totalCount} close orders were accepted. Review positions before retrying."
-#~ msgstr "{totalCount} में से {acceptedCount} क्लोज़ ऑर्डर स्वीकार किए गए। दोबारा प्रयास करने से पहले पोज़िशन की समीक्षा करें।"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "{acceptedCount} of {totalCount} close orders were fully filled. Review positions before retrying."
@@ -108,10 +92,6 @@ msgid "{FUNDING_HISTORY_WINDOW_DAYS}-day API window"
 msgstr "{FUNDING_HISTORY_WINDOW_DAYS}-दिन की API अवधि"
 
 #: src/components/vaults/vault-performance-chart.tsx
-#~ msgid "{label} history"
-#~ msgstr ""
-
-#: src/components/vaults/vault-performance-chart.tsx
 msgid "{label} over {periodLabel}."
 msgstr "{periodLabel} में {label}।"
 
@@ -126,10 +106,6 @@ msgstr "{periodLabel} में {label}। नवीनतम मान <0>{late
 #: src/components/vaults/vault-performance-chart.tsx
 msgid "{label} over {periodLabel}. No performance history."
 msgstr "{periodLabel} में {label}। प्रदर्शन का कोई इतिहास नहीं है।"
-
-#: src/components/vaults/vault-performance-chart.tsx
-#~ msgid "{label} trend"
-#~ msgstr ""
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "{market} order canceled"
@@ -172,16 +148,8 @@ msgid "{positionCount, plural, one {# position} other {# positions}}"
 msgstr "{positionCount, plural, one {# पोज़िशन} other {# पोज़िशन}}"
 
 #: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{positionCount, plural, one {Close # position} other {Close # positions}}"
-#~ msgstr "{positionCount, plural, one {# पोज़िशन बंद करें} other {# पोज़िशन बंद करें}}"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
 msgid "{positionCount, plural, one {This submits a market close for the open position. Each order is confirmed separately and fills cannot be reversed.} other {This submits market closes for all # open positions. Each order is confirmed separately and fills cannot be reversed.}}"
 msgstr "{positionCount, plural, one {इससे खुली पोज़िशन के लिए मार्केट क्लोज़ सबमिट होता है। हर ऑर्डर की पुष्टि अलग से होती है और भरे गए ट्रेड वापस नहीं लिए जा सकते।} other {इससे सभी # खुली पोज़िशन के लिए मार्केट क्लोज़ सबमिट होते हैं। हर ऑर्डर की पुष्टि अलग से होती है और भरे गए ट्रेड वापस नहीं लिए जा सकते।}}"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "{positionCount} positions were closed at market."
-#~ msgstr "{positionCount} पोज़िशन मार्केट मूल्य पर बंद की गईं।"
 
 #: src/components/trade/positions/position-close-sizing-controls.tsx
 msgid "{requestedPercent}% requested; {effectivePercent}% after size precision"
@@ -249,18 +217,6 @@ msgstr "24h बदलाव"
 msgctxt "Market overview"
 msgid "24h Change"
 msgstr "24 घंटे का बदलाव"
-
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "24H VOL"
-#~ msgstr "24H VOL"
-
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/market-overview.tsx
-#~ msgctxt "Market overview"
-#~ msgid "24H VOL"
-#~ msgstr "24 घंटे का वॉल्यूम"
 
 #: src/config/market-header.ts
 msgid "24h Volume"
@@ -454,10 +410,6 @@ msgstr "खाता"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "खाते {user} का Hyperliquid पर कोई बैलेंस नहीं है। पहले जमा करें।"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "खाता / API वॉलेट"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "खाता सक्रियण शुल्क"
@@ -487,14 +439,6 @@ msgstr "खाता मोड"
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Account mode changed before the request was submitted. Review balances and try again."
 msgstr "अनुरोध भेजे जाने से पहले खाता मोड बदल गया। शेष राशि की समीक्षा करें और फिर से प्रयास करें।"
-
-#: src/components/trade/tradebox/account-mode-modal.tsx
-#~ msgid "Account mode updated"
-#~ msgstr "खाता मोड अपडेट किया गया"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Account staking data unavailable"
-#~ msgstr "खाते का स्टेकिंग डेटा उपलब्ध नहीं है"
 
 #: src/components/staking/staking-view.tsx
 msgid "Account staking status"
@@ -533,10 +477,6 @@ msgstr "खाता मूल्य परिवर्तन"
 msgid "Account Value weighted by LTV / Borrowed Amount. If this number is below 100%, the account cannot borrow more."
 msgstr "LTV से भारित खाता मूल्य / उधार राशि। यह 100% से कम होने पर खाता और उधार नहीं ले सकता।"
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Account Vault data could not be verified"
-#~ msgstr "खाते का वॉल्ट डेटा सत्यापित नहीं किया जा सका"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Account-level agent approval"
 msgstr "खाता-स्तरीय Agent स्वीकृति"
@@ -553,10 +493,6 @@ msgid "Action"
 msgstr "कार्रवाई"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "कार्रवाई का इतिहास सत्यापित मालिक तक सीमित है।"
-
-#: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/positions-tab.tsx
@@ -569,17 +505,9 @@ msgid "Activate DEX"
 msgstr "DEX सक्रिय करें"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Activates when mark ≤ {0}"
-#~ msgstr "मार्क ≤ {0} होने पर सक्रिय होता है"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "मार्क ≤ {triggerPrice} होने पर सक्रिय होता है"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Activates when mark ≥ {0}"
-#~ msgstr "मार्क ≥ {0} होने पर सक्रिय होता है"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -687,10 +615,6 @@ msgstr "उन्नत सेटिंग्स"
 msgid "After removal"
 msgstr "हटाने के बाद"
 
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "After the funds arrive, return here and select Deposit to move them into your trading account."
-#~ msgstr "राशि आने के बाद यहाँ वापस आकर जमा करें चुनें, ताकि राशि आपके ट्रेडिंग खाते में पहुँच जाए।"
-
 #: src/components/vaults/vaults-list.tsx
 #: src/components/vaults/vaults-list.tsx
 msgid "Age"
@@ -737,28 +661,14 @@ msgstr "AI ट्रेडिंग"
 msgid "All"
 msgstr "सभी"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "All close orders filled"
-#~ msgstr "सभी क्लोज़ ऑर्डर भर गए"
-
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "All cross positions share the same cross margin as collateral. In the event of liquidation, your cross margin balance and any remaining open positions may be forfeited."
 msgstr "सभी क्रॉस पोज़िशन समान क्रॉस मार्जिन को कोलैटरल के रूप में साझा करती हैं। लिक्विडेशन की स्थिति में, आपका क्रॉस मार्जिन बैलेंस और कोई भी शेष खुली पोज़िशन ज़ब्त हो सकती है।"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "All currently available referral rewards are claimed to your Spot balance."
-#~ msgstr "वर्तमान में उपलब्ध सभी रेफ़रल पुरस्कार आपके Spot बैलेंस में प्राप्त किए जाएंगे।"
 
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
 msgid "All directions"
 msgstr "सभी दिशाएँ"
-
-#: src/components/trade/mobile/mobile-funding-tab.tsx
-#: src/components/trade/mobile/mobile-history-tab.tsx
-#: src/components/trade/mobile/mobile-orders-history-tab.tsx
-#~ msgid "All Directions"
-#~ msgstr "सभी दिशाएं"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -881,10 +791,6 @@ msgstr "एक स्वीकृत ऑर्डर बाद में रद�
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "किसी खाते को केवल तभी बाहर रखा जाता है जब उसका खाता मूल्य ${accountValueLimit} से कम और पूरी अवधि का वॉल्यूम ${volumeLimit} से कम—दोनों हों। ROI वर्तमान आधिकारिक ऐप डेटा स्रोत द्वारा रिपोर्ट किया गया मान है। नेटवर्क से मेल खाने वाले वॉल्ट डेटासेट से वॉल्ट खाते बाहर रखे जाते हैं। समीक्षा की गई प्रोटोकॉल और ट्रेज़री पता नीति उपलब्ध नहीं है, इसलिए यह रैंकिंग Hyperliquid के आधिकारिक लीडरबोर्ड से सटीक समानता का दावा नहीं करती।"
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "किसी खाते को केवल तभी बाहर रखा जाता है जब उसका खाता मूल्य $100,000 से कम और पूरी अवधि का वॉल्यूम $10,000,000 से कम—दोनों हों। ROI वर्तमान आधिकारिक ऐप डेटा स्रोत द्वारा रिपोर्ट किया गया मान है। नेटवर्क से मेल खाने वाले वॉल्ट डेटासेट से वॉल्ट खाते बाहर रखे जाते हैं। समीक्षा की गई प्रोटोकॉल और ट्रेज़री पता नीति उपलब्ध नहीं है, इसलिए यह रैंकिंग Hyperliquid के आधिकारिक लीडरबोर्ड से सटीक समानता का दावा नहीं करती।"
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "AI ड्राफ़्ट को TWAP या Scale ऑर्डर के रूप में नहीं भेजा जा सकता। उसके ऑर्डर प्रकार पर वापस जाएँ, या यह ऑर्डर ख़ुद देने के लिए फ़ॉर्म साफ़ करें।"
@@ -922,14 +828,6 @@ msgstr "इस खाते के लिए धनराशि से जुड
 msgid "Another Market Close is still in progress. Try again when it finishes."
 msgstr "एक अन्य मार्केट क्लोज़ अभी जारी है। इसके पूरा होने के बाद फिर से प्रयास करें।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Another mobile approval is already in progress for this wallet."
-#~ msgstr "इस वॉलेट के लिए एक अन्य मोबाइल स्वीकृति पहले से जारी है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Another mobile approval is being prepared for this wallet."
-#~ msgstr "इस वॉलेट के लिए एक अन्य मोबाइल स्वीकृति तैयार की जा रही है।"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Another order for one of these markets is still being confirmed."
 msgstr "इनमें से एक बाज़ार के लिए एक अन्य ऑर्डर की पुष्टि अभी जारी है।"
@@ -955,10 +853,6 @@ msgstr "एक और वॉलेट स्वीकृति पहले स�
 #: src/config/tooltips.ts
 msgid "Any portion that is not immediately filled will be canceled."
 msgstr "जो भी हिस्सा तुरंत भरा नहीं जाता, वह रद्द कर दिया जाएगा।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Anyone who scans or captures the QR can trade as this Agent."
-#~ msgstr "जो भी QR को स्कैन या कैप्चर करता है, वह इस एजेंट के रूप में ट्रेड कर सकता है।"
 
 #: src/components/api-wallet/api-wallet-view.tsx
 #: src/components/trade/mobile/mobile-nav-drawer.tsx
@@ -997,33 +891,13 @@ msgstr "स्वीकृति"
 msgid "Approval and removal require the matching master wallet."
 msgstr "स्वीकृति और हटाने के लिए मेल खाता मास्टर वॉलेट आवश्यक है।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approval verification pending"
-#~ msgstr "स्वीकृति सत्यापन लंबित है"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve a mobile trading key"
-#~ msgstr "एक मोबाइल ट्रेडिंग कुंजी स्वीकृत करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve a trading key on this desktop and move it to your phone only through the QR code."
-#~ msgstr ""
-
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Approve access"
 msgstr "पहुँच स्वीकृत करें"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve builder fee"
-#~ msgstr ""
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Approve in wallet"
 msgstr "वॉलेट में स्वीकृत करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve in wallet..."
-#~ msgstr "वॉलेट में स्वीकृत करें..."
 
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Approve mobile trading access"
@@ -1033,21 +907,9 @@ msgstr "मोबाइल ट्रेडिंग पहुँच स्वी
 msgid "Approve mobile trading key"
 msgstr "मोबाइल ट्रेडिंग कुंजी स्वीकृत करें"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approve QR code with wallet..."
-#~ msgstr ""
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Approving {symbol}..."
 msgstr "{symbol} स्वीकृत किया जा रहा है..."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Approving a new mobile key replaces the previous mobile key."
-#~ msgstr "नई मोबाइल कुंजी स्वीकृत करने से पिछली मोबाइल कुंजी बदल जाती है।"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "अनुमानित: SDK कच्चे कुल मान को JavaScript संख्या के रूप में पार्स करता है।"
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1197,10 +1059,6 @@ msgstr "उपलब्ध राशि सत्यापित नहीं �
 msgid "Available for delegation"
 msgstr "डेलीगेशन के लिए उपलब्ध"
 
-#: src/hooks/trade/use-account-overview-labels.ts
-#~ msgid "Available funds are in Spot"
-#~ msgstr "उपलब्ध धन Spot में है"
-
 #: src/components/staking/staking-view.tsx
 msgid "Available in Spot"
 msgstr "स्पॉट में उपलब्ध"
@@ -1275,10 +1133,6 @@ msgstr "वॉल्ट पर वापस जाएँ"
 msgid "Backstop Liquidation: {direction}"
 msgstr "बैकस्टॉप लिक्विडेशन: {direction}"
 
-#: src/config/ui-text.ts
-#~ msgid "Balance"
-#~ msgstr "शेष"
-
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/tradebox/trade-form-fields.tsx
 msgid "Balance available to trade"
@@ -1289,15 +1143,6 @@ msgstr "ट्रेड के लिए उपलब्ध बैलेंस"
 msgid "Balance changed before submission. Review the updated balance and try again."
 msgstr "सबमिट करने से पहले बैलेंस बदल गया। अपडेट किया गया बैलेंस देखें और फिर से प्रयास करें।"
 
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Balance data is stale."
-#~ msgstr "शेष राशि का डेटा पुराना है।"
-
-#: src/components/trade/positions/balances-tab.tsx
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Balance data is stale. Actions are temporarily unavailable."
-#~ msgstr "शेष राशि का डेटा पुराना है। कार्रवाइयाँ अस्थायी रूप से उपलब्ध नहीं हैं।"
-
 #: src/hooks/trade/use-funds-action-availability.ts
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Balance data is unavailable. Try again after the connection recovers."
@@ -1306,10 +1151,6 @@ msgstr "शेष राशि का डेटा उपलब्ध नही�
 #: src/config/trade.ts
 msgid "Balances"
 msgstr "बैलेंस"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Balances remain unknown and every staking action is disabled until fresh data is verified."
-#~ msgstr "नया डेटा सत्यापित होने तक बैलेंस अज्ञात रहेगा और हर स्टेकिंग कार्रवाई अक्षम रहेगी।"
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/components/trade/orderbook/orderbook-row.tsx
@@ -1345,10 +1186,6 @@ msgstr "उधार ब्याज"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Borrowed {quantity}"
 msgstr "{quantity} उधार लिया गया"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Borrowed {token}"
-#~ msgstr "{token} उधार लिया"
 
 #: src/components/earn/earn-view.tsx
 msgid "Borrowing is automated in Portfolio Margin mode."
@@ -1402,10 +1239,6 @@ msgstr "बिल्डर पुरस्कार (संचयी)"
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Builder rewards are a cumulative source breakdown, not an additional reward balance."
 msgstr "बिल्डर पुरस्कार स्रोत के अनुसार संचयी विवरण हैं, अतिरिक्त पुरस्कार बैलेंस नहीं।"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Builder totals are cumulative attribution and are not added to claimable rewards."
-#~ msgstr "Builder के कुल आंकड़े संचयी एट्रिब्यूशन हैं और उन्हें दावा योग्य रिवॉर्ड में नहीं जोड़ा जाता।"
 
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -1584,18 +1417,6 @@ msgstr "केवल कम करें के कारण रद्द"
 msgid "Canceled due to the open interest cap"
 msgstr "ओपन इंटरेस्ट सीमा के कारण रद्द"
 
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/cancel-all-orders-modal.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Canceling..."
-#~ msgstr "रद्द हो रहा है..."
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "Cancellation submitted. Waiting for the open-orders update."
-#~ msgstr "रद्द करने का अनुरोध भेज दिया गया। खुले ऑर्डर के अपडेट की प्रतीक्षा है।"
-
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
@@ -1640,10 +1461,6 @@ msgstr "कार्ड खरीदारी सबमिट की गई"
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "CCTP deposits are awaiting funded end-to-end verification for this network."
 msgstr "इस नेटवर्क पर CCTP जमा का वास्तविक धनराशि के साथ शुरू से अंत तक सत्यापन बाकी है।"
-
-#: src/components/trade/tradebox/leverage-control.tsx
-#~ msgid "Change leverage"
-#~ msgstr "लेवरेज बदलें"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
 #: src/components/leaderboard/leaderboard-view.tsx
@@ -1697,19 +1514,11 @@ msgstr "अनुरोध, कोड, खाता, नेटवर्क औ�
 msgid "Check the wallet address or display name, or the account may not meet the current criteria."
 msgstr "वॉलेट पता या डिस्प्ले नाम जाँचें; संभव है कि खाता मौजूदा मानदंडों को पूरा न करता हो।"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Check your balance and withdrawal history before retrying."
-#~ msgstr "दोबारा कोशिश करने से पहले अपना बैलेंस और निकासी इतिहास जाँचें।"
-
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Check your balances and the Deposits & Withdrawals history before retrying."
 msgstr "दोबारा कोशिश करने से पहले अपने बैलेंस और जमा और निकासी का इतिहास जाँचें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Checking account..."
-#~ msgstr "खाता जाँचा जा रहा है..."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Checking fresh API wallet data…"
@@ -1723,29 +1532,13 @@ msgstr "क्षेत्रीय उपलब्धता जाँची ज
 msgid "Checking regional availability. Funds actions are temporarily unavailable."
 msgstr "आपके क्षेत्र में उपलब्धता की जाँच की जा रही है। धन संबंधी कार्रवाइयाँ अस्थायी रूप से उपलब्ध नहीं हैं।"
 
-#: src/components/trade/tradebox/trade-panel.tsx
-#~ msgid "Checking regional availability. Trading is temporarily unavailable."
-#~ msgstr "क्षेत्रीय उपलब्धता जाँची जा रही है। ट्रेडिंग अस्थायी रूप से उपलब्ध नहीं है।"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Checking regional availability. Vault actions are temporarily unavailable."
-#~ msgstr "क्षेत्रीय उपलब्धता जाँची जा रही है। वॉल्ट कार्रवाइयाँ अस्थायी रूप से उपलब्ध नहीं हैं।"
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "Checking the current Hyperliquid deposit route..."
 msgstr "Hyperliquid के मौजूदा जमा रूट की जाँच की जा रही है..."
 
-#: src/components/trade/tradebox/deposit/withdraw-form.tsx
-#~ msgid "Checking the current Hyperliquid withdrawal route..."
-#~ msgstr "Hyperliquid के मौजूदा निकासी रूट की जाँच की जा रही है..."
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Checking the submitted bridge transaction..."
 msgstr "सबमिट किया गया ब्रिज लेन-देन जाँचा जा रहा है..."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Checking..."
-#~ msgstr "जांच हो रही है..."
 
 #: src/components/vaults/vaults-list.tsx
 msgid "Child"
@@ -1766,11 +1559,6 @@ msgstr "अलग मार्केट, दिशा, प्रकार या
 #: src/lib/errors/action-error.ts
 msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "Circle CCTP जमा प्रति ट्रांसफ़र {limit} USDC तक सीमित हैं।"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "Circle CCTP जमा प्रति ट्रांसफ़र 10,000,000 USDC तक सीमित हैं।"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -1797,24 +1585,9 @@ msgstr "Circle ने यह ट्रांसफ़र पूरा नही�
 msgid "Circle is forwarding your USDC to Hyperliquid. Do not submit this deposit again."
 msgstr "Circle आपके USDC को Hyperliquid पर फ़ॉरवर्ड कर रहा है। यह जमा दोबारा सबमिट न करें।"
 
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Circle is minting and forwarding USDC to Hyperliquid. Do not resubmit the same transfer."
-#~ msgstr "Circle USDC मिंट करके Hyperliquid को फ़ॉरवर्ड कर रहा है। उसी ट्रांसफ़र को दोबारा सबमिट न करें।"
-
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Circle submitted the HyperEVM forwarding transaction. HyperCore credit may take additional time."
-#~ msgstr "Circle ने HyperEVM फ़ॉरवर्डिंग ट्रांज़ैक्शन सबमिट कर दिया है। HyperCore में क्रेडिट होने में अतिरिक्त समय लग सकता है।"
-
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Circle testnet जमा प्रति ट्रांसफ़र {limit} USDC तक सीमित हैं।"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Circle testnet जमा प्रति ट्रांसफ़र 1,000 USDC तक सीमित हैं।"
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1827,10 +1600,6 @@ msgstr "परिसंचारी आपूर्ति"
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Claim all"
 msgstr "सभी प्राप्त करें"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Claim all available rewards"
-#~ msgstr "सभी उपलब्ध पुरस्कार प्राप्त करें"
 
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/referrals/referral-dashboard.tsx
@@ -1958,10 +1727,6 @@ msgstr "सभी पोज़िशन बंद करें"
 msgid "Close all positions summary"
 msgstr "सभी पोज़िशन बंद करने का सारांश"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Close and reopen this dialog after the position data refreshes."
-#~ msgstr "पोज़िशन डेटा रीफ़्रेश होने के बाद इस डायलॉग को बंद करके फिर से खोलें।"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Close API wallet action"
 msgstr "API वॉलेट कार्रवाई बंद करें"
@@ -1987,10 +1752,6 @@ msgstr "ऑर्डर पुष्टि बंद करें"
 #: src/components/trade/mobile/mobile-order-modification-modal.tsx
 msgid "Close order modification"
 msgstr "ऑर्डर संशोधन बंद करें"
-
-#: src/hooks/trade/use-position-market-close-submit.ts
-#~ msgid "Close order submitted"
-#~ msgstr "क्लोज़ ऑर्डर सबमिट हो गया"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Close orders rejected"
@@ -2157,14 +1918,6 @@ msgstr "कमोडिटीज़"
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "दोनों पूरे पतों का मिलान अपने एक्ज़ीक्यूटर से करें। यह कुंजी पूरे बैलेंस का इस्तेमाल ट्रेडिंग के लिए कर सकती है।"
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "अपनी चुनी हुई अवधि में सार्वजनिक खातों के प्रदर्शन की तुलना करें।"
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "प्रोटोकॉल के चरण पूरे करें, फिर अपना आधिकारिक Hyperliquid रेफ़रल लिंक साझा करें।"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -2232,18 +1985,6 @@ msgstr "ऑर्डर आकार परिवर्तन की पुष�
 msgid "Confirm removal"
 msgstr "हटाने की पुष्टि करें"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm revoke"
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm revoke in wallet"
-#~ msgstr "वॉलेट में निरस्तीकरण की पुष्टि करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Confirm the approval only in the selected master wallet."
-#~ msgstr "स्वीकृति की पुष्टि केवल चयनित मास्टर वॉलेट में करें।"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Confirm the exact public operation in your master wallet."
 msgstr "अपने मास्टर वॉलेट में इसी सार्वजनिक ऑपरेशन की पुष्टि करें।"
@@ -2269,33 +2010,13 @@ msgstr "ट्रिगर मूल्य परिवर्तन की प�
 msgid "Confirmed"
 msgstr "पुष्टि हो गई"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "confirmed on Arbitrum. Hyperliquid credit usually arrives within a minute."
-#~ msgstr "Arbitrum पर पुष्टि हो गई। Hyperliquid क्रेडिट आम तौर पर एक मिनट के भीतर आ जाता है।"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "confirming"
-#~ msgstr "पुष्टि जारी"
-
 #: src/lib/trade/order-notification-copy.ts
 msgid "Confirming — do not resubmit"
 msgstr "पुष्टि जारी — दोबारा सबमिट न करें"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Confirming exchange status..."
-#~ msgstr "एक्सचेंज की स्थिति की पुष्टि की जा रही है..."
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Confirming on destination..."
 msgstr "गंतव्य पर पुष्टि की जा रही है..."
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Confirming order status. Do not retry."
-#~ msgstr "ऑर्डर की स्थिति की पुष्टि की जा रही है। दोबारा प्रयास न करें।"
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Confirming..."
-#~ msgstr "पुष्टि की जा रही है..."
 
 #: src/components/trade/components/wallet-modal.tsx
 #: src/components/trade/header/user-menu.tsx
@@ -2339,10 +2060,6 @@ msgstr "जमा करने के लिए मालिक वॉलेट 
 msgid "Connect the selected master wallet before linking a mobile device."
 msgstr "मोबाइल डिवाइस लिंक करने से पहले चयनित मास्टर वॉलेट कनेक्ट करें।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Connect the selected master wallet before resetting mobile access."
-#~ msgstr "मोबाइल एक्सेस रीसेट करने से पहले चयनित मास्टर वॉलेट कनेक्ट करें।"
-
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "वॉल्ट इक्विटी निकालने के लिए सत्यापित मालिक वॉलेट कनेक्ट करें।"
@@ -2373,10 +2090,6 @@ msgstr "वॉलेट कनेक्ट करें"
 #: src/config/desktop-nav.ts
 msgid "Connect Wallet"
 msgstr "वॉलेट कनेक्ट करें"
-
-#: src/components/portfolio/portfolio-page.tsx
-#~ msgid "Connect wallet to view portfolio"
-#~ msgstr "पोर्टफोलियो देखने के लिए वॉलेट कनेक्ट करें"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Connect wallet to view positions"
@@ -2446,10 +2159,6 @@ msgstr "TWAP इतिहास देखने के लिए अपना �
 msgid "Connect your wallet to view TWAP orders."
 msgstr "TWAP ऑर्डर देखने के लिए अपना वॉलेट कनेक्ट करें।"
 
-#: src/components/trade/mobile/mobile-account-view.tsx
-#~ msgid "Connect your wallet to view your account, positions, and start trading."
-#~ msgstr "अपना खाता, पोज़िशन देखने और ट्रेडिंग शुरू करने के लिए अपना वॉलेट कनेक्ट करें।"
-
 #: src/config/footer-links.ts
 msgid "Connected"
 msgstr "कनेक्टेड"
@@ -2511,10 +2220,6 @@ msgstr "आगे बढ़ने पर यह सत्यापित सा�
 #: src/config/market-header.ts
 msgid "Contract"
 msgstr "कॉन्ट्रैक्ट"
-
-#: src/components/legal/document-chrome.tsx
-#~ msgid "Cookie Policy"
-#~ msgstr "कुकी नीति"
 
 #: src/components/trade/market-overview.tsx
 #: src/components/trade/mobile/mobile-market-bar.tsx
@@ -2592,37 +2297,13 @@ msgstr "Hyperliquid पर यह जाँचा नहीं जा सका 
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "Hyperliquid पर स्वीकृति जाँची नहीं जा सकी। कुछ भी इम्पोर्ट नहीं हुआ। फिर से प्रयास करें।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not check the builder fee approval on Hyperliquid. Nothing was signed. Try again."
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not check this account on Hyperliquid. Nothing was signed. Retry the check."
-#~ msgstr ""
-
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "आपके टोकन बैलेंस प्राप्त नहीं हो सके"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Could not import phone access. Retry or create a new desktop QR."
-#~ msgstr "फ़ोन एक्सेस इम्पोर्ट नहीं हो सका। दोबारा प्रयास करें या नया डेस्कटॉप QR बनाएं।"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "वॉलेट निर्यात नहीं खुल सका। सिस्टम ब्राउज़र में उसी {BRAND_NAME} साइट पर उसी ईमेल से फिर कोशिश करें।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not render QR. Create a new key."
-#~ msgstr "QR रेंडर नहीं हो सका। नई कुंजी बनाएं।"
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "Could not start app installation. Use your browser menu to install, or go back to connect."
 msgstr "ऐप इंस्टॉलेशन शुरू नहीं किया जा सका। इंस्टॉल करने के लिए अपने ब्राउज़र मेनू का उपयोग करें, या कनेक्ट करने के लिए वापस जाएं।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Could not verify current mobile access."
-#~ msgstr "वर्तमान मोबाइल एक्सेस सत्यापित नहीं हो सका।"
 
 #: src/components/agents/order-draft/agent-draft-hint.tsx
 #: src/components/agents/order-draft/agent-draft-hint.tsx
@@ -2649,10 +2330,6 @@ msgstr "मार्केट सूची लोड नहीं हो सक�
 msgid "Create a code after Hyperliquid confirms your eligibility. It cannot be changed from this page later."
 msgstr "Hyperliquid द्वारा पात्रता की पुष्टि के बाद कोड बनाएं। इसे बाद में इस पेज से बदला नहीं जा सकता।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Create a desktop trading key and transfer it only through a QR code."
-#~ msgstr "डेस्कटॉप ट्रेडिंग कुंजी बनाएं और उसे केवल QR कोड के माध्यम से ट्रांसफ़र करें।"
-
 #: src/components/trade/positions/twap-tab.tsx
 msgid "Create a TWAP order from Advanced order settings to execute it in smaller batches."
 msgstr "छोटे-छोटे बैचों में निष्पादन के लिए उन्नत ऑर्डर सेटिंग्स से TWAP ऑर्डर बनाएं।"
@@ -2660,10 +2337,6 @@ msgstr "छोटे-छोटे बैचों में निष्पा�
 #: src/components/referrals/referral-code-card.tsx
 msgid "Create code"
 msgstr "कोड बनाएं"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Create phone access"
-#~ msgstr "फ़ोन एक्सेस बनाएं"
 
 #: src/components/referrals/referral-action-modal.tsx
 #: src/components/referrals/referral-code-card.tsx
@@ -2700,10 +2373,6 @@ msgstr "क्रॉस"
 msgid "Cross Account Leverage"
 msgstr "क्रॉस खाता लेवरेज"
 
-#: src/config/ui-text.ts
-#~ msgid "Cross Leverage"
-#~ msgstr "क्रॉस लीवरेज"
-
 #: src/config/account-labels.ts
 #: src/hooks/trade/use-account-overview-labels.ts
 msgid "Cross Maintenance Margin"
@@ -2731,10 +2400,6 @@ msgstr "CSV निर्यात इतिहास सीमा तक पह�
 #: src/hooks/trade/use-twap-fill-history-csv.ts
 msgid "CSV exported."
 msgstr "CSV निर्यात हो गया।"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Cumulative builder"
-#~ msgstr "संचयी Builder"
 
 #: src/components/trade/positions/positions-tab.tsx
 msgid "Cumulative funding paid or received since this position was opened."
@@ -2820,10 +2485,6 @@ msgstr "कंसेंसस को समर्थन देने और प�
 #: src/components/staking/staking-view.tsx
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "कंसेंसस को समर्थन देने और पुरस्कार अर्जित करने के लिए HYPE को वैलिडेटर के पास डेलीगेट करें। अनडेलीगेट करने पर HYPE उपलब्ध स्टेकिंग बैलेंस में लौटता है; केवल स्पॉट में अलग ट्रांसफ़र करने पर टेस्टनेट कतार शुरू होती है, जिसमें लगभग पाँच मिनट लगते हैं।"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "डेलीगेट किया गया"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
@@ -2922,10 +2583,6 @@ msgstr "अपने कनेक्ट किए गए वॉलेट से 
 msgid "Deposit status unknown"
 msgstr "जमा की स्थिति अज्ञात है"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Deposit submitted"
-#~ msgstr "जमा सबमिट हो गया"
-
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/tests/cctp-deposit-notification-lifecycle.test.tsx
@@ -2960,10 +2617,6 @@ msgstr "जमा लेनदेन सबमिट हो गया, लेक
 msgid "Deposit unavailable"
 msgstr "जमा उपलब्ध नहीं है"
 
-#: src/components/trade/mobile/mobile-account-view.tsx
-#~ msgid "Deposit USDC"
-#~ msgstr "USDC जमा करें"
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "Deposit USDC from Arbitrum"
@@ -2972,10 +2625,6 @@ msgstr "Arbitrum से USDC जमा करें"
 #: src/components/vaults/vaults-list.tsx
 msgid "Deposited"
 msgstr "जमा किया गया"
-
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Deposited and Leading filters fail closed until both account snapshots are available."
-#~ msgstr "दोनों खाता स्नैपशॉट उपलब्ध होने तक जमा और लीडिंग फ़िल्टर सुरक्षित रूप से अक्षम रहते हैं।"
 
 #: src/components/trade/tradebox/deposit/deposit-method-chooser.tsx
 #: src/lib/trade/privy-fiat-funding-feedback.ts
@@ -2993,10 +2642,6 @@ msgstr "जमाकर्ता"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "जमाकर्ता"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "दिखाए गए जमाकर्ता"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3046,10 +2691,6 @@ msgstr "जमा चालू हैं"
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Desktop layout"
 msgstr "डेस्कटॉप लेआउट"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Desktop QR loaded"
-#~ msgstr "डेस्कटॉप QR लोड हो गया"
 
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
 #: src/components/trade/positions/account-transfers-tab.tsx
@@ -3110,10 +2751,6 @@ msgstr "निदान जानकारी"
 msgid "Direction"
 msgstr "दिशा"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Discard"
-#~ msgstr "त्यागें"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Discard local key"
 msgstr "स्थानीय कुंजी हटाएँ"
@@ -3163,10 +2800,6 @@ msgstr "डिस्प्ले"
 msgid "Display and language"
 msgstr "डिस्प्ले और भाषा"
 
-#: src/components/trade/mobile/mobile-book-view.tsx
-#~ msgid "Display units"
-#~ msgstr "डिस्प्ले इकाइयाँ"
-
 #: src/components/trade/orderbook/orderbook-hover-tooltip.tsx
 msgid "Distance from mid"
 msgstr "मध्य मूल्य से दूरी"
@@ -3183,10 +2816,6 @@ msgstr "मार्क से दूरी {markDistanceLabel}"
 msgid "Do I need to code?"
 msgstr "क्या मुझे कोडिंग आनी चाहिए?"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Do not photograph, copy, share, or screen-record the QR code."
-#~ msgstr "QR कोड की फ़ोटो न लें, उसे कॉपी, शेयर या स्क्रीन-रिकॉर्ड न करें।"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Do not submit again while Hyperliquid history is checked."
 msgstr "Hyperliquid इतिहास की जाँच के दौरान दोबारा अनुरोध न भेजें।"
@@ -3194,10 +2823,6 @@ msgstr "Hyperliquid इतिहास की जाँच के दौरा�
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Do not submit again. Verify this operation against the public ledger first."
 msgstr "दोबारा अनुरोध न भेजें। पहले सार्वजनिक लेजर से इस ऑपरेशन का सत्यापन करें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Do not submit another revocation. Retry the read-only verification."
-#~ msgstr "दूसरा निरस्तीकरण सबमिट न करें। रीड-ओनली सत्यापन दोबारा प्रयास करें।"
 
 #: src/components/staking/staking-view.tsx
 msgid "Do not submit another staking funds operation. The shared recovery panel will keep checking Hyperliquid history."
@@ -3267,10 +2892,6 @@ msgstr "अर्न"
 msgid "Earn Action History"
 msgstr "अर्न कार्रवाई इतिहास"
 
-#: src/components/portfolio/portfolio-overview.tsx
-#~ msgid "Earn Balance"
-#~ msgstr "अर्न बैलेंस"
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Earn balances changed before submission. Review the updated amounts and try again."
 msgstr "सबमिट करने से पहले अर्न बैलेंस बदल गया। अपडेट की गई राशि देखें और फिर से प्रयास करें।"
@@ -3334,10 +2955,6 @@ msgstr "सक्षम करें"
 #: src/lib/trade/use-button-content.ts
 msgid "Enable Trading"
 msgstr "ट्रेडिंग सक्षम करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Enable trading and approve the builder fee on this desktop before linking a phone."
-#~ msgstr "फ़ोन लिंक करने से पहले इस डेस्कटॉप पर ट्रेडिंग सक्षम करें और बिल्डर फ़ीस स्वीकृत करें।"
 
 #: src/components/trade/components/trading-action-button.tsx
 msgid "Enabling"
@@ -3420,11 +3037,6 @@ msgstr "मान्य TP/SL ऑर्डर कॉन्फ़िगरेश�
 msgid "Enter a valid trigger price"
 msgstr "मान्य ट्रिगर मूल्य दर्ज करें"
 
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Enter a valid trigger price using the market's price precision."
-#~ msgstr "बाज़ार की मूल्य परिशुद्धता के अनुसार मान्य ट्रिगर मूल्य दर्ज करें।"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Enter an amount."
 msgstr "राशि दर्ज करें।"
@@ -3467,14 +3079,6 @@ msgstr "TP या SL कीमत दर्ज करें"
 msgid "Enter trigger price"
 msgstr "ट्रिगर कीमत दर्ज करें"
 
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Entire {token} borrow"
-#~ msgstr "पूरा {token} उधार"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Entire {token} supply"
-#~ msgstr "पूरी {token} सप्लाई"
-
 #: src/components/trade/positions/position-limit-close-modal.tsx
 #: src/components/trade/positions/position-market-close-modal.tsx
 msgid "Entry price"
@@ -3515,10 +3119,6 @@ msgstr "कनेक्शन स्थापित करें"
 #: src/components/staking/staking-view.tsx
 msgid "Estimated APR {0}"
 msgstr "अनुमानित APR {0}"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Estimated APR unavailable"
-#~ msgstr "अनुमानित APR उपलब्ध नहीं है"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Estimated fee"
@@ -3628,10 +3228,6 @@ msgstr "समाप्त"
 msgid "Expires {expiresAt}"
 msgstr "समाप्ति: {expiresAt}"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Expires {expiresAtLabel}."
-#~ msgstr "{expiresAtLabel} को समाप्त होगा।"
-
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Expires today"
@@ -3696,10 +3292,6 @@ msgstr "ट्रेड इतिहास निर्यात हो रह�
 msgid "Exporting TWAP fill history..."
 msgstr "TWAP निष्पादन इतिहास निर्यात हो रहा है..."
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "failed"
-#~ msgstr "विफल"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
@@ -3714,10 +3306,6 @@ msgstr "क्लोज़ ऑर्डर तैयार करने मे�
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Failed to cancel order."
 msgstr "ऑर्डर रद्द नहीं किया जा सका।"
-
-#: src/lib/trade/order-submission-feedback.ts
-#~ msgid "Failed to cancel TWAP order."
-#~ msgstr "TWAP ऑर्डर रद्द नहीं किया जा सका।"
 
 #: src/components/trade/header/language-switcher.tsx
 #: src/components/trade/header/language-switcher.tsx
@@ -3758,62 +3346,9 @@ msgstr "ट्रेड इतिहास निर्यात करने �
 msgid "Failed to export TWAP fill history."
 msgstr "TWAP निष्पादन इतिहास निर्यात करने में विफल।"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "बैलेंस लोड करने में विफल"
-
-#: src/components/trade/positions/balances-tab.tsx
-#: src/components/trade/tradebox/account-panel.tsx
-#~ msgid "Failed to load balances."
-#~ msgstr "शेष लोड करने में विफल।"
-
-#: src/components/trade/positions/account-transfers-tab.tsx
-#~ msgid "Failed to load deposits and withdrawals."
-#~ msgstr "जमा और निकासी लोड नहीं हो सके।"
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Failed to load funding payments."
-#~ msgstr "फंडिंग भुगतान लोड नहीं किए जा सके।"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "बाज़ार श्रेणियां लोड नहीं हो सकीं।"
-
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Failed to load open orders."
-#~ msgstr "खुले ऑर्डर लोड करने में विफल।"
-
-#: src/config/ui-text.ts
-#~ msgid "Failed to load order book."
-#~ msgstr "ऑर्डर बुक लोड करने में विफल।"
-
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Failed to load order history."
-#~ msgstr "ऑर्डर इतिहास लोड करने में विफल।"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "पोजीशन लोड करने में विफल।"
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Failed to load trade history."
-#~ msgstr "ट्रेड इतिहास लोड करने में विफल।"
-
-#: src/components/trade/orderbook/trades-panel.tsx
-#~ msgid "Failed to load trades."
-#~ msgstr "ट्रेड लोड करने में विफल।"
-
-#: src/components/trade/positions/twap-fill-history-table.tsx
-#~ msgid "Failed to load TWAP fill history."
-#~ msgstr "TWAP निष्पादन इतिहास लोड नहीं हो सका।"
-
-#: src/components/trade/positions/twap-history-table.tsx
-#~ msgid "Failed to load TWAP history."
-#~ msgstr "TWAP इतिहास लोड नहीं हो सका।"
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Failed to load TWAP orders."
-#~ msgstr "TWAP ऑर्डर लोड नहीं किए जा सके।"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -3832,10 +3367,6 @@ msgstr "पोज़िशन रिवर्स करने में वि�
 msgid "Failed to save image"
 msgstr "छवि सहेजने में विफल"
 
-#: src/components/trade/positions/position-pnl-share-modal.tsx
-#~ msgid "Failed to save share image"
-#~ msgstr "शेयर इमेज सहेजने में विफल"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to submit close orders"
 msgstr "क्लोज़ ऑर्डर सबमिट करने में विफल"
@@ -3844,17 +3375,9 @@ msgstr "क्लोज़ ऑर्डर सबमिट करने मे�
 msgid "Failed to terminate TWAP."
 msgstr "TWAP समाप्त नहीं हो सका।"
 
-#: src/components/trade/tradebox/account-mode-modal.tsx
-#~ msgid "Failed to update account mode"
-#~ msgstr "खाता मोड अपडेट करने में विफल"
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to update isolated margin"
 msgstr "आइसोलेटेड मार्जिन अपडेट नहीं हो सका"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Failed to update TP/SL orders"
-#~ msgstr "TP/SL ऑर्डर अपडेट करने में विफल"
 
 #: src/components/trade/chart/token-selector-content.tsx
 msgid "Favorites"
@@ -3997,10 +3520,6 @@ msgstr "ट्रेड इतिहास को प्रकार के अ�
 msgid "Filter validators"
 msgstr "वैलिडेटर फ़िल्टर करें"
 
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Final amount"
-#~ msgstr "अंतिम राशि"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Finish"
 msgstr "समाप्त करें"
@@ -4024,20 +3543,9 @@ msgstr "उदाहरण: grid-bot"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/tests/cctp-deposit-notification-lifecycle.test.tsx
-#: src/lib/tests/cctp-deposit-tracking-notifier.test.tsx
-#~ msgid "Forward transaction submitted"
-#~ msgstr "फ़ॉरवर्ड ट्रांज़ैक्शन सबमिट किया गया"
-
-#: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Forwarding deposit"
 msgstr "जमा फ़ॉरवर्ड किया जा रहा है"
-
-#: src/components/trade/tradebox/twap-order-summary.tsx
-#~ msgid "Frequency"
-#~ msgstr "आवृत्ति"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "Fresh API wallet data could not be verified before signing."
@@ -4081,12 +3589,6 @@ msgctxt "Cumulative position funding"
 msgid "Funding"
 msgstr "फंडिंग"
 
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "FUNDING"
-#~ msgstr "फंडिंग"
-
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Funding comparison"
 msgstr "फंडिंग तुलना"
@@ -4096,10 +3598,6 @@ msgstr "फंडिंग तुलना"
 #: src/config/desktop-nav.ts
 msgid "Funding Comparison"
 msgstr "फंडिंग तुलना"
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Funding data could not be validated. Refresh and try again."
-#~ msgstr "फंडिंग डेटा सत्यापित नहीं किया जा सका। रीफ़्रेश करके फिर प्रयास करें।"
 
 #: src/components/trade/chart/funding-history-panel.tsx
 msgid "Funding history interval"
@@ -4114,14 +3612,6 @@ msgstr "फंडिंग भुगतान"
 msgid "Funding Payments"
 msgstr "फंडिंग भुगतान"
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments are unavailable"
-#~ msgstr "फंडिंग भुगतान उपलब्ध नहीं हैं"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments for {0}"
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Funding payments for <0>{0}</0>"
@@ -4130,10 +3620,6 @@ msgstr "<0>{0}</0> के फंडिंग भुगतान"
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Funding payments pagination"
 msgstr "फंडिंग भुगतान पेज नेविगेशन"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Funding payments will load automatically when the connection returns."
-#~ msgstr "कनेक्शन वापस आने पर फंडिंग भुगतान अपने-आप लोड हो जाएँगे।"
 
 #: src/components/funding-comparison/funding-comparison-view.tsx
 msgid "Funding period"
@@ -4144,10 +3630,6 @@ msgstr "फंडिंग अवधि"
 msgid "Funding Rate"
 msgstr "फंडिंग दर"
 
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "एक्सचेंजों के बीच फंडिंग दर का अंतर।"
-
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
 msgstr "फंडिंग दर इतिहास"
@@ -4156,10 +3638,6 @@ msgstr "फंडिंग दर इतिहास"
 #: src/components/trade/positions/funding-tab.tsx
 msgid "Funding shown"
 msgstr "प्रदर्शित फंडिंग"
-
-#: src/components/trade/positions/funding-tab.tsx
-#~ msgid "Funding updates paused."
-#~ msgstr "फंडिंग अपडेट रुके हुए हैं।"
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Funds action progress"
@@ -4181,10 +3659,6 @@ msgstr "इस खाते के लिए धन संबंधी कार
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Funds are in Spot account"
 msgstr "धन Spot खाते में है"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Funds arrive after the withdrawal is confirmed on Arbitrum. Check the destination account for receipt."
-#~ msgstr "Arbitrum पर निकासी की पुष्टि होने के बाद राशि पहुँचेगी। प्राप्ति की जाँच गंतव्य खाते में करें।"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Funds operation record cannot be read"
@@ -4302,30 +3776,13 @@ msgstr "ऐतिहासिक APR भविष्य के प्रदर�
 msgid "History"
 msgstr "इतिहास"
 
-#: src/components/trade/positions/history-tab.tsx
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "History data could not be validated. Refresh and try again."
-#~ msgstr "इतिहास डेटा सत्यापित नहीं हो सका। रीफ़्रेश करें और फिर से प्रयास करें।"
-
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Hold for {holdSeconds} seconds to reveal the QR code"
 msgstr "QR कोड दिखाने के लिए {holdSeconds} सेकंड तक दबाकर रखें"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold for 4 seconds to reveal phone access QR"
-#~ msgstr "फ़ोन एक्सेस QR दिखाने के लिए 4 सेकंड दबाए रखें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold for 4 seconds to reveal the QR code"
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Hold to reveal"
 msgstr "दिखाने के लिए दबाकर रखें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hold to reveal QR"
-#~ msgstr "QR दिखाने के लिए दबाए रखें"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hour(s)"
@@ -4338,10 +3795,6 @@ msgstr "प्रति घंटा"
 #: src/components/trade/mobile/mobile-market-bar.tsx
 msgid "Hourly rate paid by longs to shorts (if negative, shorts pay longs). Funding has no associated fee; it is a peer-to-peer transfer between users to push the price toward the spot price. See the documentation for details."
 msgstr "लॉन्ग द्वारा शॉर्ट को चुकाई जाने वाली प्रति घंटे की दर (यदि नकारात्मक हो, तो शॉर्ट लॉन्ग को भुगतान करते हैं)। फंडिंग से कोई अतिरिक्त शुल्क नहीं जुड़ा है; यह कीमत को स्पॉट कीमत की ओर ले जाने के लिए उपयोगकर्ताओं के बीच पीयर-टू-पीयर ट्रांसफर है। विवरण के लिए दस्तावेज़ देखें।"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Hours must be 0-{HOURS_MAX}"
-#~ msgstr "घंटे 0-{HOURS_MAX} के बीच होने चाहिए"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Hours must be 0-{TWAP_HOURS_MAX}"
@@ -4363,10 +3816,6 @@ msgstr "घंटे"
 msgid "HYPE is the native token of Hyperliquid."
 msgstr "HYPE, Hyperliquid का मूल टोकन है।"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Hyperliquid approval could not be checked. Check your connection and retry."
-#~ msgstr "Hyperliquid स्वीकृति जांची नहीं जा सकी। अपना कनेक्शन जांचें और पुनः प्रयास करें।"
-
 #: src/components/agents/agents-view.tsx
 msgid "Hyperliquid balances, positions and trades are public. No account is needed to connect. Check your AI app's permissions too."
 msgstr "Hyperliquid पर बैलेंस, पोज़िशन और ट्रेड सार्वजनिक हैं। कनेक्ट करने के लिए खाते की ज़रूरत नहीं है। अपने AI ऐप की अनुमतियाँ भी जाँचें।"
@@ -4382,11 +3831,6 @@ msgstr "Hyperliquid के दस्तावेज़ों के अनुस
 #: src/lib/errors/action-error.ts
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "Hyperliquid अभी इस खाते को रेफ़रल कोड बनाने के लिए पात्र नहीं दिखाता है।"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4411,10 +3855,6 @@ msgstr "Hyperliquid ने अनुरोध अस्वीकार कर �
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid rejected the verified public request."
 msgstr "Hyperliquid ने सत्यापित सार्वजनिक अनुरोध अस्वीकार कर दिया।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Hyperliquid reports that this trading key was replaced, changed, or expired."
-#~ msgstr "Hyperliquid के अनुसार यह ट्रेडिंग कुंजी प्रतिस्थापित, परिवर्तित या समाप्त हो चुकी है।"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Hyperliquid requires at least $1 to stay supplied. Withdraw everything with Max, or leave at least $1."
@@ -4465,10 +3905,6 @@ msgstr "पहचान epoch"
 msgid "If someone sent you this request, stop. They could lose your whole balance by trading."
 msgstr "अगर यह अनुरोध आपको किसी और ने भेजा है, तो रुक जाएँ। वह व्यक्ति ट्रेडिंग करके आपका पूरा बैलेंस गँवा सकता है।"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "If you did not import this yourself, revoke phone access from the master wallet on desktop now."
-#~ msgstr ""
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "If you paid, USDC arrives in your wallet on Arbitrum once the provider completes the purchase. Check the payment provider's email before trying again."
 msgstr "अगर आपने भुगतान किया है, तो प्रदाता के खरीदारी पूरी करते ही USDC Arbitrum पर आपके वॉलेट में आ जाएंगे। दोबारा कोशिश करने से पहले भुगतान प्रदाता का ईमेल देखें।"
@@ -4500,10 +3936,6 @@ msgstr "फ़ोन एक्सेस इम्पोर्ट करें"
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "Important: send only native USDC on Arbitrum to this address. Other assets, including USDC.e, and transfers on other networks will not be credited to your trading account."
 msgstr "महत्वपूर्ण: इस पते पर केवल Arbitrum पर नेटिव USDC भेजें। अन्य संपत्तियां, जिनमें USDC.e शामिल है, और अन्य नेटवर्क पर किए गए ट्रांसफ़र आपके ट्रेडिंग खाते में जमा नहीं होंगे।"
-
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "Important: this address can only receive native USDC on Arbitrum. Do not send USDC.e or assets from other networks. Minimum deposit is {minimumDeposit}."
-#~ msgstr "महत्वपूर्ण: यह पता केवल Arbitrum पर नेटिव USDC प्राप्त कर सकता है। USDC.e या अन्य नेटवर्क की संपत्तियां न भेजें। न्यूनतम जमा {minimumDeposit} है।"
 
 #: src/routes/mobile-agent-sync.tsx
 msgid "Importing replaces the current trading session on this phone."
@@ -4648,10 +4080,6 @@ msgstr "आइसोलेटेड"
 msgid "Isolated margin"
 msgstr "आइसोलेटेड मार्जिन"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Isolated margin updated"
-#~ msgstr "आइसोलेटेड मार्जिन अपडेट हो गया"
-
 #: src/components/staking/staking-view.tsx
 #: src/components/staking/staking-view.tsx
 msgid "Jailed"
@@ -4669,25 +4097,9 @@ msgstr "शामिल होने का समय"
 msgid "Keep holding for {remainingSeconds}s"
 msgstr "{remainingSeconds} सेकंड और दबाकर रखें"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep holding for 4 seconds. Release, leave, blur, or press Escape to cancel."
-#~ msgstr "4 सेकंड तक दबाए रखें। रद्द करने के लिए छोड़ें, बाहर जाएँ, फ़ोकस हटाएँ या Escape दबाएँ।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep holding... {remainingSeconds}s"
-#~ msgstr "दबाए रखें... {remainingSeconds}s"
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Keep this window open and confirm or reject the request in your wallet. Do not submit another deposit."
 msgstr "इस विंडो को खुला रखें और अपने वॉलेट में अनुरोध को स्वीकार या अस्वीकार करें। दूसरा डिपॉज़िट सबमिट न करें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Keep this window open until Hyperliquid finishes checking the wallet action."
-#~ msgstr "जब तक Hyperliquid वॉलेट कार्रवाई की जांच पूरी न कर ले, यह विंडो खुली रखें।"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "Keep this window open while Hyperliquid processes the request."
-#~ msgstr "Hyperliquid द्वारा अनुरोध संसाधित किए जाने तक यह विंडो खुली रखें।"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Keep this window open."
@@ -4756,10 +4168,6 @@ msgstr "इस बाज़ार से बाहर निकलें"
 #: src/components/trade/tradebox/trade-header.tsx
 msgid "Legacy"
 msgstr "पुराना रिकॉर्ड"
-
-#: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
-#~ msgid "Legacy Bridge2 deposits are no longer accepted. Automatic deposits are paused."
-#~ msgstr "पुराने Bridge2 जमा अब स्वीकार नहीं किए जाते। स्वचालित जमा रोक दिए गए हैं।"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
@@ -4862,10 +4270,6 @@ msgctxt "Position row action"
 msgid "Limit Close {displayName}"
 msgstr "{displayName} लिमिट क्लोज़"
 
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Limit close order placed"
-#~ msgstr "Limit क्लोज़ ऑर्डर लगाया गया"
-
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Limit execution"
 msgstr "लिमिट निष्पादन"
@@ -4894,10 +4298,6 @@ msgstr "डेस्कटॉप वॉलेट लिंक करें"
 msgid "Link mobile device"
 msgstr "मोबाइल डिवाइस लिंक करें"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Linked staking account: {0}."
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(link.stakingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
 msgid "Linked staking account: <0>{0}</0>."
@@ -4925,12 +4325,6 @@ msgstr "लिक्विडेशन मूल्य"
 #: src/components/trade/chart/tradingview-chart.tsx
 msgid "Live chart data is rate limited. Retrying shortly."
 msgstr "लाइव चार्ट डेटा पर दर सीमा लगी है। थोड़ी देर में फिर प्रयास होगा।"
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#: src/components/trade/positions/position-market-close-modal.tsx
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Live position data is stale. Wait for the account connection to recover."
-#~ msgstr "लाइव पोज़िशन डेटा पुराना है। खाते का कनेक्शन बहाल होने की प्रतीक्षा करें।"
 
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Live position data is unavailable. Wait for the account connection to recover before adjusting margin."
@@ -4969,18 +4363,6 @@ msgstr "अधिकृत API वॉलेट लोड हो रहे है
 msgid "Loading balances"
 msgstr "बैलेंस लोड हो रहे हैं"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "सभी चेन पर बैलेंस लोड हो रहे हैं..."
-
-#: src/components/trade/positions/balances-tab.tsx
-#~ msgid "Loading balances..."
-#~ msgstr "शेष लोड हो रहा है..."
-
-#: src/components/trade/positions/account-transfers-tab.tsx
-#~ msgid "Loading deposits and withdrawals..."
-#~ msgstr "जमा और निकासी लोड हो रही है..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -5006,30 +4388,14 @@ msgstr "बाज़ार लोड हो रहे हैं"
 msgid "Loading markets..."
 msgstr "बाज़ार लोड हो रहे हैं..."
 
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Loading open orders..."
-#~ msgstr "खुले ऑर्डर लोड हो रहे हैं..."
-
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "Loading order history"
 msgstr "ऑर्डर इतिहास लोड हो रहा है"
 
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Loading order history..."
-#~ msgstr "ऑर्डर हिस्ट्री लोड हो रही है..."
-
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Loading position data. Switching to Isolated mode is temporarily unavailable."
 msgstr "पोज़िशन डेटा लोड हो रहा है। आइसोलेटेड मोड में स्विच करना अस्थायी रूप से अनुपलब्ध है।"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Loading position..."
-#~ msgstr "पोज़िशन लोड हो रही है..."
-
-#: src/components/trade/positions/positions-tab.tsx
-#~ msgid "Loading positions..."
-#~ msgstr "पोजीशन लोड हो रहे हैं..."
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Loading QR code"
@@ -5051,11 +4417,6 @@ msgstr "स्टेकिंग खाता लोड हो रहा है"
 msgid "Loading staking table"
 msgstr "स्टेकिंग तालिका लोड हो रही है"
 
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#: src/components/trade/positions/position-market-close-modal.tsx
-#~ msgid "Loading the latest position..."
-#~ msgstr "नवीनतम पोज़िशन लोड हो रही है..."
-
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Loading token metadata..."
 msgstr "टोकन मेटाडेटा लोड हो रहा है..."
@@ -5065,22 +4426,6 @@ msgstr "टोकन मेटाडेटा लोड हो रहा है.
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Loading trade history"
 msgstr "ट्रेड इतिहास लोड हो रहा है"
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Loading trade history..."
-#~ msgstr "ट्रेड इतिहास लोड हो रहा है..."
-
-#: src/components/trade/positions/twap-fill-history-table.tsx
-#~ msgid "Loading TWAP fill history..."
-#~ msgstr "TWAP निष्पादन इतिहास लोड हो रहा है..."
-
-#: src/components/trade/positions/twap-history-table.tsx
-#~ msgid "Loading TWAP history..."
-#~ msgstr "TWAP इतिहास लोड हो रहा है..."
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Loading TWAP orders..."
-#~ msgstr "TWAP ऑर्डर लोड हो रहे हैं..."
 
 #: src/components/vaults/vaults-page.tsx
 msgid "Loading Vault details"
@@ -5235,27 +4580,11 @@ msgstr "लीवरेज अपडेट से पहले मार्ज�
 msgid "Margin mode data is unavailable"
 msgstr "मार्जिन मोड डेटा उपलब्ध नहीं है"
 
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Margin mode updated"
-#~ msgstr "Margin मोड अपडेट किया गया"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Margin mode updated. Leverage updated to {leverage}x"
-#~ msgstr "मार्जिन मोड अपडेट हो गया। लीवरेज {leverage}x पर अपडेट किया गया"
-
-#: src/config/ui-text.ts
-#~ msgid "Margin Ratio"
-#~ msgstr "मार्जिन अनुपात"
-
 #: src/components/trade/mobile/mobile-trade-view.tsx
 #: src/components/trade/tradebox/scale-order-summary.tsx
 #: src/config/trade-panel-labels.ts
 msgid "Margin Req."
 msgstr "मार्जिन आवश्यक"
-
-#: src/config/ui-text.ts
-#~ msgid "Margin Used"
-#~ msgstr "उपयोग किया गया मार्जिन"
 
 #: src/config/market-header.ts
 msgid "Mark"
@@ -5353,10 +4682,6 @@ msgctxt "Position row action"
 msgid "Market Close {displayName}"
 msgstr "{displayName} मार्केट क्लोज़"
 
-#: src/components/trade/positions/position-market-close-modal.tsx
-#~ msgid "Market Close {formattedCloseSize} {sizeSymbol}"
-#~ msgstr "मार्केट क्लोज़ {formattedCloseSize} {sizeSymbol}"
-
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Market close confirmation"
 msgstr "मार्केट क्लोज़ पुष्टि"
@@ -5403,14 +4728,6 @@ msgstr "बाज़ार"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "मार्केट"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "मार्केट / लीडरबोर्ड"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Master wallet"
-#~ msgstr "मास्टर वॉलेट"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5537,10 +4854,6 @@ msgstr "न्यूनतम <0>{0}</0>; अधिकतम <1>{1}</1>।"
 msgid "Minimum deposit is {0} USDC"
 msgstr "न्यूनतम जमा {0} USDC है"
 
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Minimum deposit is 5 USDC"
-#~ msgstr "न्यूनतम जमा 5 USDC है"
-
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Minimum order value is {ORDER_MIN_NOTIONAL_USD} USDC after size rounding."
 msgstr "मात्रा को राउंड करने के बाद न्यूनतम ऑर्डर मूल्य {ORDER_MIN_NOTIONAL_USD} USDC है।"
@@ -5563,36 +4876,13 @@ msgid "Minute(s)"
 msgstr "मिनट"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
-#~ msgid "Minutes must be 0-{MINUTES_PER_INPUT_MAX}"
-#~ msgstr "मिनट 0-{MINUTES_PER_INPUT_MAX} के बीच होने चाहिए"
-
-#: src/components/trade/tradebox/trade-form-twap.tsx
 msgid "Minutes must be 0-{TWAP_MINUTES_PER_INPUT_MAX}"
 msgstr "मिनट 0-{TWAP_MINUTES_PER_INPUT_MAX} होने चाहिए"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile access revoked. The inaccessible replacement expires at {expiresAtLabel}."
-#~ msgstr "मोबाइल एक्सेस निरस्त कर दी गई। अप्राप्य प्रतिस्थापन कुंजी {expiresAtLabel} को समाप्त होगी।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile QR creation is temporarily unavailable."
-#~ msgstr "मोबाइल QR बनाना अस्थायी रूप से अनुपलब्ध है।"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 #: src/routes/mobile-agent-sync.tsx
 msgid "Mobile QR import is temporarily unavailable."
 msgstr "मोबाइल QR आयात अस्थायी रूप से अनुपलब्ध है।"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Mobile QR import is unavailable and its temporary copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "मोबाइल QR आयात अनुपलब्ध है और उसकी अस्थायी प्रति हटाई नहीं जा सकी। यह टैब बंद करें और इस साइट का डेटा साफ़ करें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Mobile QR reveal is temporarily unavailable. Revoke this key if you no longer need it."
-#~ msgstr "मोबाइल QR दिखाना अस्थायी रूप से अनुपलब्ध है। यदि अब इस कुंजी की आवश्यकता नहीं है तो इसे निरस्त करें।"
 
 #: src/components/api-wallet/api-wallet-fixture.tsx
 msgid "Mock account"
@@ -5620,10 +4910,6 @@ msgstr "{marketLabel} के लिए ऑर्डर संशोधित क
 #: src/lib/tests/catalog-completeness-contract.test.ts
 msgid "Modify Order for {marketLabel}: {modifyUnavailableReason}"
 msgstr "{marketLabel} के लिए ऑर्डर संशोधित करें: {modifyUnavailableReason}"
-
-#: src/components/trade/mobile/mobile-order-modification-modal.tsx
-#~ msgid "Modifying..."
-#~ msgstr "संशोधित किया जा रहा है..."
 
 #: src/components/trade/mobile/mobile-nav-drawer.tsx
 #: src/config/desktop-nav.ts
@@ -5716,10 +5002,6 @@ msgid "New funds actions are locked until this record is resolved."
 msgstr "इस रिकॉर्ड का समाधान होने तक नई फंड कार्रवाइयाँ लॉक हैं।"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "New mobile pairing is temporarily unavailable"
-#~ msgstr "नई मोबाइल पेयरिंग अस्थायी रूप से अनुपलब्ध है"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "New mobile pairing is temporarily unavailable."
 msgstr "नया मोबाइल लिंक करना अस्थायी रूप से उपलब्ध नहीं है।"
 
@@ -5782,14 +5064,6 @@ msgstr "कोई सक्रिय TWAP ऑर्डर नहीं।"
 msgid "No API wallets authorized"
 msgstr "कोई API वॉलेट अधिकृत नहीं है"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "No approved mobile Agent remains."
-#~ msgstr "कोई स्वीकृत मोबाइल एजेंट शेष नहीं है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "No approved mobile Agent remains. Local mobile access was cleared."
-#~ msgstr "कोई स्वीकृत मोबाइल एजेंट शेष नहीं है। स्थानीय मोबाइल एक्सेस हटा दी गई।"
-
 #: src/lib/errors/definitions/balance.ts
 msgid "No balance"
 msgstr "कोई बैलेंस नहीं"
@@ -5831,14 +5105,6 @@ msgstr "इस बाज़ार के लिए कोई विवरण उ
 #: src/components/vaults/vault-detail-view.tsx
 msgid "No description was provided by the Vault."
 msgstr "वॉल्ट ने कोई विवरण नहीं दिया।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "No desktop QR is loaded. Return to the terminal scanner or scan a fresh QR with your system camera."
-#~ msgstr "कोई डेस्कटॉप QR लोड नहीं है। टर्मिनल स्कैनर पर वापस जाएँ या अपने सिस्टम कैमरे से नया QR स्कैन करें।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "No desktop wallet QR was found."
-#~ msgstr "कोई डेस्कटॉप वॉलेट QR नहीं मिला।"
 
 #: src/components/earn/earn-view.tsx
 msgid "No earn actions yet"
@@ -6054,21 +5320,9 @@ msgstr "एक्सचेंज से कोई जवाब नहीं"
 msgid "No reward assets are currently reported for this account."
 msgstr "इस खाते के लिए अभी कोई पुरस्कार एसेट रिपोर्ट नहीं किया गया है।"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "इस खाते के लिए कोई पुरस्कार रिकॉर्ड नहीं मिला।"
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "कोई रूट उपलब्ध नहीं। कोई अलग राशि या एसेट आज़माएँ।"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "कोई अलग स्टेकिंग खाता लिंक नहीं है।"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "इस खाते के लिए कोई स्टेकिंग कार्रवाई रिकॉर्ड नहीं मिला।"
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -6191,10 +5445,6 @@ msgstr "आधिकारिक वॉल्ट"
 msgid "Offline"
 msgstr "ऑफ़लाइन"
 
-#: src/config/ui-text.ts
-#~ msgid "OI"
-#~ msgstr "OI"
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "On iPhone or iPad, open the Share menu, choose Add to Home Screen, then launch {BRAND_NAME} from your Home Screen."
 msgstr "iPhone या iPad पर शेयर मेनू खोलें, होम स्क्रीन पर जोड़ें चुनें, फिर होम स्क्रीन से {BRAND_NAME} लॉन्च करें।"
@@ -6264,12 +5514,6 @@ msgstr "कमांड मेन्यू खोलें"
 msgid "Open Deposit to prepare your email wallet."
 msgstr "अपना ईमेल वॉलेट तैयार करने के लिए जमा खोलें।"
 
-#: src/components/trade/layout/terminal-loading-workspace.tsx
-#: src/components/trade/market-overview.tsx
-#: src/components/trade/mobile/mobile-market-bar.tsx
-#~ msgid "OPEN INT"
-#~ msgstr "OPEN INT"
-
 #: src/components/trade/chart/token-selector-content.tsx
 #: src/config/market-header.ts
 msgid "Open Interest"
@@ -6335,14 +5579,6 @@ msgstr "एक्सप्लोरर में टोकन खोलें"
 msgid "Opening your order"
 msgstr "आपका ऑर्डर खोला जा रहा है"
 
-#: src/components/staking/staking-action-modal.tsx
-#~ msgid "Operation in progress"
-#~ msgstr "ऑपरेशन जारी है"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Operation verified"
-#~ msgstr "ऑपरेशन सत्यापित हुआ"
-
 #: src/components/trade/components/wallet-modal.tsx
 msgid "OR"
 msgstr "या"
@@ -6350,10 +5586,6 @@ msgstr "या"
 #: src/config/market-header.ts
 msgid "Oracle"
 msgstr "ओरेकल"
-
-#: src/config/ui-text.ts
-#~ msgid "ORACLE"
-#~ msgstr "ऑरेकल"
 
 #: src/components/earn/earn-view.tsx
 msgid "Oracle Price"
@@ -6383,11 +5615,6 @@ msgstr "ऑर्डर बुक"
 msgid "Order book animations"
 msgstr "ऑर्डर बुक एनिमेशन"
 
-#: src/components/trade/components/global-settings-modal.tsx
-#: src/components/trade/components/global-settings-modal.tsx
-#~ msgid "Order book in quote asset"
-#~ msgstr "क्वोट एसेट में ऑर्डर बुक"
-
 #: src/config/orderbook-labels.ts
 msgid "Order book view"
 msgstr "ऑर्डर बुक दृश्य"
@@ -6395,10 +5622,6 @@ msgstr "ऑर्डर बुक दृश्य"
 #: src/lib/trade/order-notification-copy.ts
 msgid "Order canceled"
 msgstr "ऑर्डर रद्द"
-
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order cancellation confirmed."
-#~ msgstr "ऑर्डर रद्दीकरण की पुष्टि हो गई।"
 
 #: src/hooks/trade/use-order-confirmation.ts
 #: src/lib/errors/format.ts
@@ -6410,10 +5633,6 @@ msgstr "पुष्टि से पहले ऑर्डर की शर्�
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Order confirmation"
 msgstr "ऑर्डर की पुष्टि"
-
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order confirmed by the exchange."
-#~ msgstr "एक्सचेंज ने ऑर्डर की पुष्टि कर दी है।"
 
 #: src/lib/trade/order-notification-copy.ts
 #: src/lib/trade/order-submission-feedback.ts
@@ -6435,20 +5654,8 @@ msgid "Order History"
 msgstr "ऑर्डर हिस्ट्री"
 
 #: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Order history is unavailable"
-#~ msgstr "ऑर्डर इतिहास उपलब्ध नहीं है"
-
-#: src/components/historical-orders/historical-orders-page.tsx
 msgid "Order history pagination"
 msgstr "ऑर्डर इतिहास पेज नेविगेशन"
-
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "Order history updates paused."
-#~ msgstr "ऑर्डर इतिहास अपडेट रुके हुए हैं।"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Order history will load automatically when the connection returns."
-#~ msgstr "कनेक्शन वापस आने पर ऑर्डर इतिहास अपने-आप लोड हो जाएगा।"
 
 #: src/components/agents/agents-order-view.tsx
 #: src/components/agents/agents-order-view.tsx
@@ -6463,22 +5670,9 @@ msgstr "ऑर्डर लिंक"
 msgid "Order market context does not match the submitted asset."
 msgstr "ऑर्डर का बाज़ार संदर्भ सबमिट किए गए एसेट से मेल नहीं खाता।"
 
-#: src/components/trade/order-reconciliation.tsx
-#~ msgid "Order modification confirmed."
-#~ msgstr "ऑर्डर संशोधन की पुष्टि हो गई।"
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "Order modification submitted. Waiting for the open-orders update."
-#~ msgstr "ऑर्डर संशोधन सबमिट किया गया। खुले ऑर्डर के अपडेट की प्रतीक्षा है।"
-
 #: src/lib/errors/definitions/reduce-only.ts
 msgid "Order must reduce your current position"
 msgstr "ऑर्डर को आपकी मौजूदा पोज़िशन घटानी चाहिए"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Order Queue"
-#~ msgstr "ऑर्डर कतार"
 
 #: src/components/trade/tradebox/order-toast.tsx
 msgid "Order results"
@@ -6540,15 +5734,6 @@ msgstr "ऑर्डर तब तक बना रहेगा जब तक �
 msgid "Orders"
 msgstr "ऑर्डर"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Orders from the phone include the {BRAND_NAME} builder fee, which only this wallet can approve. Approve it once, then approve the mobile trading key."
-#~ msgstr ""
-
-#: src/components/trade/mobile/mobile-orders-tab.tsx
-#: src/components/trade/positions/orders-tab.tsx
-#~ msgid "Orders with a client order ID cannot be modified here. Cancel and replace the order instead."
-#~ msgstr "क्लाइंट ऑर्डर ID वाले ऑर्डर यहाँ संशोधित नहीं किए जा सकते। इसके बजाय ऑर्डर रद्द करें और नया ऑर्डर लगाएँ।"
-
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/lib/tests/catalog-completeness-contract.test.ts
@@ -6558,10 +5743,6 @@ msgstr "लिंक किए गए TP/SL ऑर्डर वाले ऑर�
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Orders, cancels and other trading actions expire if the exchange has not accepted them within 15 seconds."
 msgstr "ऑर्डर, रद्दीकरण और अन्य ट्रेडिंग कार्रवाइयाँ 15 सेकंड के भीतर एक्सचेंज द्वारा स्वीकार न होने पर समाप्त हो जाती हैं।"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Ordinary order history for {0}"
-#~ msgstr ""
 
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -6593,10 +5774,6 @@ msgstr "अन्य लेजर अपडेट"
 msgid "Owner"
 msgstr "मालिक"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Owner account"
-#~ msgstr "मालिक खाता"
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -6617,10 +5794,6 @@ msgstr "पृष्ठ नहीं मिला"
 msgid "Page reloads when changed"
 msgstr "बदलने पर पेज रीलोड होता है"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "partial"
-#~ msgstr "आंशिक"
-
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Partial amount"
 msgstr "आंशिक राशि"
@@ -6628,10 +5801,6 @@ msgstr "आंशिक राशि"
 #: src/lib/trade/fill-direction.ts
 msgid "Partial Borrow Liquidation"
 msgstr "आंशिक उधार लिक्विडेशन"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Partial result — reopen to retry"
-#~ msgstr "आंशिक परिणाम — पुनः प्रयास के लिए फिर से खोलें"
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially completed"
@@ -6651,16 +5820,6 @@ msgstr "आंशिक निष्पादन {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "कनेक्शन पता पेस्ट करें। साइन-इन की ज़रूरत नहीं है: पूछे जाने पर बिना ऑथेंटिकेशन चुनें।"
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "पॉज़ करें"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "पॉज़ अनुपलब्ध: Hyperliquid सक्रिय TWAP ऑर्डर को पॉज़ करने का समर्थन नहीं करता।"
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -6678,10 +5837,6 @@ msgid "Payment Token"
 msgstr "भुगतान टोकन"
 
 #: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "pending"
-#~ msgstr "लंबित"
-
-#: src/components/trade/tradebox/order-toast.tsx
 msgid "Pending"
 msgstr "लंबित"
 
@@ -6694,10 +5849,6 @@ msgid "Pending operation needs verification"
 msgstr "लंबित ऑपरेशन का सत्यापन आवश्यक है"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "लंबित स्पॉट ट्रांसफ़र"
-
-#: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
 msgstr "स्पॉट में लंबित ट्रांसफ़र"
 
@@ -6708,10 +5859,6 @@ msgstr "प्रदर्शन"
 #: src/components/vaults/vaults-list.tsx
 msgid "Performance period"
 msgstr "प्रदर्शन अवधि"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Permanent link requested for {0}."
-#~ msgstr ""
 
 #. placeholder {0}: shortenAddress(link.stakingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
@@ -6767,25 +5914,9 @@ msgstr "परपेचुअल रखरखाव मार्जिन"
 msgid "Perps PNL"
 msgstr "परपेचुअल PNL"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access could not be activated or fully removed from this device. Clear this site's data before retrying."
-#~ msgstr "फ़ोन एक्सेस इस डिवाइस पर न सक्रिय हो सकी और न ही पूरी तरह हटाई जा सकी। पुनः प्रयास करने से पहले इस साइट का डेटा साफ़ करें।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access could not be saved on this device. Check browser storage and retry."
-#~ msgstr "फ़ोन एक्सेस इस डिवाइस पर सहेजी नहीं जा सकी। ब्राउज़र स्टोरेज जांचें और पुनः प्रयास करें।"
-
-#: src/components/trade/components/mobile-agent-ended-notifier.tsx
-#~ msgid "Phone access ended"
-#~ msgstr ""
-
 #: src/components/trade/components/mobile-agent-ended-notifier.tsx
 msgid "Phone access ended for {account}"
 msgstr "{account} के लिए फ़ोन एक्सेस समाप्त हो गया"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone access is ready, but the temporary QR copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "फ़ोन एक्सेस तैयार है, लेकिन अस्थायी QR प्रति हटाई नहीं जा सकी। यह टैब बंद करें और इस साइट का डेटा साफ़ करें।"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "Phone access QR code"
@@ -6794,10 +5925,6 @@ msgstr "फ़ोन एक्सेस QR कोड"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Phone access ready"
 msgstr "फ़ोन एक्सेस तैयार"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Phone-access storage is unavailable. Close this tab and clear this site's data before scanning again."
-#~ msgstr "फ़ोन एक्सेस स्टोरेज अनुपलब्ध है। दोबारा स्कैन करने से पहले यह टैब बंद करें और इस साइट का डेटा साफ़ करें।"
 
 #. placeholder {0}: input.sideLabel
 #: src/lib/trade/use-button-content.ts
@@ -6808,10 +5935,6 @@ msgstr "{0} ऑर्डर लगाएँ"
 #: src/components/trade/positions/position-limit-close-modal.tsx
 msgid "Place Limit Close"
 msgstr "लिमिट क्लोज़ लगाएँ"
-
-#: src/hooks/trade/use-order-display-labels.ts
-#~ msgid "Placed"
-#~ msgstr "लगाया गया"
 
 #: src/components/staking/staking-fixture.tsx
 msgid "Placeholder validator data for visual review."
@@ -6874,10 +5997,6 @@ msgstr "पोर्टफोलियो खाते का लीवरेज
 #: src/components/portfolio/portfolio-overview.tsx
 msgid "Portfolio account scope"
 msgstr "पोर्टफोलियो खाता दायरा"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "पोर्टफोलियो इतिहास"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
@@ -6943,16 +6062,8 @@ msgid "Position data is unavailable"
 msgstr "पोज़िशन डेटा उपलब्ध नहीं है"
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "पोज़िशन डेटा उपलब्ध नहीं है। मार्जिन मोड बदलने से पहले खाते का कनेक्शन पुनः स्थापित होने की प्रतीक्षा करें।"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
 msgstr "पोज़िशन मार्जिन"
-
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Position reversed — {marketLabel}"
-#~ msgstr "पोज़िशन रिवर्स हो गई — {marketLabel}"
 
 #: src/lib/trade/position-market-close-errors.ts
 #: src/lib/trade/position-submit-feedback.ts
@@ -7046,10 +6157,6 @@ msgstr "लेन-देन तैयार किया जा रहा है
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Preparing your quote..."
 msgstr "आपका कोट तैयार किया जा रहा है..."
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Press and hold for 4 seconds"
-#~ msgstr "4 सेकंड तक दबाकर रखें"
 
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/historical-orders/historical-orders-page.tsx
@@ -7212,18 +6319,10 @@ msgstr "अनुपातिक पोज़िशन क्लोज़"
 msgid "Protection price"
 msgstr "सुरक्षा मूल्य"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "सार्वजनिक वैलिडेटर डेटा दिखाई देता रहेगा। खाता बैलेंस और कार्रवाइयों के लिए सत्यापित मालिक आवश्यक है।"
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
 msgstr "{0} बाज़ार से लिंक करने वाला QR कोड"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "QR reveal progress"
-#~ msgstr "QR दिखाने की प्रगति"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR unavailable"
@@ -7248,10 +6347,6 @@ msgstr "कोट रीफ़्रेश नहीं हो सका। प�
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "कोट अपडेट हो गया है। पुष्टि करने से पहले नई राशि की समीक्षा करें।"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "कोट-एसेट पुरस्कार अलग-अलग दिखाए जाते हैं और उन्हें कभी भी USD में जोड़कर नहीं दिखाया जाता।"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -7290,18 +6385,6 @@ msgstr "दरें बराबर"
 msgid "Read official referral rules"
 msgstr "आधिकारिक रेफ़रल नियम पढ़ें"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "केवल पढ़ने योग्य"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Ready for verification"
-#~ msgstr "सत्यापन के लिए तैयार"
-
-#: src/components/trade/twap-history-feedback.tsx
-#~ msgid "Real-time TWAP updates are unavailable. Showing the latest loaded data."
-#~ msgstr "रीयल-टाइम TWAP अपडेट उपलब्ध नहीं हैं। हाल ही में लोड किया गया डेटा दिखाया जा रहा है।"
-
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
 msgstr "वास्तविक PNL"
@@ -7322,17 +6405,9 @@ msgstr "हाल का इतिहास सुरक्षित प्र�
 msgid "Recent reward claims"
 msgstr "हाल के पुरस्कार प्राप्ति रिकॉर्ड"
 
-#: src/components/referrals/referral-activity.tsx
-#~ msgid "Recent reward claims could not be verified."
-#~ msgstr "हाल के पुरस्कार प्राप्ति रिकॉर्ड सत्यापित नहीं किए जा सके।"
-
 #: src/config/orderbook-labels.ts
 msgid "Recent Trades"
 msgstr "हाल के ट्रेड"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Rechecking approval..."
-#~ msgstr "स्वीकृति दोबारा जांची जा रही है..."
 
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "Recommended"
@@ -7371,10 +6446,6 @@ msgstr "इस ऑर्डर को संशोधित करने से 
 #: src/components/trade/tradebox/deposit/shared-ui.tsx
 msgid "Reconnect wallet"
 msgstr "वॉलेट फिर से कनेक्ट करें"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Recovered in this tab. Expires {expiresAtLabel}."
-#~ msgstr "इस टैब में रिकवर हुआ। {expiresAtLabel} को समाप्त होगा।"
 
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Recovery could not be saved in this browser. Record the Arbitrum transaction hash before closing."
@@ -7445,18 +6516,9 @@ msgstr "रेफ़रल कोड बन गया"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "संचयी वॉल्यूम ${limit} से अधिक होने के बाद रेफ़रल कोड लागू नहीं किए जा सकते।"
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "संचयी वॉल्यूम $10,000 से अधिक होने के बाद रेफ़रल कोड लागू नहीं किए जा सकते।"
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "रेफ़रल कोड 1 से 20 वर्णों के बीच होना चाहिए।"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral data unavailable"
-#~ msgstr "रेफ़रल डेटा उपलब्ध नहीं है"
 
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Referral discounts do not apply to vaults or subaccounts."
@@ -7477,10 +6539,6 @@ msgstr "रेफ़रल अनुरोध पूरा नहीं कि�
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "रेफ़रल अनुरोध अब सक्रिय नहीं है।"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "रेफ़रल चरण, पुरस्कार, छूट और प्राप्ति इतिहास आपके Hyperliquid खाते से संबंधित हैं।"
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7529,18 +6587,6 @@ msgstr "रीफ़्रेश करें"
 msgid "Refresh both devices to update phone access, then create a new QR."
 msgstr "फ़ोन ऐक्सेस अपडेट करने के लिए दोनों डिवाइस पर पेज रीफ़्रेश करें, फिर नया QR कोड बनाएँ।"
 
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "Refresh failed. Previously loaded funding payments remain visible."
-#~ msgstr "रीफ़्रेश विफल रहा। पहले लोड किए गए फंडिंग भुगतान दिखाई देते रहेंगे।"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "Refresh failed. Previously loaded order history remains visible."
-#~ msgstr "रीफ़्रेश विफल रहा। पहले लोड किया गया ऑर्डर इतिहास दिखाई देता रहेगा।"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Refresh failed. Previously loaded trade history remains visible."
-#~ msgstr "रीफ़्रेश विफल रहा। पहले लोड किया गया ट्रेड इतिहास दिखाई देता रहेगा।"
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Refresh quote"
 msgstr "कोट रीफ़्रेश करें"
@@ -7548,18 +6594,6 @@ msgstr "कोट रीफ़्रेश करें"
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Refresh referral data before submitting another signed request."
 msgstr "कोई दूसरा हस्ताक्षरित अनुरोध सबमिट करने से पहले रेफ़रल डेटा रीफ़्रेश करें।"
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Refreshing referral data…"
-#~ msgstr "रेफ़रल डेटा रीफ़्रेश हो रहा है…"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Refreshing staking data…"
-#~ msgstr "स्टेकिंग डेटा रीफ़्रेश हो रहा है…"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Refreshing Vault data. Actions are temporarily unavailable."
-#~ msgstr "वॉल्ट डेटा रीफ़्रेश हो रहा है। कार्रवाइयाँ अस्थायी रूप से उपलब्ध नहीं हैं।"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Refreshing…"
@@ -7635,10 +6669,6 @@ msgstr "ओपन इंटरेस्ट सीमा के कारण अ�
 msgid "Rejected due to too many open orders"
 msgstr "बहुत अधिक खुले ऑर्डर होने के कारण अस्वीकृत"
 
-#: src/components/trade/components/global-settings-modal.tsx
-#~ msgid "Release {APP_RELEASE_ID}"
-#~ msgstr "रिलीज़ {APP_RELEASE_ID}"
-
 #: src/components/trade/header/user-menu.tsx
 #: src/components/trade/header/user-menu.tsx
 #: src/components/ui/lazy-dialog-boundary.tsx
@@ -7664,10 +6694,6 @@ msgstr "शेष"
 #: src/components/trade/positions/twap-tab.tsx
 msgid "Remaining Time"
 msgstr "शेष समय"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Remote access is revoked, but this browser could not fully clear its local mobile state. Clear this site's data before using mobile access here again."
-#~ msgstr "रिमोट एक्सेस निरस्त हो गई है, लेकिन यह ब्राउज़र अपनी स्थानीय मोबाइल स्थिति पूरी तरह साफ़ नहीं कर सका। यहाँ दोबारा मोबाइल एक्सेस उपयोग करने से पहले इस साइट का डेटा साफ़ करें।"
 
 #: src/components/api-wallet/api-wallet-list.tsx
 #: src/components/api-wallet/api-wallet-list.tsx
@@ -7695,17 +6721,9 @@ msgstr "मार्जिन निकालें"
 msgid "Removing margin increases liquidation risk. Hyperliquid will reject amounts that breach margin requirements."
 msgstr "मार्जिन निकालने से लिक्विडेशन जोखिम बढ़ता है। मार्जिन आवश्यकताओं का उल्लंघन करने वाली राशि Hyperliquid अस्वीकार कर देगा।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Rendering QR"
-#~ msgstr "QR रेंडर हो रहा है"
-
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid {quantity}"
 msgstr "{quantity} चुकाया गया"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Repaid {token}"
-#~ msgstr "{token} चुकाया"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repaid entire {token} borrow"
@@ -7735,14 +6753,6 @@ msgstr "पोर्टफोलियो मार्जिन मोड मे
 #: src/components/earn/earn-action-modal.tsx
 msgid "Repays your entire {token} borrow at the moment it executes, including accrued interest."
 msgstr "निष्पादन के समय आपका पूरा {token} उधार चुकाता है, जिसमें अर्जित ब्याज शामिल है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Replaces the current mobile Agent with a temporary inaccessible key."
-#~ msgstr "वर्तमान मोबाइल एजेंट को एक अस्थायी अप्राप्य कुंजी से बदल देता है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Replaces the current mobile key <0>{existingMobileAgentLabel}</0>"
-#~ msgstr ""
 
 #: src/components/referrals/referral-action-modal.tsx
 msgid "Request not confirmed"
@@ -7856,22 +6866,6 @@ msgstr "ट्रैकिंग फिर से शुरू करें"
 msgid "Retry"
 msgstr "फिर से प्रयास करें"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Retry account data"
-#~ msgstr "खाता डेटा फिर लोड करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry check"
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry read-only verification"
-#~ msgstr "रीड-ओनली सत्यापन पुनः प्रयास करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Retry verification"
-#~ msgstr "सत्यापन पुनः प्रयास करें"
-
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "Return on equity (ROE)"
 msgstr "इक्विटी पर रिटर्न (ROE)"
@@ -7879,11 +6873,6 @@ msgstr "इक्विटी पर रिटर्न (ROE)"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Return to your executor and press Enter to verify."
 msgstr "एक्ज़ीक्यूटर पर वापस जाएँ और सत्यापन के लिए Enter दबाएँ।"
-
-#: src/components/vaults/vault-detail-view.tsx
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Returned depositors"
-#~ msgstr ""
 
 #: src/components/staking/staking-action-modal.tsx
 msgid "Returns delegated HYPE immediately to your available staking balance."
@@ -7911,14 +6900,6 @@ msgctxt "Position row action"
 msgid "Reverse {displayName} position"
 msgstr "{displayName} पोज़िशन रिवर्स करें"
 
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Reverse order filled for {filledSizeLabel}."
-#~ msgstr "{filledSizeLabel} के लिए रिवर्स ऑर्डर भरा गया।"
-
-#: src/components/trade/positions/position-reverse-confirmation-controller.tsx
-#~ msgid "Reverse order filled."
-#~ msgstr "रिवर्स ऑर्डर भरा गया।"
-
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 #: src/hooks/trade/use-position-reverse-submit.ts
 msgid "Reverse Position"
@@ -7927,10 +6908,6 @@ msgstr "पोज़िशन रिवर्स करें"
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "Reverse quantity (2× position)"
 msgstr "रिवर्स मात्रा (2× पोज़िशन)"
-
-#: src/components/trade/positions/position-reverse-confirmation-modal.tsx
-#~ msgid "Reversing..."
-#~ msgstr "रिवर्स हो रहा है..."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/funds-action/funds-action-recovery-host.tsx
@@ -7946,18 +6923,9 @@ msgstr "समीक्षा करें"
 msgid "Review active TWAP orders before retrying"
 msgstr "दोबारा प्रयास से पहले सक्रिय TWAP ऑर्डर जाँचें"
 
-#: src/components/staking/staking-action-modal.tsx
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "Review again"
-#~ msgstr "फिर से समीक्षा करें"
-
 #: src/hooks/wallet/use-explicit-agent-approval.ts
 msgid "Review and approve this Hyperliquid Agent permission."
 msgstr "इस Hyperliquid Agent अनुमति की समीक्षा करें और स्वीकृत करें।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Review and import the desktop-approved trading key. No phone wallet is required."
-#~ msgstr "डेस्कटॉप से स्वीकृत ट्रेडिंग कुंजी की समीक्षा करें और आयात करें। फ़ोन वॉलेट की आवश्यकता नहीं है।"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Review fresh API wallet data before creating another signed request."
@@ -7971,14 +6939,6 @@ msgstr "आमंत्रण की समीक्षा करें"
 msgid "Review only"
 msgstr "केवल समीक्षा"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review phone access"
-#~ msgstr "फ़ोन एक्सेस की समीक्षा करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review phone access with the selected master wallet before approving it."
-#~ msgstr "स्वीकृत करने से पहले चयनित मास्टर वॉलेट के साथ फ़ोन एक्सेस की समीक्षा करें।"
-
 #: src/lib/trade/order-notification-copy.ts
 msgid "Review positions"
 msgstr "पोज़िशन जाँचें"
@@ -7987,10 +6947,6 @@ msgstr "पोज़िशन जाँचें"
 #: src/components/api-wallet/api-wallet-executor-form.tsx
 msgid "Review request"
 msgstr "अनुरोध की समीक्षा करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Review revoke"
-#~ msgstr "निरस्तीकरण की समीक्षा करें"
 
 #: src/components/trade/components/global-settings-modal.tsx
 msgid "Review side, size and price before each order is sent."
@@ -8017,18 +6973,6 @@ msgid "Review the pending funds operation before starting another one."
 msgstr "नया ऑपरेशन शुरू करने से पहले लंबित फंड ऑपरेशन की समीक्षा करें।"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Review the public fields and try again."
-#~ msgstr "सार्वजनिक फ़ील्ड की समीक्षा करके फिर प्रयास करें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Revocation was submitted but is not yet confirmed."
-#~ msgstr "निरस्तीकरण सबमिट किया गया, लेकिन अभी पुष्टि नहीं हुई है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Revoke mobile access"
-#~ msgstr "मोबाइल एक्सेस निरस्त करें"
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward"
 msgstr "पुरस्कार"
 
@@ -8036,14 +6980,6 @@ msgstr "पुरस्कार"
 #: src/components/referrals/referred-traders.tsx
 msgid "Reward assets"
 msgstr "पुरस्कार एसेट"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "पुरस्कार इतिहास सत्यापित मालिक तक सीमित है।"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Reward history unavailable"
-#~ msgstr "पुरस्कार इतिहास उपलब्ध नहीं है"
 
 #: src/components/staking/staking-view.tsx
 msgid "Reward source"
@@ -8069,10 +7005,6 @@ msgstr "पुरस्कार प्राप्त करें"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "पुरस्कार प्राप्त हो गए"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "पुरस्कार अपने-आप कंपाउंड होते हैं"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -8205,14 +7137,6 @@ msgstr "चुने गए ऑर्डरों की संख्या क�
 msgid "Scale skew must be {SCALE_SKEW_MIN}-{SCALE_SKEW_MAX}"
 msgstr "स्केल स्क्यू {SCALE_SKEW_MIN}-{SCALE_SKEW_MAX} होना चाहिए"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Scan on your phone"
-#~ msgstr "अपने फ़ोन पर स्कैन करें"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Scan only with your phone. Anyone who captures this QR can use the trading key."
-#~ msgstr "केवल अपने फ़ोन से स्कैन करें। जो कोई भी यह QR कैप्चर कर लेता है, वह ट्रेडिंग कुंजी का उपयोग कर सकता है।"
-
 #: src/routes/mobile-agent-sync.tsx
 msgid "Scan the QR from Link mobile device on your desktop to load a trading key."
 msgstr "ट्रेडिंग कुंजी लोड करने के लिए अपने डेस्कटॉप पर मोबाइल डिवाइस लिंक करें वाला QR स्कैन करें।"
@@ -8220,10 +7144,6 @@ msgstr "ट्रेडिंग कुंजी लोड करने के �
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "Scan the QR from the QR icon in the top-right of {BRAND_NAME} on desktop (Link mobile device)."
 msgstr "डेस्कटॉप पर {BRAND_NAME} के ऊपर दाईं ओर QR आइकन (मोबाइल डिवाइस लिंक करें) से QR स्कैन करें।"
-
-#: src/components/trade/components/mobile-agent-qr-scanner.tsx
-#~ msgid "Scan the QR shown by Link Mobile Device on your desktop."
-#~ msgstr "अपने डेस्कटॉप पर मोबाइल डिवाइस लिंक करें विकल्प द्वारा दिखाया गया QR स्कैन करें।"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 #: src/components/staking/staking-action-modal.tsx
@@ -8269,23 +7189,6 @@ msgstr "वॉल्ट खोजें"
 #: src/components/referrals/referral-dashboard.tsx
 msgid "Secure connection established. Continue with the referral action."
 msgstr "सुरक्षित कनेक्शन स्थापित हो गया। रेफ़रल कार्रवाई जारी रखें।"
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the active trading account could not be verified. Please retry."
-#~ msgstr "सुरक्षित डिस्कनेक्ट विफल रहा क्योंकि सक्रिय ट्रेडिंग खाता सत्यापित नहीं किया जा सका। कृपया फिर से प्रयास करें।"
-
-#: src/hooks/wallet/use-wallet-session.ts
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the local trading key could not be removed. Please retry."
-#~ msgstr "सुरक्षित डिस्कनेक्ट विफल रहा क्योंकि स्थानीय ट्रेडिंग कुंजी हटाई नहीं जा सकी। कृपया फिर से प्रयास करें।"
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect failed because the local trading session could not be cleared. Please retry."
-#~ msgstr "सुरक्षित डिस्कनेक्ट विफल रहा क्योंकि स्थानीय ट्रेडिंग सत्र साफ़ नहीं किया जा सका। कृपया फिर से प्रयास करें।"
-
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Secure disconnect requires Web Locks support. Update your browser and try again."
-#~ msgstr "सुरक्षित डिस्कनेक्ट के लिए Web Locks समर्थन आवश्यक है। अपना ब्राउज़र अपडेट करें और फिर से प्रयास करें।"
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "Secure random number generation is unavailable in this browser. Use a supported browser before placing an order."
@@ -8389,14 +7292,6 @@ msgctxt "phone order side"
 msgid "Sell / Short"
 msgstr "शॉर्ट"
 
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Sell amount"
-#~ msgstr "बेचने की मात्रा"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Sell amount ({token})"
-#~ msgstr "बेचने की मात्रा ({token})"
-
 #: src/config/trade-panel-labels.ts
 msgid "Sell Short"
 msgstr "शॉर्ट बेचें"
@@ -8431,20 +7326,8 @@ msgid "Send Tokens"
 msgstr "टोकन भेजें"
 
 #: src/components/trade/positions/send-modal.tsx
-#~ msgid "Send tokens to another account on the Hyperliquid L1."
-#~ msgstr "Hyperliquid L1 पर किसी अन्य खाते में टोकन भेजें।"
-
-#: src/components/trade/tradebox/deposit/deposit-form.tsx
-#~ msgid "Send USDC to your wallet address below."
-#~ msgstr "नीचे दिए गए अपने वॉलेट पते पर USDC भेजें।"
-
-#: src/components/trade/positions/send-modal.tsx
 msgid "Send with Fee"
 msgstr "शुल्क के साथ भेजें"
-
-#: src/components/trade/positions/send-modal.tsx
-#~ msgid "Sending..."
-#~ msgstr "भेजा जा रहा है..."
 
 #: src/components/trade/positions/send-modal.tsx
 msgid "Sent {sentAmount} {sentToken}"
@@ -8454,10 +7337,6 @@ msgstr "{sentAmount} {sentToken} भेजा गया"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Server unlock time: {0}"
 msgstr "सर्वर अनलॉक समय: {0}"
-
-#: src/hooks/trade/use-order-display-labels.ts
-#~ msgid "Set"
-#~ msgstr "सेट करें"
 
 #: src/components/trade/tradebox/price-input-with-percent.tsx
 msgid "Set to {p}%"
@@ -8478,10 +7357,6 @@ msgstr "सात-दिन की कतार"
 #: src/components/referrals/referral-code-card.tsx
 msgid "Share"
 msgstr "साझा करें"
-
-#: src/components/trade/positions/position-pnl-share-modal.tsx
-#~ msgid "Share image saved"
-#~ msgstr "साझा छवि सहेजी गई"
 
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 #: src/components/trade/positions/position-row.tsx
@@ -8592,10 +7467,6 @@ msgstr "साइनर तैयार नहीं"
 #: src/components/staking/staking-action-modal.tsx
 msgid "Signing account"
 msgstr "हस्ताक्षर करने वाला खाता"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "हस्ताक्षर के लिए तैयार"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
@@ -8749,10 +7620,6 @@ msgstr "वर्तमान डेटा से कुछ शेष राश�
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Some order markets are unavailable. Refresh and try again."
 msgstr "कुछ ऑर्डर बाज़ार अनुपलब्ध हैं। रीफ़्रेश करें और फिर से प्रयास करें।"
-
-#: src/lib/trade/order-reconciliation-feedback.ts
-#~ msgid "Some orders were accepted. Review open orders before retrying."
-#~ msgstr "कुछ ऑर्डर स्वीकार किए गए। पुनः प्रयास करने से पहले खुले ऑर्डर जाँचें।"
 
 #: src/components/pages/application-error-page.tsx
 #: src/components/portfolio/portfolio-performance-chart.tsx
@@ -8913,10 +7780,6 @@ msgid "Staking action history table"
 msgstr "स्टेकिंग कार्रवाई इतिहास तालिका"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Staking action history unavailable"
-#~ msgstr "स्टेकिंग कार्रवाई इतिहास उपलब्ध नहीं है"
-
-#: src/components/staking/staking-view.tsx
 msgid "Staking actions"
 msgstr "स्टेकिंग कार्रवाइयाँ"
 
@@ -9048,10 +7911,6 @@ msgstr "स्थिति की पुष्टि नहीं हुई"
 msgid "Status unconfirmed"
 msgstr "स्थिति की पुष्टि नहीं हुई"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Status unconfirmed. Review orders and positions before retrying."
-#~ msgstr "स्थिति की पुष्टि नहीं हुई। दोबारा प्रयास करने से पहले ऑर्डर और पोज़िशन जाँचें।"
-
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "Stay Connected"
 msgstr "कनेक्टेड रहें"
@@ -9064,14 +7923,6 @@ msgstr "{currentNetwork} पर रहें"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "यह {0} तक इस फ़ोन पर रहेगी, जब तक आप डेस्कटॉप पर मास्टर वॉलेट से इसे रद्द न करें।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Stays on this phone until {validUntilLabel} unless you disconnect it here or revoke it from the master wallet on desktop."
-#~ msgstr ""
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "3 में से चरण {currentStep}"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -9169,21 +8020,9 @@ msgstr "भेजा गया"
 msgid "Submitted limit and trigger orders will appear here."
 msgstr "सबमिट किए गए लिमिट और ट्रिगर ऑर्डर यहाँ दिखाई देंगे।"
 
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "Submitting"
-#~ msgstr "भेजा जा रहा है"
-
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Submitting close orders..."
-#~ msgstr "क्लोज़ ऑर्डर सबमिट किए जा रहे हैं..."
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Submitting to Hyperliquid"
 msgstr "Hyperliquid को भेजा जा रहा है"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "Submitting..."
-#~ msgstr "सबमिट किया जा रहा है..."
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Submitting…"
@@ -9196,10 +8035,6 @@ msgstr "सफल"
 #: src/components/earn/earn-action-modal.tsx
 msgid "Supplied {quantity}"
 msgstr "{quantity} सप्लाई किया गया"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Supplied {token}"
-#~ msgstr "{token} सप्लाई किया"
 
 #: src/components/earn/earn-action-modal.tsx
 #: src/components/earn/earn-view.tsx
@@ -9256,14 +8091,6 @@ msgid "Swap"
 msgstr "स्वैप"
 
 #: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap amount"
-#~ msgstr "स्वैप मात्रा"
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap amount ({token})"
-#~ msgstr "स्वैप मात्रा ({token})"
-
-#: src/components/trade/components/spot-swap-modal.tsx
 msgid "Swap direction"
 msgstr "स्वैप दिशा"
 
@@ -9277,10 +8104,6 @@ msgstr "स्वैप विफल रहा"
 msgid "Swap Stablecoins"
 msgstr "स्टेबलकॉइन स्वैप करें"
 
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swap submitted"
-#~ msgstr "स्वैप सबमिट किया गया"
-
 #: src/lib/lifi/use-bridge.ts
 msgid "Swapping on same chain..."
 msgstr "उसी चेन पर स्वैप किया जा रहा है..."
@@ -9288,10 +8111,6 @@ msgstr "उसी चेन पर स्वैप किया जा रहा
 #: src/lib/lifi/use-bridge.ts
 msgid "Swapping on source chain..."
 msgstr "स्रोत चेन पर स्वैप किया जा रहा है..."
-
-#: src/components/trade/components/spot-swap-modal.tsx
-#~ msgid "Swapping..."
-#~ msgstr "स्वैप किया जा रहा है..."
 
 #. placeholder {0}: entry.coin
 #. placeholder {0}: fill.coin
@@ -9349,16 +8168,6 @@ msgstr "{marketName} बाज़ार पर स्विच करें"
 msgid "Switch to {marketName} market, {sideLabel} order"
 msgstr "{marketName} बाज़ार पर स्विच करें, {sideLabel} ऑर्डर"
 
-#: src/components/trade/mobile/mobile-trade-view.tsx
-#: src/config/ui-text.ts
-#: src/lib/trade/use-button-content.ts
-#~ msgid "Switch to Arbitrum"
-#~ msgstr "Arbitrum पर स्विच करें"
-
-#: src/components/trade/tradebox/deposit/wrong-network-screen.tsx
-#~ msgid "Switch to Arbitrum to deposit USDC to Hyperliquid"
-#~ msgstr "Hyperliquid में USDC जमा करने के लिए Arbitrum पर स्विच करें"
-
 #: src/config/desktop-nav.ts
 msgid "Switch to dark mode"
 msgstr "डार्क मोड में बदलें"
@@ -9402,12 +8211,6 @@ msgstr "एकीकृत खाते पर स्विच किया ग�
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Switching network"
 msgstr "नेटवर्क बदला जा रहा है"
-
-#: src/components/trade/mobile/mobile-trade-view.tsx
-#: src/config/ui-text.ts
-#: src/lib/trade/use-button-content.ts
-#~ msgid "Switching..."
-#~ msgstr "स्विच हो रहा है..."
 
 #: src/components/staking/staking-view.tsx
 msgid "System finalization · hash unavailable"
@@ -9526,11 +8329,6 @@ msgstr "TWAP ऑर्डर समाप्त करें"
 msgid "Terminated"
 msgstr "समाप्त किया गया"
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Terminating..."
-#~ msgstr "समाप्त किया जा रहा है..."
-
 #: src/config/footer-links.ts
 msgid "Terms"
 msgstr "शर्तें"
@@ -9562,10 +8360,6 @@ msgstr "Testnet पूर्वावलोकन; बाज़ार लिं�
 #: src/components/staking/staking-action-modal.tsx
 msgid "Testnet queue: approximately five minutes"
 msgstr "टेस्टनेट कतार: लगभग पाँच मिनट"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "That link could not be opened safely, so nothing was loaded. Create a new QR on your desktop and scan it again."
-#~ msgstr ""
 
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The account activation fee changed before signing. Review the updated fee and try again."
@@ -9636,33 +8430,9 @@ msgstr "राशि इस वॉल्ट की न्यूनतम जम�
 msgid "The API wallet request was rejected."
 msgstr "API वॉलेट अनुरोध अस्वीकार कर दिया गया।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The approval could not be rechecked. The QR remains hidden until read-only verification succeeds."
-#~ msgstr "स्वीकृति की दोबारा जाँच नहीं हो सकी। रीड-ओनली सत्यापन सफल होने तक QR छिपा रहेगा।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The approval result is not confirmed. Retry the read-only verification before doing anything else."
-#~ msgstr "स्वीकृति परिणाम की पुष्टि नहीं हुई है। कुछ और करने से पहले रीड-ओनली सत्यापन फिर से करें।"
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The approved Agent signs this Vault transfer. Closing is disabled while authorization is active."
-#~ msgstr "स्वीकृत Agent इस वॉल्ट ट्रांसफ़र पर हस्ताक्षर करता है। अधिकृत करने की प्रक्रिया सक्रिय रहने तक बंद करना अक्षम है।"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "The approved Hyperliquid Agent signs this request. Signed requests are never retried automatically."
-#~ msgstr "स्वीकृत Hyperliquid Agent इस अनुरोध पर हस्ताक्षर करता है। हस्ताक्षरित अनुरोधों का अपने-आप दोबारा प्रयास कभी नहीं किया जाता।"
-
 #: src/lib/errors/action-error.ts
 msgid "The Arbitrum transaction did not match the reviewed deposit. Check your wallet activity before retrying."
 msgstr "Arbitrum लेन-देन समीक्षा किए गए जमा से मेल नहीं खाता। फिर से प्रयास करने से पहले अपने वॉलेट की गतिविधि जाँचें।"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "The Arbitrum transaction is confirmed, but Circle status is temporarily unavailable. You can close this window; tracking will resume when you return."
-#~ msgstr "Arbitrum ट्रांज़ैक्शन की पुष्टि हो गई है, लेकिन Circle की स्थिति अस्थायी रूप से उपलब्ध नहीं है। आप यह विंडो बंद कर सकते हैं; आपके लौटने पर ट्रैकिंग फिर शुरू हो जाएगी।"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "The Arbitrum transaction is confirmed. Circle is minting and forwarding USDC to Hyperliquid."
-#~ msgstr "Arbitrum ट्रांज़ैक्शन की पुष्टि हो गई है। Circle USDC मिंट करके Hyperliquid को फ़ॉरवर्ड कर रहा है।"
 
 #: src/components/trade/tradebox/cctp-deposit-tracking-notifier.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
@@ -9747,14 +8517,6 @@ msgstr "मौजूदा TP/SL रद्द कर दिया गया, ल
 msgid "The gas-sponsored wallet is configured for a different Arbitrum network."
 msgstr "गैस-स्पॉन्सर्ड वॉलेट किसी दूसरे Arbitrum नेटवर्क के लिए कॉन्फ़िगर है।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The generated key remains only in this tab. Do not approve another key or reload the page."
-#~ msgstr "बनाई गई कुंजी केवल इसी टैब में रहती है। कोई अन्य कुंजी स्वीकृत न करें और न ही पेज रीलोड करें।"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The history response could not be verified."
-#~ msgstr "इतिहास प्रतिक्रिया सत्यापित नहीं की जा सकी।"
-
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The Hyperliquid deposit route changed before signing. Review the updated route and retry."
 msgstr "साइन करने से पहले Hyperliquid जमा रूट बदल गया। अपडेट किए गए रूट की समीक्षा करके फिर से कोशिश करें।"
@@ -9763,10 +8525,6 @@ msgstr "साइन करने से पहले Hyperliquid जमा र�
 #: src/lib/trade/funds-action-feedback.ts
 msgid "The Hyperliquid withdrawal route changed. Review the updated route and fee, then submit again."
 msgstr "Hyperliquid का निकासी रूट बदल गया है। अपडेट किए गए रूट और शुल्क की समीक्षा करें, फिर दोबारा सबमिट करें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The key can trade on this account (orders, cancels, leverage, vault and sub-account moves) but cannot withdraw or send funds out of Hyperliquid; withdrawals and sends still need this master wallet."
-#~ msgstr ""
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "The leader receives the commission shown above from profits."
@@ -9825,14 +8583,6 @@ msgstr "नेटवर्क बदल गया, इसलिए AI ड्र�
 msgid "The network-matched public dataset could not be verified. Your account and trading are unaffected."
 msgstr "नेटवर्क से मेल खाने वाला सार्वजनिक डेटासेट सत्यापित नहीं किया जा सका। आपका खाता और ट्रेडिंग अप्रभावित हैं।"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The one-time QR could not be verified. Check your connection and retry."
-#~ msgstr "वन-टाइम QR सत्यापित नहीं किया जा सका। अपना कनेक्शन जांचें और पुनः प्रयास करें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The one-time QR service is unavailable. Check your connection and retry."
-#~ msgstr "वन-टाइम QR सेवा अनुपलब्ध है। अपना कनेक्शन जांचें और पुनः प्रयास करें।"
-
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "The operation reference could not be stored safely, so nothing was signed."
 msgstr "ऑपरेशन संदर्भ सुरक्षित रूप से सहेजा नहीं जा सका, इसलिए कुछ भी हस्ताक्षरित नहीं किया गया।"
@@ -9852,10 +8602,6 @@ msgstr "ऑर्डर तुरंत किसी भी मौजूदा �
 #: src/components/trade/order-reconciliation.tsx
 msgid "The order is no longer open. Check your fills before retrying."
 msgstr "ऑर्डर अब खुला नहीं है। फिर प्रयास करने से पहले अपने फ़िल जाँचें।"
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "The order is still being confirmed."
-#~ msgstr "ऑर्डर की पुष्टि अभी जारी है।"
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "The order link hadn't finished opening, so nothing was filled in. Open the link again."
@@ -9891,17 +8637,9 @@ msgstr "यह ऑर्डर ओपन इंटरेस्ट को बह�
 msgid "The page is matching a new Vault ledger event and refreshed account state. It will not sign again."
 msgstr "पेज नए वॉल्ट लेजर इवेंट और रीफ़्रेश की गई खाता स्थिति का मिलान कर रहा है। यह दोबारा हस्ताक्षर नहीं करेगा।"
 
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "The page is refreshing from Hyperliquid. Recent changes can take a moment to appear."
-#~ msgstr "पेज Hyperliquid से रीफ़्रेश हो रहा है। हाल के बदलाव दिखने में थोड़ा समय लग सकता है।"
-
 #: src/components/trade-history/trade-history-page.tsx
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "पेज हाल के फ़िल का एक स्नैपशॉट लोड करता है। अधिक व्यापक उपलब्ध इतिहास के लिए CSV एक्सपोर्ट करें।"
-
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "आप जो पृष्ठ ढूंढ रहे हैं वह मौजूद नहीं है।"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
@@ -9929,32 +8667,8 @@ msgid "The prior request may have reached Hyperliquid. Do not submit it again. O
 msgstr "पिछला अनुरोध शायद Hyperliquid तक पहुँच गया हो। उसे दोबारा न भेजें। केवल-पढ़ने योग्य मिलान जारी रखने के लिए संबंधित पेज खोलें।"
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The private key is created on this desktop and embedded in the QR code."
-#~ msgstr "निजी कुंजी इसी डेस्कटॉप पर बनाई जाती है और QR कोड में एम्बेड की जाती है।"
-
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "The public Vault feed could not be verified. No cached or cross-network rows are shown in its place."
-#~ msgstr "सार्वजनिक वॉल्ट फ़ीड सत्यापित नहीं की जा सकी। उसकी जगह कोई कैश की गई या दूसरे नेटवर्क की पंक्ति नहीं दिखाई जाती।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR can trade but not withdraw. Approving replaces the key on a phone that is already linked. Do not share it, screenshot it or show it while sharing your screen."
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR can trade but not withdraw. Approving replaces the mobile key of a phone that is already linked, including one linked in the Hyperliquid app. Do not share it, screenshot it or show it while sharing your screen."
 msgstr "यह QR ट्रेड कर सकता है, लेकिन निकासी नहीं कर सकता। स्वीकृति देने से पहले से लिंक किए गए फ़ोन की मोबाइल कुंजी बदल जाती है, Hyperliquid ऐप में लिंक किए गए फ़ोन की भी। इसे साझा न करें, इसका स्क्रीनशॉट न लें और स्क्रीन शेयर करते समय इसे न दिखाएँ।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR can trade but not withdraw. Do not share it, screenshot it or show it while sharing your screen."
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR closes automatically in about {announcedSeconds} seconds"
-#~ msgstr ""
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR could not be drawn. Approve a new key to try again."
-#~ msgstr ""
 
 #: src/components/trade/components/mobile-agent-sync-modal.tsx
 msgid "The QR could not be drawn. Hold to reveal to try again, or reload the page if it keeps failing."
@@ -9963,10 +8677,6 @@ msgstr "QR बनाया नहीं जा सका। फिर से प
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "The QR scanner could not load. Check your connection, reload the page and try again."
 msgstr "QR स्कैनर लोड नहीं हो सका। अपना कनेक्शन जाँचें, पेज रीलोड करें और फिर से प्रयास करें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The QR stays hidden until you deliberately reveal it."
-#~ msgstr "जब तक आप जान-बूझकर QR प्रकट नहीं करते, वह छिपा रहता है।"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "The QR stays on this device and is never uploaded."
@@ -9984,10 +8694,6 @@ msgstr "रीफ़्रेश की गई वॉल्ट पहचान �
 #: src/hooks/trade/use-referral-actions.ts
 msgid "The regional availability check expired before signing. This referral request was not submitted."
 msgstr "हस्ताक्षर से पहले क्षेत्रीय उपलब्धता जाँच की अवधि समाप्त हो गई। यह रेफ़रल अनुरोध सबमिट नहीं किया गया।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "The replacement expired before Hyperliquid confirmed it. Review and sign a new revocation."
-#~ msgstr "Hyperliquid द्वारा पुष्टि किए जाने से पहले प्रतिस्थापन की समय-सीमा समाप्त हो गई। नए निरसन की समीक्षा करें और उस पर हस्ताक्षर करें।"
 
 #: src/components/api-wallet/use-api-wallet-controller.ts
 #: src/lib/errors/action-error.ts
@@ -10024,27 +8730,6 @@ msgstr "अनुरोधित 30-दिन की अवधि सत्य�
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "प्रतिक्रिया सत्यापित नहीं की जा सकी। कोई आंशिक ऑर्डर इतिहास नहीं दिखाया जाता।"
 
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "The response could not be verified. No referral action is available until fresh data loads."
-#~ msgstr "जवाब सत्यापित नहीं किया जा सका। नया डेटा लोड होने तक कोई रेफ़रल कार्रवाई उपलब्ध नहीं है।"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The response could not be verified. No validator action is available."
-#~ msgstr "प्रतिक्रिया सत्यापित नहीं की जा सकी। कोई वैलिडेटर कार्रवाई उपलब्ध नहीं है।"
-
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "The response was missing, malformed, or could not be verified. No placeholder financial data is shown."
-#~ msgstr "प्रतिक्रिया अनुपलब्ध, विकृत या असत्यापित थी। कोई प्लेसहोल्डर वित्तीय डेटा नहीं दिखाया जाता।"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "The reward response could not be verified."
-#~ msgstr "पुरस्कार प्रतिक्रिया सत्यापित नहीं की जा सकी।"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The saved desktop QR was invalid. Scan a fresh QR."
-#~ msgstr "सहेजा गया डेस्कटॉप QR अमान्य था। नया QR स्कैन करें।"
-
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "सहेजा गया रिकॉर्ड विकृत है या ब्राउज़र स्टोरेज उपलब्ध नहीं है। यह Hyperliquid तक पहुँचे अनुरोध को दर्शा सकता है, इसलिए एप्लिकेशन इसे ओवरराइट नहीं करेगा और दूसरी फंड कार्रवाई सक्षम नहीं करेगा।"
@@ -10067,10 +8752,6 @@ msgid "The server rejected the request. Try again later."
 msgstr "सर्वर ने अनुरोध अस्वीकार कर दिया। बाद में फिर से प्रयास करें।"
 
 #: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "हस्ताक्षरित {action} अनुरोध एक बार भेजा जाता है और अपने-आप दोबारा प्रयास नहीं होगा।"
-
-#: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
 msgstr "हस्ताक्षरित जमा अनुरोध केवल एक बार भेजा जाता है और अपने आप पुनः प्रयास नहीं किया जाएगा।"
 
@@ -10085,19 +8766,6 @@ msgstr "आरंभ और अंत के मान समान हैं।
 #: src/lib/lifi/use-bridge.ts
 msgid "The submitted bridge transaction could not be prepared for safe status tracking."
 msgstr "सबमिट किए गए ब्रिज लेन-देन को सुरक्षित स्थिति ट्रैकिंग के लिए तैयार नहीं किया जा सका।"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "The temporary phone-access QR could not be cleared. Close this tab and clear this site's data before scanning again."
-#~ msgstr "अस्थायी फ़ोन-एक्सेस QR साफ़ नहीं किया जा सका। दोबारा स्कैन करने से पहले यह टैब बंद करें और इस साइट का डेटा साफ़ करें।"
 
 #: src/components/pages/application-error-page.tsx
 msgid "The terminal could not continue safely. Reload it before trading."
@@ -10171,10 +8839,6 @@ msgstr "वॉलेट का नेटवर्क इस ब्रिज र�
 msgid "The wallet session could not be closed, but the local trading key was removed. Retry disconnecting the wallet."
 msgstr "वॉलेट सत्र बंद नहीं किया जा सका, लेकिन स्थानीय ट्रेडिंग कुंजी हटा दी गई। वॉलेट डिस्कनेक्ट करने का फिर से प्रयास करें।"
 
-#: src/lib/errors/format.ts
-#~ msgid "There are no eligible rewards available to claim."
-#~ msgstr "प्राप्त करने के लिए कोई पात्र पुरस्कार उपलब्ध नहीं है।"
-
 #: src/lib/errors/action-error.ts
 msgid "There are no unclaimed rewards available to claim."
 msgstr "दावा करने के लिए कोई दावा न किया गया पुरस्कार उपलब्ध नहीं है।"
@@ -10194,10 +8858,6 @@ msgstr "इस खाते पर पहले से रेफ़रल को
 #: src/lib/errors/exchange-error-text.ts
 msgid "This account already has the {limit} named API wallets its trading volume allows. Remove one on the API Wallet page before approving another."
 msgstr "इस खाते में पहले से {limit} नामित API वॉलेट हैं, जो इसके ट्रेडिंग वॉल्यूम की सीमा है। दूसरा स्वीकृत करने से पहले API वॉलेट पेज पर एक हटाएँ।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This account already uses the {limit} named API wallets Hyperliquid allows, and none of them is a mobile key, so the approval will be rejected unless your trading volume allows more. Remove one you no longer use first:"
-#~ msgstr ""
 
 #: src/components/trade/components/legal-acceptance-modal.tsx
 #: src/lib/errors/action-error.ts
@@ -10261,10 +8921,6 @@ msgstr "हो सकता है कि यह AI ड्राफ़्ट प
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "यह AI ड्राफ़्ट पहले ही सबमिट हो चुका है ({0})। पहले अपने ऑर्डर जाँचें।"
 
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "यह AI ड्राफ़्ट इस ब्राउज़र से पहले ही भेजा जा चुका है, इसलिए अब लागू नहीं है। ऑर्डर देने से पहले फ़ॉर्म साफ़ करें।"
-
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
 msgstr "यह AI ड्राफ़्ट इस ब्राउज़र से पहले ही सबमिट हो चुका है। पहले अपने ऑर्डर जाँचें।"
@@ -10284,14 +8940,6 @@ msgstr "यह AI ड्राफ़्ट पहले ही सबमिट �
 #: src/lib/trade/order-submission-feedback.ts
 msgid "This AI draft wasn't sent: this browser can't keep the record that stops an AI draft from being sent twice. Open the link in an up-to-date browser that allows site data for {BRAND_NAME}."
 msgstr "यह AI ड्राफ़्ट नहीं भेजा गया: यह ब्राउज़र वह रिकॉर्ड नहीं रख सकता जो किसी AI ड्राफ़्ट को दो बार भेजे जाने से रोकता है। लिंक को ऐसे अप-टू-डेट ब्राउज़र में खोलें जो {BRAND_NAME} के लिए साइट डेटा की अनुमति देता हो।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This approval recovery is no longer active."
-#~ msgstr "यह स्वीकृति पुनर्प्राप्ति अब सक्रिय नहीं है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This approval recovery is no longer available."
-#~ msgstr "यह स्वीकृति पुनर्प्राप्ति अब उपलब्ध नहीं है।"
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "This bridge can only be resumed by the wallet that started it."
@@ -10364,35 +9012,9 @@ msgstr "समाप्त करने से पहले यह पुष्�
 msgid "This description was supplied by the third-party market deployer. Treat it as unverified information."
 msgstr "यह विवरण तीसरे पक्ष के बाज़ार डिप्लॉयर द्वारा दिया गया है। इसे असत्यापित जानकारी मानें।"
 
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR expired, but its temporary copy could not be cleared. Close this tab and clear this site's data."
-#~ msgstr "इस डेस्कटॉप वॉलेट QR की समय-सीमा समाप्त हो गई, लेकिन इसकी अस्थायी प्रति साफ़ नहीं की जा सकी। यह टैब बंद करें और इस साइट का डेटा साफ़ करें।"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR expired."
-#~ msgstr "इस डेस्कटॉप वॉलेट QR की समय-सीमा समाप्त हो गई।"
-
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This desktop wallet QR expired. Create a new QR on desktop."
 msgstr "इस डेस्कटॉप वॉलेट QR की समय-सीमा समाप्त हो गई। डेस्कटॉप पर नया QR बनाएँ।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This desktop wallet QR is damaged or incomplete. Scan a new QR."
-#~ msgstr "यह डेस्कटॉप वॉलेट QR क्षतिग्रस्त या अधूरा है। नया QR स्कैन करें।"
-
-#: src/components/trade/components/mobile-agent-qr-scanner.tsx
-#~ msgid "This device could not securely hold the QR. Check browser storage and retry."
-#~ msgstr "यह डिवाइस QR को सुरक्षित रूप से नहीं रख सका। ब्राउज़र स्टोरेज जाँचें और फिर से प्रयास करें।"
-
-#: src/routes/mobile-agent-sync.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This device could not securely hold the QR. Check browser storage and scan again."
-#~ msgstr "यह डिवाइस QR को सुरक्षित रूप से नहीं रख सका। ब्राउज़र स्टोरेज जाँचें और दोबारा स्कैन करें।"
 
 #: src/components/agents/agents-order-view.tsx
 msgid "This draft has expired. Ask your AI to draft it again."
@@ -10411,10 +9033,6 @@ msgstr "यह फ़ॉर्म ऐसे AI ड्राफ़्ट से �
 #: src/components/trade/components/establish-connection-modal.tsx
 msgid "This gas-free signature creates a dedicated API wallet for fast trading. It cannot withdraw funds."
 msgstr "यह गैस-मुक्त हस्ताक्षर तेज़ ट्रेडिंग के लिए एक समर्पित API वॉलेट बनाता है। यह धनराशि नहीं निकाल सकता।"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "This interface may return at most a subset of all depositors."
-#~ msgstr ""
 
 #: src/components/vaults/vaults-list.tsx
 msgid "This is a definitive empty result for the selected filter."
@@ -10468,25 +9086,9 @@ msgstr "यह मार्केट केवल आइसोलेटेड �
 msgid "This market only supports isolated margin mode."
 msgstr "यह बाज़ार केवल आइसोलेटेड मार्जिन मोड का समर्थन करता है।"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This mobile trading key has expired."
-#~ msgstr "इस मोबाइल ट्रेडिंग कुंजी की समय-सीमा समाप्त हो गई है।"
-
 #: src/components/api-wallet/use-api-wallet-controller.ts
 msgid "This name already exists. A duplicate would replace the existing API wallet."
 msgstr "यह नाम पहले से मौजूद है। डुप्लिकेट मौजूदा API वॉलेट को बदल देगा।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This one-time QR closes automatically within 60 seconds."
-#~ msgstr "यह वन-टाइम QR 60 सेकंड के भीतर अपने आप बंद हो जाता है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This one-time QR could not be created. Try revealing a new QR."
-#~ msgstr "यह वन-टाइम QR नहीं बनाया जा सका। नया QR बनाने का प्रयास करें।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This one-time QR was already used or is no longer active. Scan a new QR."
-#~ msgstr "यह वन-टाइम QR पहले ही उपयोग हो चुका है या अब सक्रिय नहीं है। नया QR स्कैन करें।"
 
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
@@ -10519,10 +9121,6 @@ msgstr "यह पैनल लोड नहीं हो सका। फिर
 #: src/routes/mobile-agent-sync.tsx
 msgid "This phone could not store the trading key. Clear this site's data and scan again."
 msgstr "यह फ़ोन ट्रेडिंग कुंजी सहेज नहीं सका। इस साइट का डेटा साफ़ करें और फिर से स्कैन करें।"
-
-#: src/lib/trade/owner-approval-message.ts
-#~ msgid "This phone uses a desktop-approved trading key. Approve trading with the master wallet on desktop first: open Link mobile device there."
-#~ msgstr ""
 
 #: src/hooks/trade/use-deposit-availability.ts
 #: src/hooks/trade/use-funds-action-availability.ts
@@ -10568,20 +9166,8 @@ msgid "This price is {deviation} from the market price, more than the {limit} al
 msgstr "यह कीमत मार्केट कीमत से {deviation} दूर है, जो अनुमत {limit} से ज़्यादा है। अपने AI से ऑर्डर फिर से ड्राफ़्ट करने को कहें।"
 
 #: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR belongs to a different network. Switch networks or create a new QR on desktop."
-#~ msgstr ""
-
-#: src/routes/mobile-agent-sync.tsx
 msgid "This QR belongs to a different network. Use the same network on both devices, then scan a new QR from desktop."
 msgstr "यह QR किसी दूसरे नेटवर्क का है। दोनों डिवाइस पर एक ही नेटवर्क इस्तेमाल करें, फिर डेस्कटॉप से नया QR स्कैन करें।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR belongs to a different owner account."
-#~ msgstr "यह QR किसी अन्य मालिक खाते का है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This QR enables trading on your phone, but not deposits or withdrawals. Do not share the QR or screenshots of it with anyone. Make sure you are not sharing your screen."
-#~ msgstr ""
 
 #: src/routes/mobile-agent-sync.tsx
 #: src/routes/mobile-agent-sync.tsx
@@ -10596,18 +9182,6 @@ msgstr "यह QR अमान्य या अधूरा है। डेस�
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 msgid "This QR is not a valid desktop wallet link."
 msgstr "यह QR मान्य डेस्कटॉप वॉलेट लिंक नहीं है।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was already imported on this phone. Create a new desktop QR to link again."
-#~ msgstr ""
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was created for a different network."
-#~ msgstr "यह QR किसी अन्य नेटवर्क के लिए बनाया गया था।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This QR was created for a different site."
-#~ msgstr "यह QR किसी अन्य साइट के लिए बनाया गया था।"
 
 #: src/components/trade/components/mobile-agent-qr-scanner.tsx
 #: src/routes/mobile-agent-sync.tsx
@@ -10632,10 +9206,6 @@ msgstr "यह स्पॉट परिसंपत्ति तृतीय-�
 msgid "This spot market trades {0} against {1} on Hyperliquid."
 msgstr "यह स्पॉट मार्केट Hyperliquid पर {0} को {1} के मुकाबले ट्रेड करता है।"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "This staking account controls trading account {0}."
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(link.tradingUser, 6, 6)
 #: src/components/staking/staking-view.tsx
 msgid "This staking account controls trading account <0>{0}</0>."
@@ -10649,10 +9219,6 @@ msgstr "यह सख्त आइसोलेटेड मार्केट �
 #: src/components/trade/tradebox/account-mode-modal.tsx
 msgid "This terminal has not enabled new portfolio margin activation. Existing accounts can switch to another mode."
 msgstr "इस टर्मिनल पर नया पोर्टफोलियो मार्जिन सक्रिय करना अभी उपलब्ध नहीं है। मौजूदा खाते दूसरे मोड में बदल सकते हैं।"
-
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "This trading key is not the currently approved Mobile Agent. Create a new desktop QR."
-#~ msgstr "यह ट्रेडिंग कुंजी वर्तमान में स्वीकृत Mobile Agent नहीं है। नया डेस्कटॉप QR बनाएँ।"
 
 #: src/components/trade/positions/send-modal.tsx
 msgid "This transfer will incur a one-time fee of {reviewFee} in a USD stablecoin to activate the destination account."
@@ -10681,10 +9247,6 @@ msgstr "यह एक सैंडबॉक्स परीक्षण था: 
 #: src/components/trade/positions/position-reverse-confirmation-modal.tsx
 msgid "This will close the current position and open an equal position in the opposite direction at market price."
 msgstr "इससे वर्तमान पोज़िशन बंद हो जाएगी और बाज़ार मूल्य पर विपरीत दिशा में उतनी ही पोज़िशन खुल जाएगी।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "This will replace any current mobile trading key with an inaccessible key. Existing phones will stop trading after Hyperliquid confirms the replacement."
-#~ msgstr "इससे कोई भी वर्तमान मोबाइल ट्रेडिंग कुंजी ऐसी कुंजी से बदल जाएगी जिस तक पहुँच संभव नहीं है। Hyperliquid द्वारा प्रतिस्थापन की पुष्टि के बाद मौजूदा फ़ोन ट्रेडिंग नहीं कर पाएँगे।"
 
 #: src/components/trade/tradebox/trade-form-tif.tsx
 #: src/components/trade/tradebox/trade-form-tif.tsx
@@ -10746,10 +9308,6 @@ msgstr "आगे बढ़ने के लिए, निम्नलिखि�
 msgid "To Spot"
 msgstr "Spot में"
 
-#: src/components/trade/mobile/mobile-book-view.tsx
-#~ msgid "Toggle display units"
-#~ msgstr "प्रदर्शन इकाइयाँ बदलें"
-
 #: src/components/trade/tradebox/price-input-with-percent.tsx
 msgid "Toggle profit and loss unit"
 msgstr "लाभ और हानि इकाई बदलें"
@@ -10772,10 +9330,6 @@ msgstr "टोकन ID"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Token metadata could not be loaded."
 msgstr "टोकन मेटाडेटा लोड नहीं किया जा सका।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Too many mobile approvals are awaiting recovery in this tab. Resolve or revoke one first."
-#~ msgstr "इस टैब में बहुत सारी मोबाइल स्वीकृतियाँ पुनर्प्राप्ति की प्रतीक्षा में हैं। पहले किसी एक को हल करें या निरस्त करें।"
 
 #: src/lib/errors/action-error.ts
 msgid "Too many requests. Wait a moment and try again."
@@ -10803,10 +9357,6 @@ msgstr "कुल ({sizeToken})"
 #: src/components/earn/earn-view.tsx
 msgid "Total Borrowed"
 msgstr "कुल उधार"
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Total claimable"
-#~ msgstr "कुल प्राप्त करने योग्य"
 
 #: src/components/portfolio/portfolio-overview.tsx
 msgid "Total Equity"
@@ -10907,10 +9457,6 @@ msgid "TP/SL may have changed. Review this position's TP/SL before retrying."
 msgstr "TP/SL बदल गया हो सकता है। दोबारा प्रयास से पहले इस पोज़िशन का TP/SL जाँचें।"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
-#~ msgid "TP/SL orders updated"
-#~ msgstr "TP/SL ऑर्डर अपडेट किए गए"
-
-#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "TP/SL size scope"
 msgstr "TP/SL साइज़ दायरा"
 
@@ -10938,30 +9484,14 @@ msgstr "ट्रेड इतिहास"
 msgid "Trade History"
 msgstr "ट्रेड इतिहास"
 
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history for {0}"
-#~ msgstr ""
-
 #. placeholder {0}: shortenAddress(address, 8, 6)
 #: src/components/trade-history/trade-history-page.tsx
 msgid "Trade history for <0>{0}</0>"
 msgstr "<0>{0}</0> का ट्रेड इतिहास"
 
 #: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history is unavailable"
-#~ msgstr "ट्रेड इतिहास उपलब्ध नहीं है"
-
-#: src/components/trade-history/trade-history-page.tsx
 msgid "Trade history pagination"
 msgstr "ट्रेड इतिहास पेज नेविगेशन"
-
-#: src/components/trade/positions/history-tab.tsx
-#~ msgid "Trade history updates paused."
-#~ msgstr "ट्रेड इतिहास अपडेट रुके हुए हैं।"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "Trade history will load automatically when the connection returns."
-#~ msgstr "कनेक्शन वापस आने पर ट्रेड इतिहास अपने-आप लोड हो जाएगा।"
 
 #: src/components/referrals/referral-code-card.tsx
 msgid "Trade on Hyperliquid"
@@ -11054,14 +9584,6 @@ msgstr "आपके क्षेत्र में ट्रेडिंग �
 msgid "Trading is not connected in this browser. Reconnect to create or replace its trading key."
 msgstr "इस ब्राउज़र में ट्रेडिंग कनेक्ट नहीं है। इसकी ट्रेडिंग कुंजी बनाने या बदलने के लिए दोबारा कनेक्ट करें।"
 
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Trading key"
-#~ msgstr "ट्रेडिंग कुंजी"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Trading key approved"
-#~ msgstr "ट्रेडिंग की स्वीकृत हुई"
-
 #: src/components/referrals/referral-code-card.tsx
 #: src/components/referrals/referral-code-card.tsx
 msgid "Trading volume progress"
@@ -11136,10 +9658,6 @@ msgstr "USDC ट्रांसफ़र करें"
 msgctxt "Deposit method"
 msgid "Transfer USDC"
 msgstr "USDC भेजें"
-
-#: src/components/trade/positions/transfer-modal.tsx
-#~ msgid "Transferring..."
-#~ msgstr "ट्रांसफ़र किया जा रहा है..."
 
 #: src/hooks/trade/use-funds-action-availability.ts
 msgid "Transfers between Spot and Perps are unavailable in shared-balance account modes."
@@ -11240,27 +9758,6 @@ msgstr "TWAP"
 msgid "TWAP activity"
 msgstr "TWAP गतिविधि"
 
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP cancellation confirmed."
-#~ msgstr "TWAP रद्दीकरण की पुष्टि हो गई।"
-
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "TWAP cancellation submitted. Waiting for the active TWAP update."
-#~ msgstr "TWAP रद्द करने का अनुरोध भेज दिया गया। सक्रिय TWAP के अपडेट की प्रतीक्षा है।"
-
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP cancellation was not confirmed. Review active TWAP orders before retrying."
-#~ msgstr "TWAP रद्दीकरण की पुष्टि नहीं हुई। फिर प्रयास करने से पहले सक्रिय TWAP ऑर्डर की समीक्षा करें।"
-
-#: src/lib/trade/order-submission-feedback.ts
-#: src/lib/trade/pending-trading-action-feedback.ts
-#~ msgid "TWAP cancellation was submitted, but its status could not be confirmed. Check the active TWAP list before retrying."
-#~ msgstr "TWAP रद्दीकरण अनुरोध भेज दिया गया, लेकिन उसकी स्थिति की पुष्टि नहीं हो सकी। पुनः प्रयास करने से पहले सक्रिय TWAP सूची देखें।"
-
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "TWAP data may be stale while the connection recovers."
-#~ msgstr "कनेक्शन बहाल होने के दौरान TWAP डेटा पुराना हो सकता है।"
-
 #: src/components/trade/mobile/mobile-twap-tab.tsx
 #: src/components/trade/positions/twap-tab.tsx
 msgid "TWAP execution progress"
@@ -11290,10 +9787,6 @@ msgstr "TWAP अब सक्रिय नहीं है। फिर प्�
 #: src/lib/trade/order-submission-feedback.ts
 msgid "TWAP minutes must be {TWAP_MINUTES_MIN}-{TWAP_MINUTES_MAX}"
 msgstr "TWAP मिनट {TWAP_MINUTES_MIN}-{TWAP_MINUTES_MAX} होने चाहिए"
-
-#: src/components/trade/twap-reconciliation.tsx
-#~ msgid "TWAP order confirmed by the exchange."
-#~ msgstr "एक्सचेंज ने TWAP ऑर्डर की पुष्टि कर दी।"
 
 #: src/lib/trade/order-submission-feedback.ts
 msgid "TWAP order state is still loading. Please retry in a moment."
@@ -11438,10 +9931,6 @@ msgstr "क्षेत्रीय उपलब्धता सत्याप�
 msgid "Unable to verify regional availability. Trading is temporarily unavailable."
 msgstr "क्षेत्रीय उपलब्धता सत्यापित नहीं की जा सकी। ट्रेडिंग अस्थायी रूप से उपलब्ध नहीं है।"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Unable to verify regional availability. Vault actions are temporarily unavailable."
-#~ msgstr "क्षेत्रीय उपलब्धता सत्यापित नहीं की जा सकी। वॉल्ट कार्रवाइयाँ अस्थायी रूप से उपलब्ध नहीं हैं।"
-
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -11458,10 +9947,6 @@ msgstr "मौजूदा खाता मोड सत्यापित न�
 msgid "Unable to verify the current Circle CCTP fee and Fast Transfer capacity."
 msgstr "मौजूदा Circle CCTP शुल्क और Fast Transfer क्षमता सत्यापित नहीं की जा सकी।"
 
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Unable to verify the current HyperCore USDC destination."
-#~ msgstr "मौजूदा HyperCore USDC गंतव्य सत्यापित नहीं किया जा सका।"
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "Unable to verify the current Hyperliquid deposit route. Automatic deposits are paused."
 msgstr "Hyperliquid के मौजूदा जमा रूट को सत्यापित नहीं किया जा सका। स्वचालित जमा रोक दिए गए हैं।"
@@ -11474,10 +9959,6 @@ msgstr "Hyperliquid के मौजूदा जमा रूट को सत�
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Unable to verify the current Hyperliquid withdrawal route."
 msgstr "Hyperliquid के मौजूदा निकासी रूट को सत्यापित नहीं किया जा सका।"
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#~ msgid "Unable to verify withdrawal eligibility."
-#~ msgstr "निकासी पात्रता सत्यापित नहीं की जा सकी।"
 
 #: src/lib/trade/funds-action-feedback.ts
 msgid "Unable to verify withdrawal eligibility. Request was not submitted."
@@ -11501,10 +9982,6 @@ msgstr "दावा नहीं किया गया"
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Unclaimed USDC"
 msgstr "दावा न किया गया USDC"
-
-#: src/components/trade/tradebox/order-toast.tsx
-#~ msgid "unconfirmed"
-#~ msgstr "अपुष्ट"
 
 #: src/lib/trade/order-notification-copy.ts
 msgid "Unconfirmed"
@@ -11543,10 +10020,6 @@ msgstr "अनडेलीगेशन"
 #: src/components/trade/components/market-asset-info.tsx
 msgid "Underlying asset"
 msgstr "अंतर्निहित परिसंपत्ति"
-
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "स्वीकृति की सीमा समझें"
 
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
@@ -11658,15 +10131,6 @@ msgstr "अपडेट किया गया"
 msgid "Updated live"
 msgstr "लाइव अपडेट"
 
-#: src/components/trade/tradebox/leverage-modal.tsx
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Updated to {displayLeverage}x"
-#~ msgstr "{displayLeverage}x पर अपडेट किया गया"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "Updating..."
-#~ msgstr "अपडेट हो रहा है..."
-
 #: src/components/staking/staking-view.tsx
 msgid "Uptime"
 msgstr "अपटाइम"
@@ -11679,21 +10143,9 @@ msgstr "USD मूल्य"
 msgid "USDC"
 msgstr "USDC"
 
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "USDC राशि"
-
-#: src/components/referrals/referral-summary-cards.tsx
-#~ msgid "USDC claimable"
-#~ msgstr "दावा योग्य USDC"
-
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
 msgstr "USDC जमा की Arbitrum पर पुष्टि हो गई"
-
-#: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
-#~ msgid "USDC deposit submitted to Hyperliquid"
-#~ msgstr "USDC जमा Hyperliquid को भेज दिया गया"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "USDC is on its way to your wallet on Arbitrum. Open Deposit once it arrives."
@@ -11706,10 +10158,6 @@ msgstr "USDC में मार्केट ऑर्डर की मात्
 #: src/components/trade/tradebox/deposit/unit-deposit-info.tsx
 msgid "USDC on HyperCore"
 msgstr "HyperCore पर USDC"
-
-#: src/components/referrals/referral-summary-cards.tsx
-#~ msgid "USDC rewards"
-#~ msgstr "USDC रिवॉर्ड"
 
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "USDC sent to this address is automatically deposited into your trading account."
@@ -11779,14 +10227,6 @@ msgstr "उपयोगकर्ता वॉल्ट"
 msgid "Valid until"
 msgstr "इस समय तक मान्य"
 
-#: src/components/trade/positions/position-close-all-modal.tsx
-#~ msgid "Validating positions..."
-#~ msgstr "पोज़िशन जाँची जा रही हैं..."
-
-#: src/components/trade/positions/position-limit-close-modal.tsx
-#~ msgid "Validating..."
-#~ msgstr "जाँच हो रही है..."
-
 #: src/components/staking/staking-action-modal.tsx
 #: src/components/staking/staking-view.tsx
 msgid "Validator"
@@ -11795,10 +10235,6 @@ msgstr "वैलिडेटर"
 #: src/components/staking/staking-view.tsx
 msgid "Validator commission"
 msgstr "वैलिडेटर कमीशन"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Validator data unavailable"
-#~ msgstr "वैलिडेटर डेटा उपलब्ध नहीं है"
 
 #: src/components/staking/staking-view.tsx
 msgid "Validator performance"
@@ -11847,10 +10283,6 @@ msgstr "वॉल्ट पोज़िशन बंद करना"
 msgid "Vault Commission"
 msgstr "वॉल्ट कमीशन"
 
-#: src/components/vaults/vaults-list.tsx
-#~ msgid "Vault data is unavailable"
-#~ msgstr "वॉल्ट डेटा उपलब्ध नहीं है"
-
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Vault deposit"
 msgstr "वॉल्ट जमा"
@@ -11867,10 +10299,6 @@ msgstr "वॉल्ट जमा की पुष्टि हो गई"
 msgid "Vault depositors"
 msgstr "वॉल्ट जमाकर्ता"
 
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Vault details are unavailable"
-#~ msgstr "वॉल्ट विवरण उपलब्ध नहीं है"
-
 #: src/config/account-ledger.ts
 msgid "Vault Distribution"
 msgstr "वॉल्ट वितरण"
@@ -11886,10 +10314,6 @@ msgstr "वॉल्ट लॉक स्थिति"
 #: src/components/vaults/vaults-page.tsx
 msgid "Vault not found"
 msgstr "वॉल्ट नहीं मिला"
-
-#: src/components/vaults/use-vault-action-controller.ts
-#~ msgid "Vault operation failed."
-#~ msgstr "वॉल्ट ऑपरेशन विफल रहा।"
 
 #: src/components/vaults/use-vault-action-controller.ts
 msgid "Vault operation failed. Verify current balances and history before trying again."
@@ -11910,10 +10334,6 @@ msgstr "वॉल्ट अनुरोध विफल रहा"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Vault risk"
 msgstr "वॉल्ट जोखिम"
-
-#: src/components/vaults/vaults-page.tsx
-#~ msgid "Vault transfer confirmed"
-#~ msgstr "वॉल्ट ट्रांसफ़र की पुष्टि हुई"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Vault value"
@@ -11943,10 +10363,6 @@ msgstr "वॉल्ट"
 msgid "Verification reference"
 msgstr "सत्यापन संदर्भ"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Verified Vault details are unavailable."
-#~ msgstr "सत्यापित वॉल्ट विवरण उपलब्ध नहीं हैं।"
-
 #. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
@@ -11962,10 +10378,6 @@ msgstr "सत्यापित करें"
 msgid "Verify again"
 msgstr "फिर सत्यापित करें"
 
-#: src/components/vaults/use-vault-action-controller.ts
-#~ msgid "Verify the pending funds operation before starting another one."
-#~ msgstr "दूसरा फंड ऑपरेशन शुरू करने से पहले लंबित ऑपरेशन सत्यापित करें।"
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Verifying"
 msgstr "सत्यापित किया जा रहा है"
@@ -11975,18 +10387,9 @@ msgstr "सत्यापित किया जा रहा है"
 msgid "Verifying access..."
 msgstr "एक्सेस सत्यापित किया जा रहा है..."
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#: src/routes/mobile-agent-sync.tsx
-#~ msgid "Verifying approval..."
-#~ msgstr "स्वीकृति सत्यापित की जा रही है..."
-
 #: src/components/staking/staking-action-modal.tsx
 msgid "Verifying from history"
 msgstr "इतिहास से सत्यापित किया जा रहा है"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Verifying the owner Vault balance before enabling withdrawals."
-#~ msgstr "निकासी सक्षम करने से पहले मालिक का वॉल्ट बैलेंस सत्यापित किया जा रहा है।"
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Verifying the result"
@@ -12021,10 +10424,6 @@ msgstr "परिसंपत्ति की जानकारी देखे
 msgid "View on explorer"
 msgstr "Explorer पर देखें"
 
-#: src/config/ui-text.ts
-#~ msgid "VOL"
-#~ msgstr "वॉल्यूम"
-
 #: src/components/leaderboard/leaderboard-view.tsx
 #: src/components/portfolio/portfolio-overview.tsx
 #: src/components/referrals/referred-traders.tsx
@@ -12033,21 +10432,9 @@ msgstr "Explorer पर देखें"
 msgid "Volume"
 msgstr "वॉल्यूम"
 
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Wait for the account check to finish before approving a mobile trading key."
-#~ msgstr ""
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Waiting for chain confirmation"
 msgstr "ऑन-चेन पुष्टि की प्रतीक्षा है"
-
-#: src/components/referrals/referral-action-modal.tsx
-#~ msgid "Waiting for confirmation"
-#~ msgstr "पुष्टि की प्रतीक्षा है"
-
-#: src/components/trade/mobile/mobile-order-modification-modal.tsx
-#~ msgid "Waiting for confirmation..."
-#~ msgstr "पुष्टि की प्रतीक्षा है..."
 
 #: src/components/trade/mobile/mobile-book-view.tsx
 #: src/config/orderbook-labels.ts
@@ -12062,10 +10449,6 @@ msgstr "वॉलेट हस्ताक्षर की प्रतीक्
 msgid "Wallet"
 msgstr "वॉलेट"
 
-#: src/components/trade/tradebox/bridge/confirmation-screen.tsx
-#~ msgid "Wallet ({0})"
-#~ msgstr "वॉलेट ({0})"
-
 #. placeholder {0}: shortenAddress(address)
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Wallet (<0>{0}</0>)"
@@ -12074,10 +10457,6 @@ msgstr "वॉलेट (<0>{0}</0>)"
 #: src/lib/errors/action-error.ts
 msgid "Wallet approval timed out. Check your wallet and try again."
 msgstr "वॉलेट स्वीकृति का समय समाप्त हो गया। अपना वॉलेट जाँचें और फिर से प्रयास करें।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Wallet approval unavailable"
-#~ msgstr "वॉलेट स्वीकृति अनुपलब्ध"
 
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -12285,10 +10664,6 @@ msgstr "निकासी नीति"
 msgid "Withdrawal remains locked until the server-reported unlock time."
 msgstr "सर्वर द्वारा बताए गए अनलॉक समय तक निकासी लॉक रहेगी।"
 
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Withdrawal remains unavailable until the owner balance is verified."
-#~ msgstr "मालिक का बैलेंस सत्यापित होने तक निकासी उपलब्ध नहीं रहेगी।"
-
 #: src/components/trade/tradebox/deposit-modal.tsx
 msgid "Withdrawal status unknown"
 msgstr "निकासी की स्थिति अज्ञात है"
@@ -12317,10 +10692,6 @@ msgstr "निष्पादन के समय आपकी पूरी {tok
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew {quantity}"
 msgstr "{quantity} निकाला गया"
-
-#: src/components/earn/earn-action-modal.tsx
-#~ msgid "Withdrew {token}"
-#~ msgstr "{token} निकाला"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Withdrew entire {token} supply"
@@ -12354,18 +10725,6 @@ msgid "You are eligible to create a referral code."
 msgstr "आप रेफ़रल कोड बनाने के लिए पात्र हैं।"
 
 #: src/components/funding-history/funding-history-page.tsx
-#: src/components/historical-orders/historical-orders-page.tsx
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "You are offline"
-#~ msgstr "आप ऑफ़लाइन हैं"
-
-#: src/components/trade/positions/funding-tab.tsx
-#: src/components/trade/positions/history-tab.tsx
-#: src/components/trade/positions/orders-history-tab.tsx
-#~ msgid "You are offline."
-#~ msgstr "आप ऑफ़लाइन हैं।"
-
-#: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "You are offline. Funding payments will load when the connection returns."
 msgstr "आप ऑफ़लाइन हैं। कनेक्शन वापस आने पर फंडिंग भुगतान लोड हो जाएँगे।"
@@ -12374,18 +10733,6 @@ msgstr "आप ऑफ़लाइन हैं। कनेक्शन वा�
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "You are offline. Order history will load when the connection returns."
 msgstr "आप ऑफ़लाइन हैं। कनेक्शन वापस आने पर ऑर्डर इतिहास लोड हो जाएगा।"
-
-#: src/components/funding-history/funding-history-page.tsx
-#~ msgid "You are offline. Previously loaded funding payments remain visible."
-#~ msgstr "आप ऑफ़लाइन हैं। पहले लोड किए गए फंडिंग भुगतान दिखाई देते रहेंगे।"
-
-#: src/components/historical-orders/historical-orders-page.tsx
-#~ msgid "You are offline. Previously loaded order history remains visible."
-#~ msgstr "आप ऑफ़लाइन हैं। पहले लोड किया गया ऑर्डर इतिहास दिखाई देता रहेगा।"
-
-#: src/components/trade-history/trade-history-page.tsx
-#~ msgid "You are offline. Previously loaded trade history remains visible."
-#~ msgstr "आप ऑफ़लाइन हैं। पहले लोड किया गया ट्रेड इतिहास दिखाई देता रहेगा।"
 
 #: src/components/trade-history/trade-history-page.tsx
 #: src/components/trade-history/trade-history-page.tsx
@@ -12411,10 +10758,6 @@ msgstr "आप जमा की गई पूरी मूल राशि ख�
 #: src/components/vaults/vault-action-modal.tsx
 msgid "You can lose all principal, and historical APR does not predict future returns."
 msgstr "आप पूरी मूल राशि खो सकते हैं और ऐतिहासिक APR भविष्य के रिटर्न का अनुमान नहीं है।"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "You can still verify and revoke existing mobile access below."
-#~ msgstr "आप नीचे मौजूदा मोबाइल एक्सेस अब भी सत्यापित और निरस्त कर सकते हैं।"
 
 #: src/components/agents/agents-view.tsx
 msgid "You can't place orders on {BRAND_NAME} from your region. Your AI can still look up markets."
@@ -12505,10 +10848,6 @@ msgstr "आपके डिवाइस की घड़ी सिंक मे�
 msgid "Your email wallet is unavailable. Disconnect, then log in again with the same email."
 msgstr "आपका ईमेल वॉलेट उपलब्ध नहीं है। डिस्कनेक्ट करें, फिर उसी ईमेल से दोबारा लॉग इन करें।"
 
-#: src/hooks/wallet/use-wallet-session.ts
-#~ msgid "Your email wallet is unavailable. Sign out and log in again with the same email, then retry."
-#~ msgstr "आपका ईमेल वॉलेट उपलब्ध नहीं है। साइन आउट करें, उसी ईमेल से फिर लॉग इन करें और दोबारा प्रयास करें।"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Your email wallet signs the reviewed request automatically. Nothing changes before Hyperliquid accepts it."
 msgstr "आपका ईमेल वॉलेट समीक्षा किए गए अनुरोध पर अपने-आप हस्ताक्षर करता है। Hyperliquid के स्वीकार करने से पहले कुछ नहीं बदलता।"
@@ -12534,10 +10873,6 @@ msgstr "आपका अर्जित ब्याज"
 #: src/components/earn/earn-view.tsx
 msgid "Your Interest Owed"
 msgstr "आपका देय ब्याज"
-
-#: src/components/trade/components/mobile-agent-sync-modal.tsx
-#~ msgid "Your master wallet approves one trading key. The key cannot withdraw funds."
-#~ msgstr "आपका मास्टर वॉलेट एक ट्रेडिंग कुंजी स्वीकृत करता है। यह कुंजी धनराशि नहीं निकाल सकती।"
 
 #: src/components/earn/earn-action-modal.tsx
 msgid "Your position changed since you opened this dialog. Review the amounts before confirming."
@@ -12578,10 +10913,6 @@ msgstr "आपका ट्रेडिंग वॉलेट इस वॉल�
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "Your transaction is being processed"
 msgstr "आपका लेन-देन प्रोसेस हो रहा है"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Your Vault balance could not be verified. Account values and withdrawal remain unavailable."
-#~ msgstr "आपका वॉल्ट बैलेंस सत्यापित नहीं किया जा सका। खाता मूल्य और निकासी उपलब्ध नहीं रहेंगे।"
 
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "Your wallet session changed, so the card purchase did not open. Reconnect your wallet and try again."

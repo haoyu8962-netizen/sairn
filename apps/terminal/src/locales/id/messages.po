@@ -410,10 +410,6 @@ msgstr "Akun"
 msgid "Account {user} has no balance on Hyperliquid. Deposit first."
 msgstr "Akun {user} tidak memiliki saldo di Hyperliquid. Lakukan deposit terlebih dahulu."
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Account / API Wallet"
-#~ msgstr "Akun / Dompet API"
-
 #: src/config/account-ledger.ts
 msgid "Account Activation Fee"
 msgstr "Biaya aktivasi akun"
@@ -495,10 +491,6 @@ msgstr "Persetujuan Agent tingkat akun"
 #: src/hooks/trade/use-account-ledger-csv.ts
 msgid "Action"
 msgstr "Tindakan"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Action history is scoped to the verified owner."
-#~ msgstr "Riwayat tindakan terbatas pada pemilik terverifikasi."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/trade/positions/balances-tab.tsx
@@ -799,10 +791,6 @@ msgstr "Order yang diterima kemudian dibatalkan. Tinjau order terbuka dan posisi
 msgid "An account is excluded only when both its account value is below ${accountValueLimit} and its all-time volume is below ${volumeLimit}. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
 msgstr "Akun hanya dikecualikan apabila nilai akunnya di bawah ${accountValueLimit} dan volume sepanjang waktunya di bawah ${volumeLimit}. ROI adalah nilai yang dilaporkan oleh sumber data aplikasi resmi saat ini. Akun Vault dikecualikan menggunakan dataset Vault yang sesuai dengan jaringan. Kebijakan alamat protokol dan kas yang telah ditinjau belum tersedia, sehingga peringkat ini tidak mengklaim kesamaan persis dengan peringkat resmi Hyperliquid."
 
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "An account is excluded only when both its account value is below $100,000 and its all-time volume is below $10,000,000. ROI is the value reported by the current official-app data source. Vault accounts are excluded using the network-matched vault dataset. A reviewed protocol and treasury address policy is not available, so this ranking does not claim exact parity with Hyperliquid's official leaderboard."
-#~ msgstr "Akun hanya dikecualikan apabila nilai akunnya di bawah $100,000 dan volume sepanjang waktunya di bawah $10,000,000. ROI adalah nilai yang dilaporkan oleh sumber data aplikasi resmi saat ini. Akun Vault dikecualikan menggunakan dataset Vault yang sesuai dengan jaringan. Kebijakan alamat protokol dan kas yang telah ditinjau belum tersedia, sehingga peringkat ini tidak mengklaim kesamaan persis dengan peringkat resmi Hyperliquid."
-
 #: src/lib/agents/agent-draft-submit.ts
 msgid "An AI draft can't be sent as a TWAP or Scale order. Switch back to its order type, or clear the form to place this order yourself."
 msgstr "Draf AI tidak bisa dikirim sebagai order TWAP atau Scale. Kembalikan ke jenis ordernya, atau kosongkan formulir untuk memasang order ini sendiri."
@@ -922,10 +910,6 @@ msgstr "Setujui kunci trading seluler"
 #: src/lib/lifi/use-bridge.ts
 msgid "Approving {symbol}..."
 msgstr "Menyetujui {symbol}..."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Approximate: the SDK parses the raw total as a JavaScript number."
-#~ msgstr "Perkiraan: SDK mengurai total mentah sebagai angka JavaScript."
 
 #: src/components/staking/staking-view.tsx
 #: src/components/vaults/vault-detail-view.tsx
@@ -1577,11 +1561,6 @@ msgid "Circle CCTP deposits are limited to {limit} USDC per transfer."
 msgstr "Deposit Circle CCTP dibatasi hingga {limit} USDC per transfer."
 
 #: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle CCTP deposits are limited to 10,000,000 USDC per transfer."
-#~ msgstr "Deposit Circle CCTP dibatasi hingga 10,000,000 USDC per transfer."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
 #: src/components/trade/tradebox/deposit-modal.tsx
 #: src/lib/hyperliquid/use-deposit.ts
 #: src/lib/hyperliquid/use-deposit.ts
@@ -1609,11 +1588,6 @@ msgstr "Circle sedang meneruskan USDC Anda ke Hyperliquid. Jangan kirimkan depos
 #: src/lib/errors/action-error.ts
 msgid "Circle testnet deposits are limited to {limit} USDC per transfer."
 msgstr "Deposit Circle Testnet dibatasi hingga {limit} USDC per transfer."
-
-#: src/components/trade/tradebox/deposit-modal.tsx
-#: src/lib/hyperliquid/use-deposit.ts
-#~ msgid "Circle testnet deposits are limited to 1,000 USDC per transfer."
-#~ msgstr "Deposit Circle Testnet dibatasi hingga 1,000 USDC per transfer."
 
 #: src/lib/hyperliquid/use-deposit.ts
 msgid "Circle testnet deposits require this address to already exist on Hyperliquid mainnet."
@@ -1943,14 +1917,6 @@ msgstr "Komoditas"
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Compare both full addresses with your executor. This key can trade the entire balance."
 msgstr "Cocokkan kedua alamat secara lengkap dengan yang ada di eksekutor. Kunci ini bisa memperdagangkan seluruh saldo."
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Compare public account performance across the time window you choose."
-#~ msgstr "Bandingkan performa akun publik dalam rentang waktu yang Anda pilih."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Complete the protocol stages, then share your official Hyperliquid referral link."
-#~ msgstr "Selesaikan tahapan protokol, lalu bagikan tautan referral resmi Hyperliquid Anda."
 
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 #: src/components/trade/mobile/mobile-account-transfers-tab.tsx
@@ -2331,10 +2297,6 @@ msgstr "Tidak dapat memeriksa di Hyperliquid apakah trading telah diaktifkan. Ti
 msgid "Could not check the approval on Hyperliquid. Nothing was imported. Try again."
 msgstr "Tidak dapat memeriksa persetujuan di Hyperliquid. Tidak ada yang diimpor. Coba lagi."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Could not fetch your token balances"
-#~ msgstr "Tidak dapat mengambil saldo token Anda"
-
 #: src/hooks/wallet/use-email-wallet-export.ts
 msgid "Could not open wallet export. Retry in your system browser on the same {BRAND_NAME} site, using the same email."
 msgstr "Tidak dapat membuka ekspor dompet. Coba lagi di browser sistem Anda pada situs {BRAND_NAME} yang sama, menggunakan email yang sama."
@@ -2524,10 +2486,6 @@ msgstr "Delegasikan HYPE ke validator untuk mendukung konsensus dan memperoleh i
 msgid "Delegate HYPE to validators to support consensus and earn rewards. Undelegating returns HYPE to staking availability; only a separate transfer to Spot starts the Testnet queue, which takes approximately five minutes."
 msgstr "Delegasikan HYPE ke validator untuk mendukung konsensus dan memperoleh imbalan. Membatalkan delegasi mengembalikan HYPE ke saldo staking tersedia; hanya transfer terpisah ke Spot yang memulai antrean Testnet, yang memakan waktu sekitar lima menit."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Delegated"
-#~ msgstr "Didelegasikan"
-
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Delegated {amount} HYPE"
 msgstr "{amount} HYPE didelegasikan"
@@ -2684,10 +2642,6 @@ msgstr "Depositor"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Depositors"
 msgstr "Depositor"
-
-#: src/components/vaults/vault-detail-view.tsx
-#~ msgid "Depositors shown"
-#~ msgstr "Depositor yang ditampilkan"
 
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Deposits"
@@ -3392,14 +3346,6 @@ msgstr "Gagal mengekspor riwayat perdagangan."
 msgid "Failed to export TWAP fill history."
 msgstr "Gagal mengekspor riwayat eksekusi TWAP."
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Failed to load balances"
-#~ msgstr "Gagal memuat saldo"
-
-#: src/components/trade/chart/token-selector-content.tsx
-#~ msgid "Failed to load market categories."
-#~ msgstr "Gagal memuat kategori pasar."
-
 #: src/lib/trade/position-submit-feedback.ts
 msgid "Failed to load positions."
 msgstr "Gagal memuat posisi."
@@ -3684,10 +3630,6 @@ msgstr "Periode pendanaan"
 msgid "Funding Rate"
 msgstr "Tingkat pendanaan"
 
-#: src/components/funding-comparison/funding-comparison-view.tsx
-#~ msgid "Funding rate differences across exchanges."
-#~ msgstr "Perbedaan tingkat pendanaan antar bursa."
-
 #: src/components/trade/chart/funding-history-chart.tsx
 msgid "Funding rate history"
 msgstr "Riwayat tingkat pendanaan"
@@ -3889,11 +3831,6 @@ msgstr "Hyperliquid menetapkan masa kunci empat hari setelah deposit HLP terbaru
 #: src/lib/errors/action-error.ts
 msgid "Hyperliquid does not currently show this account as eligible to create a referral code."
 msgstr "Hyperliquid saat ini tidak menampilkan akun ini sebagai memenuhi syarat untuk membuat kode referral."
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Hyperliquid tidak mendukung jeda pada order TWAP yang aktif."
 
 #: src/components/staking/domain/staking-action-feedback.ts
 msgid "Hyperliquid history has not confirmed this operation. Do not submit it again."
@@ -4426,10 +4363,6 @@ msgstr "Memuat dompet API yang diotorisasi"
 msgid "Loading balances"
 msgstr "Memuat saldo"
 
-#: src/components/trade/tradebox/bridge/asset-selection-screen.tsx
-#~ msgid "Loading balances across all chains..."
-#~ msgstr "Memuat saldo di semua chain..."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 msgid "Loading funding payments"
@@ -4795,10 +4728,6 @@ msgstr "pasar"
 #: src/config/nav.tsx
 msgid "Markets"
 msgstr "Pasar"
-
-#: src/components/leaderboard/leaderboard-view.tsx
-#~ msgid "Markets / Leaderboard"
-#~ msgstr "Pasar / Peringkat"
 
 #: src/components/staking/staking-view.tsx
 msgid "Master wallet required"
@@ -5391,21 +5320,9 @@ msgstr "Tidak ada respons dari bursa"
 msgid "No reward assets are currently reported for this account."
 msgstr "Saat ini tidak ada aset imbalan yang dilaporkan untuk akun ini."
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "No reward records were returned for this account."
-#~ msgstr "Tidak ada catatan imbalan yang dikembalikan untuk akun ini."
-
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "No route available. Try a different amount or asset."
 msgstr "Tidak ada rute yang tersedia. Coba jumlah atau aset lain."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No separate staking account is linked."
-#~ msgstr "Tidak ada akun staking terpisah yang tertaut."
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "No staking action records were returned for this account."
-#~ msgstr "Tidak ada catatan tindakan staking yang dikembalikan untuk akun ini."
 
 #: src/components/staking/staking-view.tsx
 msgid "No staking actions"
@@ -5903,16 +5820,6 @@ msgstr "Terisi sebagian {progress}"
 msgid "Paste the connection address. It needs no sign-in: if asked, choose no authentication."
 msgstr "Tempel alamat koneksi. Tidak perlu masuk: jika ditanya, pilih tanpa autentikasi."
 
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause"
-#~ msgstr "Jeda"
-
-#: src/components/trade/mobile/mobile-twap-tab.tsx
-#: src/components/trade/positions/twap-tab.tsx
-#~ msgid "Pause unavailable: Hyperliquid does not support pausing active TWAP orders."
-#~ msgstr "Jeda tidak tersedia: Hyperliquid tidak mendukung jeda untuk order TWAP aktif."
-
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
 #: src/components/funding-history/funding-history-page.tsx
@@ -5940,10 +5847,6 @@ msgstr "Operasi dana tertunda"
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "Pending operation needs verification"
 msgstr "Operasi tertunda memerlukan verifikasi"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Pending Spot transfer"
-#~ msgstr "Transfer Spot tertunda"
 
 #: src/components/staking/staking-view.tsx
 msgid "Pending transfer to Spot"
@@ -6096,10 +5999,6 @@ msgid "Portfolio account scope"
 msgstr "Cakupan akun portofolio"
 
 #: src/components/portfolio/portfolio-performance-chart.tsx
-#~ msgid "Portfolio history"
-#~ msgstr "Riwayat portofolio"
-
-#: src/components/portfolio/portfolio-performance-chart.tsx
 msgid "Portfolio history chart"
 msgstr "Grafik riwayat portofolio"
 
@@ -6161,10 +6060,6 @@ msgstr "Posisi berubah sebelum pengiriman. Tinjau jumlah dan arah reduce only."
 #: src/lib/tests/position-submit-feedback.test.ts
 msgid "Position data is unavailable"
 msgstr "Data posisi tidak tersedia"
-
-#: src/components/trade/tradebox/margin-mode-modal.tsx
-#~ msgid "Position data is unavailable. Wait for the account connection to recover before changing margin mode."
-#~ msgstr "Data posisi tidak tersedia. Tunggu koneksi akun pulih sebelum mengubah mode margin."
 
 #: src/components/trade/tradebox/margin-mode-modal.tsx
 msgid "Position margin"
@@ -6424,10 +6319,6 @@ msgstr "Penutupan posisi proporsional"
 msgid "Protection price"
 msgstr "Harga proteksi"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Public validator data remains visible. Account balances and actions require a verified owner."
-#~ msgstr "Data validator publik tetap terlihat. Saldo akun dan tindakan memerlukan pemilik yang terverifikasi."
-
 #. placeholder {0}: position.symbol
 #: src/components/trade/positions/position-pnl-share-modal.tsx
 msgid "QR code linking to {0} market"
@@ -6456,10 +6347,6 @@ msgstr "Gagal menyegarkan kuotasi. Coba lagi sebelum mengonfirmasi."
 #: src/components/trade/tradebox/bridge/confirmation-screen.tsx
 msgid "Quote updated. Review the new amount before confirming."
 msgstr "Kuotasi diperbarui. Tinjau jumlah baru sebelum mengonfirmasi."
-
-#: src/components/referrals/referral-rewards-card.tsx
-#~ msgid "Quote-asset rewards are shown separately and are never added together as USD."
-#~ msgstr "Imbalan aset kuotasi ditampilkan secara terpisah dan tidak pernah dijumlahkan sebagai USD."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6497,10 +6384,6 @@ msgstr "Tingkat sama"
 #: src/components/referrals/referral-rewards-card.tsx
 msgid "Read official referral rules"
 msgstr "Baca aturan referral resmi"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Read only"
-#~ msgstr "Hanya baca"
 
 #: src/components/trade/mobile/mobile-history-tab.tsx
 msgid "Realized PNL"
@@ -6633,11 +6516,6 @@ msgstr "Kode referral dibuat"
 msgid "Referral codes cannot be applied after cumulative volume exceeds ${limit}."
 msgstr "Kode referral tidak dapat diterapkan setelah volume kumulatif melebihi ${limit}."
 
-#: src/components/referrals/referral-code-card.tsx
-#: src/lib/errors/action-error.ts
-#~ msgid "Referral codes cannot be applied after cumulative volume exceeds $10,000."
-#~ msgstr "Kode referral tidak dapat diterapkan setelah volume kumulatif melebihi $10,000."
-
 #: src/lib/errors/action-error.ts
 msgid "Referral codes must be between 1 and 20 characters."
 msgstr "Kode referral harus terdiri dari 1 hingga 20 karakter."
@@ -6661,10 +6539,6 @@ msgstr "Permintaan referral tidak dapat diselesaikan."
 #: src/hooks/trade/use-referral-actions.ts
 msgid "Referral request is no longer active."
 msgstr "Permintaan referral sudah tidak aktif."
-
-#: src/components/referrals/referral-dashboard.tsx
-#~ msgid "Referral stages, rewards, discount, and claim history are scoped to your Hyperliquid account."
-#~ msgstr "Tahapan referral, imbalan, diskon, dan riwayat klaim hanya berlaku untuk akun Hyperliquid Anda."
 
 #: src/components/referrals/referral-summary-cards.tsx
 msgid "Referral summary"
@@ -7108,10 +6982,6 @@ msgid "Reward assets"
 msgstr "Aset imbalan"
 
 #: src/components/staking/staking-view.tsx
-#~ msgid "Reward history is scoped to the verified owner."
-#~ msgstr "Riwayat imbalan hanya mencakup pemilik yang terverifikasi."
-
-#: src/components/staking/staking-view.tsx
 msgid "Reward source"
 msgstr "Sumber imbalan"
 
@@ -7135,10 +7005,6 @@ msgstr "Klaim imbalan"
 #: src/components/referrals/referral-claim-history.tsx
 msgid "Rewards claimed"
 msgstr "Imbalan diklaim"
-
-#: src/components/staking/staking-view.tsx
-#~ msgid "Rewards compound automatically"
-#~ msgstr "Imbalan otomatis didelegasikan ulang"
 
 #: src/config/footer-links.ts
 msgid "Risk Disclosure"
@@ -7602,10 +7468,6 @@ msgstr "Penanda tangan belum siap"
 msgid "Signing account"
 msgstr "Akun penanda tangan"
 
-#: src/components/staking/staking-view.tsx
-#~ msgid "Signing ready"
-#~ msgstr "Siap menandatangani"
-
 #: src/components/api-wallet/api-wallet-action-modal.tsx
 msgid "Signing with your email wallet"
 msgstr "Menandatangani dengan dompet email Anda"
@@ -8061,10 +7923,6 @@ msgstr "Tetap di {currentNetwork}"
 #: src/routes/mobile-agent-sync.tsx
 msgid "Stays on this phone until {0} unless you revoke it from the master wallet on desktop."
 msgstr "Tetap tersimpan di ponsel ini hingga {0} kecuali Anda mencabutnya dari dompet utama di desktop."
-
-#: src/components/referrals/referral-code-card.tsx
-#~ msgid "Step {currentStep} of 3"
-#~ msgstr "Langkah {currentStep} dari 3"
 
 #: src/lib/agents/agent-draft-submit.ts
 msgid "Still checking this AI draft. Try again in a moment."
@@ -8783,10 +8641,6 @@ msgstr "Halaman ini sedang mencocokkan peristiwa buku besar Vault baru dan statu
 msgid "The page loads one recent-fill snapshot. Export CSV to request a broader accessible history."
 msgstr "Halaman ini memuat satu snapshot eksekusi terbaru. Ekspor CSV untuk meminta riwayat yang dapat diakses lebih luas."
 
-#: src/components/pages/not-found-page.tsx
-#~ msgid "The page you are looking for does not exist."
-#~ msgstr "Halaman yang Anda cari tidak ada."
-
 #: src/lib/trade/privy-fiat-funding-feedback.ts
 msgid "The payment provider is still processing it. USDC arrives in your wallet on Arbitrum when it completes; then open Deposit."
 msgstr "Penyedia pembayaran masih memprosesnya. USDC akan masuk ke dompet Anda di Arbitrum setelah selesai; lalu buka Deposit."
@@ -8896,10 +8750,6 @@ msgstr "Pasar yang dipilih telah berubah. Buka kembali dialog margin sebelum men
 #: src/lib/errors/action-error.ts
 msgid "The server rejected the request. Try again later."
 msgstr "Server menolak permintaan. Coba lagi nanti."
-
-#: src/components/vaults/vault-action-modal.tsx
-#~ msgid "The signed {action} request is dispatched once and will not be retried automatically."
-#~ msgstr "Permintaan {action} yang ditandatangani dikirim satu kali dan tidak akan dicoba ulang secara otomatis."
 
 #: src/components/vaults/vault-action-modal.tsx
 msgid "The signed deposit request is dispatched once and will not be retried automatically."
@@ -9070,10 +8920,6 @@ msgstr "Draf AI ini mungkin sudah pernah dikirim. Kali ini tidak ada yang dikiri
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted ({0}). Check your orders first."
 msgstr "Draf AI ini sudah dikirim ({0}). Periksa order Anda terlebih dahulu."
-
-#: src/lib/agents/agent-draft-end-reason.ts
-#~ msgid "This AI draft was already submitted from this browser, so it no longer applies. Clear the form before you place an order."
-#~ msgstr "Draf AI ini sudah dikirim dari browser ini, jadi tidak berlaku lagi. Kosongkan formulir sebelum memasang order."
 
 #: src/components/agents/order-draft/agent-draft-host.tsx
 msgid "This AI draft was already submitted from this browser. Check your orders first."
@@ -10175,10 +10021,6 @@ msgstr "Pembatalan delegasi"
 msgid "Underlying asset"
 msgstr "Aset dasar"
 
-#: src/components/api-wallet/api-wallet-view.tsx
-#~ msgid "Understand the approval boundary"
-#~ msgstr "Pahami batasan persetujuan"
-
 #: src/hooks/trade/use-account-mode-labels.ts
 msgid "Unified"
 msgstr "Terpadu"
@@ -10300,10 +10142,6 @@ msgstr "Nilai USD"
 #: src/components/trade/tradebox/bridge/executing-screen.tsx
 msgid "USDC"
 msgstr "USDC"
-
-#: src/components/trade/positions/position-isolated-margin-modal.tsx
-#~ msgid "USDC Amount"
-#~ msgstr "Jumlah USDC"
 
 #: src/components/trade/tradebox/embedded-deposit-auto-bridge.tsx
 msgid "USDC deposit confirmed on Arbitrum"
