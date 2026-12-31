@@ -10,7 +10,7 @@
   "summary": "接 Issue #146、#147，把当时留下的桌面小问题和等决定的手机截断一并修完（Issue #148）。复核时多发现一处影响操作的缺陷：桌面限价平仓打开后焦点在空价格框，按下任何控件都会先冒出「请输入限价」并把弹窗上移 29.8px，第一次点 × 关不掉，滑杆也跳走；改为指针松开后再提示。TP/SL、市价平仓、限价平仓在拖动数量滑杆时保持原有提示，松手再更新。手机下单区在 320px 起 14 种语言的标签完整、六位数价格与数量完整。没有真机、Safari 或 Firefox 读数。与上一批同在一个 PR 合入 main，没有发布。",
   "thread": null,
   "baseCommit": "e30ac514b",
-  "commits": ["4e02e7a9b", "56755f985", "7ffac4b65", "3cde13362"],
+  "commits": ["4e02e7a9b", "56755f985", "7ffac4b65", "3cde13362", "9a4415761"],
   "sources": [
     { "path": "apps/terminal/src/lib/ui/trading-input.ts" },
     { "path": "apps/terminal/src/hooks/ui/use-after-press.ts" },
@@ -83,10 +83,12 @@
   - `Terminal browser regressions (2/4)`：`mobile-trade-all-orders.pw.ts` 的五条「六位数完整」用例在 Linux 失败。Linux 的 Chromium 把 16px 的数字按整像素画，每个 10px（macOS 9.6px），六位数需要 60px；320px 宽时附带 TP/SL 的价格框只有 57.8px，葡语（分批单另有俄语）的数量框只有 59.5px。本机读数因此漏掉了它。
   - 改源码：下单列在 12.4375rem 及以下时，框的左右内边距从 8px 收到 6px；手机 TP/SL 的价格列加 4.5rem 下限，40% / 60% 的比例不变。
   - 改测试：数字一律按整像素计宽，macOS 与 Linux 得到同样的结论。新测试在旧源码上于 macOS 也失败 5 条，位置与 CI 一致（分批单的俄语除外）；改后五条都通过。macOS 上按 Linux 的数字宽度算，320px 的余量是 TP/SL 价格框 2.0px、葡语数量框 2.4px。看过葡、英、阿、俄四种语言在 320px 的限价（带 TP/SL）与分批单截图（浅色）。
-  - `Build terminal (pairing true)`：客户端总体积超过预算，见下一节。
+  - `Build terminal (pairing true)`：客户端总体积比基线多 11,761 字节，超过允许的 10,000；同一作业在 PR #150 上读到 9,396，额度本来就快用完。运营方 2026-12-31 批准按实测增量把总量基线调高 2,774（3,830,876 → 3,833,650），没有另外多留。成对构建读数与去向见 `docs/terminal-performance-baseline.md`。
+  - 合入 `main` `464f48420`（PR #150）后重跑：`scripts/check.sh` 通过。宽度修复之后、合入之前重跑：`mobile-trade-all-orders` 208、`order-type-locales` 5、相关 7 个单测文件 102 条通过。
 - **没有验证。** 真机 iPhone 与 Android、Safari、Firefox、输入法弹出时的布局，以及真人拖动滑杆。
 
 ## 后续与替代关系
 
 - `2026-12-31-mobile-tpsl-layout.md`「后续」里的手机截断与桌面各项由本记录处理完；其中 `max-[1000px]:` 在恰好 1000px 宽时不生效一条仍然有效，没有改。
+- 客户端总体积在三个开关全开时只剩 871 字节，低于发布预检要求的 1,000；下次发布前要单独请运营方决定。
 - `docs/order-entry-surface-parity.md` 的 C-R11 已修复；A-R5、A-R6 仍待决定。
