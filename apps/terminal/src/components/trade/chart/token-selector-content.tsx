@@ -106,6 +106,9 @@ export function TokenSelectorContent({
 		{ value: "prelaunch", label: t`Pre-launch` },
 	];
 	const showSubcategoryTabs = subcategories.length > 0;
+	const selectedSubcategoryClass = mobile
+		? "border-transparent bg-fill-press"
+		: "border-trading-panel-stroke-input bg-trading-panel-hover";
 	const tableLayout: MarketTableLayout = scope === "spot" ? "spot" : "default";
 	const listboxId = `${headingId}-listbox`;
 	const hasLoadError = hasCatalogError || hasClassificationError;
@@ -390,7 +393,7 @@ export function TokenSelectorContent({
 										"shrink-0 cursor-pointer whitespace-nowrap rounded-[7px] border px-2.5 py-1 text-xs font-medium transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stroke-focus",
 										mobile && "relative after:absolute after:-inset-x-1 after:-inset-y-[9px] after:content-['']",
 										isSelected
-											? "border-trading-panel-stroke-input bg-trading-panel-hover text-trading-panel-fg"
+											? cn("text-trading-panel-fg", selectedSubcategoryClass)
 											: "border-transparent text-trading-panel-muted hover:text-trading-panel-fg",
 									)}
 									aria-label={t`Filter by ${label}`}

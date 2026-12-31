@@ -389,6 +389,86 @@ test.describe("phone market selector touch", () => {
 	}
 });
 
+const SELECTED_SUBCATEGORY_FILL = { light: "rgba(0, 17, 102, 0.1)", dark: "rgba(255, 255, 255, 0.12)" } as const;
+
+const SUBCATEGORY_NAMES = {
+	en: { scope: "Traditional Finance", chip: /^Filter by /u, stocks: "Filter by Stocks" },
+	ar: { scope: "التمويل التقليدي", chip: /^تصفية حسب /u, stocks: "تصفية حسب الأسهم" },
+} as const;
+
+test.describe("phone market selector subcategory chips", () => {
+	for (const theme of ["light", "dark"] as const) {
+		for (const locale of ["en", "ar"] as const) {
+			test(`${theme} ${locale}: the selected chip is a fill without an outline and selecting moves nothing`, async ({
+				browser,
+			}) => {
+				const { context, page, pageErrors } = await openFixture(browser, 390, 844);
+				try {
+					await page.evaluate(
+						({ markets, nextTheme, nextLocale }) =>
+							window.renderMarketSelectorFixture({
+								surface: "sheet",
+								markets: markets as never,
+								theme: nextTheme,
+								locale: nextLocale,
+							}),
+						{ markets: MARKETS, nextTheme: theme, nextLocale: locale },
+					);
+					await waitForSheet(page);
+					const names = SUBCATEGORY_NAMES[locale];
+					const sheet = page.locator('[data-slot="drawer-popup"]');
+					await sheet.getByRole("button", { name: names.scope, exact: true }).click();
+					const chips = sheet.getByRole("button", { name: names.chip });
+					const stocks = sheet.getByRole("button", { name: names.stocks, exact: true });
+					await expect(chips).toHaveCount(6);
+
+					const read = async () => {
+						await chips.evaluateAll((nodes) =>
+							Promise.all(
+								nodes.flatMap((node) =>
+									node.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+								),
+							),
+						);
+						return chips.evaluateAll((nodes) =>
+							nodes.map((node) => {
+								const style = getComputedStyle(node);
+								const box = node.getBoundingClientRect();
+								return {
+									pressed: node.getAttribute("aria-pressed"),
+									background: style.backgroundColor,
+									borders: [style.borderTop, style.borderRight, style.borderBottom, style.borderLeft],
+									outline: style.outlineStyle,
+									shadow: style.boxShadow.replace(/rgba\(0, 0, 0, 0\) 0px 0px 0px 0px(?:, )?/gu, "") || "none",
+									box: [box.left, box.top, box.width, box.height],
+								};
+							}),
+						);
+					};
+
+					const before = await read();
+					expect(before.map((chip) => chip.pressed)).toEqual(["true", "false", "false", "false", "false", "false"]);
+					await stocks.tap();
+					await expect(stocks).toHaveAttribute("aria-pressed", "true");
+					const after = await read();
+					expect(after.map((chip) => chip.pressed)).toEqual(["false", "true", "false", "false", "false", "false"]);
+					expect(after.map((chip) => chip.box)).toEqual(before.map((chip) => chip.box));
+					for (const chip of [...before, ...after]) {
+						expect(chip.borders).toEqual(Array.from({ length: 4 }, () => "1px solid rgba(0, 0, 0, 0)"));
+						expect(chip.outline).toBe("none");
+						expect(chip.shadow).toBe("none");
+						if (chip.pressed === "true") expect(chip.background).toBe(SELECTED_SUBCATEGORY_FILL[theme]);
+						else expect(chip.background).toBe("rgba(0, 0, 0, 0)");
+					}
+					expect(pageErrors).toEqual([]);
+				} finally {
+					await context.close();
+				}
+			});
+		}
+	}
+});
+
 const BAR_WIDTHS = [390, 375, 361, 360, 359, 320] as const;
 /**
  * Bar heights after the official sequential layout (2026-12-08 operator decision), worst and ordinary combination.
