@@ -1221,7 +1221,8 @@ test.describe("phone market selector icons", () => {
 		["@260", "spot", "XMR1/USDC", "0x00000000000000000000000000000001"],
 		["xyz:NATGAS", "builderPerp", "NATGAS-USDC"],
 		["xyz:GIGADEV", "builderPerp", "GIGADEV-USDC"],
-		["xyz:SHEIN", "builderPerp", "SHEIN-USDC"],
+		["io:LMT", "builderPerp", "LMT-USDC"],
+		["xyz:NOICON", "builderPerp", "NOICON-USDC"],
 		["@281", "spot", "WWB/USDC", "0x00000000000000000000000000000002"],
 		["@357", "spot", "KITTEN/USDC", "0x3bd699153fef2806ffe90f3175d916db"],
 	].map(([name, kind, pairName, tokenId], index) => ({
@@ -1304,11 +1305,12 @@ test.describe("phone market selector icons", () => {
 					"CC/USDC": { file: "CC_spot.svg", loaded: true, plate: NO_PLATE },
 					"XMR2/USDC": { file: "XMR.svg", loaded: true, plate: NO_PLATE },
 					"XMR1/USDC": { ticker: "XMR1", ...DISC },
-					SHEIN: { ticker: "SH", ...DISC },
+					LMT: { file: "lockheed-martin.svg", loaded: true, plate: NO_PLATE },
+					NOICON: { ticker: "NO", ...DISC },
 					"WWB/USDC": { ticker: "WWB", ...DISC },
 					"KITTEN/USDC": { file: "kittenswap.webp", loaded: true, plate: NO_PLATE },
 					NATGAS: { file: "natural-gas.svg", loaded: true, plate: NO_PLATE },
-					GIGADEV: { file: "giga.svg", loaded: true, plate: NO_PLATE },
+					GIGADEV: { file: "gigadevice.webp", loaded: true, plate: NO_PLATE },
 				};
 				await expect.poll(readIcons).toEqual({ ...settled, ETH: { file: "ETH.svg", loaded: false, plate: NO_PLATE } });
 				releaseEth();

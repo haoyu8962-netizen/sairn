@@ -75,42 +75,56 @@ export const SHARED_SPOT_TOKEN_ICONS: ReadonlyMap<string, string> = new Map([
 
 /**
  * Markets drawn from a file of this repository, `public/coins/`, while the icon source has none: by market name, or by
- * token id for a spot token. A mark is used only where its owner's published rules do not require permission
- * (docs/market-icons.md lists each answer and where each file comes from).
+ * token id for a spot token. Marks are the owners' own files, shown to identify the market only
+ * (docs/market-icons.md lists where each comes from and what its owner publishes about its use).
  */
 export const LOCAL_MARKET_ICONS: ReadonlyMap<string, string> = new Map([
+	["io:BA", "boeing.svg"],
+	["io:IONQ", "ionq.webp"],
+	["io:LMT", "lockheed-martin.svg"],
 	["io:NVDL", "nvdl.svg"],
-	["mkts:BVIV", "bviv.svg"],
 	["io:PRL", "pearl.webp"],
 	["io:UVXY", "uvxy.svg"],
+	["io:XIAOMI", "xiaomi.webp"],
+	["mkts:BVIV", "bviv.svg"],
 	["para:10Y", "us10y.svg"],
 	["para:2Y", "us2y.svg"],
 	["para:30Y", "us30y.svg"],
+	["para:CIFR", "cipher-digital.webp"],
 	["para:GDX", "gdx.svg"],
 	["para:IGV", "igv.svg"],
 	["para:SMH", "smh.svg"],
-	["xyz:ARM", "arm.svg"],
+	["para:SOFI", "sofi.webp"],
+	["para:VAR", "variational.webp"],
+	["xyz:ACN", "accenture.svg"],
+	["xyz:APP", "applovin.webp"],
+	["xyz:ARM", "arm.webp"],
 	["xyz:BE", "bloom-energy.svg"],
 	["xyz:BIRD", "smartbird.webp"],
-	["xyz:BOT", "bot.svg"],
+	["xyz:BOT", "robostrategy.webp"],
+	["xyz:EBAY", "ebay.webp"],
 	["xyz:EWT", "ewt.svg"],
-	["xyz:GIGADEV", "giga.svg"],
+	["xyz:GIGADEV", "gigadevice.webp"],
 	["xyz:KSTR", "kstr.svg"],
-	["xyz:MRNA", "mrna.svg"],
+	["xyz:MRNA", "moderna.webp"],
 	["xyz:NATGAS", "natural-gas.svg"],
-	["xyz:PURRDAT", "purr.svg"],
-	["xyz:QCOM", "qcom.svg"],
+	["xyz:PURRDAT", "hyperliquid-strategies.svg"],
+	["xyz:QCOM", "qualcomm.webp"],
+	["xyz:SHEIN", "shein.webp"],
 	["xyz:URNM", "urnm.svg"],
 	["PEOPLE", "constitutiondao.webp"],
+	["0xfceb959c37154cc4ddd404de41da9467", "diamante.svg"],
+	["0x41b511438587b456ca47322b97a27fb7", "flare.svg"],
 	["0x5b56ac883c628df1fe24d463b3ac82ac", "heyanon.webp"],
+	["0xa2fbfbcf015a5f5d766bf3b469063be8", "hybra.webp"],
 	["0xc196d2b7598991bd0425fc959bc1a40f", "hybridge.webp"],
 	["0x0a036982bc089f1f9da1a664a698948d", "hyperwave.webp"],
-	["0xa2fbfbcf015a5f5d766bf3b469063be8", "hybra.webp"],
 	["0x1ea14af5f4e13431ceda398ec7823441", "kite.webp"],
 	["0x3bd699153fef2806ffe90f3175d916db", "kittenswap.webp"],
-	["0xc263817e2b4140ee3f6d94e036bcf4a7", "usduc.webp"],
 	["0x772eafcad4949799f23ad7098081094e", "lisk.svg"],
 	["0xe839668425f85cc7d6ed2fb1edee3e88", "mog.webp"],
+	["0xf716f4785831c07d7b7001fa34ab4db9", "nanobyte.webp"],
+	["0xc263817e2b4140ee3f6d94e036bcf4a7", "usduc.webp"],
 ]);
 
 const LIGHT_PLATE_ICONS = [

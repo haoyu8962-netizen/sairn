@@ -92,22 +92,22 @@ const REVIEWED_SPOT_TOKENS = [
 	["SPCX", "0x7d12581c6783aed7cd320d5460077063", "xyz:SPCX"],
 ] as const;
 
-/** The reviewed local icons this repository drew: ticker discs, one drawing and one company mark, by file. */
+/** The reviewed local icons kept as plain shapes on a disc: tickers, one drawing and vector marks, by file. */
 const REVIEWED_LOCAL_DRAWINGS = {
-	"arm.svg": ["xyz:ARM"],
+	"accenture.svg": ["xyz:ACN"],
 	"bloom-energy.svg": ["xyz:BE"],
-	"bot.svg": ["xyz:BOT"],
+	"boeing.svg": ["io:BA"],
 	"bviv.svg": ["mkts:BVIV"],
+	"diamante.svg": ["0xfceb959c37154cc4ddd404de41da9467"],
 	"ewt.svg": ["xyz:EWT"],
+	"flare.svg": ["0x41b511438587b456ca47322b97a27fb7"],
 	"gdx.svg": ["para:GDX"],
-	"giga.svg": ["xyz:GIGADEV"],
+	"hyperliquid-strategies.svg": ["xyz:PURRDAT"],
 	"igv.svg": ["para:IGV"],
 	"kstr.svg": ["xyz:KSTR"],
-	"mrna.svg": ["xyz:MRNA"],
+	"lockheed-martin.svg": ["io:LMT"],
 	"natural-gas.svg": ["xyz:NATGAS"],
 	"nvdl.svg": ["io:NVDL"],
-	"purr.svg": ["xyz:PURRDAT"],
-	"qcom.svg": ["xyz:QCOM"],
 	"smh.svg": ["para:SMH"],
 	"urnm.svg": ["xyz:URNM"],
 	"us10y.svg": ["para:10Y"],
@@ -118,18 +118,32 @@ const REVIEWED_LOCAL_DRAWINGS = {
 
 /** Projects' and companies' own icons kept as pictures, by file: the market, or the spot token's id. */
 const REVIEWED_PROJECT_ICONS = {
+	"applovin.webp": "xyz:APP",
+	"arm.webp": "xyz:ARM",
+	"cipher-digital.webp": "para:CIFR",
 	"constitutiondao.webp": "PEOPLE",
+	"ebay.webp": "xyz:EBAY",
+	"gigadevice.webp": "xyz:GIGADEV",
 	"heyanon.webp": "0x5b56ac883c628df1fe24d463b3ac82ac",
 	"hybra.webp": "0xa2fbfbcf015a5f5d766bf3b469063be8",
 	"hybridge.webp": "0xc196d2b7598991bd0425fc959bc1a40f",
 	"hyperwave.webp": "0x0a036982bc089f1f9da1a664a698948d",
+	"ionq.webp": "io:IONQ",
 	"kite.webp": "0x1ea14af5f4e13431ceda398ec7823441",
 	"kittenswap.webp": "0x3bd699153fef2806ffe90f3175d916db",
 	"lisk.svg": "0x772eafcad4949799f23ad7098081094e",
+	"moderna.webp": "xyz:MRNA",
 	"mog.webp": "0xe839668425f85cc7d6ed2fb1edee3e88",
+	"nanobyte.webp": "0xf716f4785831c07d7b7001fa34ab4db9",
 	"pearl.webp": "io:PRL",
+	"qualcomm.webp": "xyz:QCOM",
+	"robostrategy.webp": "xyz:BOT",
+	"shein.webp": "xyz:SHEIN",
 	"smartbird.webp": "xyz:BIRD",
+	"sofi.webp": "para:SOFI",
 	"usduc.webp": "0xc263817e2b4140ee3f6d94e036bcf4a7",
+	"variational.webp": "para:VAR",
+	"xiaomi.webp": "io:XIAOMI",
 };
 
 const LOCAL_ICON_DIR = resolve(__dirname, "../../../public/coins");
