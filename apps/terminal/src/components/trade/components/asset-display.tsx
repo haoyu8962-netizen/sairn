@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import type { SpotToken, UnifiedMarket } from "@/lib/hyperliquid/markets";
 import { getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
 import { useMarkets } from "@/lib/hyperliquid/markets/use-markets";
+import { MarketTickerDisc } from "./market-ticker-disc";
 
 interface Props {
 	coin: string;
@@ -71,7 +72,7 @@ function resolveIconUrls(
 		namespacedBuilderIcon,
 		getSharedIconUrl(marketName),
 		spotToken && getSharedSpotIconUrl(spotToken.tokenId),
-		getLocalIconUrl(marketName),
+		getLocalIconUrl(spotToken?.tokenId ?? marketName),
 		getBuilderBaseIconUrl(marketName),
 	]);
 }
@@ -86,8 +87,8 @@ function getIconPlateClass(iconUrl: string): string | undefined {
 	return plate && ICON_PLATE_CLASS[plate];
 }
 
-function getFallbackText(name: string): string {
-	return name.slice(0, 2).toUpperCase();
+function getTicker(market: UnifiedMarket | undefined, token: SpotToken | undefined, coin: string): string {
+	return market?.shortName ?? token?.displayName ?? coin.slice(coin.indexOf(BUILDER_DEX_SEPARATOR) + 1);
 }
 
 export function AssetDisplay({
@@ -112,7 +113,6 @@ export function AssetDisplay({
 	const name = resolveName(market, token, coin, variant);
 	const iconUrls = resolveIconUrls(market, token, coin, iconUrlOverride);
 	const [iconUrl, ...fallbackIconUrls] = iconUrls;
-	const fallbackText = getFallbackText(name);
 
 	const icon = (
 		<Avatar
@@ -121,7 +121,7 @@ export function AssetDisplay({
 			src={iconUrl}
 			fallbackSrcs={fallbackIconUrls}
 			alt={name}
-			initials={fallbackText}
+			fallback={<MarketTickerDisc ticker={getTicker(market, token, coin)} label={name} />}
 			getImageClassName={getIconPlateClass}
 		/>
 	);

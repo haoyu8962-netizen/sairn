@@ -50,6 +50,8 @@ interface AvatarProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps
 	fallbackSrcs?: string[];
 	alt?: string;
 	initials?: string;
+	/** Drawn instead of the initials when no image can be shown. */
+	fallback?: React.ReactNode;
 	status?: AvatarStatus;
 	/** Class for the image being shown once it has loaded, by its URL, so it follows a fallback source. */
 	getImageClassName?: (src: string) => string | undefined;
@@ -77,7 +79,10 @@ function AvatarImage({ src, alt, loadedClassName, onError }: AvatarImageProps) {
 }
 
 const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
-	({ className, size: sizeProp, src, fallbackSrcs, alt, initials, status, getImageClassName, ...props }, ref) => {
+	(
+		{ className, size: sizeProp, src, fallbackSrcs, alt, initials, fallback, status, getImageClassName, ...props },
+		ref,
+	) => {
 		const size = sizeProp ?? DEFAULT_SIZE;
 		const fallbackKey = fallbackSrcs?.join("\0") ?? "";
 		const imageSources = Array.from(
@@ -91,10 +96,20 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 			setImgIndex(0);
 			setImgError(false);
 		}, [src, fallbackKey]);
+		React.useEffect(() => {
+			if (!imgError) return;
+			const retry = () => {
+				setImgIndex(0);
+				setImgError(false);
+			};
+			window.addEventListener("online", retry);
+			return () => window.removeEventListener("online", retry);
+		}, [imgError]);
 		const imageSrc = imageSources[imgIndex];
 		const showImage = imageSrc && !imgError;
-		const showInitials = !showImage && initials;
-		const showIcon = !showImage && !initials;
+		const showFallback = !showImage && !!fallback;
+		const showInitials = !showImage && !fallback && initials;
+		const showIcon = !showImage && !fallback && !initials;
 		const handleImageError = () => {
 			if (imgIndex < imageSources.length - 1) {
 				setImgIndex((index) => index + 1);
@@ -115,6 +130,7 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 							onError={handleImageError}
 						/>
 					)}
+					{showFallback && fallback}
 					{showInitials && (
 						<div
 							className={cn(
