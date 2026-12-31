@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- The chart now shows which interval is selected. The selected interval, starred chart type and active drawing tool have
+  a filled background in both themes; before, only a barely different text colour marked them.
 - More markets show their icon: kPEPE, kSHIB, kBONK, kLUNC, kFLOKI and kNEIRO, and 23 HIP-3 markets such as io:NVDA,
   which now use the icon of another deployer's market on the same company, fund or commodity. Icons that were hard to see on one
   of the themes, such as ETH, XRP and NEAR in dark, now have a background. The spot market LZCC is now called CC, as
