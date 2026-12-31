@@ -145,7 +145,7 @@ function LeverageModalContent({
 					quoteSymbol={quoteSymbol}
 				/>
 			</ModalContent>
-			<ModalFooter>
+			<ModalFooter className="grid grid-cols-2">
 				<Button
 					variant="outline"
 					intent="neutral"
@@ -160,7 +160,6 @@ function LeverageModalContent({
 					onClick={handleConfirm}
 					isActivationLocked={isLeverageDragActive}
 					disabled={!open || !isDirty || !leverageInputValid || isUpdating}
-					containerClassName="flex-1"
 					className="gap-1.5 min-h-10 w-full flex-1 rounded-[10px] bg-trading-panel-control font-bold text-trading-panel-on-control hover:opacity-90"
 				>
 					<Trans>Confirm</Trans>

@@ -2720,6 +2720,7 @@ msgstr "目标"
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
+#: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Destination address"
 msgstr "目标地址"
 
@@ -7996,6 +7997,7 @@ msgid "Stop loss {stopLossPrice}"
 msgstr "止损 {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "止损限价"
 
@@ -8279,6 +8281,7 @@ msgstr "止盈 {takeProfitPrice}，止损 {stopLossPrice}"
 msgid "Take Profit / Stop Loss"
 msgstr "止盈 / 止损"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Take profit limit"
 msgstr "止盈限价"

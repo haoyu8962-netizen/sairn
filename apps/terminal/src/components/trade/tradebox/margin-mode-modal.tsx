@@ -559,7 +559,7 @@ function MarginModeForm({
 				)}
 			</ModalContent>
 
-			<ModalFooter className={cn(mobileLayout && "px-4 pt-0 pb-4")}>
+			<ModalFooter className={cn(mobileLayout && "px-4 pt-0 pb-4", mobileView === "leverage" && "grid grid-cols-2")}>
 				{mobileView === "leverage" && (
 					<Button
 						variant="outline"

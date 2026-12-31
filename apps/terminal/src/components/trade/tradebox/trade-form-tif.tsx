@@ -40,7 +40,7 @@ export function TradeFormTif({ orderType, disabled, tradingPanel }: Props) {
 				onValueChange={(value) => value && setTif(value as LimitTif)}
 				disabled={disabled}
 				triggerClassName={cn(
-					"gap-1 border-transparent bg-transparent px-1.5",
+					"gap-1 border-transparent bg-transparent px-1.5 max-[1000px]:data-disabled:border-transparent",
 					tradingPanel
 						? "gap-0.5 px-0.5 text-2xs max-[1000px]:min-h-8 text-trading-panel-fg hover:bg-trading-panel-hover"
 						: "hover:bg-fill-hover/40",

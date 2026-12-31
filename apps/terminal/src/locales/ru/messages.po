@@ -2720,6 +2720,7 @@ msgstr "Назначение"
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
+#: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Destination address"
 msgstr "Адрес назначения"
 
@@ -7996,6 +7997,7 @@ msgid "Stop loss {stopLossPrice}"
 msgstr "Стоп-лосс {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "Стоп-лосс лимитный"
 
@@ -8279,6 +8281,7 @@ msgstr "Тейк-профит {takeProfitPrice}, стоп-лосс {stopLossPric
 msgid "Take Profit / Stop Loss"
 msgstr "Тейк-профит / Стоп-лосс"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Take profit limit"
 msgstr "Тейк-профит лимитный"

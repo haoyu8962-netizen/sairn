@@ -539,6 +539,30 @@ for (const width of [390, 1001]) {
 	}
 }
 
+test.describe("landscape phone", () => {
+	test.use({ hasTouch: true, isMobile: true });
+
+	for (const locale of LOCALES) {
+		test(`legal acceptance keeps both options readable above one row of buttons in ${locale}`, async ({ page }) => {
+			await open(page, { surface: "legal", locale }, { width: 844, height: 390 });
+			await settle(page);
+			const dialog = page.getByRole("dialog");
+			const reachable = await dialog.getByRole("checkbox").evaluateAll((options) =>
+				options.map((option) => {
+					const { left, top, width, height } = option.getBoundingClientRect();
+					return option.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+				}),
+			);
+			expect(reachable).toEqual([true, true]);
+			const tops = await dialog
+				.getByRole("button")
+				.evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
+			expect(tops).toHaveLength(2);
+			expect(tops[1]).toBe(tops[0]);
+		});
+	}
+});
+
 for (const [group, viewports, extra] of [
 	["desktop modal", DESKTOP_VIEWPORTS, {}],
 	["phone drawer", DRAWER_VIEWPORTS, { hasTouch: true, isMobile: true }],

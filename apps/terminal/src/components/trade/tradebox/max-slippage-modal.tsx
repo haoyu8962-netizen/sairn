@@ -7,6 +7,7 @@ import {
 	MARKET_ORDER_SLIPPAGE_MIN_PERCENT,
 	TRIGGER_MARKET_SLIPPAGE_BPS,
 } from "@/config/trade";
+import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { useGlobalSettingsActions, useMarketOrderSlippagePercent } from "@/stores/use-global-settings-store";
 
@@ -23,6 +24,7 @@ export function MaxSlippageModal({ open, onOpenChange, presentation }: Props) {
 	const { setMarketOrderSlippagePercent } = useGlobalSettingsActions();
 	const rangeId = useId();
 	const [draft, setDraft] = useState<string | null>(null);
+	const isSheet = presentation === "drawer";
 	const inputValue = draft ?? String(slippagePercent);
 	const parsedSlippage = Number(inputValue);
 	const isValid =
@@ -64,7 +66,7 @@ export function MaxSlippageModal({ open, onOpenChange, presentation }: Props) {
 				</ModalDescription>
 			</ModalHeader>
 			<ModalContent className="space-y-1.5">
-				<div className="flex items-center gap-2">
+				<div className={isSheet ? undefined : "flex items-center gap-2"}>
 					<NumberInput
 						value={inputValue}
 						onChange={handleInputChange}
@@ -72,19 +74,24 @@ export function MaxSlippageModal({ open, onOpenChange, presentation }: Props) {
 						max={MARKET_ORDER_SLIPPAGE_MAX_PERCENT}
 						maxAllowedDecimals={2}
 						mobileSafe
+						suffix={isSheet ? "%" : undefined}
 						aria-label={t`Max slippage`}
 						aria-describedby={rangeId}
 						aria-invalid={!isValid || undefined}
-						className="flex-1 text-right tabular-nums"
+						className={cn("text-right tabular-nums", isSheet ? "h-11 rounded-20" : "flex-1")}
 					/>
-					<span className="text-sm text-fg-muted">%</span>
+					{!isSheet && <span className="text-sm text-fg-muted">%</span>}
 				</div>
 				<p id={rangeId} className="text-2xs tabular-nums text-fg-muted">
 					{minSlippage}% – {maxSlippage}%
 				</p>
 			</ModalContent>
 			<ModalFooter>
-				<Button className="w-full" disabled={!open || !isValid} onClick={handleConfirm}>
+				<Button
+					className={cn("w-full", isSheet && "min-h-11 rounded-20")}
+					disabled={!open || !isValid}
+					onClick={handleConfirm}
+				>
 					{t`Confirm`}
 				</Button>
 			</ModalFooter>

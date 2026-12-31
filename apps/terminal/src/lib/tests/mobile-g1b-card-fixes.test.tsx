@@ -96,7 +96,7 @@ describe("G1b mobile disclosure, position card, and order modification fixes", (
 		expect(svg?.className.baseVal).not.toMatch(/rtl:|rotate-90|scale-x/);
 	});
 
-	it("shows DEX identity on MobilePositionCard, never truncates details, and wraps bottom actions (B-01, B-02, 320px FR)", () => {
+	it("shows DEX identity on MobilePositionCard, never truncates details, and keeps bottom actions in one row (B-01, B-02, 320px FR)", () => {
 		const onSelectMarket = vi.fn();
 		const onMarketClose = vi.fn();
 		const position: Position = {
@@ -178,7 +178,10 @@ describe("G1b mobile disclosure, position card, and order modification fixes", (
 		const limitCloseButton = [...(details?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
 			(button) => button.textContent?.trim() === "Limit Close",
 		);
-		expect(limitCloseButton?.parentElement?.className).toContain("flex-wrap");
+		const actions = [...(limitCloseButton?.parentElement?.children ?? [])];
+		expect(actions).toHaveLength(3);
+		expect(limitCloseButton?.parentElement?.className).not.toContain("flex-wrap");
+		for (const action of actions) expect(action.className).not.toMatch(/shrink-0|whitespace-nowrap|truncate/);
 	});
 
 	it("preserves shared AdaptiveModal transitions and lingers mount on close (B-03)", () => {

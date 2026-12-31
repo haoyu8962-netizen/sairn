@@ -1766,6 +1766,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 								onDestinationChange={setWithdrawDestination}
 								destinationRequired={requiresWithdrawDestination}
 								destinationError={withdrawDestinationError}
+								isMobile={isMobile}
 								available={exactWithdrawable}
 								maxAmount={withdrawalMaxAmount}
 								route={withdrawalRoute}

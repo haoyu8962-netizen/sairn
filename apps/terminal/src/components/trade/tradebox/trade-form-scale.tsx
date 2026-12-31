@@ -72,7 +72,11 @@ export function TradeFormScale({
 				desktop={desktop}
 				disabled={disabled}
 				label={startPriceLabel}
-				action={inline ? <ScaleMidButton disabled={disabled} value={formattedMid} onSelect={setScaleStart} /> : null}
+				action={
+					inline ? (
+						<ScaleMidButton compact={compact} disabled={disabled} value={formattedMid} onSelect={setScaleStart} />
+					) : null
+				}
 			>
 				<PriceInput
 					label={inline ? undefined : startPriceLabel}
@@ -95,7 +99,11 @@ export function TradeFormScale({
 				desktop={desktop}
 				disabled={disabled}
 				label={endPriceLabel}
-				action={inline ? <ScaleMidButton disabled={disabled} value={formattedMid} onSelect={setScaleEnd} /> : null}
+				action={
+					inline ? (
+						<ScaleMidButton compact={compact} disabled={disabled} value={formattedMid} onSelect={setScaleEnd} />
+					) : null
+				}
 			>
 				<PriceInput
 					label={inline ? undefined : endPriceLabel}

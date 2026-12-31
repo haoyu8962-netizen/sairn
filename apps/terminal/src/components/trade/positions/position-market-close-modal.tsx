@@ -49,6 +49,7 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 	const [dismissFutureConfirmation, setDismissFutureConfirmation] = useState(false);
 	const [isClosing, setIsClosing] = useState(false);
 	const sizingInteractionActiveRef = useRef(false);
+	const [heldSizingError, setHeldSizingError] = useState<{ value: string | null } | null>(null);
 	const session = usePositionMarketCloseSession();
 	const actions = usePositionMarketCloseActions();
 	const userPositions = useUserPositions();
@@ -127,7 +128,8 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 		? getPositionMarketCloseErrorMessage(sizing.errors[0], (descriptor) => t(descriptor))
 		: null;
 	const visibleSizingError = isEmptyOrZeroSizingIntent(sizingIntent) ? null : sizingError;
-	const visibleError = positionStatusMessage ?? (positionStatus === null ? visibleSizingError : null);
+	const shownSizingError = heldSizingError ? heldSizingError.value : visibleSizingError;
+	const visibleError = positionStatusMessage ?? (positionStatus === null ? shownSizingError : null);
 	const canSubmit = canEdit && sizing.errors.length === 0;
 	const showPositionSizeChanged =
 		canEdit &&
@@ -215,6 +217,7 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 
 	function handleSizingInteractionChange(interacting: boolean) {
 		sizingInteractionActiveRef.current = interacting;
+		setHeldSizingError(interacting ? { value: visibleSizingError } : null);
 	}
 
 	function isSizingGestureActive() {
@@ -240,9 +243,9 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 			closeLabel={t`Close`}
 		>
 			<PositionCloseDialogHeader>
-				<div className="flex min-w-0 items-center max-[1000px]:pe-10">
+				<div className="flex min-w-0 items-center">
 					<ModalTitle className="flex h-6 min-w-0 items-baseline gap-1.5 text-[17px] leading-6 font-bold text-market-close-fg min-[1001px]:h-auto min-[1001px]:text-[18px] min-[1001px]:leading-[25px]">
-						<span>{t`Market Close`}</span>
+						<span className="shrink-0">{t`Market Close`}</span>
 						<span className="truncate text-[13px] font-medium text-market-close-muted min-[1001px]:hidden">
 							{sizeSymbol}
 						</span>
@@ -290,7 +293,7 @@ export function PositionMarketCloseModal({ showPnl = true }: Props) {
 						)}
 						controlClassName="size-5 !rounded-[5px] border-market-close-stroke-control bg-modal transition-all duration-[120ms] focus-visible:border-market-close-focus focus-visible:outline-none data-checked:border-market-close-control data-checked:bg-market-close-control"
 						indicatorClassName="text-market-close-on-control [&>svg]:size-3"
-						labelClassName="whitespace-nowrap text-2sm leading-[18px] font-normal text-market-close-muted"
+						labelClassName="text-2sm leading-[18px] font-normal text-market-close-muted"
 						label={t`Don't show this confirmation again`}
 					/>
 				</PositionCloseSizingControls>

@@ -218,7 +218,12 @@ const budgets = {
 	// 3,833,063 (flags off) and 3,838,475 (every flag on). The room becomes 7,813 and 2,401, and 2,445 and 2,001 in the
 	// two release-configuration builds: a release build that reads 550 above the higher of them still keeps 1,451
 	// (docs/terminal-performance-baseline.md).
-	totalGzipBaselineBytes: 3_830_876,
+	// Raised 2026-12-31 by +2,774 for the trading dialog and phone order form layout fixes (PR #151), approved by the
+	// operator after its first pull-request build read 1,761 bytes over with every flag on. Paired fixed-identity Node
+	// 22.15.0 builds without .env.local: every flag on 3,842,779 for the branch merged with main minus 3,840,005 for main
+	// 464f48420 (flags off +2,751: 3,837,222 minus 3,834,471). The larger increment is used, so flags on keeps main's 871
+	// and flags off has 6,428. 871 is under the 1,000 a release precheck needs (docs/terminal-performance-baseline.md).
+	totalGzipBaselineBytes: 3_833_650,
 	totalGzipAllowedIncreaseBytes: 10_000,
 	tradeStartup: {
 		requiredRouteIds: ["__root__", "/trade/$symbol"],

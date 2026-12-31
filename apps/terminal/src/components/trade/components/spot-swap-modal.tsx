@@ -446,7 +446,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 
 				<ModalContent className="space-y-3">
 					<div className="relative">
-						<div className="space-y-1">
+						<div className={isStablecoinSwap ? "space-y-1" : "space-y-2.5"}>
 							<TokenPanel
 								label={isStablecoinSwap ? t`Sell` : t`From`}
 								inputAmountLabel={amountContextLabel}
@@ -478,7 +478,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 										size="sm"
 										onClick={handleFlip}
 										disabled={isDisabled}
-										className="size-8 rounded-full bg-background border-stroke-weak hover:border-stroke-action hover:bg-fill-hover transition-colors"
+										className="size-8 rounded-full bg-background p-0 border-stroke-weak hover:border-stroke-action hover:bg-fill-hover transition-colors"
 										aria-label={t`Swap direction`}
 									>
 										<ArrowsDownUpIcon className="size-3.5" />

@@ -452,7 +452,7 @@ describe("PositionMarketCloseModal", () => {
 		});
 		const titleRow = container.querySelector("h2")?.parentElement;
 		expect(titleRow?.children).toHaveLength(1);
-		expect(titleRow?.className).toContain("max-[1000px]:pe-10");
+		expect(titleRow?.className).not.toContain("pe-10");
 		expect(container.textContent?.match(/Price: Market/g)).toHaveLength(1);
 		const preference = container.querySelector<HTMLInputElement>(
 			'[data-testid="position-market-close-confirmation-preference"]',
@@ -460,9 +460,9 @@ describe("PositionMarketCloseModal", () => {
 		expect(preference).toMatchObject({ checked: false, disabled: false });
 		expect(preference?.getAttribute("aria-label")).toBe("Don't show this confirmation again");
 		expect(getSummaryValue("Available to close")?.textContent).toBe("2.5000");
-		expect(container.querySelector('[data-testid="position-market-close-summary"] div')?.className).toContain(
-			"justify-between",
-		);
+		const summaryRow = container.querySelector('[data-testid="position-market-close-summary"] div');
+		expect(summaryRow?.className).toContain("flex-wrap");
+		expect(summaryRow?.lastElementChild?.className).toContain("ms-auto min-[1001px]:ms-0");
 		expect(testState.adaptiveProps?.className).toContain("!rounded-t-[20px]");
 		expect(testState.numberInputs.get("Close percentage")?.className).toContain("h-[46px]");
 		expect(testState.checkboxProps?.controlClassName).toContain("!rounded-[5px]");
@@ -538,6 +538,23 @@ describe("PositionMarketCloseModal", () => {
 			confirmedCloseSize: "1.25",
 			dismissFutureConfirmation: true,
 		});
+	});
+
+	it("holds the size message for the length of a slider gesture and keeps validating underneath", () => {
+		testState.livePosition = { szi: "0.005", entryPx: "100000", unrealizedPnl: "0" };
+		testState.session.position.signedPositionSize = "0.005";
+		render();
+		const message = "Close size is below market precision";
+
+		act(() => (testState.sliderProps?.onPercentInteractionStart as () => void)());
+		testState.session.sizingIntent = { kind: "percent", value: "1" };
+		render();
+		expect(container.textContent).not.toContain(message);
+		expect(testState.sliderProps?.ariaDescribedBy).toBeUndefined();
+		expect(testState.sliderProps?.ariaInvalid).toBe(true);
+		expect(testState.actionButtonProps?.disabled).toBe(true);
+		act(() => (testState.sliderProps?.onPercentInteractionEnd as () => void)());
+		expect(container.textContent).toContain(message);
 	});
 
 	it.each(["cancel", "commit", "no-move"])(

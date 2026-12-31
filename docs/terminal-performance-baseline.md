@@ -436,6 +436,43 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Total re-baseline for the trading dialog and phone order form layout fixes (2026-12-31)
+
+PR #151 repairs the layout of the trading dialogs and the phone order form (issues #146, #147 and #148;
+`docs/work-memory/sessions/2026-12-31-mobile-tpsl-layout.md` and `2026-12-31-dialog-layout-followups.md`). Its first
+`Production Builds` run with every flag on failed one budget: the total read 11,761 above its baseline against an
+allowance of 10,000. The same job read 9,396 for PR #150, so most of the allowance was already used. The operator
+approved the raise on 2026-12-31, by the measured increment below and without extra room for the next release.
+
+Builds: `main` at `464f48420`, and the branch with that `main` merged in. The branch checkout was a local trial merge
+whose tree differs from the pushed merge `fdc223029` only in the task record. Node 22.15.0, pnpm 10.21.0,
+`pnpm install --frozen-lockfile`, the installed chart library, no `apps/terminal/.env.local`, `NITRO_PRESET=node-server`
+and the fixed identity of the reproduction protocol. "Off" has `VITE_MOBILE_PAIRING_ENABLED`, `VITE_AGENTS_ENABLED` and
+`VITE_AGENTS_AUTO_ENABLED` false and "on" has all three true, as the two states of `Production Builds`. Each state was
+built once; the two checkouts were built at the same time.
+
+| Metric | `main` off / on | Branch off / on | Increment off / on | Limit |
+| --- | ---: | ---: | ---: | ---: |
+| Client chunks (cycle check) | 487 / 488 | 487 / 488 | 0 / 0 | |
+| All client JS + CSS | 3,834,471 / 3,840,005 | 3,837,222 / 3,842,779 | +2,751 / +2,774 | 3,840,876 before, 3,843,650 after |
+| Static trade startup (108 assets) | 1,706,114 / 1,708,923 | 1,707,722 / 1,710,537 | +1,608 / +1,614 | 1,712,290 |
+| Mobile runtime increment (17 assets) | 125,644 / 125,634 | 125,685 / 125,677 | +41 / +43 | 126,127 |
+| Desktop runtime increment (34 assets) | 216,343 / 216,563 | 216,447 / 216,579 | +104 / +16 | 216,929 |
+| `trade-terminal-page` | 134,831 / 136,356 | 135,261 / 136,758 | +430 / +402 | 137,456 |
+
+Change: the total baseline is raised by +2,774, from 3,830,876 to 3,833,650; the allowance stays 10,000. The larger
+increment is used, so the flags-on state keeps the 871 bytes `main` has and the flags-off state has 6,428 (`main`
+6,405). No other budget changes: each of them passes in both states. A release precheck needs 1,000 bytes of room for
+the total (`docs/agent-handbook.md` §8), which `main` did not have before this change either, so the next release
+probably needs its own decision.
+
+Where the +2,774 of the flags-on state goes, by chunk name without its hash: `position-dialog-host` +800 (the TP/SL,
+Market Close and Limit Close forms), `styles.css` +644, `size-percent-input` +471 (the shared order form fields),
+`trade-terminal-page` +402 and `max-slippage-modal` +195. The message catalogs do not change. The code was read for
+parts that could go without losing a fix, and none was found.
+
+These are byte measurements, not browser timings. Not run: `perf:startup` and a build with the release configuration.
+
 ## Desktop runtime re-baseline for the live order book and the audit follow-ups (2026-12-27)
 
 PR #138 moves every order book to the live `l2` feed and fixes the 2026-12-27 audit findings

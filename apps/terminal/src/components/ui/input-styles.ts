@@ -18,7 +18,7 @@ const inputSizeStyles: Record<InputSize, string> = {
 	xl: "h-12 text-base px-3",
 };
 
-const mobileSafeInputStyles = "max-[1000px]:text-base max-[1000px]:leading-5";
+const mobileSafeInputStyles = "max-[1001px]:text-base max-[1001px]:leading-5";
 
 function getInputClassName(inputSize: InputSize, className?: string, mobileSafe = false) {
 	return cn(inputBaseStyles, inputSizeStyles[inputSize], mobileSafe && mobileSafeInputStyles, className);

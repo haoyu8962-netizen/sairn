@@ -191,7 +191,31 @@ The position TP/SL dialog does the same for the large-slippage notice below its 
 slider: the notice follows live position value and the tier table, and the centred modal
 and the bottom drawer would move the slider row when it toggles, so the dialog keeps the
 notice's presence from interaction start to interaction end
-(`docs/position-tpsl-slippage-warning.md`).
+(`docs/position-tpsl-slippage-warning.md`). Since 2026-12-31 it holds all validation
+messages of the form the same way (amount, trigger, limit price and plan), on the phone
+sheet and in the desktop dialog: a drag to zero showed the amount message and lifted the
+slider by 20px on a 430x932 phone and by 18px in a 1440x1200 window. Validation,
+`aria-invalid` on the amount and the Confirm state stay live; `mobile-form-layout.pw.ts`
+reads the slider's position every animation frame of such a drag at 393x852, 430x932,
+1000x900 and 1440x1200 with protocol-injected mouse events.
+
+Market Close and Limit Close hold their quantity message the same way since 2026-12-31.
+In a position of fewer than a hundred lots a low percentage rounds to nothing, and the
+"below market precision" message moved the slider during the drag. A position-status
+message (closed, changed, data pending) is not held: it is about the position, not about
+the previewed value, and it also ends the editing.
+
+A press that starts a gesture must not move the slider either. Limit Close opens with the
+empty price field focused, and pressing the slider blurred that field: the "Enter limit
+price" message appeared between press and release and the centred dialog moved up by
+29.8px, so the slider left the pointer (and a first press on × missed the button). The
+message now waits until nothing is pressed any more (`useAfterPress`); a keyboard blur
+still shows it at once, and the price is still normalized on blur. The hook tracks each
+pointer separately, so a second finger lifted while the first still holds the slider does
+not end the wait. Like the slider it treats a window blur, a hidden document and a move
+with no button down as the release of a press whose `pointerup` never arrived. A mouse
+press is recorded once, by its pointer: dragging selected text out of the field ends it
+with `pointercancel` and no `mouseup`. Mouse events on their own count only after a tap.
 
 The leverage editor's max position row (`docs/leverage-position-limit.md`) meets the
 same rule by construction instead of by holding: whether it is mounted depends only on

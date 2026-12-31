@@ -2720,6 +2720,7 @@ msgstr "수신처"
 #: src/components/trade/positions/send-modal.tsx
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
 #: src/components/trade/tradebox/deposit/withdraw-form.tsx
+#: src/components/trade/tradebox/deposit/withdraw-form.tsx
 msgid "Destination address"
 msgstr "받는 주소"
 
@@ -7996,6 +7997,7 @@ msgid "Stop loss {stopLossPrice}"
 msgstr "손절 {stopLossPrice}"
 
 #: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Stop loss limit"
 msgstr "손절 지정가"
 
@@ -8279,6 +8281,7 @@ msgstr "익절 {takeProfitPrice}, 손절 {stopLossPrice}"
 msgid "Take Profit / Stop Loss"
 msgstr "익절 / 손절"
 
+#: src/components/trade/positions/position-tpsl-modal.tsx
 #: src/components/trade/positions/position-tpsl-modal.tsx
 msgid "Take profit limit"
 msgstr "익절 지정가"

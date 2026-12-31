@@ -1642,3 +1642,62 @@ for (const viewport of [
 		expect({ focused, hovered, left, maxFocused }).toEqual({ focused: rest, hovered: rest, left: rest, maxFocused: rest });
 	});
 }
+
+test("shows the whole read-only withdrawal address inside its box on phones", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 852 });
+	await page.goto("/account-actions.html?surface=funds");
+	await page.getByRole("button", { name: "Toggle email" }).click();
+	await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+	await waitForDialogTransition(page);
+	const dialog = page.getByRole("dialog");
+	const address = dialog.locator('[data-slot="withdraw-destination"]');
+	await expect(address).toHaveText(/^0x[0-9a-fA-F]{40}$/);
+	for (const width of [320, 375, 393]) {
+		await page.setViewportSize({ width, height: 852 });
+		for (const locale of ["en", "ru", "ar"]) {
+			await page.evaluate(
+				(code) => (window as unknown as { loadFixtureLocale: (code: string) => Promise<void> }).loadFixtureLocale(code),
+				locale,
+			);
+			await expect(page.locator("html")).toHaveAttribute("lang", locale);
+			const reading = await address.evaluate((node) => {
+				const box = node.getBoundingClientRect();
+				const range = document.createRange();
+				range.selectNodeContents(node);
+				const outside = [...range.getClientRects()].filter(
+					(line) => line.left < box.left || line.right > box.right || line.top < box.top || line.bottom > box.bottom,
+				);
+				let amount = node.closest('[role="dialog"]')?.querySelector('input[inputmode="decimal"]');
+				while (amount && getComputedStyle(amount).borderTopWidth === "0px") amount = amount.parentElement;
+				if (!amount) throw new Error("Missing the amount field");
+				return {
+					outside: outside.length,
+					tall: box.height >= 44,
+					corners: getComputedStyle(node).borderTopLeftRadius === getComputedStyle(amount).borderTopLeftRadius,
+					edges: Math.abs(box.left - amount.getBoundingClientRect().left) < 1,
+				};
+			});
+			expect(reading, `${locale} at ${width}px`).toEqual({ outside: 0, tall: true, corners: true, edges: true });
+		}
+	}
+});
+
+test("keeps the read-only withdrawal address a field the keyboard can reach and copy on desktop", async ({ page }) => {
+	for (const width of [1001, 1440]) {
+		await page.setViewportSize({ width, height: 852 });
+		await page.goto("/account-actions.html?surface=funds");
+		await page.getByRole("button", { name: "Toggle email" }).click();
+		await page.getByRole("button", { name: "Open withdraw", exact: true }).click();
+		await waitForDialogTransition(page);
+		const dialog = page.getByRole("dialog");
+		const address = dialog.getByRole("textbox", { name: "Destination address", exact: true });
+		await expect(address).toHaveValue(/^0x[0-9a-fA-F]{40}$/);
+		await expect(address).toHaveJSProperty("readOnly", true);
+		await dialog.getByRole("button", { name: /^Max/ }).focus();
+		await page.keyboard.press("Tab");
+		await expect(address, `Tab at ${width}px`).toBeFocused();
+		await page.keyboard.press("ControlOrMeta+a");
+		const selected = await address.evaluate((node: HTMLInputElement) => [node.selectionStart, node.selectionEnd]);
+		expect(selected, `selection at ${width}px`).toEqual([0, 42]);
+	}
+});

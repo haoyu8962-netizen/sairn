@@ -47,7 +47,12 @@ export function AccountModeModal({ open, onOpenChange, ...formProps }: Props) {
 
 	return (
 		<Modal open={open} onOpenChange={onOpenChange}>
-			<ModalPopup size="sm" showClose closeLabel={t`Close`} className="max-h-[min(90dvh,42rem)] font-market-close">
+			<ModalPopup
+				size="sm"
+				showClose
+				closeLabel={t`Close`}
+				className="max-h-[min(90dvh,42rem)] font-market-close max-[1001px]:max-h-[calc(100dvh-1rem)]"
+			>
 				<ModalHeader>
 					<ModalTitle>
 						<Trans>Account type</Trans>
@@ -143,7 +148,10 @@ export function AccountModeForm({
 
 	return (
 		<>
-			<ModalContent aria-busy={isBusy} className={cn("space-y-3 overflow-y-auto", mobileLayout && "px-4 pt-3 pb-3")}>
+			<ModalContent
+				aria-busy={isBusy}
+				className={cn("space-y-3 overflow-y-auto max-[1001px]:scroll-end-line", mobileLayout && "px-4 pt-3 pb-3")}
+			>
 				<div className="space-y-2">
 					{accountModeOptions.map((option) => {
 						const isSelected = selectedMode === option.id;
@@ -240,7 +248,12 @@ export function AccountModeForm({
 					{canChange || agentOnlySession ? <Trans>Confirm</Trans> : <Trans>Connect</Trans>}
 				</Button>
 			</ModalFooter>
-			<div className={cn("space-y-2 text-xs text-trading-panel-muted", mobileLayout ? "mx-4 mb-4" : "mx-5 mb-5")}>
+			<div
+				className={cn(
+					"space-y-2 text-xs text-trading-panel-muted",
+					mobileLayout ? "mx-4 mb-4" : "mx-5 mb-5 max-[1001px]:mx-4 max-[1001px]:mb-4",
+				)}
+			>
 				{!portfolioMarginActivationEnabled && currentMode !== "portfolioMargin" ? (
 					<p>
 						<Trans>

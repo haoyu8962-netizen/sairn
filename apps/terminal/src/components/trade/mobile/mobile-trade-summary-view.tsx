@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export const summary = "mt-auto border-t border-trading-panel-stroke-row pt-2";
-export const summaryRow = "flex min-w-0 items-center justify-between";
-export const summaryCompactRow = "gap-1 py-0.5";
-export const summaryLabel = "min-w-0 truncate text-trading-panel-muted";
-export const summaryValue = "shrink-0 whitespace-nowrap text-right font-semibold tabular-nums";
+export const summaryRow = "flex min-w-0 flex-wrap items-center justify-between";
+export const summaryCompactRow = "gap-x-1 py-0.5";
+export const summaryLabel = "min-w-0 [overflow-wrap:anywhere] text-trading-panel-muted";
+export const summaryValue = "ms-auto min-w-[14ch] shrink-0 whitespace-nowrap text-end font-semibold tabular-nums";
 
 interface Props {
 	children: ReactNode;
@@ -31,10 +31,10 @@ export function MobileSummaryRowView({
 	compact?: boolean;
 }) {
 	return (
-		<div className={cn(summaryRow, compact ? summaryCompactRow : "gap-2 py-1.5")}>
+		<div className={cn(summaryRow, compact ? summaryCompactRow : "gap-x-2 py-1.5")}>
 			<span className={summaryLabel}>{label}</span>
-			<span dir="ltr" className={cn(summaryValue, valueClass ?? "text-trading-panel-fg")}>
-				{value}
+			<span className={cn(summaryValue, valueClass ?? "text-trading-panel-fg")}>
+				<span dir="ltr">{value}</span>
 			</span>
 		</div>
 	);
@@ -54,10 +54,10 @@ export function MobileSlippageRowView({
 	embedded?: boolean;
 }) {
 	return (
-		<div className={cn(summaryRow, embedded ? "gap-1 py-1" : "gap-2 py-1.5")}>
+		<div className={cn(summaryRow, embedded ? "gap-x-1 py-1" : "gap-x-2 py-1.5")}>
 			<span className={summaryLabel}>{labels.slippage}</span>
-			<span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
-				<span title={labels.estimatedSlippage} className="text-trading-panel-muted">
+			<span className="ms-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap tabular-nums">
+				<span title={labels.estimatedSlippage} className="min-w-[6ch] text-end text-trading-panel-muted">
 					<span className="sr-only">{labels.estimatedSlippage}: </span>
 					{value}
 				</span>

@@ -116,6 +116,7 @@ export function FundsFormsFixture() {
 							onDestinationChange={setDestination}
 							destinationRequired={email}
 							destinationError={null}
+							isMobile={mobile}
 							available={largeMax ? "123456789.123456" : "12.345678"}
 							maxAmount={largeMax ? "123456789.123456" : "12.345678"}
 							route="arbitrum-cctp"
