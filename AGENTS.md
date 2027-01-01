@@ -543,6 +543,7 @@ pnpm --dir apps/terminal exec vitest run \
   tests/mobile-trade-session-resolving.test.tsx \
   tests/trade-panel-session-resolving.test.tsx \
   tests/trade-panel-open-interest-cap.test.tsx \
+  tests/margin-mode-dialog-settings.test.tsx \
   src/lib/tests/order-entry-stability-contract.test.ts \
   src/lib/tests/trade-form-tp-sl-remount-property.test.tsx \
   src/lib/tests/order-summary.test.tsx \

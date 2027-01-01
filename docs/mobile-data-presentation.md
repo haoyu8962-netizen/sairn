@@ -123,6 +123,7 @@ TP/SL 的联动收益输入、预估盈亏与 `TpSlSection` 的参考价仍按�
 - 桌面与移动持仓均安静展示读取状态。读取错误/过期优先于加载占位，且不标记为正在加载（手机持仓页签的计数位不转圈、待定区域的 `aria-busy` 为假，与桌面一致）；订阅已 active 但首份快照未到达的保护必须保留，错误、过期和未知快照不得显示确认空持仓。
 - 手机上「当前委托」与 TWAP 的页签分别等待自己的第一份快照。订阅已建立但首份快照未到时，计数位继续转圈。收到当前快照后才显示条数，包括真实的零条。两个页签用同一条规则：回到前台、网络恢复或出错重试时流在重新订阅，即使还留着已过期的旧快照，计数位也都转圈。
 - 手机合约下单表单在会话解析中、或已连接账户的当前市场设置尚未确认时，用短横线占住保证金模式和杠杆值的位置。只支持逐仓的市场可直接显示逐仓。行情栏的杠杆上限取自市场元数据。交易授权的首次检查进行中时，下单按钮保留所选方向并禁用；首次检查结束后，后台复查、离线暂停和检查失败都不收回可点击的「Enable Trading」，与桌面一致，它是恢复入口，签名前由授权流程重新取权威状态（[交易引导](trading-onboarding.md) Agent 验证一节）。Agent-only 会话在任何阶段都显示需到桌面完成授权的原因。
+- 桌面的保证金模式弹窗用同一条就绪规则：会话解析中、或已连接账户的当前市场设置尚未确认或已过期时，弹窗标为忙碌，两个选项和 Confirm 都禁用；账户的模式未知时两项都不显示为选中。用户没有选过时，选中项跟随账户的模式；选回当前模式等于没有选。两个布局都不得把本机记住的模式当成用户的选择提交（2027-01-01）。
 - 从这两个占位进入手机设置抽屉时，可关闭抽屉、切换到可用的账户类型设置。仓位设置以当前身份和市场的已确认值初始化。同一钱包会话下账户数据刷新或订阅重连期间保留本次编辑，数据恢复后按当前值判断是否有改动；钱包会话本身重连时不保留，见「钱包会话解析中」表的手机仓位设置一行。
 
 依据：2026-09-09 核对 [Hyperliquid 账户模式文档](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)，Standard / Manual、统一账户与组合保证金为当前模式，DEX abstraction 已停用；[官方 Python SDK 示例](https://github.com/hyperliquid-dex/hyperliquid-python-sdk/blob/master/examples/user_abstraction.py) 将 `default` 明确作为 Agent 设置模式前的状态。项目锁定的 [SDK 0.33.3 userAbstraction](https://github.com/nktkas/hyperliquid/blob/v0.33.3/src/api/info/_methods/userAbstraction.ts) 返回类型包含 `default`；该方法只校验请求并直接返回传输结果，因此终端仍须防御未识别响应。以上区分仅修正展示与原因分类，不新增模式支持。2026-10-12 的 [ADR 0041](adr/0041-automatic-unified-account-for-new-accounts.md) 同样不新增对 `default` 的支持：它让新账号离开 `default`，并规定离开之前各处显示什么。
