@@ -258,6 +258,31 @@ describe("get_candles", () => {
 			await session.close();
 		});
 
+		test.each([1, 100])(
+			"a clock set back over the minute while the candles were read keeps the note, limit %i",
+			async (limit) => {
+				let now = NOW + 100;
+				const session = await connect({
+					handler: { now: () => now },
+					routes: {
+						candleSnapshot: (body) => {
+							now = NOW - 100;
+							return kept(body);
+						},
+					},
+				});
+				const { structured } = await callOk(session, "get_candles", {
+					market: "perp:BTC",
+					interval: "1m",
+					limit,
+					endTime: new Date(NOW - (5001 - limit) * MINUTE).toISOString(),
+				});
+				expect(structured?.candles).toHaveLength(limit - 1);
+				expect(structured?.note).toContain("5,000 most recent candles");
+				await session.close();
+			},
+		);
+
 		test("a full page has no note, the last one the exchange keeps included", async () => {
 			expect((await read(NOW)).note).toBeNull();
 			const last = await read(OLDEST_KEPT + 99 * MINUTE);

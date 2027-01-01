@@ -77,10 +77,10 @@ export const getCandles: ToolDefinition = {
 			.filter((candle) => candle.openTime <= endTime)
 			.sort((left, right) => left.openTime - right.openTime)
 			.slice(-limit);
-		// Counted in candles, by the clock after the answer: the limit moves on while the request waits, and the request
-		// starts up to one interval before the first candle that was asked for.
+		// Counted in candles, by the later clock: the limit moves on while the request waits and never back when the clock is
+		// corrected. The request starts up to one interval before the first candle that was asked for.
 		const firstAsked = Math.floor(endTime / intervalMs) - (limit - 1);
-		const oldestKept = Math.floor(context.now() / intervalMs) - (RETAINED_CANDLES - 1);
+		const oldestKept = Math.floor(Math.max(now, context.now()) / intervalMs) - (RETAINED_CANDLES - 1);
 		const pastRetention = candles.length < limit && firstAsked < oldestKept;
 		const newestFirst = [...candles].reverse();
 		const render = (kept: readonly Candle[]) => {
