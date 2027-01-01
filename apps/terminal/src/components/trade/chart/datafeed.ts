@@ -375,11 +375,6 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		return series;
 	};
 
-	const resetSubscription = (subscription: ActiveRealtimeSubscription) => {
-		store.getState().invalidateStream(subscription.streamKey);
-		subscription.onResetCache();
-	};
-
 	const datafeed: ChartDatafeed = {
 		destroy: () => {
 			if (destroyed) return;
@@ -446,7 +441,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 				if (!matchesHistoryTarget(subscription.coin, subscription.resolution)) continue;
 				if (historyStreamKey && subscription.streamKey !== historyStreamKey) continue;
 				try {
-					resetSubscription(subscription);
+					subscription.onResetCache();
 					didReset = true;
 				} catch {}
 			}
@@ -663,12 +658,11 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			};
 			realtimeSubscriptions.set(listenerGuid, realtimeSubscription);
 
-			store.getState().subscribe(key, coin, interval, realtimeSubscription.storeListenerId, series.push, () => {
-				store.getState().invalidateStream(key);
-				series.interrupt();
-			});
+			store
+				.getState()
+				.subscribe(key, coin, interval, realtimeSubscription.storeListenerId, series.push, series.interrupt);
 			series.open(onTick, () => {
-				resetSubscription(realtimeSubscription);
+				onResetCacheNeededCallback();
 				if (isTargetMarket(coin)) options.onRealtimeReset?.();
 			});
 		},
