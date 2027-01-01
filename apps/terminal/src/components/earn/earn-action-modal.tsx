@@ -7,6 +7,7 @@ import { ModalContent, ModalDescription, ModalHeader, ModalTitle, Select } from 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { StatusGlyph } from "@/components/brand/status-glyph";
 import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
+import { OutcomeToastContent } from "@/components/funds-action/outcome-toast-content";
 import { PendingActionModal } from "@/components/trade/components/pending-action-modal";
 import { TradingActionButton } from "@/components/trade/components/trading-action-button";
 import { InfoRow, InfoRowGroup } from "@/components/ui/info-row";
@@ -57,7 +58,6 @@ import {
 	fundsActionFeedbackCause,
 } from "@/lib/trade/funds-action-feedback";
 import { limitDecimalInput } from "@/lib/trade/numbers";
-import { EarnOutcomeToastContent } from "./earn-outcome-toast";
 
 interface Props {
 	open: boolean;
@@ -354,7 +354,7 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 		if (failure) reportFailure(failure.error, notices);
 		else {
 			notices.success(
-				<EarnOutcomeToastContent
+				<OutcomeToastContent
 					render={(translateMessage, numberFormat) =>
 						translateMessage(
 							getSuccessMessage(operation, tokenLabel, request.full ? null : numberFormat.formatNumber(request.amount)),
@@ -370,11 +370,11 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 	function reportFailure(error: unknown, notices: ReturnType<typeof accountOutcomeToast>) {
 		if (isAmbiguousExchangeActionError(error)) {
 			notices.warning(
-				<EarnOutcomeToastContent render={(translateMessage) => translateMessage(msg`Earn request status unknown`)} />,
+				<OutcomeToastContent render={(translateMessage) => translateMessage(msg`Earn request status unknown`)} />,
 				{
 					icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
 					description: (
-						<EarnOutcomeToastContent
+						<OutcomeToastContent
 							render={(translateMessage) => translateMessage(msg`Check Earn Action History before retrying.`)}
 						/>
 					),
@@ -385,7 +385,7 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 			return;
 		}
 		notices.error(
-			<EarnOutcomeToastContent
+			<OutcomeToastContent
 				render={(translateMessage, numberFormat) => getFailureText(error, translateMessage, numberFormat)}
 			/>,
 		);

@@ -26,7 +26,7 @@
    - 组合收益图模型，以及 Earn、行情头、手机行情条、手机下单页、委托表内的模块级 helper。
 
    单元测试传入 `getNumberFormatters()`；渲染之外的其他调用方也可以这样做，目前源码里没有这样的调用方。资金费率图标签原来把修订号与语言都作为不使用的参数传入，这次语言也改为实际传给日期格式化。
-4. **外部创建、在别处渲染的回调由渲染方传入格式化函数。** `EarnOutcomeToastContent` 渲染的 `render` 回调是提交时在异步流程里创建的。它原先只裸订阅，缓存的输出不会重算。现在由它把自己的 `NumberFormatters` 和 `translate` 一起传给回调。
+4. **外部创建、在别处渲染的回调由渲染方传入格式化函数。** `OutcomeToastContent`（2027-01-01 前名为 `EarnOutcomeToastContent`）渲染的 `render` 回调是提交时在异步流程里创建的。它原先只裸订阅，缓存的输出不会重算。现在由它把自己的 `NumberFormatters` 和 `translate` 一起传给回调。
 5. **删除 `useNumberFormatRevision`。** `lib/number-format-reactivity.ts` 只保留通知、订阅与修订号读取。`TradeRowComponent` 的 `"use no memo"` 当初只是为了这个依赖加的（`6e70351b`），一并删除，显式的 `memo` 比较函数保留。标签页标题的 effect 把 `formatPrice` 列入依赖，替代原来的 `void numberFormatRevision`。
 6. **契约。** `number-format-reactivity-contract.test.ts` 用 TypeScript AST 扫描 `apps/terminal/src`（测试、`locales`、`.gen.ts` 除外）：
    - 先跨模块求出「经模块级数字格式化函数格式化」的模块级声明。这是传递闭包，跟随 `@/` 与相对导入、具名与默认导入、命名空间导入（`format.formatNumber`、`format["formatNumber"]`，以及从命名空间解构出的名字，包括带默认值、嵌套解构与剩余元素）、具名再导出、`export *` 与本地别名导出；模块级声明包括函数、类、变量，解构出的名字连同路径上的默认值（`const { usd = formatUSD } = overrides`）。跨模块只认实际导出的名字：没写 `export` 的本地声明不会遮住 `export *` 导出的同名项。括号、类型断言（`as`、`satisfies`、尖括号）与非空断言不改变值，判断时都会穿透；

@@ -67,19 +67,19 @@ function AccountOutcomeContent({ scope, dismissId, onMounted, children }: Conten
 
 /**
  * Tells `accountOutcomeToast` which account the page shows, and shows the outcomes that waited for it. A reconnect
- * keeps the account it interrupted; a session that settled without a wallet, signed out or on another account does
- * not. An outcome waits until its notice has mounted for its own account: one handed to Sonner just before the account
- * changed again is shown the next time that account is back. Waiting outcomes live in memory only, so a page reload
- * drops them.
+ * keeps the account it interrupted while the network stays the same; a session that settled without a wallet, signed
+ * out or on another account does not. An outcome waits until its notice has mounted for its own account: one handed to
+ * Sonner just before the account changed again is shown the next time that account is back. Waiting outcomes live in
+ * memory only, so a page reload drops them.
  */
 export function AccountOutcomeHost() {
 	const { env, clientKey } = useHyperliquid();
 	const sessionHeld = useFundsSessionHold();
-	const ownerRef = useRef<string | undefined>(undefined);
+	const heldRef = useRef<AccountScope>({ env, owner: undefined });
 	useLayoutEffect(() => {
-		if (clientKey !== "disconnected") ownerRef.current = clientKey;
-		else if (!sessionHeld) ownerRef.current = undefined;
-		accountInFront = { env, owner: ownerRef.current };
+		if (clientKey !== "disconnected") heldRef.current = { env, owner: clientKey };
+		else if (!sessionHeld || heldRef.current.env !== env) heldRef.current = { env, owner: undefined };
+		accountInFront = heldRef.current;
 		for (const listener of frontListeners) listener();
 		for (const outcome of waiting) {
 			if (!outcome.mounting && isInFront(outcome.scope)) outcome.show();

@@ -20,6 +20,7 @@ import { type ChangeEvent, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { toast } from "sonner";
 import { StatusGlyph } from "@/components/brand/status-glyph";
 import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
+import { OutcomeToastContent } from "@/components/funds-action/outcome-toast-content";
 import { NumberInput } from "@/components/ui/number-input";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { exceedsBalance, getTokenTransferDecimals, isAmountWithinBalance } from "@/domain/market";
@@ -64,7 +65,7 @@ import {
 	isExchangeRequestNotSentError,
 } from "@/lib/errors/format";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
-import { useNumberFormat } from "@/lib/format";
+import { type NumberFormatters, useNumberFormat } from "@/lib/format";
 import { type ExchangeParams, useExchange, useHyperliquid } from "@/lib/hyperliquid";
 import { useSpotTokens } from "@/lib/hyperliquid/markets/use-spot-tokens";
 import {
@@ -74,6 +75,7 @@ import {
 } from "@/lib/trade/funds-action-feedback";
 import { floorToString, limitDecimalInput, toPlainDecimal } from "@/lib/trade/numbers";
 import { formatTokenId } from "@/lib/trade/token-id";
+import type { Translate } from "@/lib/translate";
 import { clearSendDraft, getSendDraft, saveSendDraft } from "@/stores/use-send-draft-store";
 import { PendingActionModal } from "../components/pending-action-modal";
 
@@ -119,6 +121,16 @@ function isSameSendDraft(current: SendDraft, checked: SendDraft): boolean {
 	);
 }
 
+function getSendFailureText(error: unknown, translate: Translate, numberFormat: NumberFormatters): string {
+	if (error instanceof FundsActionFeedbackCause) return formatFundsActionFeedback(error.code, translate);
+	if (!(error instanceof PreTransferCheckExecutionError)) {
+		return formatExchangeActionError(error, translate(msg`Send failed`), translate, numberFormat);
+	}
+	if (error.reason === "sanctioned") return translate(msg`Unable to send funds to this address.`);
+	if (error.reason === "changed") return formatFundsActionFeedback("withdrawal-activation-fee-changed", translate);
+	return translate(msg`Unable to check the destination address. Nothing was sent.`);
+}
+
 interface Props {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -153,8 +165,7 @@ interface BodyProps {
 function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }: BodyProps) {
 	const { t } = useLingui();
 	const amountErrorId = useId();
-	const numberFormat = useNumberFormat();
-	const { formatDecimalString } = numberFormat;
+	const { formatDecimalString } = useNumberFormat();
 	const submissionSequenceRef = useRef(0);
 	const submissionIdentityRef = useRef<object | null>(null);
 	const submissionRef = useRef<SendSubmission | null>(null);
@@ -587,20 +598,6 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		await submitSend({ fee: review.fee, destinationHasSentTx: review.destinationHasSentTx });
 	}
 
-	function formatSendFailure(error: unknown): string {
-		if (error instanceof FundsActionFeedbackCause) {
-			return formatFundsActionFeedback(error.code, (descriptor) => t(descriptor));
-		}
-		if (!(error instanceof PreTransferCheckExecutionError)) {
-			return formatExchangeActionError(error, t`Send failed`, (descriptor) => t(descriptor), numberFormat);
-		}
-		if (error.reason === "sanctioned") return t`Unable to send funds to this address.`;
-		if (error.reason === "changed") {
-			return formatFundsActionFeedback("withdrawal-activation-fee-changed", (descriptor) => t(descriptor));
-		}
-		return t`Unable to check the destination address. Nothing was sent.`;
-	}
-
 	async function submitSend(reviewedDestination: SendDestinationReview) {
 		const submissionSession = liveSessionTokenRef.current;
 		if (!canSend || !address || !submissionSession) return;
@@ -628,7 +625,6 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		const isCurrentSubmission = () =>
 			submissionIdentityRef.current === submissionIdentity && submissionSequenceRef.current === submissionSequence;
 		const draftAmount = amount;
-		const sentAmount = formatDecimalString(toPlainDecimal(amount));
 		const draftToken = selectedToken;
 		const sentToken = getTokenDisplayName(selectedToken);
 		let failure: { error: unknown } | null = null;
@@ -665,13 +661,28 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		if (submissionRef.current === submission) submissionRef.current = null;
 		if (!failure) {
 			clearSendDraft(draftOwnerKey);
-			if (reports) toast.success(t`Sent ${sentAmount} ${sentToken}`);
+			if (reports) {
+				toast.success(
+					<OutcomeToastContent
+						render={(translate, numberFormat) => {
+							const sentAmount = numberFormat.formatDecimalString(toPlainDecimal(draftAmount));
+							return translate(msg`Sent ${sentAmount} ${sentToken}`);
+						}}
+					/>,
+				);
+			}
 		} else if (isAmbiguousExchangeActionError(failure.error)) {
 			clearSendDraft(draftOwnerKey);
 			if (reports) {
-				toast.warning(t`Send status unknown`, {
+				toast.warning(<OutcomeToastContent render={(translate) => translate(msg`Send status unknown`)} />, {
 					icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
-					description: t`Check your balances and the Deposits & Withdrawals history before retrying.`,
+					description: (
+						<OutcomeToastContent
+							render={(translate) =>
+								translate(msg`Check your balances and the Deposits & Withdrawals history before retrying.`)
+							}
+						/>
+					),
 					duration: Number.POSITIVE_INFINITY,
 					closeButton: true,
 				});
@@ -690,7 +701,12 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 				token: draftToken,
 				accountType: activeAccountType,
 			});
-			toast.error(formatSendFailure(failure.error));
+			const { error } = failure;
+			toast.error(
+				<OutcomeToastContent
+					render={(translate, numberFormat) => getSendFailureText(error, translate, numberFormat)}
+				/>,
+			);
 		}
 		if (isCurrent || settled.closes) onOpenChange(false);
 	}

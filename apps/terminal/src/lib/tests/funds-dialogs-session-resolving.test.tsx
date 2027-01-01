@@ -34,8 +34,16 @@ type TransferModalActions = ReturnType<typeof useTransferModalActions>;
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: toastMocks.error } }));
-const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
-vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
+const scopedOutcomes = vi.hoisted(() => vi.fn());
+vi.mock("@/components/funds-action/account-outcome-toast", async () => {
+	const { withRenderedTitles } = await import("./harness/outcome-toast");
+	return {
+		accountOutcomeToast: (...args: unknown[]) => {
+			scopedOutcomes(...args);
+			return withRenderedTitles(toastMocks);
+		},
+	};
+});
 
 const numberFormatSetting = vi.hoisted(() => ({ locale: "en-US" }));
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
