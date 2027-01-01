@@ -1,0 +1,371 @@
+// Proves on the real charting library that the chart keeps the right candles through loads, switches,
+// failures and reconnects (docs/runtime-guardrails.md §4, docs/adr/0087-chart-series-repair-in-place.md).
+// The datafeed relies on library behaviour that TradingView does not document (getBars may stay
+// unanswered, a realtime tick may replace the newest bar and append after it), so run this after every
+// library upgrade. It serves the real chart component itself on a free loopback port, with its own Vite
+// cache and an exchange that lives in the page (chart-history.browser.ts): no wallet, no real exchange.
+// Each scenario has a fresh page whose clock the probe can move, drives the library through its own API,
+// reads the drawn candles back with `exportData` and presses Retry with protocol input. It prints one
+// JSON report and exits with 1 when a scenario fails or the page asks for anything beyond loopback:
+// node apps/terminal/tests/browser/chart-history-probe.mjs [chromium|webkit] [part of a scenario name]
+import { setTimeout as pause } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { chromium, webkit } from "@playwright/test";
+import { createServer } from "vite";
+
+const [engine = "chromium", only = ""] = process.argv.slice(2);
+const PAGE = `<!doctype html><html lang="en"><body><div id="root"></div>
+<script type="module" src="/chart-history.fixture.tsx"></script></body></html>`;
+const MINUTE = 60_000;
+const OPEN = [61_000, 61_010, 60_990, 61_005, 10];
+const CLOSED = [61_000, 61_500, 60_400, 60_450, 90];
+const SECOND_OPEN = [60_450, 60_460, 60_440, 60_455, 10];
+const SECOND = [60_450, 60_700, 60_300, 60_600, 80];
+const THIRD_OPEN = [60_600, 60_650, 60_550, 60_610, 7];
+const THIRD = [60_600, 60_660, 60_550, 60_620, 8];
+const PAGE_TIMEOUT_MS = 90_000;
+const ERROR_TIMEOUT_MS = 40_000;
+const PARALLEL_PAGES = 4;
+
+// The Lingui plugin looks for its configuration from the working directory.
+process.chdir(fileURLToPath(new URL("../..", import.meta.url)));
+const server = await createServer({
+	configFile: fileURLToPath(new URL("./chart-history.vite.config.ts", import.meta.url)),
+	logLevel: "error",
+	server: { host: "127.0.0.1" },
+});
+await server.listen();
+const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+const browser = await { chromium, webkit }[engine].launch({ headless: true });
+
+function check(condition, step, detail) {
+	if (!condition) throw new Error(`${step}: ${JSON.stringify(detail)}`);
+}
+
+async function until(step, read, accepts, timeoutMs = 10_000) {
+	const deadline = Date.now() + timeoutMs;
+	for (;;) {
+		const value = await read();
+		if (accepts(value)) return value;
+		check(Date.now() < deadline, step, value);
+		await pause(150);
+	}
+}
+
+// The clock starts 5 s into an hour, so that no bar closes before the scenario moves it.
+function installClock() {
+	const RealDate = Date;
+	if (window.top === window) {
+		const now = RealDate.now();
+		window.clockOffset = Math.ceil(now / 3_600_000) * 3_600_000 + 5_000 - now;
+	}
+	window.Date = class extends RealDate {
+		constructor(...values) {
+			super(...(values.length > 0 ? values : [RealDate.now() + window.top.clockOffset]));
+		}
+		static now() {
+			return RealDate.now() + window.top.clockOffset;
+		}
+	};
+}
+
+async function openChart(outsideRequests) {
+	const context = await browser.newContext({ viewport: { width: 1300, height: 800 } });
+	await context.addInitScript(installClock);
+	await context.route("**/*", (route) => {
+		const url = new URL(route.request().url());
+		if (url.href === `${origin}/`) return route.fulfill({ contentType: "text/html", body: PAGE });
+		if (url.origin === origin || !url.protocol.startsWith("http")) return route.continue();
+		outsideRequests.push(url.origin);
+		return route.abort();
+	});
+	const page = await context.newPage();
+	await page.goto(origin, { timeout: PAGE_TIMEOUT_MS });
+	await page.waitForFunction(() => window.chartProbe !== undefined, null, { timeout: PAGE_TIMEOUT_MS });
+
+	const call = (name, ...values) =>
+		page.evaluate(([method, parameters]) => window.chartProbe[method](...parameters), [name, values]);
+	const chart = {
+		call,
+		page,
+		advance: (milliseconds) =>
+			page.evaluate((value) => {
+				window.clockOffset += value;
+			}, milliseconds),
+		closeBar: (barMs = MINUTE) =>
+			page.evaluate((value) => {
+				window.clockOffset += value - (Date.now() % value) + 1_000;
+			}, barMs),
+		loaded: (market, resolution, size = 250) =>
+			until(
+				`${market} ${resolution} shows its history`,
+				() => call("readBars"),
+				(bars) => bars.market === market && bars.resolution === resolution && bars.size >= size && bars.gaps === 0,
+				20_000,
+			),
+		shows: (step, times, candles, size = 250) =>
+			until(
+				step,
+				() => call("readBars", times),
+				(bars) =>
+					bars.gaps === 0 &&
+					bars.size >= size &&
+					JSON.stringify(bars.candles) === JSON.stringify(candles.map((candle) => candle.slice(0, 4))),
+			),
+		requested: (request) =>
+			until(
+				`${request} is requested`,
+				() => call("requests"),
+				(requests) => requests.includes(request),
+			),
+		failed: (count) =>
+			until(
+				`${count} requests have failed`,
+				() => call("failures"),
+				(failures) => failures >= count,
+			),
+		addWork: async () => {
+			await call("addStudy", "Moving Average");
+			await call("addDrawing");
+			return until(
+				"a study and a drawing are on the chart",
+				() => call("countWork"),
+				([studies, drawings]) => studies === 2 && drawings === 1,
+			);
+		},
+		keepsWork: async () => {
+			await until(
+				"the study and the drawing are kept",
+				() => call("countWork"),
+				([studies, drawings]) => studies === 2 && drawings === 1,
+			);
+			const widgets = await call("countWidgets");
+			check(widgets === 1, "one widget lives through the whole scenario", widgets);
+		},
+		retry: () => page.getByRole("alert").getByRole("button", { name: "Retry" }).click({ timeout: ERROR_TIMEOUT_MS }),
+		hasNoError: async (step) => {
+			const alerts = await page.getByRole("alert").allInnerTexts();
+			check(alerts.length === 0, step, alerts);
+		},
+	};
+	await chart.loaded("BTC", "1");
+	return chart;
+}
+
+const scenarios = {
+	"a bar closes during a first load": async ({ call, closeBar, loaded, requested, shows }) => {
+		await call("setHeld", { interval: "3m" });
+		await call("setResolution", "3");
+		await requested("BTC 3m");
+		const bar = await call("openBar", "3m");
+		await call("trade", "BTC", "3m", bar, CLOSED);
+		await closeBar(3 * MINUTE);
+		await call("release");
+		await loaded("BTC", "3");
+		await call("trade", "BTC", "3m", bar + 3 * MINUTE, SECOND);
+		await shows("the closed bar has its final values", [bar, bar + 3 * MINUTE], [CLOSED, SECOND]);
+	},
+
+	"a bar closes while the chart recovers from a reconnect": async ({ call, closeBar, loaded, shows }) => {
+		const { size } = await loaded("BTC", "1");
+		const bar = await call("openBar", "1m");
+		await call("trade", "BTC", "1m", bar, OPEN);
+		await shows("the open bar follows the stream", [bar], [OPEN]);
+		await call("setHeld", { interval: "1m" });
+		const before = (await call("requests")).length;
+		await call("reconnect");
+		await until(
+			"the reconnect asks for the missing bars",
+			() => call("requests"),
+			(requests) => requests.length > before,
+		);
+		await call("trade", "BTC", "1m", bar, CLOSED);
+		await closeBar();
+		await call("trade", "BTC", "1m", bar + MINUTE, SECOND_OPEN);
+		await call("release");
+		await pause(1_000);
+		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
+		await shows("both bars are right and no loaded bar is lost", [bar, bar + MINUTE], [CLOSED, SECOND], size);
+	},
+
+	"bars close during an outage while another market is open for a few seconds": async (chart) => {
+		const { call, closeBar, loaded, shows } = chart;
+		const bar = await call("openBar", "1m");
+		await call("trade", "BTC", "1m", bar, OPEN);
+		await shows("the open bar follows the stream", [bar], [OPEN]);
+		const leftAt = Date.now();
+		await call("setMarket", "HYPE");
+		await loaded("HYPE", "1");
+		await call("setOffline", true);
+		await call("trade", "BTC", "1m", bar, CLOSED);
+		await closeBar();
+		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
+		await closeBar();
+		await call("trade", "BTC", "1m", bar + 2 * MINUTE, THIRD_OPEN);
+		await call("setOffline", false);
+		await call("reconnect");
+		await pause(500);
+		await call("setMarket", "BTC");
+		check(Date.now() - leftAt < 10_000, "the library still holds the market's series", Date.now() - leftAt);
+		await loaded("BTC", "1", 180);
+		await call("trade", "BTC", "1m", bar + 2 * MINUTE, THIRD);
+		const times = [bar, bar + MINUTE, bar + 2 * MINUTE];
+		await shows("the market returns with every bar", times, [CLOSED, SECOND, THIRD]);
+	},
+
+	"the stream outlives the library's series and the connection is replaced during the reload": async (chart) => {
+		const { call, closeBar, loaded, shows } = chart;
+		const bar = await call("openBar", "1m");
+		await call("trade", "BTC", "1m", bar, OPEN);
+		await shows("the open bar follows the stream", [bar], [OPEN]);
+		await call("setMarket", "HYPE");
+		// The library releases a series 10 s after it is left, and the store keeps its stream for 5 s more.
+		await pause(12_000);
+		await call("setHeld", { coin: "BTC" });
+		const before = (await call("requests")).length;
+		await call("setMarket", "BTC");
+		await until(
+			"the return loads the market again",
+			() => call("requests"),
+			(requests) => requests.length > before,
+		);
+		await call("setOffline", true);
+		await call("trade", "BTC", "1m", bar, CLOSED);
+		await closeBar();
+		await call("setOffline", false);
+		await call("reconnect");
+		await call("release");
+		await loaded("BTC", "1");
+		await pause(500);
+		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
+		await shows("the closed bar has its final values", [bar, bar + MINUTE], [CLOSED, SECOND]);
+	},
+
+	"an interval is left while it loads and opened again 3 hours later": async (chart) => {
+		const { advance, call, loaded, requested, shows } = chart;
+		await call("setHeld", { interval: "15m" });
+		await call("setResolution", "15");
+		await requested("BTC 15m");
+		await call("setResolution", "1");
+		await loaded("BTC", "1");
+		await call("release");
+		await pause(500);
+		await advance(180 * MINUTE);
+		await call("setResolution", "15");
+		await loaded("BTC", "15");
+		const bar = await call("openBar", "15m");
+		await call("trade", "BTC", "15m", bar, OPEN);
+		const previous = [60_000, 60_002, 59_998, 60_001];
+		await shows("the three hours are there", [bar - 15 * MINUTE, bar], [previous, OPEN]);
+	},
+
+	"an indicator with daily data draws on a 1 hour chart": async ({ call, loaded, requested }) => {
+		await call("setResolution", "60");
+		await loaded("BTC", "60");
+		await call("addStudy", "52 Week High/Low");
+		await requested("BTC 1d");
+		await until(
+			"the indicator has values",
+			() => call("readStudies"),
+			(values) => values.some(Number.isFinite),
+		);
+	},
+
+	"a market whose first load failed loads on return": async (chart) => {
+		const { addWork, call, failed, keepsWork, loaded } = chart;
+		await addWork();
+		await call("setFailing", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await failed(1);
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await call("setFailing");
+		await call("setMarket", "HYPE");
+		await loaded("HYPE", "1");
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await keepsWork();
+	},
+
+	"Retry loads the market and keeps studies and drawings": async (chart) => {
+		const { addWork, call, hasNoError, keepsWork, loaded, retry } = chart;
+		await addWork();
+		await call("setFailing", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await chart.page.getByRole("alert").waitFor({ timeout: ERROR_TIMEOUT_MS });
+		await call("setFailing");
+		await retry();
+		await loaded("HYPE", "1");
+		await hasNoError("the error is gone");
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await keepsWork();
+	},
+
+	"older history fails for good": async ({ call, hasNoError, loaded, requested, shows }) => {
+		await call("setHeld", { interval: "15m" });
+		await call("setResolution", "15");
+		await requested("BTC 15m");
+		await call("setResolution", "1");
+		await loaded("BTC", "1");
+		await call("release");
+		await call("setResolution", "15");
+		const { size } = await loaded("BTC", "15");
+		await call("setFailing", { older: true });
+		await call("scrollBack", 400);
+		// Recovery retries after 2, 5 and 10 s before it gives up.
+		await pause(20_000);
+		await hasNoError("no error covers the loaded chart");
+		const bar = await call("openBar", "15m");
+		await call("trade", "BTC", "15m", bar, OPEN);
+		await shows("live bars go on over the loaded ones", [bar], [OPEN], size);
+	},
+
+	"a first load fails for good while older history of another market is parked": async (chart) => {
+		const { call, failed, hasNoError, loaded, page, retry } = chart;
+		await call("setFailing", { older: true });
+		await call("scrollBack", 40);
+		await failed(1);
+		await call("setFailing", { older: true }, { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await page.getByRole("alert").waitFor({ timeout: ERROR_TIMEOUT_MS });
+		await call("setFailing");
+		await retry();
+		await loaded("HYPE", "1");
+		await hasNoError("the error is gone");
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await hasNoError("the first market is healthy");
+	},
+};
+
+async function run(scenario, play) {
+	const outsideRequests = [];
+	const startedAt = Date.now();
+	const report = (failure) => ({
+		scenario,
+		ok: failure === undefined,
+		seconds: Math.round((Date.now() - startedAt) / 1000),
+		...(failure === undefined ? {} : { failure: String(failure.message).slice(0, 600) }),
+	});
+	try {
+		const chart = await openChart(outsideRequests);
+		await play(chart);
+		check(outsideRequests.length === 0, "nothing beyond loopback is requested", outsideRequests);
+		return report();
+	} catch (error) {
+		return report(error);
+	}
+}
+
+const queue = Object.entries(scenarios).filter(([name]) => name.includes(only));
+const results = [];
+async function work() {
+	for (let next = queue.shift(); next; next = queue.shift()) results.push(await run(...next));
+}
+await Promise.all(Array.from({ length: PARALLEL_PAGES }, work));
+await browser.close();
+await server.close();
+const ok = results.length > 0 && results.every((result) => result.ok);
+console.log(JSON.stringify({ ok, engine, results }, null, 2));
+process.exitCode = ok ? 0 : 1;
