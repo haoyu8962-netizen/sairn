@@ -496,6 +496,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/trailing-stop-condition.test.ts \
   src/lib/tests/historical-order-status.test.tsx \
   src/lib/tests/user-fills.test.ts \
+  src/lib/tests/user-fill-fee.test.tsx \
   src/lib/tests/desktop-history-exports.test.tsx \
   src/lib/tests/trade-history-page.test.tsx \
   src/lib/tests/funding-history-page.test.tsx \

@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Trade history and TWAP fills no longer show a small fee as zero. A spot buy pays its fee in the coin you bought, so the
+  fee on a $500 BTC buy read 0.00000 BTC; it now reads 0.0000035 BTC.
 - TWAP sizes on a market that is no longer listed keep every decimal, where a small one used to show as 0.0000, and
   the trade value of its fills no longer claims to be in USDC. Trade values in USDT0 now read USDT, like the fee.
 - TWAP history no longer calls a TWAP "Filled" when it ended before buying or selling its whole size. It now reads

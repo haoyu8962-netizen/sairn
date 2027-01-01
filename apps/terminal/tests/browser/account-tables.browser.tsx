@@ -458,7 +458,7 @@ const FILLS = [
 	fill(4, "BTC", { liquidation: { liquidatedUser: OWNER, markPx: "98000", method: "market" } }),
 	fill(5, "FARTCOIN", { dir: "Long > Short", startPosition: "1234.5" }),
 	fill(6, "kPEPE", { dir: "Close Short", side: "B", closedPnl: "98765.4321" }),
-	fill(7, "@142", { dir: "Buy" }),
+	fill(7, "@142", { dir: "Buy", fee: "0.0000035123", feeToken: "UBTC" }),
 ];
 
 const TWAP_FILLS = [
