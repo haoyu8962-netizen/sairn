@@ -8,6 +8,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- In the TP/SL dialog, a stop loss set on the profit side of your entry price, or a take profit on the loss side, no longer
+  shows its amount as an ordinary loss or profit. The amount stays blank, as the percentage already did, so editing it
+  cannot start from a wrong number.
 - Changing the market while the TP/SL dialog is open no longer lets the dialog, or the page you return to, show another
   market's price after the browser was in the background. Recent trades can no longer stay empty when you change the market
   before its first trades arrive.

@@ -711,6 +711,43 @@ describe("PositionTpSlModal live data", () => {
 	});
 
 	it.each([
+		{ side: "long", leg: "sl", markPx: "120", sameSide: "110", ownSide: "95", ownPnl: "5" },
+		{ side: "long", leg: "tp", markPx: "80", sameSide: "90", ownSide: "105", ownPnl: "5" },
+		{ side: "short", leg: "sl", markPx: "80", sameSide: "90", ownSide: "105", ownPnl: "5" },
+		{ side: "short", leg: "tp", markPx: "120", sameSide: "110", ownSide: "95", ownPnl: "5" },
+	] as const)(
+		"leaves the $leg return of a $side blank in both units when its trigger is on the other side of entry",
+		({ side, leg, markPx, sameSide, ownSide, ownPnl }) => {
+			const isLong = side === "long";
+			testState.position = {
+				...testState.position,
+				szi: isLong ? "1" : "-1",
+				entryPx: "100",
+				positionValue: markPx,
+			} as Position;
+			testState.markPx = markPx;
+			act(() => root.render(modalElement({ ...positionRef, isLong })));
+			const [priceLabel, returnLabel] =
+				leg === "tp" ? ["Take Profit", "Take profit return"] : ["Stop Loss", "Stop loss return"];
+
+			act(() => setInputValue(getInput(container, priceLabel), sameSide));
+			expect(getInput(container, returnLabel).value).toBe("");
+			act(() => getButton(container, "%").click());
+			expect(getInput(container, returnLabel).value).toBe("");
+			expect(getInput(container, priceLabel).value).toBe(sameSide);
+			expect(getButton(container, "Confirm").disabled).toBe(false);
+
+			act(() => setInputValue(getInput(container, priceLabel), "100"));
+			expect(getInput(container, returnLabel).value).toBe("");
+
+			act(() => setInputValue(getInput(container, priceLabel), ownSide));
+			expect(getInput(container, returnLabel).value).toBe(ownPnl);
+			act(() => setInputValue(getInput(container, returnLabel), ownPnl));
+			expect(getInput(container, priceLabel).value).toBe(ownSide);
+		},
+	);
+
+	it.each([
 		{ name: "USDH", displayName: "USDH" },
 		{ name: "USDT0", displayName: "USDT" },
 	])("names the quote-PnL return unit after the collateral its PnL rows use for $name", (quoteToken) => {

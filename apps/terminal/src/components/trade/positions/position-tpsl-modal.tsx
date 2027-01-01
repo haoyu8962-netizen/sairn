@@ -1141,10 +1141,9 @@ function PositionTpSlForm({
 		if (returnUnit === "roe") {
 			return formatLinkedReturn(calculateRoeMagnitudeFromPriceExact(entryPx, targetPrice, side, type, leverage), 1);
 		}
-		return formatLinkedReturn(
-			calculateEstimatedPnlExact({ referencePrice: entryPx, side, size: effectiveOrderSize }, targetPrice),
-			2,
-		);
+		const pnl = calculateEstimatedPnlExact({ referencePrice: entryPx, side, size: effectiveOrderSize }, targetPrice);
+		const fitsLeg = type === "tp" ? toBig(pnl)?.gt(0) : toBig(pnl)?.lt(0);
+		return fitsLeg ? formatLinkedReturn(pnl, 2) : "";
 	}
 
 	function handlePriceChange(type: "tp" | "sl", value: string) {
