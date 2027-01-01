@@ -398,6 +398,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 					status,
 					outcome: deriveOrderOutcome(submission.result.response?.data?.statuses ?? []),
 					children,
+					totalCount: 1,
 					error: child?.error,
 				});
 			}

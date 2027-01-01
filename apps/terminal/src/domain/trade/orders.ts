@@ -584,7 +584,7 @@ export function throwIfResponseError(status: unknown): void {
 	if (error) throw new Error(error);
 }
 
-export function throwIfAnyResponseError(statuses: unknown[] | undefined): void {
+export function throwIfAnyResponseError(statuses: readonly unknown[] | undefined): void {
 	if (!statuses) return;
 	for (const status of statuses) {
 		throwIfResponseError(status);

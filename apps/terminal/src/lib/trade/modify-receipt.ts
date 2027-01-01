@@ -1,6 +1,8 @@
 import { msg } from "@lingui/core/macro";
 import type { OrderExecutionSummary } from "@/domain/trade/order-execution-summary";
-import { type OrderReply, readOrderReply } from "@/domain/trade/order-reply";
+import { type OrderReply, readOrderReply, readOrderResponse } from "@/domain/trade/order-reply";
+import { isAmbiguousExchangeRequestError, isApiOrderResponseError } from "@/domain/trade/order-tracking";
+import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import { toBig } from "@/lib/trade/numbers";
 import {
 	getPendingTradingActionActions,
@@ -53,16 +55,30 @@ function readReceiptExecution(
 }
 
 /**
- * Records a modify receipt on its pending action: a fill settles it at once (Filled when it is the
- * requested size, partially filled with the reported amount when it is less), a resting or waiting
+ * Whether a failed modify request leaves its outcome unknown: the request may have reached the exchange, or the
+ * error was read from the reply to another kind of action.
+ */
+export function isUnknownModifyOutcome(cause: unknown): boolean {
+	return (
+		isAmbiguousExchangeRequestError(cause) || (isApiOrderResponseError(cause) && !readOrderResponse(cause.response))
+	);
+}
+
+/**
+ * Throws the refusal an order response states. Otherwise records the receipt on its pending action: a fill
+ * settles it at once (Filled when it is the requested size, partially filled with the reported amount when it is less), a resting or waiting
  * status leaves it awaiting the open-orders snapshot (tracked by the receipt's order id), and an answer
- * without a valid status, or a fill larger than requested, leaves it unconfirmed, so a remaining size
- * alone cannot confirm it later.
+ * that is not an order response, has no valid status, or names a fill larger than requested, leaves it
+ * unconfirmed, so a remaining size alone cannot confirm it later.
  */
 export function settleModifyReceipt(
 	action: PendingOrderModification,
-	statuses: readonly unknown[] | undefined,
+	response: unknown,
 ): "awaiting" | "filled" | "partial" | "unconfirmed" {
+	const reply = readOrderResponse(response);
+	if (reply?.kind === "rejected") throw new Error(reply.error);
+	const statuses = reply?.statuses;
+	throwIfAnyResponseError(statuses);
 	const receipt = parseModifyReceipt(statuses);
 	const actions = getPendingTradingActionActions();
 	const execution = receipt.kind === "filled" ? readReceiptExecution(action, receipt) : undefined;

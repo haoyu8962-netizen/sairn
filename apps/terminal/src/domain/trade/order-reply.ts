@@ -56,7 +56,8 @@ function isOrderId(oid: unknown): oid is number {
 	return typeof oid === "number" && Number.isSafeInteger(oid) && oid >= 0;
 }
 
-function namesSubmittedOrder(cloid: unknown, order: SubmittedOrder | undefined): boolean {
+/** Whether a client order ID the exchange returned can belong to the submitted order; one it left out still can. */
+export function namesSubmittedOrder(cloid: unknown, order: SubmittedOrder | undefined): boolean {
 	if (cloid === undefined) return true;
 	if (typeof cloid !== "string" || !/^0x[a-fA-F0-9]{32}$/.test(cloid)) return false;
 	return order?.c === undefined || cloid.toLowerCase() === order.c.toLowerCase();

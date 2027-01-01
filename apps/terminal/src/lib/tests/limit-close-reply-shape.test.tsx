@@ -5,6 +5,7 @@ import { act, useMemo } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrderReconciliation } from "@/components/trade/order-reconciliation";
+import { ORDER_RECONCILIATION_CONFIRMATION_WINDOW_MS } from "@/domain/trade/order-tracking";
 import { usePositionLimitCloseSubmit } from "@/hooks/trade/use-position-limit-close-submit";
 import { getNumberFormatters } from "@/lib/format";
 import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
@@ -146,9 +147,16 @@ describe("a limit close reply read by the real order tracking", () => {
 		expect(stored?.feedback?.children).toEqual([{ assetId: 1, market: "ETH", size: "1", status: "unknown" }]);
 	}
 
-	async function reconcileAs(status: string) {
+	function answerOrderStatus(status: string, buildCloid?: (cloid: string) => unknown) {
+		mocks.info.orderStatus.mockImplementation(async ({ oid }: { oid: string }) => ({
+			status: "order",
+			order: { status, order: { oid: 7, ...(buildCloid ? { cloid: buildCloid(oid) } : {}) } },
+		}));
+	}
+
+	async function reconcileAs(status: string, buildCloid?: (cloid: string) => unknown) {
 		vi.useFakeTimers();
-		mocks.info.orderStatus.mockResolvedValue({ status: "order", order: { status, order: { oid: 7 } } });
+		answerOrderStatus(status, buildCloid);
 		act(() =>
 			root.render(
 				<>
@@ -227,6 +235,42 @@ describe("a limit close reply read by the real order tracking", () => {
 		const child = await reconcileAs("open");
 		expect(child?.status).toBe("accepted");
 		expect(child?.filledSize).toBeUndefined();
+	});
+
+	it.each([
+		["another order's fill", "filled", () => OTHER_CLOID],
+		["another order resting", "open", () => OTHER_CLOID],
+		["another order's rejection", "rejected", () => OTHER_CLOID],
+		["a malformed client order ID", "filled", () => "0x12"],
+		["a numeric client order ID", "filled", () => 7],
+	] as const)("keeps asking when the order status names %s", async (_label, status, buildCloid) => {
+		await reply({ filled: { ...VALID_FILL, cloid: OTHER_CLOID } });
+		await reconcileAs(status, buildCloid);
+		expect(notification()).toMatchObject({ item: { status: "confirming" }, glyph: "pending" });
+		expect(hasPendingOrderForAssets("Mainnet", USER, [1])).toBe(true);
+		expect(createPendingOrderStore(window.localStorage).getState().submissions).toHaveLength(1);
+
+		answerOrderStatus("filled", (cloid) => cloid);
+		await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)));
+		expect(notification().item.children?.[0]?.status).toBe("filled-unverified");
+		expect(hasPendingOrderForAssets("Mainnet", USER, [1])).toBe(false);
+	});
+
+	it("ends unconfirmed when the order status only ever names another order", async () => {
+		await reply({ filled: { ...VALID_FILL, totalSz: "0" } });
+		await reconcileAs("filled", () => OTHER_CLOID);
+		await act(async () => void (await vi.advanceTimersByTimeAsync(ORDER_RECONCILIATION_CONFIRMATION_WINDOW_MS)));
+		expect(notification().item).toMatchObject({ status: "unconfirmed", children: [{ status: "unknown" }] });
+	});
+
+	it.each([
+		["the submitted client order ID", (cloid: string) => cloid],
+		["it in capitals", (cloid: string) => `0x${cloid.slice(2).toUpperCase()}`],
+		["no client order ID", () => null],
+	])("settles on an order status that names %s", async (_label, buildCloid) => {
+		await reply({ filled: { ...VALID_FILL, totalSz: "0" } });
+		expect((await reconcileAs("open", buildCloid))?.status).toBe("accepted");
+		expect(hasPendingOrderForAssets("Mainnet", USER, [1])).toBe(false);
 	});
 
 	it.each([

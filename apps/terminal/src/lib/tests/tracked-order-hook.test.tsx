@@ -246,7 +246,7 @@ describe("useTrackedOrder", () => {
 		"reconciles a contradictory TP/SL response delivered as %s",
 		async (delivery) => {
 			const { queueId, cloids } = await submitContradictoryTpSlResponse(delivery);
-			info.orderStatus.mockResolvedValue({ status: "order", order: { status: "rejected" } });
+			info.orderStatus.mockResolvedValue({ status: "order", order: { status: "rejected", order: {} } });
 			await act(() => vi.advanceTimersByTimeAsync(3_000));
 
 			expect(info.orderStatus.mock.calls).toEqual(cloids.map((oid) => [{ user: exchangeSession.clientKey, oid }]));
@@ -265,7 +265,7 @@ describe("useTrackedOrder", () => {
 		const { queueId, cloids } = await submitContradictoryTpSlResponse("SDK error");
 		info.orderStatus.mockImplementation(async ({ oid }: { oid: string }) => ({
 			status: "order",
-			order: { status: oid === cloids[0] ? "rejected" : "open" },
+			order: { status: oid === cloids[0] ? "rejected" : "open", order: { cloid: oid } },
 		}));
 		await act(() => vi.advanceTimersByTimeAsync(3_000));
 

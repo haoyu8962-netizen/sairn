@@ -338,7 +338,7 @@ describe("desktop cancel all orders confirmation", () => {
 		mocks.modifyOrders.mockImplementation(async (params: unknown) => {
 			mocks.batchModifyGuard?.(params);
 			mocks.batchModifyGuard?.(params);
-			return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 		});
 		mocks.resetCancelError.mockReset();
 		mocks.resetModifyError.mockReset();
@@ -405,7 +405,7 @@ describe("desktop cancel all orders confirmation", () => {
 				if (changeRegionBetweenGuards) setRegion(changeRegionBetweenGuards);
 				mocks.batchModifyGuard?.(params);
 				sdkModify(params);
-				return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+				return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 			});
 			return sdkModify;
 		}
@@ -698,7 +698,7 @@ describe("desktop cancel all orders confirmation", () => {
 			mocks.markPriceLive = false;
 			mocks.batchModifyGuard?.(params);
 			broadcast(params);
-			return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 		});
 		act(() => root.render(<ReviewedOrders />));
 		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL trigger price"]')?.click());
@@ -1048,6 +1048,56 @@ describe("desktop cancel all orders confirmation", () => {
 		expect(mocks.toastInfo).not.toHaveBeenCalledWith("The modified order is no longer open.");
 	});
 
+	it.each([
+		["a cancel reply with the full size", { type: "cancel" }, "1"],
+		["a cancel reply with a smaller size", { type: "cancel" }, "0.5"],
+		["a reply without a type", {}, "1"],
+	])("does not take a fill from %s as the modification's result", async (_label, fields, totalSz) => {
+		mocks.modifyOrders.mockImplementationOnce(async (params: unknown) => {
+			mocks.batchModifyGuard?.(params);
+			mocks.batchModifyGuard?.(params);
+			return {
+				status: "ok",
+				response: { ...fields, data: { statuses: [{ filled: { oid: 42, totalSz, avgPx: "170" } }] } },
+			};
+		});
+		act(() => root.render(<ReviewedOrders />));
+		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]')?.click());
+		await act(async () => {
+			const input = container.querySelector<HTMLInputElement>('input[aria-label="Edit xyz:ORCL order size"]');
+			if (!input) throw new Error("Order size editor did not open");
+			changeInput(input, "1.000");
+			pressKey(input, "Enter");
+			await Promise.resolve();
+		});
+
+		expect(queueItems.at(-1)).toMatchObject({ status: "unconfirmed" });
+		expect(getPendingTradingActionSnapshot().modifications[0]).toMatchObject({ oid: 42, phase: "unconfirmed" });
+	});
+
+	it("keeps a modification unconfirmed when the error belongs to a reply of another type", async () => {
+		mocks.modifyOrders.mockImplementationOnce(async (params: unknown) => {
+			mocks.batchModifyGuard?.(params);
+			mocks.batchModifyGuard?.(params);
+			throw new ApiRequestError({
+				status: "ok",
+				response: { type: "cancel", data: { statuses: [{ error: "Order was never placed" }] } },
+			} as never);
+		});
+		act(() => root.render(<ReviewedOrders />));
+		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]')?.click());
+		await act(async () => {
+			const input = container.querySelector<HTMLInputElement>('input[aria-label="Edit xyz:ORCL order size"]');
+			if (!input) throw new Error("Order size editor did not open");
+			changeInput(input, "1.000");
+			pressKey(input, "Enter");
+			await Promise.resolve();
+		});
+
+		expect(queueItems.at(-1)).toMatchObject({ status: "unconfirmed" });
+		expect(getPendingTradingActionSnapshot().modifications[0]).toMatchObject({ oid: 42, phase: "unconfirmed" });
+	});
+
 	it("fails a queued SDK execution when the owner changes before its final guard", async () => {
 		let releaseBoundary: (() => void) | undefined;
 		const boundary = new Promise<void>((resolve) => {
@@ -1057,7 +1107,7 @@ describe("desktop cancel all orders confirmation", () => {
 			mocks.batchModifyGuard?.(params);
 			await boundary;
 			mocks.batchModifyGuard?.(params);
-			return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 		});
 		act(() => root.render(<ReviewedOrders />));
 		const edit = container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]');
@@ -1093,7 +1143,7 @@ describe("desktop cancel all orders confirmation", () => {
 			mocks.batchModifyGuard?.(params);
 			await boundary;
 			mocks.batchModifyGuard?.(params);
-			return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 		});
 		act(() => root.render(<ReviewedOrders />));
 		const edit = container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]');
@@ -1255,7 +1305,7 @@ describe("desktop cancel all orders confirmation", () => {
 			mocks.batchModifyGuard?.(params);
 			await boundary;
 			mocks.batchModifyGuard?.(params);
-			return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 		});
 		act(() => root.render(<ReviewedOrders />));
 		const edit = container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order size"]');
