@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { getTwapViewState, matchesTwapIntent, type TwapIntent, type TwapStateLike } from "@/domain/trade/twap";
+import {
+	getTwapActivation,
+	getTwapViewState,
+	matchesTwapIntent,
+	type TwapIntent,
+	type TwapLifecycleStatus,
+	type TwapStateLike,
+} from "@/domain/trade/twap";
 
 const intent: TwapIntent = {
 	assetId: 7,
@@ -67,5 +74,57 @@ describe("TWAP domain state", () => {
 				trigger: { ...conditionalState.trigger, above: false },
 			}),
 		).toBe(false);
+	});
+});
+
+describe("TWAP activation", () => {
+	const trigger = { px: "60000", above: false };
+	const waiting = { kind: "waiting", trigger };
+	const listed = { trigger, executedSz: "0.0", timestamp: 1_000_500 };
+
+	function event(status: TwapLifecycleStatus, time: number, twapId = 42) {
+		return { twapId, time, status: { status } };
+	}
+
+	it("waits while nothing says the trigger was hit", () => {
+		expect(getTwapActivation(42, listed, undefined)).toEqual(waiting);
+		expect(getTwapActivation(42, listed, [])).toEqual(waiting);
+		expect(getTwapActivation(42, listed, [event("waitingForTrigger", 1_000)])).toEqual(waiting);
+		expect(getTwapActivation(42, listed, [event("activated", 1_000, 7)])).toEqual(waiting);
+	});
+
+	it("starts at the activation event, also when it shares its second with the waiting one", () => {
+		const running = { kind: "running", startedAt: 4_000_000 };
+		expect(getTwapActivation(42, listed, [event("activated", 4_000), event("waitingForTrigger", 1_000)])).toEqual(
+			running,
+		);
+		expect(getTwapActivation(42, listed, [event("waitingForTrigger", 4_000), event("activated", 4_000)])).toEqual(
+			running,
+		);
+		expect(getTwapActivation(42, listed, [event("activated", 1_000)])).toEqual({
+			kind: "running",
+			startedAt: listed.timestamp,
+		});
+	});
+
+	it("runs once any size is executed, whatever the history still says, without guessing its start", () => {
+		const executed = { ...listed, executedSz: "0.001" };
+		const unknownStart = { kind: "running", startedAt: null };
+		expect(getTwapActivation(42, executed, undefined)).toEqual(unknownStart);
+		expect(getTwapActivation(42, executed, [event("waitingForTrigger", 1_000)])).toEqual(unknownStart);
+	});
+
+	it("does not call an ended TWAP waiting while the active list still names it", () => {
+		expect(getTwapActivation(42, listed, [event("terminated", 2_000), event("waitingForTrigger", 1_000)])).toEqual({
+			kind: "running",
+			startedAt: null,
+		});
+	});
+
+	it("keeps the listed time of a TWAP without a trigger", () => {
+		expect(getTwapActivation(42, { ...listed, trigger: null }, [event("activated", 4_000)])).toEqual({
+			kind: "running",
+			startedAt: listed.timestamp,
+		});
 	});
 });

@@ -39,7 +39,7 @@ interface View {
 const VIEWS: readonly View[] = [
 	{ name: "positions", tab: "positions", items: 6, disclosures: true },
 	{ name: "orders", tab: "orders", items: 8, disclosures: true },
-	{ name: "twap-current", tab: "twap", subview: "current", items: 2, disclosures: false },
+	{ name: "twap-current", tab: "twap", subview: "current", items: 3, disclosures: false },
 	{ name: "twap-history", tab: "twap", subview: "history", items: 6, disclosures: false },
 	{ name: "twap-fills", tab: "twap", subview: "fills", items: 3, disclosures: false },
 	{ name: "history", tab: "history", items: 8, disclosures: true },
@@ -397,6 +397,21 @@ function phoneTerminateProblems(root: string) {
 	});
 }
 
+/** The one TWAP still waiting for its trigger names its price, and the wrapped text stays inside its 56px row. */
+function desktopTwapWaitingProblems(root: string) {
+	const rows = [...(document.querySelector(root)?.querySelectorAll("tbody tr") ?? [])].filter(
+		(row) => row.getBoundingClientRect().width > 0,
+	);
+	const waiting = rows.flatMap((row) => {
+		const text = row.querySelectorAll("td")[5]?.querySelector("span.whitespace-normal");
+		return text ? [{ row: row.getBoundingClientRect(), text: text.getBoundingClientRect(), label: text.textContent ?? "" }] : [];
+	});
+	if (waiting.length !== 1) return [`${waiting.length} waiting TWAP rows, expected 1`];
+	return waiting
+		.filter(({ row, text, label }) => !/12\D?345/.test(label) || text.top < row.top + 4 || text.bottom > row.bottom - 4)
+		.map(({ text, label }) => `waiting TWAP «${label}» is ${text.height.toFixed(1)}px high in a 56px row`);
+}
+
 function scrollExtent(root: string) {
 	const container = document.querySelector(root);
 	const table = [...(container?.querySelectorAll("table") ?? [])].filter((entry) => entry.getBoundingClientRect().width > 0).at(-1);
@@ -427,8 +442,9 @@ async function readLocale(page: Page, width: number, locale: Locale) {
 				for (const text of column.wrapped) columnProblems.push(`${view.name} «${column.label}» wraps «${text}»`);
 			}
 		}
-		if (view.name === "twap-current" && !isDesktop(width)) {
-			for (const problem of await page.evaluate(phoneTerminateProblems, root)) columnProblems.push(problem);
+		if (view.name === "twap-current") {
+			const readProblems = isDesktop(width) ? desktopTwapWaitingProblems : phoneTerminateProblems;
+			for (const problem of await page.evaluate(readProblems, root)) columnProblems.push(problem);
 		}
 		if (view.name === "orders-history" && isDesktop(width)) {
 			const longPriceRow = page.locator(`${root} table:visible tbody tr`).filter({ hasText: "PURR/USDC" });

@@ -504,11 +504,15 @@ msgstr "작업"
 msgid "Activate DEX"
 msgstr "DEX 활성화"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "마크가 ≤ {triggerPrice} 시 활성화"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"

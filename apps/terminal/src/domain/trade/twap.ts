@@ -1,6 +1,7 @@
 import Big from "big.js";
 import { TWAP_MINUTES_MAX } from "@/config/trade";
 import type { SubscriptionStatus } from "@/lib/hyperliquid";
+import { toBig } from "@/lib/trade/numbers";
 
 export const TWAP_RECONCILIATION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS = 2 * 60 * 1000;
@@ -115,4 +116,36 @@ export function selectTwapLifecycle<T extends TwapLifecycleEvidence>(evidence: r
 	const endings = latest.filter((entry) => isTerminalTwapStatus(entry.status));
 	if (new Set(endings.map((entry) => entry.status)).size > 1) return null;
 	return endings[0] ?? latest.find((entry) => entry.status === "activated") ?? latest[0];
+}
+
+export type TwapActivation = { kind: "waiting"; trigger: TwapTrigger } | { kind: "running"; startedAt: number | null };
+
+interface TwapActivationEvent {
+	twapId?: number;
+	time: number;
+	status: { status: TwapLifecycleStatus };
+}
+
+/**
+ * Whether a listed TWAP still waits for its trigger price, and when its running time began. The active list does not
+ * say so: it shows a waiting TWAP like a running one, and its `timestamp` may be the creation time. An executed size
+ * proves it runs; otherwise its own history decides, and without any it waits. `startedAt` is null for a running
+ * trigger TWAP whose activation event is not known.
+ */
+export function getTwapActivation(
+	twapId: number,
+	state: Pick<TwapStateLike, "trigger"> & { executedSz: string; timestamp: number },
+	history: readonly TwapActivationEvent[] | undefined,
+): TwapActivation {
+	if (!state.trigger) return { kind: "running", startedAt: state.timestamp };
+	const events = (history ?? [])
+		.filter((event) => event.twapId === twapId)
+		.map((event) => ({ status: event.status.status, time: event.time }));
+	const isWaiting = events.length === 0 || selectTwapLifecycle(events)?.status === "waitingForTrigger";
+	if (isWaiting && !toBig(state.executedSz)?.gt(0)) return { kind: "waiting", trigger: state.trigger };
+	const activatedAt = events.filter((event) => event.status === "activated").map((event) => event.time * 1000);
+	return {
+		kind: "running",
+		startedAt: activatedAt.length > 0 ? Math.max(state.timestamp, Math.min(...activatedAt)) : null,
+	};
 }

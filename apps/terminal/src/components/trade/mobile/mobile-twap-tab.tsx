@@ -3,9 +3,9 @@ import { type ReactNode, useMemo, useState } from "react";
 import { type TwapSubview, TwapSubviewPanel, TwapSubviewTabs } from "@/components/trade/twap/twap-subview-tabs";
 import { DataPendingState } from "@/components/ui/data-pending-state";
 import { TimeTicker } from "@/components/ui/time-ticker";
-import { HL_ALL_DEXS } from "@/config/app";
+import { FALLBACK_VALUE_PLACEHOLDER, HL_ALL_DEXS } from "@/config/app";
 import { getToolbarTwapMetrics } from "@/domain/trade/trading-toolbar-metrics";
-import { getTwapViewState } from "@/domain/trade/twap";
+import { getTwapActivation, getTwapViewState } from "@/domain/trade/twap";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
 import { useTwapCancel } from "@/hooks/trade/use-twap-cancel";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
@@ -39,6 +39,11 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 	} = useSubscription(
 		"twapStates",
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
+		{ enabled: isConnected && !!address },
+	);
+	const { data: twapHistoryEvent } = useSubscription(
+		"userTwapHistory",
+		{ user: address ?? "0x0" },
 		{ enabled: isConnected && !!address },
 	);
 	const markets = useMarkets();
@@ -106,17 +111,47 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 						const priceOptions: FormatPriceOptions = market
 							? { szDecimals: market.szDecimals, marketType: market.kind === "spot" ? "spot" : "perp" }
 							: getMarketPriceFormatOptions(market);
+						const activation = getTwapActivation(twapId, state, twapHistoryEvent?.history);
+						const startedAt = activation.kind === "running" ? activation.startedAt : null;
 						const metrics = getToolbarTwapMetrics({
 							sz: state.sz,
 							executedSz: state.executedSz,
 							executedNtl: state.executedNtl,
-							timestampMs: String(state.timestamp),
+							timestampMs: String(startedAt ?? ""),
 							minutes: String(state.minutes),
 							nowMs: String(renderTimeMs),
 						});
 						const progressRatio = metrics.progressRatio ?? "0";
-						const remainingMs = Number(metrics.remainingMs ?? "0");
+						const remainingMs = metrics.remainingMs === null ? null : Number(metrics.remainingMs);
 						const isCancelling = cancellingTwapId === twapId;
+
+						function renderRemainingTime() {
+							if (activation.kind === "waiting") {
+								const triggerPrice = formatPrice(activation.trigger.px, priceOptions);
+								return (
+									<span className="min-w-0 break-words text-xs text-market-close-muted tabular-nums">
+										{activation.trigger.above
+											? t`Activates when mark ≥ ${triggerPrice}`
+											: t`Activates when mark ≤ ${triggerPrice}`}
+									</span>
+								);
+							}
+							return (
+								<span className="shrink-0 whitespace-nowrap text-xs text-market-close-muted tabular-nums">
+									{t`Remaining`}{" "}
+									{remainingMs === null ? (
+										FALLBACK_VALUE_PLACEHOLDER
+									) : (
+										<TimeTicker
+											startTime={renderTimeMs}
+											durationMs={remainingMs}
+											isActive={remainingMs > 0}
+											format={(elapsedMs) => formatClockDuration(remainingMs - elapsedMs)}
+										/>
+									)}
+								</span>
+							);
+						}
 
 						return (
 							<article
@@ -153,15 +188,7 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 											</span>
 										) : null}
 									</div>
-									<span className="shrink-0 whitespace-nowrap text-xs text-market-close-muted tabular-nums">
-										{t`Remaining`}{" "}
-										<TimeTicker
-											startTime={renderTimeMs}
-											durationMs={remainingMs}
-											isActive={remainingMs > 0}
-											format={(elapsedMs) => formatClockDuration(remainingMs - elapsedMs)}
-										/>
-									</span>
+									{renderRemainingTime()}
 								</div>
 
 								<div className="flex flex-col gap-1">
