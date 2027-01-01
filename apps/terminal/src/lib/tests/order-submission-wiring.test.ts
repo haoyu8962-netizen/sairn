@@ -56,8 +56,10 @@ describe("order submission wiring", () => {
 	it("records every leverage change the page sends before it reaches the exchange", () => {
 		const source = readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-asset-leverage.ts"), "utf8");
 		expect(source.match(/\bupdateLeverage\(/g)).toHaveLength(1);
-		expect(source).toMatch(/beginLeverageChange\(transactionIdentity\);[\s\S]{0,120}await updateLeverage\(params\);/);
-		expect(source).toContain("onRequestStart: () => leverageChangeRef.current?.markSent(),");
+		expect(source).toMatch(
+			/beginLeverageChange\(transactionIdentity, intent\);[\s\S]{0,120}await updateLeverage\(\{ asset, isCross: intent\.mode === "cross", leverage: intent\.leverage \}\);/,
+		);
+		expect(source).toContain("onRequestStart: () => leverageRequestRef.current?.change.markSent(),");
 	});
 
 	it("resolves optional TWAP prices through the shared policy and requires a live mark on both surfaces", () => {
