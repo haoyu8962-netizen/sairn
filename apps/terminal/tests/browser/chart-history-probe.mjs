@@ -245,6 +245,28 @@ const scenarios = {
 		await showsNewest("the trade is there without another one", bar + MINUTE, CLOSED);
 	},
 
+	"a market without candles is left while it loads and trades before the return": async (chart) => {
+		const { advance, call, hasNoError, loaded, requested, shows } = chart;
+		await call("setUntraded", "HYPE", 0);
+		await call("setHeld", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await requested("HYPE 1m");
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await call("release");
+		await pause(1_000);
+		await advance(10 * MINUTE);
+		const bar = await call("openBar", "1m");
+		await call("trade", "HYPE", "1m", bar - MINUTE, CLOSED);
+		await call("trade", "HYPE", "1m", bar, SECOND);
+		await call("setMarket", "HYPE");
+		await shows("the trades are there without another one", [bar - MINUTE, bar], [CLOSED, SECOND], 2);
+		await pause(3_000);
+		const asked = (await call("requests")).filter((request) => request === "HYPE 1m").length;
+		check(asked === 3, "the market is loaded once more", asked);
+		await hasNoError("no error covers the chart");
+	},
+
 	"the language changes while a daily chart loads": async (chart) => {
 		const { advance, call, requested, shows } = chart;
 		await call("setHeld", { interval: "1d" });

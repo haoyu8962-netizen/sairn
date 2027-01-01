@@ -610,7 +610,9 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 							if (isReloaded()) return;
 							report((identity) => options.onHistorySuccess?.(historyStreamKey, identity));
 							const lastBar = bars.at(-1);
+							// An empty load counts from its answer: counted from its request, it would repeat without end on a slow network.
 							if (lastBar) series.load({ ...lastBar }, sentAt);
+							else if (periodParams.firstDataRequest) series.load(undefined, Date.now());
 							onResult(cloneBars(bars), { noData: noData && !isEmptied() });
 						});
 					},

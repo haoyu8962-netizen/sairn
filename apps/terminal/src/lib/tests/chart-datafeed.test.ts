@@ -2440,6 +2440,31 @@ describe("TradingView datafeed recovery", () => {
 		},
 	);
 
+	it.each([
+		["once when it is opened ten minutes after its load", 0, 10 * minuteMs, 1],
+		["not at all when it is opened right after a load of fourteen seconds", 7_000, 0, 0],
+	])("reloads a market without any candle %s", async (_, answerMs, awayMs, reloads) => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		const history = load(datafeed, symbol);
+		await vi.advanceTimersByTimeAsync(answerMs);
+		await requests[0]?.answer();
+		await vi.advanceTimersByTimeAsync(answerMs);
+		await requests[1]?.answer();
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+
+		await vi.advanceTimersByTimeAsync(awayMs);
+		const { bars, onReset } = subscribe(datafeed, symbol);
+		expect(onReset).toHaveBeenCalledTimes(reloads);
+		streams.get(`${coin}:1m`)?.push(minute(10, 101, 1));
+		await vi.advanceTimersByTimeAsync(minuteMs);
+
+		expect(onReset).toHaveBeenCalledTimes(reloads);
+		expect(bars).toEqual([minuteBar(10, 101, 1)]);
+		expect(requests).toHaveLength(2);
+	});
+
 	it("repairs a chart whose recent candles loaded slowly and came back empty before the older ones", async () => {
 		const coin = nextMarket();
 		const { datafeed } = createChart();
