@@ -2,8 +2,8 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { connection } from "../cli/personal-connect.ts";
-import { runPersonal } from "../cli/personal-operator.ts";
-import type { Prompt } from "../cli/prompt.ts";
+import { bindAccount, runPersonal } from "../cli/personal-operator.ts";
+import { type Prompt, PromptClosedError } from "../cli/prompt.ts";
 import { listAgents } from "../keys/agent-key.ts";
 import { requestPersonal } from "../mcp/personal-server.ts";
 import type { Method } from "../personal/contract.ts";
@@ -430,6 +430,48 @@ describe("the foreground delivery path", () => {
 			code: "APPROVAL",
 		});
 		expect(f.submitted).toHaveLength(1);
+	});
+	it("opens a position within the minute budget right after a resumed setup", async () => {
+		const f = new Fixture("mainnet", false),
+			first = new Operator();
+		f.approved = false;
+		vi.spyOn(first, "ask")
+			.mockResolvedValueOnce(OWNER)
+			.mockResolvedValueOnce("1 5")
+			.mockResolvedValueOnce("25 75 60 3")
+			.mockResolvedValueOnce("BIND mainnet")
+			.mockRejectedValueOnce(new PromptClosedError());
+		const operator = { directory: f.directory, book: f.book, venue: f.venue };
+		await expect(bindAccount({ ...operator, prompt: first, write: first.write })).rejects.toBeInstanceOf(
+			PromptClosedError,
+		);
+		f.agent = listAgents(f.directory)[0];
+		f.now += 86_400_000;
+		const before = f.weight;
+		const panel = new Operator();
+		vi.spyOn(panel, "ask")
+			.mockResolvedValueOnce("SHOW mainnet")
+			.mockImplementationOnce(async () => {
+				f.approved = true;
+				f.until = f.now + 7 * 86_400_000;
+				return "";
+			});
+		const running = runPersonal({ ...operator, prompt: panel, write: panel.write }, true, false, "setup");
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			expect(f.weight - before).toBe(426);
+			f.now += 5_000;
+			const active = f.book.active;
+			if (!active) throw new Error("test profile missing");
+			const ready = await requestPersonal(socketPath(f.directory), {
+				...f.message("preview_order", LONG),
+				profileId: active.profileId,
+			});
+			expect(ready.data).toMatchObject({ state: "not_submitted" });
+		} finally {
+			panel.close();
+			await running;
+		}
 	});
 	it("uses an independent input at the foreground terminal, then refuses the next order on stop", async () => {
 		const f = new Fixture(),

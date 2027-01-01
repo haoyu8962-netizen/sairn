@@ -82,7 +82,7 @@ async function verifySetup(venue: PersonalVenue, p: Profile) {
 	}
 }
 
-/** When the approval of an unfinished binding ends; null when it certainly has none and its term allows a request. */
+/** When the approval of an unfinished binding ends; null when it certainly has none now and its term allows a request. */
 async function findApproval(venue: PersonalVenue, p: Profile) {
 	try {
 		return await verifySetup(venue, p);
@@ -145,7 +145,7 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 			book.save({ type: "approved", data: { until: await prompt.during(verifySetup(v, p)) } });
 			return;
 		}
-		ensure((await prompt.during(v.prepareOwner(p.owner))) === p.mode, "MODE_CHANGED", MODE_CHANGED);
+		await prompt.during(v.confirmOwner(p.owner));
 		write(
 			`请核对原绑定 · ${network} · ${p.owner}\n${describePolicy(p.policy)}\n` +
 				"重新显示请求会沿用原来的 API 钱包和限额。若限额不符合你的意愿，请退出，不要签名。",

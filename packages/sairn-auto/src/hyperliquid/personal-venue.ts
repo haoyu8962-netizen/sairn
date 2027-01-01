@@ -48,7 +48,7 @@ export function personalVenue(network: DraftNetwork) {
 const OTHER_NAMED = "已有具名 API 钱包，请先在 Sairn 确认其用途。本机不会覆盖授权。";
 const NOT_CONFIRMED = "未能确认该账户的唯一 sairn-ai 授权和归属，请在 Sairn 核对，避免重复签名。";
 
-/** The list and the key's own role agree that this key was never approved. Nothing else allows a request for it. */
+/** The list and the key's own role agree that no approval exists now. Neither can tell one that was removed before. */
 export class NotApprovedError extends Refused {
 	constructor() {
 		super("APPROVAL", NOT_CONFIRMED);
@@ -132,17 +132,20 @@ export class PersonalVenue {
 			"条款或交易资格未通过，请本人在 Sairn 核对。",
 		);
 	}
+	async confirmOwner(owner: string, signal = AbortSignal.timeout(READ_TIMEOUT_MS)) {
+		const role = readObject(await this.#info("userRole", { user: owner }, signal)).role;
+		ensure(role === "user", "OWNER", "需要本人的普通主账户。");
+	}
 	async prepareOwner(owner: string) {
 		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
-		const [mode, role, agents] = await Promise.all([
+		const [mode, , agents] = await Promise.all([
 			this.#mode(owner, signal),
-			this.#info("userRole", { user: owner }, signal),
+			this.confirmOwner(owner, signal),
 			this.#agents(owner, signal),
 			this.#legal(owner, signal),
 			this.#regionCheck(signal),
 			this.refresh(signal),
 		]);
-		ensure(readObject(role).role === "user", "OWNER", "需要本人的普通主账户。");
 		ensure(agents.length === 0, "AGENT_EXISTS", OTHER_NAMED);
 		return mode;
 	}
@@ -195,7 +198,14 @@ export class PersonalVenue {
 			trade ? this.#regionCheck(signal) : undefined,
 		]);
 		const now = this.now();
-		if (until === null) throw new NotApprovedError();
+		if (until === null) {
+			ensure(
+				p.issuedAt <= now + 2_000,
+				"CLOCK",
+				"交易所时间早于这份绑定的开始时间，本次没有签名。请核对系统时钟，稍后重新选 1 核对，不必清理绑定。",
+			);
+			throw new NotApprovedError();
+		}
 		ensure(
 			p.issuedAt <= now + 2_000 &&
 				Math.min(until, localEnd(p)) > now + ACTION_LIFETIME_MS &&

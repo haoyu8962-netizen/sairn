@@ -317,12 +317,34 @@ describe("personal trading limits", () => {
 			code: "MODE_CHANGED",
 			message: expect.stringMatching(/移除 sairn-ai.*选项 4 清理.*选项 1 重新绑定/),
 		};
-		it("refuses a mode that changed between the two checks before the request", async () => {
+		it("refuses a mode that changed between the first check and the request", async () => {
 			const { f, refuses } = await unfinished("mainnet");
 			let reads = 0;
 			f.infoOverride = (q) =>
 				q.type === "userAbstraction" ? (++reads === 1 ? "disabled" : "unifiedAccount") : undefined;
-			await refuses(MODE_CHANGED, 0);
+			await refuses(MODE_CHANGED, 1);
+		});
+		it("stops before SHOW when the owner is no longer an ordinary account", async () => {
+			const { f, refuses } = await unfinished("mainnet");
+			f.infoOverride = (q) => (q.type === "userRole" && q.user === OWNER ? { role: "subAccount" } : undefined);
+			await refuses({ code: "OWNER" }, 0);
+		});
+		it.each([2_001, 24_000])("refuses a start that is %i ms ahead of the exchange", async (ahead) => {
+			for (const asked of [0, 1] as const) {
+				const { f, saved, refuses } = await unfinished("mainnet");
+				f.now = (saved?.issuedAt ?? 0) + 5_000;
+				const behind = () => {
+					f.infoOverride = (q) => (q.type === "exchangeStatus" ? { time: f.now - 5_000 - ahead } : undefined);
+				};
+				if (asked === 0) behind();
+				await refuses({ code: "CLOCK", message: expect.stringContaining("没有签名") }, asked, behind);
+			}
+		});
+		it("still binds when the exchange is as far behind as a start may be", async () => {
+			const { f, saved, resume } = await unfinished("mainnet");
+			f.now = (saved?.issuedAt ?? 0) + 5_000;
+			f.infoOverride = (q) => (q.type === "exchangeStatus" ? { time: f.now - 7_000 } : undefined);
+			expect(await resume()).toMatchObject({ outcome: "bound", signed: 1 });
 		});
 		it.each([
 			["the mode changed", MODE_CHANGED, (f: Fixture) => Object.assign(f, { mode: "unifiedAccount" })],
