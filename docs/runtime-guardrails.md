@@ -777,10 +777,14 @@ mobile regressions.
     when that part has no trades, does not count: it says nothing about the newest
     ones. A chart that joins another chart's request takes the time that request was
     sent, not the time it joined: a daily chart built again for a new language asks
-    for the same range and would take candles from before for current ones. A market
-    without any candle counts from the arrival of its empty answer instead and is
-    reloaded once: counted from the request, it would reload without end on a slow
-    network.
+    for the same range and would take candles from before for current ones.
+  - A market without any candle has no bar to start a snapshot from and is known to
+    be empty only up to the bar that was open when its history was requested. A
+    first frame in that bar is shown at once, because a frame carries the whole bar.
+    A first frame in a later bar reloads the series once, because a bar may have
+    closed in between. So does a subscription more than five seconds after the empty
+    answer arrived; counted from the request instead, it would reload without end on
+    a slow network.
   - A failed snapshot is asked for again every five seconds. One that ends before
     the waiting frame is asked for again after one, two, four and then every five
     seconds, so a server that stays behind never costs one request a second. Until

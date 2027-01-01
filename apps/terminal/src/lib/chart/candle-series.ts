@@ -6,6 +6,7 @@ const LOAD_FRESH_MS = 5_000;
 const MAX_CATCH_UP_BARS = 500;
 
 interface Options {
+	barMs: number;
 	canRequest: () => boolean;
 	fetchFrom: (time: number) => Promise<Bar[]>;
 }
@@ -14,10 +15,12 @@ export type CandleSeries = ReturnType<typeof createCandleSeries>;
 
 // The library can replace its newest bar and append newer ones, nothing else. A stream may therefore open a new
 // bar only after one of its frames has confirmed the newest bar the library holds; until then the bars in between
-// come from a snapshot that starts at that bar.
-export function createCandleSeries({ canRequest, fetchFrom }: Options) {
+// come from a snapshot that starts at that bar. A series whose history came back empty has no bar to start from: it is
+// complete only up to the bar that was open at its request, and a later first frame loads it again.
+export function createCandleSeries({ barMs, canRequest, fetchFrom }: Options) {
 	let last: Bar | undefined;
 	let loadedAt = 0;
+	let emptyUntil = Number.POSITIVE_INFINITY;
 	let ahead: Bar | undefined;
 	let seenTime = 0;
 	let confirmed = false;
@@ -87,7 +90,7 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 	function push(bar: Bar) {
 		seenTime = Math.max(seenTime, bar.time);
 		if (last && bar.time < last.time) return;
-		if (!confirmed && last && bar.time > last.time) {
+		if (!confirmed && bar.time > (last ? last.time : emptyUntil)) {
 			ahead = bar;
 			if (!stale) catchUp();
 			return;
@@ -107,10 +110,12 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 			ahead = undefined;
 			catchUp();
 		},
-		load: (bar: Bar | undefined, time: number) => {
+		load: (bar: Bar | undefined, sentAt: number) => {
 			if (last) return;
 			last = bar;
-			loadedAt = time;
+			emptyUntil = sentAt - (sentAt % barMs);
+			// An empty load counts from its answer: counted from its request, it would repeat without end on a slow network.
+			loadedAt = bar ? sentAt : Date.now();
 		},
 		open: (onBar: (bar: Bar) => void, onReload: () => void) => {
 			sink = { onBar, onReload };

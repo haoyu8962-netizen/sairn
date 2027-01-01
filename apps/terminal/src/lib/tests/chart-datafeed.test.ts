@@ -2440,30 +2440,83 @@ describe("TradingView datafeed recovery", () => {
 		},
 	);
 
-	it.each([
-		["once when it is opened ten minutes after its load", 0, 10 * minuteMs, 1],
-		["not at all when it is opened right after a load of fourteen seconds", 7_000, 0, 0],
-	])("reloads a market without any candle %s", async (_, answerMs, awayMs, reloads) => {
+	it("reloads a market without any candle when it is opened ten minutes after its load", async () => {
 		const coin = nextMarket();
 		const { datafeed } = createChart();
 		const symbol = await resolveMarket(datafeed, coin);
 		const history = load(datafeed, symbol);
-		await vi.advanceTimersByTimeAsync(answerMs);
 		await requests[0]?.answer();
-		await vi.advanceTimersByTimeAsync(answerMs);
 		await requests[1]?.answer();
 		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
 
-		await vi.advanceTimersByTimeAsync(awayMs);
-		const { bars, onReset } = subscribe(datafeed, symbol);
-		expect(onReset).toHaveBeenCalledTimes(reloads);
-		streams.get(`${coin}:1m`)?.push(minute(10, 101, 1));
-		await vi.advanceTimersByTimeAsync(minuteMs);
+		await vi.advanceTimersByTimeAsync(10 * minuteMs);
+		const { onReset } = subscribe(datafeed, symbol);
 
-		expect(onReset).toHaveBeenCalledTimes(reloads);
-		expect(bars).toEqual([minuteBar(10, 101, 1)]);
+		expect(onReset).toHaveBeenCalledOnce();
+		await vi.advanceTimersByTimeAsync(minuteMs);
+		expect(onReset).toHaveBeenCalledOnce();
 		expect(requests).toHaveLength(2);
 	});
+
+	it("does not reload a market without any candle that took fourteen seconds to load", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await vi.advanceTimersByTimeAsync(7_000);
+		await requests[0]?.answer();
+		await vi.advanceTimersByTimeAsync(7_000);
+		await requests[1]?.answer();
+		const { bars, onReset } = subscribe(datafeed, symbol);
+		await settle();
+
+		streams.get(`${coin}:1m`)?.push(minute(0, 101, 1));
+		streams.get(`${coin}:1m`)?.push(minute(1, 110, 1));
+		await vi.advanceTimersByTimeAsync(minuteMs);
+
+		expect(bars).toEqual([minuteBar(0, 101, 1), minuteBar(1, 110, 1)]);
+		expect(onReset).not.toHaveBeenCalled();
+		expect(requests).toHaveLength(2);
+	});
+
+	it.each([
+		["1m", "1", minuteMs],
+		["1d", "1D", 86_400_000],
+	])(
+		"finds the first %s candle of a market that traded between its empty load and its return",
+		async (interval, resolution, barMs) => {
+			const coin = nextMarket();
+			const { datafeed } = createChart();
+			const symbol = await resolveMarket(datafeed, coin);
+			const first = Math.floor(start / barMs) * barMs;
+			const range = { ...firstLoad, from: first / 1_000, to: (first + barMs) / 1_000 };
+			vi.setSystemTime(first + barMs - 3_000);
+			load(datafeed, symbol, range, resolution);
+			await requests[0]?.answer();
+			await requests[1]?.answer();
+			await vi.advanceTimersByTimeAsync(2_500);
+			const { bars, onReset } = subscribe(datafeed, symbol, "main", resolution);
+			onReset.mockImplementation(() => datafeed.unsubscribeBars("main"));
+			expect(onReset).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(2_000);
+
+			const candles = [snapshotCandle(first, 101, 1), snapshotCandle(first + barMs, 110, 2)];
+			streams.get(`${coin}:${interval}`)?.push(candles[1] as CandleWsEvent);
+			expect(onReset).toHaveBeenCalledOnce();
+			expect(bars).toEqual([]);
+			const reloaded = load(datafeed, symbol, { ...range, countBack: 2, to: range.to + barMs / 1_000 }, resolution);
+			await requests[2]?.answer(...candles);
+			const again = subscribe(datafeed, symbol, "main", resolution);
+			await vi.advanceTimersByTimeAsync(minuteMs / 2);
+
+			expect(reloaded.onResult).toHaveBeenCalledExactlyOnceWith(
+				[chartBar(first, 101, 1), chartBar(first + barMs, 110, 2)],
+				{ noData: false },
+			);
+			expect(again.onReset).not.toHaveBeenCalled();
+			expect(requests).toHaveLength(3);
+		},
+	);
 
 	it("repairs a chart whose recent candles loaded slowly and came back empty before the older ones", async () => {
 		const coin = nextMarket();

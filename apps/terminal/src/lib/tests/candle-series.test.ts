@@ -41,7 +41,7 @@ function setup() {
 			});
 		});
 	});
-	const series = createCandleSeries({ canRequest: () => state.canRequest, fetchFrom });
+	const series = createCandleSeries({ barMs: MINUTE_MS, canRequest: () => state.canRequest, fetchFrom });
 	return {
 		exchange: (...bars: Bar[]) => {
 			for (const item of bars) exchange.set(item.time, item);
@@ -506,6 +506,52 @@ describe("candle series", () => {
 
 		expect(chart.onReload).toHaveBeenCalledOnce();
 		expect(chart.fetchFrom).not.toHaveBeenCalled();
+	});
+
+	it("shows the first trade at once while the candle under way at an empty load is open", () => {
+		const chart = setup();
+		chart.series.load(undefined, START + 59_000);
+		chart.open();
+		chart.series.push(bar(0, 101, 1));
+		chart.series.push(bar(1, 102, 1));
+
+		expect(chart.library).toEqual([bar(0, 101, 1), bar(1, 102, 1)]);
+		expect(chart.onReload).not.toHaveBeenCalled();
+	});
+
+	it("reloads once requests are allowed when the first trade it hears of is later than that candle", () => {
+		const chart = setup();
+		chart.series.load(undefined, START + 59_000);
+		chart.onReload.mockImplementation(chart.series.close);
+		chart.open();
+		chart.state.canRequest = false;
+		chart.series.push(bar(1, 102, 1));
+		chart.series.push(bar(1, 103, 2));
+		expect(chart.library).toEqual([]);
+		expect(chart.onReload).not.toHaveBeenCalled();
+
+		chart.state.canRequest = true;
+		chart.series.resume();
+		chart.series.resume();
+
+		expect(chart.onReload).toHaveBeenCalledOnce();
+		expect(chart.library).toEqual([]);
+		expect(chart.fetchFrom).not.toHaveBeenCalled();
+	});
+
+	it("keeps the reload of an interrupted empty series when a later candle arrives first", () => {
+		const chart = setup();
+		chart.series.load(undefined, START + 59_000);
+		chart.onReload.mockImplementation(chart.series.close);
+		chart.open();
+		chart.state.canRequest = false;
+		chart.series.interrupt();
+		chart.series.push(bar(2, 102, 1));
+		chart.state.canRequest = true;
+		chart.series.resume();
+
+		expect(chart.onReload).toHaveBeenCalledOnce();
+		expect(chart.library).toEqual([]);
 	});
 
 	it("takes every frame after the confirmation, also one that corrects the volume down", () => {
