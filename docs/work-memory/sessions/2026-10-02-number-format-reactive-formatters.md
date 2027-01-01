@@ -20,7 +20,7 @@
     { "path": "apps/terminal/src/lib/tests/account-ledger-number-format.test.tsx" },
     { "path": "apps/terminal/src/lib/tests/referral-history-locale.test.tsx" },
     { "path": "apps/terminal/src/domain/trade/order-confirmation.ts" },
-    { "path": "apps/terminal/src/components/earn/earn-outcome-toast.tsx" },
+    { "path": "apps/terminal/src/components/funds-action/outcome-toast-content.tsx" },
     { "path": "apps/terminal/src/components/trade/orderbook/trade-row.tsx" },
     { "path": "docs/number-format-setting.md" },
     { "path": "docs/i18n-presentation.md" },
