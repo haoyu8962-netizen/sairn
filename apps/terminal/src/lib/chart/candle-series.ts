@@ -107,14 +107,14 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 			ahead = undefined;
 			catchUp();
 		},
-		load: (bar: Bar, sentAt: number) => {
+		load: (bar: Bar | undefined, time: number) => {
 			if (last) return;
 			last = bar;
-			loadedAt = sentAt;
+			loadedAt = time;
 		},
 		open: (onBar: (bar: Bar) => void, onReload: () => void) => {
 			sink = { onBar, onReload };
-			if (last && (stale || Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
+			if (loadedAt && (stale || Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
 		},
 		push,
 		resume: () => {

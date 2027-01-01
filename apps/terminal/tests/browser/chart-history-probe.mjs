@@ -245,6 +245,49 @@ const scenarios = {
 		await showsNewest("the trade is there without another one", bar + MINUTE, CLOSED);
 	},
 
+	"a market without candles is left while it loads and trades before the return": async (chart) => {
+		const { advance, call, hasNoError, loaded, requested, shows } = chart;
+		await call("setUntraded", "HYPE", 0);
+		await call("setHeld", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await requested("HYPE 1m");
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await call("release");
+		await pause(1_000);
+		await advance(10 * MINUTE);
+		const bar = await call("openBar", "1m");
+		await call("trade", "HYPE", "1m", bar - MINUTE, CLOSED);
+		await call("trade", "HYPE", "1m", bar, SECOND);
+		await call("setMarket", "HYPE");
+		await shows("the trades are there without another one", [bar - MINUTE, bar], [CLOSED, SECOND], 2);
+		await pause(3_000);
+		const asked = (await call("requests")).filter((request) => request === "HYPE 1m").length;
+		check(asked === 3, "the market is loaded once more", asked);
+		await hasNoError("no error covers the chart");
+	},
+
+	"the language changes while a daily chart loads": async (chart) => {
+		const { advance, call, requested, shows } = chart;
+		await call("setHeld", { interval: "1d" });
+		await call("setResolution", "1D");
+		await requested("BTC 1d");
+		const today = await call("openBar", "1d");
+		await call("trade", "BTC", "1d", today, CLOSED);
+		await advance(7_000);
+		await call("setLocale", "zh");
+		await until(
+			"the chart is built again",
+			() => call("countWidgets"),
+			(widgets) => widgets === 2,
+		);
+		await pause(3_000);
+		const asked = (await call("requests")).filter((request) => request === "BTC 1d").length;
+		check(asked === 1, "the new chart waits for the same answer", asked);
+		await call("release");
+		await shows("the trade is there without another one", [today], [CLOSED]);
+	},
+
 	"a second reconnect follows while the chart still repairs the first": async (chart) => {
 		const { call, closeBar, loaded, sends, shows } = chart;
 		const { size } = await loaded("BTC", "1");

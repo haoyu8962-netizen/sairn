@@ -87,6 +87,7 @@ type HistoryRequestContext = {
 type FetchBarsResult = {
 	bars: Bar[];
 	rawCount: number;
+	sentAt: number;
 };
 
 function createHistoryTimeoutError(): Error {
@@ -193,10 +194,11 @@ async function fetchBars(
 
 	try {
 		const request = requestCandleSnapshot({ coin, interval, startTime: fromMs, endTime: toMs }, canJoin);
-		const candles = await Promise.race([request, cancellation]);
+		const { candles, sentAt } = await Promise.race([request, cancellation]);
 		return {
 			bars: filterAndSortBars(candles.map(candleSnapshotToBar), fromMs, toMs),
 			rawCount: candles.length,
+			sentAt,
 		};
 	} finally {
 		if (activeRequest.timeoutId !== null) clearTimeout(activeRequest.timeoutId);
@@ -577,10 +579,8 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 							rateLimitDeadline === null
 								? CHART_HISTORY_REQUEST_TIMEOUT_MS
 								: Math.min(CHART_HISTORY_REQUEST_TIMEOUT_MS, rateLimitDeadline - Date.now());
-						const sentAt = Date.now();
 						try {
-							const snapshot = await fetchBars(coin, interval, startTime, endTime, historyRequestContext, timeoutMs);
-							return { ...snapshot, sentAt };
+							return await fetchBars(coin, interval, startTime, endTime, historyRequestContext, timeoutMs);
 						} catch (error) {
 							if (!(error instanceof CandleRateLimitError)) throw error;
 							rateLimitDeadline ??= Date.now() + CHART_HISTORY_INLINE_RATE_LIMIT_TIMEOUT_MS;
@@ -610,7 +610,9 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 							if (isReloaded()) return;
 							report((identity) => options.onHistorySuccess?.(historyStreamKey, identity));
 							const lastBar = bars.at(-1);
+							// An empty load counts from its answer: counted from its request, it would repeat without end on a slow network.
 							if (lastBar) series.load({ ...lastBar }, sentAt);
+							else if (periodParams.firstDataRequest) series.load(undefined, Date.now());
 							onResult(cloneBars(bars), { noData: noData && !isEmptied() });
 						});
 					},

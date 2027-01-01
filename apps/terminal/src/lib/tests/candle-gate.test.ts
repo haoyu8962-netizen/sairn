@@ -50,15 +50,17 @@ describe("candle snapshot gate", () => {
 				}),
 		);
 
+		const sentAt = Date.now();
 		const first = requestCandleSnapshot(snapshotParams());
+		vi.setSystemTime(sentAt + 7_000);
 		const second = requestCandleSnapshot(snapshotParams());
 
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(1);
 		resolveSnapshot?.([{ t: 1_000 }]);
-		await expect(first).resolves.toEqual([{ t: 1_000 }]);
-		await expect(second).resolves.toEqual([{ t: 1_000 }]);
+		await expect(first).resolves.toEqual({ candles: [{ t: 1_000 }], sentAt });
+		await expect(second).resolves.toEqual({ candles: [{ t: 1_000 }], sentAt });
 
-		await expect(requestCandleSnapshot(snapshotParams())).resolves.toEqual([]);
+		await expect(requestCandleSnapshot(snapshotParams())).resolves.toMatchObject({ candles: [] });
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
 	});
 
@@ -117,7 +119,7 @@ describe("candle snapshot gate", () => {
 			await vi.advanceTimersByTimeAsync(expectedBackoffMs ?? 0);
 		}
 
-		await expect(requestCandleSnapshot(snapshotParams())).resolves.toEqual([]);
+		await expect(requestCandleSnapshot(snapshotParams())).resolves.toMatchObject({ candles: [] });
 		expect(getCandleGateRetryAt()).toBeNull();
 
 		infoClient.candleSnapshot.mockRejectedValueOnce(rateLimitError());
@@ -146,10 +148,10 @@ describe("candle snapshot gate", () => {
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
 
 		resolveProbe?.([]);
-		await expect(probe).resolves.toEqual([]);
+		await expect(probe).resolves.toMatchObject({ candles: [] });
 		expect(getCandleGateRetryAt()).toBeNull();
 
-		await expect(requestCandleSnapshot(snapshotParams(3_000, 4_000))).resolves.toEqual([]);
+		await expect(requestCandleSnapshot(snapshotParams(3_000, 4_000))).resolves.toMatchObject({ candles: [] });
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(3);
 	});
 
@@ -158,7 +160,7 @@ describe("candle snapshot gate", () => {
 		await expect(requestCandleSnapshot(snapshotParams())).rejects.toThrow("network down");
 		expect(getCandleGateRetryAt()).toBeNull();
 
-		await expect(requestCandleSnapshot(snapshotParams())).resolves.toEqual([]);
+		await expect(requestCandleSnapshot(snapshotParams())).resolves.toMatchObject({ candles: [] });
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
 	});
 
@@ -171,7 +173,7 @@ describe("candle snapshot gate", () => {
 		await expect(requestCandleSnapshot(snapshotParams())).rejects.toThrow("network down");
 		expect(getCandleGateRetryAt()).toBeNull();
 
-		await expect(requestCandleSnapshot(snapshotParams())).resolves.toEqual([]);
+		await expect(requestCandleSnapshot(snapshotParams())).resolves.toMatchObject({ candles: [] });
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(3);
 	});
 
@@ -192,7 +194,7 @@ describe("candle snapshot gate", () => {
 		expect(retryAt).not.toBeNull();
 
 		resolveSlow?.([]);
-		await expect(slow).resolves.toEqual([]);
+		await expect(slow).resolves.toMatchObject({ candles: [] });
 
 		expect(getCandleGateRetryAt()).toBe(retryAt);
 	});
@@ -237,7 +239,7 @@ describe("candle snapshot gate", () => {
 		});
 		await expect(requestCandleSnapshot(snapshotParams())).rejects.toThrow("validation");
 
-		await expect(requestCandleSnapshot(snapshotParams())).resolves.toEqual([]);
+		await expect(requestCandleSnapshot(snapshotParams())).resolves.toMatchObject({ candles: [] });
 	});
 
 	it("isolates listener exceptions from request consumers", async () => {
@@ -253,7 +255,7 @@ describe("candle snapshot gate", () => {
 		expect(healthyListener).toHaveBeenCalledTimes(1);
 
 		await vi.advanceTimersByTimeAsync(CANDLE_GATE_BACKOFF_MS[0]);
-		await expect(requestCandleSnapshot(snapshotParams())).resolves.toEqual([]);
+		await expect(requestCandleSnapshot(snapshotParams())).resolves.toMatchObject({ candles: [] });
 		expect(healthyListener).toHaveBeenCalledTimes(2);
 
 		unsubscribeThrowing();
@@ -269,7 +271,7 @@ describe("candle snapshot gate", () => {
 		expect(listener).toHaveBeenCalledTimes(1);
 
 		await vi.advanceTimersByTimeAsync(CANDLE_GATE_BACKOFF_MS[0]);
-		await expect(requestCandleSnapshot(snapshotParams())).resolves.toEqual([]);
+		await expect(requestCandleSnapshot(snapshotParams())).resolves.toMatchObject({ candles: [] });
 		expect(listener).toHaveBeenCalledTimes(2);
 
 		unsubscribe();

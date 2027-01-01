@@ -787,7 +787,12 @@ mobile regressions.
     history was requested is repaired the same way, which covers an interval left
     while it was loading and a slow answer. The look back for older candles, sent
     when that part has no trades, does not count: it says nothing about the newest
-    ones.
+    ones. A chart that joins another chart's request takes the time that request was
+    sent, not the time it joined: a daily chart built again for a new language asks
+    for the same range and would take candles from before for current ones. A market
+    without any candle counts from the arrival of its empty answer instead and is
+    reloaded once: counted from the request, it would reload without end on a slow
+    network.
   - A failed snapshot is asked for again every five seconds. One that ends before
     the waiting frame is asked for again after one, two, four and then every five
     seconds, so a server that stays behind never costs one request a second. Until
@@ -836,7 +841,9 @@ mobile regressions.
     daily request has no timer of its own and waits for one of the events above.
     When a market without any candle gets its first trade during its own first
     load, that candle appears with the next trade in it, or, when it closes before
-    one, only once the series loads again.
+    one, only once the series loads again. A trade between the snapshot and the
+    start of the stream, when they are less than five seconds apart, appears with
+    the market's next trade.
 - These two rules rely on library behavior that TradingView does not document;
   ADR 0087 lists it for 28.3.0. After every library upgrade, or a change to
   `candle-series.ts`, `datafeed.ts` or the recovery in `tradingview-chart.tsx`, run
