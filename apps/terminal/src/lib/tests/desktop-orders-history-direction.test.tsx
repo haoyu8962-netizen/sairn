@@ -304,6 +304,29 @@ describe("desktop order history direction semantics", () => {
 		expect(badges.filter((badge) => badge?.tagName === "BUTTON")).toHaveLength(2);
 	});
 
+	it.each([
+		{ name: "a whole-position stop loss", order: { isPositionTpsl: true, origSz: "0.0" }, shown: "Close Position" },
+		{ name: "a fixed-size stop loss", order: { isPositionTpsl: true, origSz: "0.5" }, shown: "0.500" },
+		{ name: "a zero size that closes no position", order: { isPositionTpsl: false, origSz: "0.0" }, shown: "0.000" },
+	])("shows the size of $name as $shown and exports it as sent", ({ order, shown }) => {
+		mocks.orders = [
+			{
+				status: "canceled",
+				statusTimestamp: 2,
+				order: { coin: "BTC", oid: 9, orderType: "Stop Market", reduceOnly: true, side: "A", timestamp: 1, ...order },
+			},
+		];
+		act(() => root.render(<OrdersHistoryTab />));
+
+		expect(container.querySelectorAll("tbody tr td")[4]?.textContent).toBe(shown);
+		const exportButton = Array.from(container.querySelectorAll("button")).find(
+			(button) => button.textContent === "Export CSV",
+		);
+		act(() => exportButton?.click());
+		const rows = mocks.downloadCsv.mock.calls.at(-1)?.[1] as string[][];
+		expect(rows[1]?.[rows[0]?.indexOf("Size") ?? -1]).toBe(order.origSz);
+	});
+
 	it("keeps full order export available when the recent snapshot is empty", () => {
 		mocks.orders = [];
 		act(() => root.render(<OrdersHistoryTab />));

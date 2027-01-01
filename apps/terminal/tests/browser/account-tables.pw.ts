@@ -44,7 +44,7 @@ const VIEWS: readonly View[] = [
 	{ name: "twap-fills", tab: "twap", subview: "fills", items: 3, disclosures: false },
 	{ name: "history", tab: "history", items: 8, disclosures: true },
 	{ name: "funding", tab: "funding", items: 5, disclosures: true },
-	{ name: "orders-history", tab: "orders-history", items: 19, disclosures: true },
+	{ name: "orders-history", tab: "orders-history", items: 20, disclosures: true },
 ];
 
 const PHONE_CARD = ":is(article, [data-account-card])";
@@ -444,6 +444,9 @@ async function readLocale(page: Page, width: number, locale: Locale) {
 			await expect(partialStatus).toHaveText(/\S/);
 			await expect(partialStatus).not.toHaveText(filledStatus);
 			if (locale === "en") await expect(partialStatus).toHaveText("Partially filled");
+			const wholePositionSize = rows.last().locator("td").nth(4);
+			await expect(wholePositionSize).toHaveText(/\p{L}/u);
+			if (locale === "en") await expect(wholePositionSize).toHaveText("Close Position");
 			const { scrollWidth, clientWidth } = await page.evaluate(scrollExtent, root);
 			if (width >= 1440 && scrollWidth > clientWidth) {
 				columnProblems.push(`orders-history scrolls sideways at ${width}px (${scrollWidth} > ${clientWidth})`);

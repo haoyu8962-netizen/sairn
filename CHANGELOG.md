@@ -13,6 +13,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   and vault deposits.
 - The browser tab no longer keeps showing an old price when live prices stop arriving, for example while you are offline or
   right after you switch markets. It shows the market name alone until a current price is back.
+- Order history now shows "Close Position" as the size of a TP/SL order that covers your whole position, where it used to
+  show 0. Exported files keep the size the exchange sent.
 - When an order only reduces a cross position, the estimated liquidation price in the order summary now uses your account's
   real equity. With little equity left it used to look much safer than it was, and the warning for a price within 5% did
   not appear.

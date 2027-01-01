@@ -21,6 +21,7 @@ import {
 	getFilteredHistoryEmptyPresentation,
 	historySnapshotReachesLive,
 } from "@/lib/trade/history-filter-presentation";
+import { isClosePositionOrder } from "@/lib/trade/open-orders";
 import {
 	buildHistoricalOrderEntries,
 	getOrderHistoryStatusCategory,
@@ -397,7 +398,9 @@ function OrdersHistoryTabContent({ address, toolbarTarget }: OrdersHistoryTabCon
 													"text-right text-market-close-fg",
 												)}
 											>
-												{formatToken(entry.size, market?.szDecimals)}
+												{isClosePositionOrder(entry.order.order)
+													? t`Close Position`
+													: formatToken(entry.size, market?.szDecimals)}
 											</TableCell>
 											<TableCell size="dense" className={cn(positionsPanelTableCellClass, orderHistoryTableCellClass)}>
 												<HistoricalOrderStatusBadge

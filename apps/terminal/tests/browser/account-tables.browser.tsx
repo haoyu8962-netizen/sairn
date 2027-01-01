@@ -487,6 +487,7 @@ const HISTORY_ORDERS: ReadonlyArray<[string, OrderType, string, boolean, Partial
 	["FARTCOIN", "Limit", "canceled", false, { origSz: "2469135.6" }],
 	["@188", "Market", "filled", false, { tif: "FrontendMarket" }],
 	["HYPE", "Limit", "filled", false, { sz: "1234.56", origSz: "2469.12" }],
+	["ETH", "Stop Market", "canceled", true, { sz: "0.0", origSz: "0.0", isPositionTpsl: true }],
 ];
 
 const ORDERS = HISTORY_ORDERS.map(([coin, orderType, status, reduceOnly, extra], index) => {
