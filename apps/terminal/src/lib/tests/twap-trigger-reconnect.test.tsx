@@ -46,6 +46,7 @@ vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 }));
 
 import { MobileTwapTab } from "@/components/trade/mobile/mobile-twap-tab";
+import { TwapHistoryTable } from "@/components/trade/positions/twap-history-table";
 import { TwapTab } from "@/components/trade/positions/twap-tab";
 import { useTwapHistory } from "@/hooks/trade/use-twap-history";
 
@@ -157,6 +158,16 @@ describe.each([
 			expect(text).not.toMatch(COUNTDOWN);
 			expect(text).toContain(unknownTime);
 		}
+
+		it("does not take an event that arrives before the first full history as proof that it still waits", async () => {
+			await mount();
+			receiveStates();
+
+			expectUnknown(receive("userTwapHistory", { history: [event("waitingForTrigger", 45)] }));
+			expect(terminateButton()).not.toBeNull();
+
+			expect(receiveHistory(event("activated", 10), event("waitingForTrigger", 45))).toContain("00:20:00");
+		});
 
 		it("does not take the history from before the disconnect as proof that it still waits", async () => {
 			await mount();
@@ -274,3 +285,80 @@ describe.each([
 		});
 	},
 );
+
+describe("TWAP history table without a full history", () => {
+	const EMPTY = "No TWAP history found.";
+	let container: HTMLDivElement;
+	let root: Root;
+	let receive: (frame: Record<string, unknown>) => void;
+	let fail: (error: unknown) => void;
+	let subscribeCount: number;
+
+	beforeEach(async () => {
+		vi.useFakeTimers({ now: NOW });
+		subscribeCount = 0;
+		container = document.body.appendChild(document.createElement("div"));
+		root = createI18nRoot(container);
+		const context = {
+			info: { twapHistory: async () => [] },
+			subscription: {
+				userTwapHistory: async (
+					_params: unknown,
+					listener: Listener,
+					options?: { onError?: (error: unknown) => void },
+				) => {
+					subscribeCount += 1;
+					receive = (frame) => act(() => listener({ user: OWNER, ...frame }));
+					fail = (error) => act(() => options?.onError?.(error));
+					return { unsubscribe: async () => {} };
+				},
+			} as unknown as CompactSubscriptionClient,
+			env: "Mainnet",
+			isTestnet: false,
+			clientKey: OWNER,
+			sessionMode: "wallet",
+		} as unknown as HyperliquidContextValue;
+		await act(async () =>
+			root.render(
+				<QueryClientProvider client={new QueryClient()}>
+					<HyperliquidStoreContext.Provider value={createHyperliquidStore({ ssr: false })}>
+						<HyperliquidContext.Provider value={context}>
+							<TwapHistoryTable />
+						</HyperliquidContext.Provider>
+					</HyperliquidStoreContext.Provider>
+				</QueryClientProvider>,
+			),
+		);
+		await act(async () => vi.advanceTimersByTimeAsync(0));
+	});
+
+	afterEach(() => {
+		act(() => root.unmount());
+		container.remove();
+		vi.useRealTimers();
+	});
+
+	it("says there is none only after the first full history", () => {
+		expect(subscribeCount).toBe(1);
+		expect(container.textContent).not.toContain(EMPTY);
+
+		receive({ isSnapshot: true, history: [] });
+		expect(container.textContent).toContain(EMPTY);
+	});
+
+	it("waits for a new full history after Retry", async () => {
+		receive({ isSnapshot: true, history: [] });
+		fail(new Error("closed"));
+		const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "Retry");
+		expect(retry).toBeDefined();
+
+		await act(async () => retry?.click());
+		await act(async () => vi.advanceTimersByTimeAsync(0));
+		expect(subscribeCount).toBe(2);
+		expect(container.textContent).not.toContain("Retry");
+		expect(container.textContent).not.toContain(EMPTY);
+
+		receive({ isSnapshot: true, history: [] });
+		expect(container.textContent).toContain(EMPTY);
+	});
+});

@@ -38,7 +38,7 @@ const mocks = vi.hoisted(() => ({
 	historySubscription: {
 		data: undefined as UserTwapHistoryWsEvent | undefined,
 		error: undefined as unknown,
-		isFromPreviousConnection: false,
+		awaitsSnapshot: false,
 		isStale: false,
 		status: "active" as "idle" | "subscribing" | "active" | "error",
 	},
@@ -335,12 +335,12 @@ describe("TWAP activity hooks", () => {
 
 	it("does not confirm an empty list from a stream history kept from before a disconnect", () => {
 		expect(renderHooks().history.canConfirmEmpty).toBe(true);
-		mocks.historySubscription.isFromPreviousConnection = true;
+		mocks.historySubscription.awaitsSnapshot = true;
 		try {
 			act(() => root.render(null));
 			expect(renderHooks().history.canConfirmEmpty).toBe(false);
 		} finally {
-			mocks.historySubscription.isFromPreviousConnection = false;
+			mocks.historySubscription.awaitsSnapshot = false;
 		}
 	});
 

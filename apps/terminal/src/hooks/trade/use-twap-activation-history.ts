@@ -17,7 +17,7 @@ export function useTwapActivationHistory({
 	activeTwaps,
 	isActiveListCurrent,
 }: Props): TwapActivationHistory {
-	const { data, status, isStale, isFromPreviousConnection } = useSubscription(
+	const { data, status, isStale, awaitsSnapshot } = useSubscription(
 		"userTwapHistory",
 		{ user: address ?? "0x0" },
 		{ enabled: isConnected && !!address },
@@ -30,5 +30,5 @@ export function useTwapActivationHistory({
 		events: data?.history,
 	});
 	const viewState = getTwapViewState({ isConnected, status, hasData: data !== undefined, isStale });
-	return { events: data?.history, isCurrent: viewState === "ready" && !isFromPreviousConnection, confirmed };
+	return { events: data?.history, isCurrent: viewState === "ready" && !awaitsSnapshot, confirmed };
 }
