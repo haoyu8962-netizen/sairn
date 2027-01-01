@@ -141,7 +141,7 @@ const ACCUMULATING_SUBS: Partial<Record<SubMethod, AccumulateConfig>> = {
 		isSnapshot: (event) => event.isSnapshot === true,
 		buffer: {
 			maxSize: MAX_TWAP_HISTORY_ITEMS,
-			getKey: (f) => String(f.fill.tid),
+			getKey: (f) => `${f.fill.time}:${f.fill.coin}:${f.fill.tid}`,
 			compare: (a, b) => b.fill.time - a.fill.time,
 		},
 	}),
