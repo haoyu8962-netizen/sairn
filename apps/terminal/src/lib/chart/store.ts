@@ -11,7 +11,6 @@ import {
 } from "./subscribe-with-reconnect";
 
 type CandleListener = {
-	id: string;
 	onTick: SubscribeBarsCallback;
 	onResetCache: () => void;
 };
@@ -87,27 +86,10 @@ export function createCandleStore(): CandleStore {
 			streams: {},
 
 			subscribe: (key, coin, interval, listenerId, onTick, onResetCache) => {
-				const listener: CandleListener = { id: listenerId, onTick, onResetCache };
-
 				set((state) => {
 					const existing = state.streams[key];
-					if (existing) {
-						const prevListener = existing.listeners.get(listenerId);
-						if (
-							prevListener &&
-							prevListener.onTick === listener.onTick &&
-							prevListener.onResetCache === listener.onResetCache
-						) {
-							return state;
-						}
-						const listeners = new Map(existing.listeners);
-						listeners.set(listenerId, listener);
-						return {
-							streams: { ...state.streams, [key]: { ...existing, listeners } },
-						};
-					}
-
-					return { streams: { ...state.streams, [key]: { listeners: new Map([[listenerId, listener]]) } } };
+					const listeners = new Map(existing?.listeners).set(listenerId, { onTick, onResetCache });
+					return { streams: { ...state.streams, [key]: { ...existing, listeners } } };
 				});
 
 				let runtimeEntry = runtime.get(key);
@@ -121,9 +103,6 @@ export function createCandleStore(): CandleStore {
 						interval,
 					};
 					runtime.set(key, runtimeEntry);
-				} else {
-					runtimeEntry.coin = coin;
-					runtimeEntry.interval = interval;
 				}
 
 				clearReleaseTimer(runtimeEntry);
@@ -177,25 +156,15 @@ export function createCandleStore(): CandleStore {
 				const listeners = new Map(stream.listeners);
 				listeners.delete(listenerId);
 
-				if (listeners.size === 0) {
-					set((state) => {
-						const current = state.streams[key];
-						if (!current) return state;
-						return { streams: { ...state.streams, [key]: { ...current, listeners } } };
-					});
+				set((state) => ({ streams: { ...state.streams, [key]: { ...stream, listeners } } }));
+				if (listeners.size > 0) return;
 
-					const runtimeEntry = runtime.get(key);
-					if (runtimeEntry) {
-						clearReconnectTimer(runtimeEntry);
-						clearCooldownTimer(runtimeEntry);
-						clearReleaseTimer(runtimeEntry);
-						runtimeEntry.releaseTimer = setTimeout(() => releaseStream(key), STREAM_RELEASE_DELAY_MS);
-					}
-				} else {
-					set((state) => ({
-						streams: { ...state.streams, [key]: { ...stream, listeners } },
-					}));
-				}
+				const runtimeEntry = runtime.get(key);
+				if (!runtimeEntry) return;
+				clearReconnectTimer(runtimeEntry);
+				clearCooldownTimer(runtimeEntry);
+				clearReleaseTimer(runtimeEntry);
+				runtimeEntry.releaseTimer = setTimeout(() => releaseStream(key), STREAM_RELEASE_DELAY_MS);
 			},
 
 			invalidateStream: (key) => {
