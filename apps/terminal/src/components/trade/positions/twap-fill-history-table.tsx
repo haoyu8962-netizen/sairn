@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { formatDateTime, useNumberFormat } from "@/lib/format";
 import { useMarkets } from "@/lib/hyperliquid";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
-import { getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
+import { formatUserFillFee, getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
 import { PassiveDataPlaceholder } from "./passive-data-placeholder";
 import { ConnectPlaceholder, Placeholder } from "./placeholder";
@@ -87,7 +87,6 @@ export function TwapFillHistoryTable() {
 									const marketLabel = market?.shortName ?? fill.coin;
 									const isBuy = fill.side === "B";
 									const notional = getUserFillNotional(fill);
-									const feeToken = markets.getTokenDisplayName(fill.feeToken);
 									const quoteToken = getUserFillQuoteToken(fill, market);
 									const quoteSymbol = quoteToken === null ? undefined : markets.getTokenDisplayName(quoteToken);
 
@@ -130,7 +129,7 @@ export function TwapFillHistoryTable() {
 												{formatToken(notional, { compact: false, decimals: 2, symbol: quoteSymbol })}
 											</td>
 											<td className="p-0 text-right text-market-close-fg tabular-nums">
-												{formatToken(fill.fee, { compact: false, symbol: feeToken })}
+												{formatUserFillFee(fill, { formatDecimalString, formatToken }, markets.getTokenDisplayName)}
 											</td>
 											<td
 												className={cn(

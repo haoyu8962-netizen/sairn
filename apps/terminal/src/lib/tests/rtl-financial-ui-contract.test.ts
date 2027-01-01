@@ -110,8 +110,11 @@ describe("RTL financial UI contract", () => {
 				/<bdi dir="ltr">\s*\{market \? formatNumber\(fill\.sz, market\.szDecimals\) : formatDecimalString\(fill\.sz\)\}\s*<\/bdi>/gu,
 			),
 		).toHaveLength(2);
-		expect(source).toContain('<bdi dir="ltr">{formatToken(fill.fee, { symbol: feeToken })}</bdi>');
-		expect(source).toContain("const feeToken = markets.getTokenDisplayName(fill.feeToken);");
+		expect(
+			source.match(
+				/<bdi dir="ltr">\s*\{formatUserFillFee\(fill, \{ formatDecimalString, formatToken \}, markets\.getTokenDisplayName\)\}\s*<\/bdi>/gu,
+			),
+		).toHaveLength(2);
 		expect(source.match(/<bdi dir="ltr">\s*\{closedPnl/gu)).toHaveLength(2);
 	});
 

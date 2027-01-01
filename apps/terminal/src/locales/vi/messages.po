@@ -6396,8 +6396,8 @@ msgstr "Đã cập nhật báo giá. Vui lòng kiểm tra số lượng mới tr
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Ngẫu nhiên hóa thời gian"
+msgid "Randomize size"
+msgstr "Ngẫu nhiên hóa số lượng"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx

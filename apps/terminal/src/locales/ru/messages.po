@@ -6396,13 +6396,13 @@ msgstr "Котировка обновлена. Проверьте новую с�
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Случайные интервалы"
+msgid "Randomize size"
+msgstr "Случайный размер"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Randomized"
-msgstr "Случайный интервал"
+msgstr "Случайный размер"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Rank"

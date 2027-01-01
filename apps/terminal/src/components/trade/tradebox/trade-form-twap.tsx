@@ -224,7 +224,7 @@ export function TradeFormTwap({
 						disabled={disabled}
 						checked={twapRandomize}
 						onCheckedChange={(checked) => setTwapRandomize(checked === true)}
-						label={t`Randomize timing`}
+						label={t`Randomize size`}
 					/>
 					{reduceOnly && (
 						<Checkbox

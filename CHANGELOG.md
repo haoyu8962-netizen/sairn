@@ -14,6 +14,11 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Disconnect in the "Reconnect wallet" dialog now works after you reload the page while your wallet is locked, removed or
   switched to another account. It used to fail every time, so you could neither leave the dialog nor log in with the
   other account.
+- Trade history and TWAP fills no longer show a small fee as zero or round it heavily. A spot buy pays its fee in the
+  coin you bought, so the fee on a $500 BTC buy read 0.00000 BTC; it now reads 0.0000035 BTC. Fees below 0.001 are shown
+  exactly.
+- The TWAP option "Randomize timing" is now called "Randomize size". On Hyperliquid it varies the size of each suborder by
+  up to 20%, while the suborders still go out at a fixed interval. What it does has not changed.
 - TWAP sizes on a market that is no longer listed keep every decimal, where a small one used to show as 0.0000, and
   the trade value of its fills no longer claims to be in USDC. Trade values in USDT0 now read USDT, like the fee.
 - TWAP history no longer calls a TWAP "Filled" when it ended before buying or selling its whole size. It now reads
@@ -1585,7 +1590,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Stacked order options in the trading panel keep each click or tap target inside its own
   28px row. Previously the checkbox's 44px hit layer let a click on the lower edge of
   Reduce Only toggle TP/SL; each label now also answers across the adjacent half gap.
-  Desktop TWAP options (Randomize timing, Reduce Only, Advanced Settings) follow the same
+  Desktop TWAP options (Randomize size, Reduce Only, Advanced Settings) follow the same
   rule, so a click near one option no longer toggles its neighbour.
 
 - Partial fills of market or limit orders that carried TP/SL now add a neutral note stating

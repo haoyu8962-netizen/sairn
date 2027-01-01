@@ -11,7 +11,7 @@ import { useMarkets } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
 import { getFillDirectionPresentation } from "@/lib/trade/fill-direction";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
-import { getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
+import { formatUserFillFee, getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
 import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
@@ -92,7 +92,6 @@ export function MobileTwapFillHistoryList({ className, scrollMode = "contained" 
 					const isBuy = fill.side === "B";
 					const direction = getFillDirectionPresentation(fill, address, (descriptor) => t(descriptor));
 					const notional = getUserFillNotional(fill);
-					const feeToken = markets.getTokenDisplayName(fill.feeToken);
 					const quoteToken = getUserFillQuoteToken(fill, market);
 					const quoteSymbol = quoteToken === null ? undefined : markets.getTokenDisplayName(quoteToken);
 
@@ -155,7 +154,7 @@ export function MobileTwapFillHistoryList({ className, scrollMode = "contained" 
 								<div className="min-w-0">
 									<div className="break-words text-[10px] text-market-close-subtle">{t`Fee`}</div>
 									<div className="break-words text-xs font-semibold text-market-close-fg tabular-nums [overflow-wrap:anywhere]">
-										{formatToken(fill.fee, { compact: false, symbol: feeToken })}
+										{formatUserFillFee(fill, { formatDecimalString, formatToken }, markets.getTokenDisplayName)}
 									</div>
 								</div>
 								<div className="min-w-0">

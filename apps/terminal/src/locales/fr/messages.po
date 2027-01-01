@@ -6396,8 +6396,8 @@ msgstr "Le devis a été mis à jour. Vérifiez le nouveau montant avant de conf
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Aléatoiriser le timing"
+msgid "Randomize size"
+msgstr "Taille aléatoire"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx

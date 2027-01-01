@@ -458,14 +458,29 @@ const FILLS = [
 	fill(4, "BTC", { liquidation: { liquidatedUser: OWNER, markPx: "98000", method: "market" } }),
 	fill(5, "FARTCOIN", { dir: "Long > Short", startPosition: "1234.5" }),
 	fill(6, "kPEPE", { dir: "Close Short", side: "B", closedPnl: "98765.4321" }),
-	fill(7, "@142", { dir: "Buy" }),
+	fill(7, "@142", { dir: "Buy", side: "B", fee: "0.0000035123", feeToken: "UBTC" }),
 ];
+
+/** `?fills=rebates`: maker rebates below 0.001, which print every digit and are the widest fees of a small fill. */
+const SMALL_REBATES = ["-0.0009999999", "-0.001", "-0.0000035000", "-0.00099999"].map((fee, index) => ({
+	fee,
+	feeToken: "UBTC",
+	dir: "Buy",
+	side: "B",
+	tid: 900 + index,
+}));
+const SHOWS_REBATES = new URLSearchParams(location.search).get("fills") === "rebates";
 
 const TWAP_FILLS = [
 	fill(10, "BTC", { twapId: 101, sz: "0.41234", dir: "Open Long" }),
 	fill(11, "xyz:SMALL2000", { twapId: 102, sz: "61.728", dir: "Close Short", side: "B" }),
 	fill(12, "FARTCOIN", { twapId: 203, sz: "12345.6", dir: "Open Long" }),
 ];
+
+const SHOWN_FILLS = SHOWS_REBATES ? SMALL_REBATES.map((rebate, index) => fill(index, "@142", rebate)) : FILLS;
+const SHOWN_TWAP_FILLS = SHOWS_REBATES
+	? SMALL_REBATES.map((rebate, index) => fill(index, "@142", { ...rebate, twapId: 101 }))
+	: TWAP_FILLS;
 
 const HISTORY_ORDERS: ReadonlyArray<[string, OrderType, string, boolean, Partial<OrderInput>?]> = [
 	["BTC", "Limit", "filled", false, { tif: "Alo" }],
@@ -803,7 +818,7 @@ export function useTwapHistory() {
 }
 
 export function useTwapSliceFills() {
-	return { ...historyPage, fills: TWAP_FILLS };
+	return { ...historyPage, fills: SHOWN_TWAP_FILLS };
 }
 
 export function useTwapFillHistoryCsv() {
@@ -812,18 +827,18 @@ export function useTwapFillHistoryCsv() {
 
 export function useUserFills() {
 	return {
-		bufferedFills: FILLS,
+		bufferedFills: SHOWN_FILLS,
 		error: null,
 		isConnected: true,
 		isOffline: false,
 		isStale: false,
 		status: "ready",
-		fills: FILLS,
+		fills: SHOWN_FILLS,
 	};
 }
 
 export function useTradeHistory() {
-	return { ...READY, fills: FILLS, newestFillTime: NOW, reachedLimit: false };
+	return { ...READY, fills: SHOWN_FILLS, newestFillTime: NOW, reachedLimit: false };
 }
 
 const ORDER_ENTRIES = buildHistoricalOrderEntries(ORDERS as Parameters<typeof buildHistoricalOrderEntries>[0]);

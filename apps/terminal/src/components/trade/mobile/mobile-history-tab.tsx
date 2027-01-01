@@ -24,6 +24,7 @@ import { fillSnapshotReachesLiveFills, getFilteredFillsEmptyPresentation } from 
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { TRADE_HISTORY_SNAPSHOT_LIMIT } from "@/lib/trade/trade-history";
 import {
+	formatUserFillFee,
 	formatUserFillNetPnl,
 	getUserFillKey,
 	getUserFillNetClosedPnl,
@@ -460,7 +461,11 @@ function MobileHistoryTabContent({
 													<div className="min-w-0">
 														<div className="text-3xs leading-[14px] text-market-close-subtle">{t`Fee`}</div>
 														<div className="break-words text-xs font-semibold leading-[17px] text-market-close-fg tabular-nums [overflow-wrap:anywhere]">
-															{formatToken(fill.fee, { symbol: markets.getTokenDisplayName(fill.feeToken) })}
+															{formatUserFillFee(
+																fill,
+																{ formatDecimalString, formatToken },
+																markets.getTokenDisplayName,
+															)}
 														</div>
 													</div>
 												</div>

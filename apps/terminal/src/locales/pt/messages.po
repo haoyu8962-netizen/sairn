@@ -6396,8 +6396,8 @@ msgstr "Cotação atualizada. Revise o novo valor antes de confirmar."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Aleatorizar tempo"
+msgid "Randomize size"
+msgstr "Aleatorizar tamanho"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx

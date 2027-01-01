@@ -122,7 +122,7 @@ for (const width of [320, 393, 768]) {
 		await expect(advanced).not.toBeChecked();
 		await expect(trigger).toHaveCount(0);
 		await page.getByRole("checkbox", { name: "Reduce Only", exact: true }).check();
-		await expect(page.getByRole("checkbox", { name: "Randomize timing", exact: true })).toBeChecked();
+		await expect(page.getByRole("checkbox", { name: "Randomize size", exact: true })).toBeChecked();
 		await advanced.check();
 		await trigger.fill("110");
 		await page.getByRole("textbox", { name: "Max Price (USDC)", exact: true }).fill("120");

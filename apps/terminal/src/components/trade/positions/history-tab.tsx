@@ -16,6 +16,7 @@ import { getExplorerTxUrl, useMarkets } from "@/lib/hyperliquid";
 import { getFillDirectionPresentation } from "@/lib/trade/fill-direction";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import {
+	formatUserFillFee,
 	formatUserFillNetPnl,
 	getUserFillKey,
 	getUserFillNetClosedPnl,
@@ -209,9 +210,7 @@ export function HistoryTab() {
 												className={cn(positionsPanelTableCellClass, historyTableCellClass, "text-right text-xs")}
 											>
 												<span className="text-market-close-muted">
-													{formatToken(fill.fee, {
-														symbol: markets.getTokenDisplayName(fill.feeToken),
-													})}
+													{formatUserFillFee(fill, { formatDecimalString, formatToken }, markets.getTokenDisplayName)}
 												</span>
 											</TableCell>
 											<TableCell

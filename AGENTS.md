@@ -497,6 +497,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/trailing-stop-condition.test.ts \
   src/lib/tests/historical-order-status.test.tsx \
   src/lib/tests/user-fills.test.ts \
+  src/lib/tests/user-fill-fee.test.tsx \
   src/lib/tests/desktop-history-exports.test.tsx \
   src/lib/tests/trade-history-page.test.tsx \
   src/lib/tests/funding-history-page.test.tsx \
@@ -535,6 +536,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/twap-details.test.ts \
   src/lib/tests/scale-conversion-price.test.ts \
   src/lib/tests/trade-form-twap-advanced.test.tsx \
+  src/lib/tests/twap-randomize-label.test.ts \
   src/lib/tests/trade-form-compact-fields.test.tsx \
   src/lib/tests/trade-form-tp-sl.test.tsx \
   src/lib/tests/limit-price-prefill-contract.test.ts \
