@@ -1496,17 +1496,8 @@ msgid "Chart"
 msgstr "Grafik"
 
 #: src/components/trade/chart/datafeed.ts
-#: src/components/trade/chart/datafeed.ts
 msgid "Chart data could not be loaded"
 msgstr "Grafik verileri yüklenemedi"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart data is temporarily rate limited"
-msgstr "Grafik verileri geçici olarak hız sınırına takıldı"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart history request timed out"
-msgstr "Grafik geçmişi isteği zaman aşımına uğradı"
 
 #: src/components/trade/chart/chart-panel.tsx
 msgid "Chart views"

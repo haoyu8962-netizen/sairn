@@ -1,4 +1,3 @@
-import { WS_RELIABILITY_LIMITS } from "@sairn/hl-react";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Bar, SubscribeBarsCallback } from "@/types/charting_library";
 import type { CandleInterval } from "./resolution";
@@ -27,7 +26,6 @@ type CandleStream = {
 
 export type CandleStoreState = {
 	streams: Record<string, CandleStream>;
-	lastBarCache: Record<string, Bar>;
 	subscribe: (
 		streamKey: string,
 		coin: string,
@@ -38,14 +36,10 @@ export type CandleStoreState = {
 	) => void;
 	unsubscribe: (streamKey: string, listenerId: string) => void;
 	invalidateStream: (streamKey: string) => void;
-	setLastBar: (cacheKey: string, bar: Bar) => void;
-	clearLastBar: (cacheKey: string) => void;
-	getLastBar: (cacheKey: string) => Bar | undefined;
 };
 
 export type CandleStore = StoreApi<CandleStoreState>;
 
-const MAX_LAST_BAR_CACHE = WS_RELIABILITY_LIMITS.cache.maxChartLastBarEntries;
 const STREAM_RELEASE_DELAY_MS = 5_000;
 
 function streamKey(coin: string, interval: CandleInterval): string {
@@ -66,24 +60,11 @@ function isSameBar(a: Bar | undefined, b: Bar | undefined): boolean {
 
 export function createCandleStore(): CandleStore {
 	const runtime = new Map<string, StreamRuntime>();
-	const cacheLru = new Map<string, true>();
 
 	const clearReleaseTimer = (entry: StreamRuntime) => {
 		if (entry.releaseTimer) {
 			clearTimeout(entry.releaseTimer);
 			entry.releaseTimer = undefined;
-		}
-	};
-
-	const touchCacheKey = (cacheKey: string, cache: Record<string, Bar>) => {
-		cacheLru.delete(cacheKey);
-		cacheLru.set(cacheKey, true);
-
-		while (cacheLru.size > MAX_LAST_BAR_CACHE) {
-			const oldest = cacheLru.keys().next().value as string | undefined;
-			if (!oldest) break;
-			cacheLru.delete(oldest);
-			delete cache[oldest];
 		}
 	};
 
@@ -119,7 +100,6 @@ export function createCandleStore(): CandleStore {
 
 		return {
 			streams: {},
-			lastBarCache: {},
 
 			subscribe: (key, coin, interval, listenerId, onTick, onResetCache) => {
 				const listener: CandleListener = { id: listenerId, onTick, onResetCache };
@@ -307,39 +287,6 @@ export function createCandleStore(): CandleStore {
 						streams: { ...state.streams, [key]: { ...stream, lastBar: undefined } },
 					};
 				});
-			},
-
-			setLastBar: (cacheKey, bar) => {
-				set((state) => {
-					const existing = state.lastBarCache[cacheKey];
-					if (isSameBar(existing, bar)) {
-						cacheLru.delete(cacheKey);
-						cacheLru.set(cacheKey, true);
-						return state;
-					}
-
-					const nextCache = { ...state.lastBarCache, [cacheKey]: bar };
-					touchCacheKey(cacheKey, nextCache);
-					return { lastBarCache: nextCache };
-				});
-			},
-
-			clearLastBar: (cacheKey) => {
-				set((state) => {
-					if (!(cacheKey in state.lastBarCache)) return state;
-					const { [cacheKey]: _, ...nextCache } = state.lastBarCache;
-					cacheLru.delete(cacheKey);
-					return { lastBarCache: nextCache };
-				});
-			},
-
-			getLastBar: (cacheKey) => {
-				const bar = get().lastBarCache[cacheKey];
-				if (bar) {
-					cacheLru.delete(cacheKey);
-					cacheLru.set(cacheKey, true);
-				}
-				return bar;
 			},
 		};
 	});

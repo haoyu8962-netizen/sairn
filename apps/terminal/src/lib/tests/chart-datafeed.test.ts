@@ -36,6 +36,32 @@ function messageId(message: string): string {
 	return createHash("sha256").update(`${message}\x1f`).digest("base64").slice(0, 6);
 }
 
+function snapshotCandle(time: number, close: number, volume: number): CandleWsEvent {
+	return {
+		t: time,
+		T: time + 59_999,
+		s: "TEST",
+		i: "1m",
+		o: "100",
+		h: "200",
+		l: "50",
+		c: String(close),
+		v: String(volume),
+		n: 1,
+	};
+}
+
+function chartBar(time: number, close: number, volume: number): Bar {
+	return { time, open: 100, high: 200, low: 50, close, volume };
+}
+
+function getListedSymbolInfo(...coins: string[]) {
+	return (_symbolName: string, coin: string) =>
+		coins.includes(coin)
+			? { name: `${coin}-USDC`, ticker: coin, description: `${coin}-USDC`, pricescale: 100 }
+			: undefined;
+}
+
 function resolveDatafeedSymbol(datafeed: ReturnType<typeof createDatafeed>, symbolName: string) {
 	return new Promise<LibrarySymbolInfo>((resolve, reject) => {
 		datafeed.resolveSymbol(symbolName, resolve, reject, {});
@@ -510,7 +536,6 @@ describe("TradingView datafeed", () => {
 		);
 		expect(bars.map((bar) => bar.time)).toEqual([oldestTime, duplicateTime, currentTimeA, currentTimeB]);
 		expect(bars[1]?.close).toBe(11);
-		getCandleStore().getState().clearLastBar("PARTIAL:60");
 		datafeed.destroy();
 	});
 
@@ -553,7 +578,6 @@ describe("TradingView datafeed", () => {
 
 		await expect(resultPromise).resolves.toEqual(times.map((time) => expect.objectContaining({ time })));
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(1);
-		getCandleStore().getState().clearLastBar("COMPLETE:60");
 		datafeed.destroy();
 	});
 
@@ -624,7 +648,9 @@ describe("TradingView datafeed", () => {
 					resolveSnapshot = resolve;
 				}),
 		);
+		const onHistoryError = vi.fn();
 		const datafeed = createDatafeed({
+			onHistoryError,
 			getSymbolInfo: (_symbolName, coin) =>
 				coin === "HYPE" ? { name: "HYPE-USDC", ticker: "HYPE", description: "HYPE-USDC", pricescale: 100 } : undefined,
 		});
@@ -644,18 +670,30 @@ describe("TradingView datafeed", () => {
 		await vi.advanceTimersByTimeAsync(CHART_HISTORY_REQUEST_TIMEOUT_MS - 1);
 		expect(onResult).not.toHaveBeenCalled();
 		expect(onError).not.toHaveBeenCalled();
+		expect(onHistoryError).not.toHaveBeenCalled();
 
 		await vi.advanceTimersByTimeAsync(1);
 		await vi.advanceTimersByTimeAsync(1);
-		expect(onError).toHaveBeenCalledTimes(1);
-		expect(onError).toHaveBeenCalledWith("Chart history request timed out");
+		expect(onError).not.toHaveBeenCalled();
+		expect(onHistoryError).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ name: "TimeoutError" }),
+			"HYPE:1h",
+			expect.objectContaining({ streamKey: "HYPE:1h" }),
+		);
 		expect(onResult).not.toHaveBeenCalled();
 
 		resolveSnapshot?.([]);
 		await Promise.resolve();
 		await vi.advanceTimersByTimeAsync(1);
-		expect(onError).toHaveBeenCalledTimes(1);
+		expect(onHistoryError).toHaveBeenCalledTimes(1);
 		expect(onResult).not.toHaveBeenCalled();
+
+		expect(datafeed.resume()).toBe(true);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
+		expect(onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+		expect(onError).not.toHaveBeenCalled();
+		datafeed.destroy();
 	});
 
 	it("consumes a late history rejection without reporting a second error", async () => {
@@ -665,29 +703,38 @@ describe("TradingView datafeed", () => {
 				rejectSnapshot = reject;
 			}),
 		);
+		const onHistoryError = vi.fn();
 		const datafeed = createDatafeed({
+			onHistoryError,
 			getSymbolInfo: (_symbolName, coin) =>
 				coin === "HYPE" ? { name: "HYPE-USDC", ticker: "HYPE", description: "HYPE-USDC", pricescale: 100 } : undefined,
 		});
 		const symbol = await resolveDatafeedSymbol(datafeed, "HYPE");
 		vi.useFakeTimers();
+		const onResult = vi.fn();
 		const onError = vi.fn();
 
 		datafeed.getBars(
 			symbol,
 			"60" as ResolutionString,
 			{ countBack: 100, firstDataRequest: true, from: 1, to: 2 },
-			vi.fn(),
+			onResult,
 			onError,
 		);
 		await vi.advanceTimersByTimeAsync(CHART_HISTORY_REQUEST_TIMEOUT_MS + 1);
-		expect(onError).toHaveBeenCalledTimes(1);
+		expect(onHistoryError).toHaveBeenCalledTimes(1);
 
 		rejectSnapshot?.(new Error("late transport failure"));
 		await Promise.resolve();
 		await vi.advanceTimersByTimeAsync(1);
-		expect(onError).toHaveBeenCalledTimes(1);
-		expect(onError).toHaveBeenCalledWith("Chart history request timed out");
+		expect(onHistoryError).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ name: "TimeoutError" }),
+			"HYPE:1h",
+			expect.objectContaining({ streamKey: "HYPE:1h" }),
+		);
+		expect(onError).not.toHaveBeenCalled();
+		expect(onResult).not.toHaveBeenCalled();
+		datafeed.destroy();
 	});
 
 	it("clears the timeout after a settled history request", async () => {
@@ -776,7 +823,6 @@ describe("TradingView datafeed", () => {
 		await vi.advanceTimersByTimeAsync(CHART_HISTORY_REQUEST_TIMEOUT_MS);
 		expect(onResult).toHaveBeenCalledTimes(1);
 		expect(onError).not.toHaveBeenCalled();
-		getCandleStore().getState().clearLastBar("PARTIALTIMEOUT:60");
 		datafeed.destroy();
 	});
 
@@ -982,8 +1028,6 @@ describe("TradingView datafeed", () => {
 		await vi.advanceTimersByTimeAsync(5_000);
 		expect(primaryUnsubscribe).toHaveBeenCalledOnce();
 		datafeedB.destroy();
-		getCandleStore().getState().clearLastBar("NAMESPACE:60");
-		getCandleStore().getState().clearLastBar("NAMESPACE2:60");
 	});
 
 	it("keeps duplicate listener guids isolated through shared stream recovery", async () => {
@@ -1022,6 +1066,12 @@ describe("TradingView datafeed", () => {
 		const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0);
 		vi.useFakeTimers();
 
+		const hourMs = 3_600_000;
+		const periodParams = { countBack: 1, firstDataRequest: true, from: 0, to: 3_600 };
+		infoClient.candleSnapshot.mockResolvedValue([snapshotCandle(0, 100, 1)]);
+		datafeedA.getBars(symbolA, "60" as ResolutionString, periodParams, vi.fn(), vi.fn());
+		datafeedB.getBars(symbolB, "60" as ResolutionString, periodParams, vi.fn(), vi.fn());
+		await vi.advanceTimersByTimeAsync(0);
 		datafeedA.subscribeBars(symbolA, "60" as ResolutionString, ticksA, "shared-recovery-guid", resetA);
 		datafeedB.subscribeBars(symbolB, "60" as ResolutionString, ticksB, "shared-recovery-guid", resetB);
 		await Promise.resolve();
@@ -1029,55 +1079,45 @@ describe("TradingView datafeed", () => {
 
 		expect(subscriptionClient.candle).toHaveBeenCalledTimes(1);
 		expect(getCandleStore().getState().streams["RECOVERYNAMESPACE:1h"]?.listeners.size).toBe(2);
+		infoClient.candleSnapshot.mockClear();
+		infoClient.candleSnapshot.mockResolvedValue([snapshotCandle(0, 109, 8), snapshotCandle(hourMs, 110, 1)]);
 		streamErrors[0]?.(new Error("socket dropped"));
 		await vi.advanceTimersByTimeAsync(250);
 		await Promise.resolve();
 		await Promise.resolve();
 
 		expect(subscriptionClient.candle).toHaveBeenCalledTimes(2);
-		expect(resetA).toHaveBeenCalledOnce();
-		expect(resetB).toHaveBeenCalledOnce();
-		expect(onRealtimeResetA).toHaveBeenCalledOnce();
-		expect(onRealtimeResetB).toHaveBeenCalledOnce();
+		const repaired = [chartBar(0, 109, 8), chartBar(hourMs, 110, 1)];
+		expect(ticksA.mock.calls.map(([bar]) => bar)).toEqual(repaired);
+		expect(ticksB.mock.calls.map(([bar]) => bar)).toEqual(repaired);
 
-		streamListeners[1]?.({
-			t: 60_000,
-			o: "100",
-			h: "105",
-			l: "95",
-			c: "102",
-			v: "1",
-		} as CandleWsEvent);
-		expect(ticksA).toHaveBeenCalledOnce();
-		expect(ticksB).toHaveBeenCalledOnce();
+		streamListeners[1]?.(snapshotCandle(hourMs, 112, 2));
+		expect(ticksA).toHaveBeenLastCalledWith(chartBar(hourMs, 112, 2));
+		expect(ticksB).toHaveBeenLastCalledWith(chartBar(hourMs, 112, 2));
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(1);
 
 		datafeedA.destroy();
+		infoClient.candleSnapshot.mockResolvedValue([snapshotCandle(hourMs, 119, 9), snapshotCandle(2 * hourMs, 120, 1)]);
 		streamErrors[1]?.(new Error("socket dropped again"));
 		await vi.advanceTimersByTimeAsync(250);
 		await Promise.resolve();
 		await Promise.resolve();
 
 		expect(subscriptionClient.candle).toHaveBeenCalledTimes(3);
-		expect(resetA).toHaveBeenCalledOnce();
-		expect(resetB).toHaveBeenCalledTimes(2);
-		expect(onRealtimeResetA).toHaveBeenCalledOnce();
-		expect(onRealtimeResetB).toHaveBeenCalledTimes(2);
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
 
-		streamListeners[2]?.({
-			t: 120_000,
-			o: "102",
-			h: "106",
-			l: "101",
-			c: "104",
-			v: "1",
-		} as CandleWsEvent);
-		expect(ticksA).toHaveBeenCalledOnce();
-		expect(ticksB).toHaveBeenCalledTimes(2);
+		streamListeners[2]?.(snapshotCandle(2 * hourMs, 121, 2));
+		expect(ticksA).toHaveBeenCalledTimes(3);
+		expect(ticksB.mock.calls.slice(3).map(([bar]) => bar)).toEqual([
+			chartBar(hourMs, 119, 9),
+			chartBar(2 * hourMs, 120, 1),
+			chartBar(2 * hourMs, 121, 2),
+		]);
+		for (const reset of [resetA, resetB, onRealtimeResetA, onRealtimeResetB]) expect(reset).not.toHaveBeenCalled();
 
 		datafeedB.destroy();
 		await vi.advanceTimersByTimeAsync(5_000);
 		expect(subscriptionClient.unsubscribe).toHaveBeenCalledOnce();
-		getCandleStore().getState().clearLastBar("RECOVERYNAMESPACE:60");
 		randomSpy.mockRestore();
 	});
 
@@ -1118,13 +1158,11 @@ describe("TradingView datafeed", () => {
 
 	it("ignores stale realtime reset callbacks after the chart target changes", async () => {
 		let target = { coin: "OLD", resolution: "60" as ResolutionString };
-		const requestRealtimeReset = vi.fn();
 		const onRealtimeReset = vi.fn();
 		const oldReset = vi.fn();
 		const newReset = vi.fn();
 		const datafeed = createDatafeed({
 			getHistoryTarget: () => target,
-			requestRealtimeReset,
 			onRealtimeReset,
 			getSymbolInfo: (_symbolName, coin) =>
 				coin === "OLD" || coin === "NEW"
@@ -1145,7 +1183,6 @@ describe("TradingView datafeed", () => {
 		target = { coin: "NEW", resolution: "5" as ResolutionString };
 		oldRecoveryReset?.();
 		expect(datafeed.resetRealtimeCache()).toBe(false);
-		expect(requestRealtimeReset).not.toHaveBeenCalled();
 		expect(oldReset).not.toHaveBeenCalled();
 		expect(onRealtimeReset).not.toHaveBeenCalled();
 
@@ -1366,15 +1403,24 @@ describe("TradingView datafeed", () => {
 
 		const callbackBar = callbackBars[0];
 		expect(callbackBar).toBeDefined();
-		if (callbackBar) callbackBar.close = 999;
-		const cachedBar = getCandleStore().getState().getLastBar("COPYHIST:60");
-		expect(cachedBar?.close).toBe(12);
-		expect(cachedBar).not.toBe(callbackBar);
-		getCandleStore().getState().clearLastBar("COPYHIST:60");
+		if (callbackBar) Object.assign(callbackBar, { close: 999, time: 1, volume: 999 });
+
+		vi.useFakeTimers({ now: candleTime });
+		const onTick = vi.fn();
+		datafeed.subscribeBars(symbol, "60" as ResolutionString, onTick, "copyhist-listener", vi.fn());
+		infoClient.candleSnapshot.mockResolvedValueOnce([snapshotCandle(candleTime, 12, 2)]);
+		datafeed.handleConnectionLoss();
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(infoClient.candleSnapshot).toHaveBeenLastCalledWith(
+			expect.objectContaining({ coin: "COPYHIST", interval: "1h", startTime: candleTime }),
+		);
+		expect(onTick).toHaveBeenCalledExactlyOnceWith(chartBar(candleTime, 12, 2));
 		datafeed.destroy();
+		await vi.advanceTimersByTimeAsync(5_000);
 	});
 
-	it("does not move the realtime cache backward when loading older history", async () => {
+	it("repairs from the newest loaded bar after older history was loaded", async () => {
 		const hourMs = 60 * 60 * 1_000;
 		const olderTime = Date.UTC(2026, 7, 11, 10);
 		const latestTime = olderTime + 2 * hourMs;
@@ -1428,11 +1474,20 @@ describe("TradingView datafeed", () => {
 		await requestBars(latestTime);
 		await requestBars(olderTime);
 
-		expect(getCandleStore().getState().getLastBar("MONOTONIC:60")).toEqual(
-			expect.objectContaining({ time: latestTime, close: 20 }),
+		vi.useFakeTimers({ now: latestTime });
+		const onTick = vi.fn();
+		datafeed.subscribeBars(symbol, "60" as ResolutionString, onTick, "monotonic-listener", vi.fn());
+		infoClient.candleSnapshot.mockResolvedValueOnce([snapshotCandle(latestTime, 21, 2)]);
+		datafeed.handleConnectionLoss();
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(3);
+		expect(infoClient.candleSnapshot).toHaveBeenLastCalledWith(
+			expect.objectContaining({ coin: "MONOTONIC", interval: "1h", startTime: latestTime }),
 		);
-		getCandleStore().getState().clearLastBar("MONOTONIC:60");
+		expect(onTick).toHaveBeenCalledExactlyOnceWith(chartBar(latestTime, 21, 2));
 		datafeed.destroy();
+		await vi.advanceTimersByTimeAsync(5_000);
 	});
 
 	it("isolates realtime cache bars from TradingView callback mutation", async () => {
@@ -1448,8 +1503,10 @@ describe("TradingView datafeed", () => {
 					: undefined,
 		});
 		const symbol = await resolveDatafeedSymbol(datafeed, "COPYRT");
+		const ticks: Bar[] = [];
 		const onTick = vi.fn((bar: Bar) => {
-			bar.close = 999;
+			ticks.push({ ...bar });
+			Object.assign(bar, { close: 999, time: 1, volume: 999 });
 		});
 		vi.useFakeTimers();
 		datafeed.subscribeBars(symbol, "60" as ResolutionString, onTick, "copyrt-listener", vi.fn());
@@ -1470,10 +1527,12 @@ describe("TradingView datafeed", () => {
 		});
 
 		expect(onTick).toHaveBeenCalledOnce();
-		const cachedBar = getCandleStore().getState().getLastBar("COPYRT:60");
-		expect(cachedBar?.close).toBe(12);
-		expect(cachedBar).not.toBe(onTick.mock.calls[0]?.[0]);
-		getCandleStore().getState().clearLastBar("COPYRT:60");
+		const streamed = { time: 1_000, open: 11, high: 13, low: 10, close: 12, volume: 2 };
+		expect(ticks).toEqual([streamed]);
+		expect(getCandleStore().getState().streams["COPYRT:1h"]?.lastBar).toEqual(streamed);
+
+		datafeed.handleConnectionLoss();
+		expect(infoClient.candleSnapshot).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ startTime: 1_000 }));
 		datafeed.destroy();
 		await vi.advanceTimersByTimeAsync(5_000);
 	});
@@ -1549,7 +1608,6 @@ describe("TradingView datafeed", () => {
 
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(1);
 		expect(bars.map((bar) => bar.time)).toEqual([insideTime]);
-		getCandleStore().getState().clearLastBar("EDGE:60");
 		datafeed.destroy();
 	});
 
@@ -1590,7 +1648,6 @@ describe("TradingView datafeed", () => {
 			"LIMITED:1h",
 			{
 				requestId: 1,
-				streamGeneration: 1,
 				streamKey: "LIMITED:1h",
 				targetGeneration: 0,
 			},
@@ -1607,7 +1664,6 @@ describe("TradingView datafeed", () => {
 		expect(onHistoryError).not.toHaveBeenCalled();
 		expect(onHistorySuccess).toHaveBeenCalledWith("LIMITED:1h", {
 			requestId: 1,
-			streamGeneration: 1,
 			streamKey: "LIMITED:1h",
 			targetGeneration: 0,
 		});
@@ -1616,7 +1672,7 @@ describe("TradingView datafeed", () => {
 		datafeed.destroy();
 	});
 
-	it("reports one terminal error when Retry-After exceeds the inline recovery budget", async () => {
+	it("reports one failure when Retry-After exceeds the inline recovery budget and re-sends the request afterwards", async () => {
 		const nowMs = Date.UTC(2026, 5, 28);
 		const rateLimitError = Object.assign(new Error("429 Too Many Requests"), {
 			response: {
@@ -1656,7 +1712,6 @@ describe("TradingView datafeed", () => {
 
 		const identity = {
 			requestId: 1,
-			streamGeneration: 1,
 			streamKey: "LONG-LIMITED:1h",
 			targetGeneration: 0,
 		};
@@ -1672,23 +1727,30 @@ describe("TradingView datafeed", () => {
 		);
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(1);
 		expect(onResult).not.toHaveBeenCalled();
-		expect(onError).toHaveBeenCalledOnce();
-		expect(onError).toHaveBeenCalledWith("Chart data is temporarily rate limited");
+
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(1);
+		expect(datafeed.resume()).toBe(true);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
+		expect(onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+		expect(onHistoryError).toHaveBeenCalledOnce();
+		expect(onError).not.toHaveBeenCalled();
 		datafeed.destroy();
 	});
 
-	it("cancels an inline rate-limit wait when the history target changes", async () => {
+	it("neither re-sends nor reports a rate-limited request after the chart left its market, and re-sends it on return", async () => {
 		const nowMs = Date.UTC(2026, 5, 28);
 		const rateLimitError = Object.assign(new Error("429 Too Many Requests"), {
 			response: { status: 429, headers: { get: () => null } },
 		});
 		infoClient.candleSnapshot.mockRejectedValueOnce(rateLimitError).mockResolvedValueOnce([]);
-		let targetGeneration = 0;
+		let target = { coin: "OLD-MARKET", resolution: "60" as ResolutionString };
 		const onHistoryError = vi.fn();
 		const onHistoryRateLimit = vi.fn();
 		const onHistorySuccess = vi.fn();
 		const datafeed = createDatafeed({
-			getHistoryTargetGeneration: () => targetGeneration,
+			getHistoryTarget: () => target,
 			getSymbolInfo: (_symbolName, coin) =>
 				coin === "OLD-MARKET"
 					? {
@@ -1717,39 +1779,46 @@ describe("TradingView datafeed", () => {
 		await vi.advanceTimersByTimeAsync(1);
 		expect(onHistoryRateLimit).toHaveBeenCalledOnce();
 
-		targetGeneration += 1;
-		datafeed.invalidateHistoryRequests();
+		target = { coin: "NEW-MARKET", resolution: "60" as ResolutionString };
 		await vi.advanceTimersByTimeAsync(CANDLE_GATE_BACKOFF_MS[0] + 25_000);
 
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(1);
 		expect(onHistoryRateLimit).toHaveBeenCalledTimes(1);
 		expect(onHistoryError).not.toHaveBeenCalled();
 		expect(onHistorySuccess).not.toHaveBeenCalled();
-		expect(onResult).toHaveBeenCalledOnce();
-		expect(onResult).toHaveBeenCalledWith([], { noData: false });
+		expect(onResult).not.toHaveBeenCalled();
+		expect(datafeed.resume()).toBe(false);
+
+		target = { coin: "OLD-MARKET", resolution: "60" as ResolutionString };
+		expect(datafeed.resume()).toBe(true);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
+		expect(onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+		expect(onHistorySuccess).toHaveBeenCalledOnce();
+		expect(onHistoryError).not.toHaveBeenCalled();
 		expect(onError).not.toHaveBeenCalled();
 		datafeed.destroy();
 	});
 
-	it("settles a superseded market request without publishing its late history state", async () => {
-		let resolveOldSnapshot: ((value: []) => void) | undefined;
+	it("answers a request of a market the chart has left with its real bars, without reporting it", async () => {
+		const barTime = 60_000;
+		let resolveOldSnapshot: ((value: unknown[]) => void) | undefined;
 		infoClient.candleSnapshot
 			.mockImplementationOnce(
 				() =>
-					new Promise<[]>((resolve) => {
+					new Promise<unknown[]>((resolve) => {
 						resolveOldSnapshot = resolve;
 					}),
 			)
-			.mockResolvedValueOnce([]);
+			.mockResolvedValueOnce([snapshotCandle(barTime, 20, 1)]);
 		let targetGeneration = 0;
+		let target = { coin: "OLD", resolution: "60" as ResolutionString };
 		const onHistoryError = vi.fn();
 		const onHistorySuccess = vi.fn();
 		const datafeed = createDatafeed({
 			getHistoryTargetGeneration: () => targetGeneration,
-			getSymbolInfo: (_symbolName, coin) =>
-				coin === "OLD" || coin === "NEW"
-					? { name: `${coin}-USDC`, ticker: coin, description: `${coin}-USDC`, pricescale: 100 }
-					: undefined,
+			getHistoryTarget: () => target,
+			getSymbolInfo: getListedSymbolInfo("OLD", "NEW"),
 			onHistoryError,
 			onHistorySuccess,
 		});
@@ -1760,98 +1829,86 @@ describe("TradingView datafeed", () => {
 		const oldError = vi.fn();
 		const newResult = vi.fn();
 		const newError = vi.fn();
-		const periodParams = { countBack: 1, firstDataRequest: true, from: 1, to: 2 };
+		const periodParams = { countBack: 1, firstDataRequest: true, from: 60, to: 3_660 };
 
 		datafeed.getBars(oldSymbol, "60" as ResolutionString, periodParams, oldResult, oldError);
 		await vi.advanceTimersByTimeAsync(1);
 
 		targetGeneration += 1;
-		datafeed.invalidateHistoryRequests();
+		target = { coin: "NEW", resolution: "60" as ResolutionString };
 		datafeed.getBars(newSymbol, "60" as ResolutionString, periodParams, newResult, newError);
 		await vi.advanceTimersByTimeAsync(1);
 
 		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
-		expect(oldResult).toHaveBeenCalledOnce();
-		expect(oldResult).toHaveBeenCalledWith([], { noData: false });
-		expect(oldError).not.toHaveBeenCalled();
-		expect(newResult).toHaveBeenCalledWith([], { noData: true });
-		expect(newError).not.toHaveBeenCalled();
-		expect(onHistoryError).not.toHaveBeenCalled();
-		expect(onHistorySuccess).toHaveBeenCalledOnce();
-		expect(onHistorySuccess).toHaveBeenCalledWith("NEW:1h", {
+		expect(oldResult).not.toHaveBeenCalled();
+		expect(newResult).toHaveBeenCalledWith([chartBar(barTime, 20, 1)], { noData: false });
+		expect(onHistorySuccess).toHaveBeenCalledExactlyOnceWith("NEW:1h", {
 			requestId: 2,
-			streamGeneration: 2,
 			streamKey: "NEW:1h",
 			targetGeneration: 1,
 		});
 
-		resolveOldSnapshot?.([]);
-		await Promise.resolve();
+		resolveOldSnapshot?.([snapshotCandle(barTime, 90, 7)]);
 		await vi.advanceTimersByTimeAsync(1);
 
-		expect(oldResult).toHaveBeenCalledTimes(1);
+		expect(oldResult).toHaveBeenCalledExactlyOnceWith([chartBar(barTime, 90, 7)], { noData: false });
 		expect(onHistorySuccess).toHaveBeenCalledTimes(1);
+		expect(onHistoryError).not.toHaveBeenCalled();
+		expect(oldError).not.toHaveBeenCalled();
+		expect(newError).not.toHaveBeenCalled();
 		datafeed.destroy();
 	});
 
-	it("rejects old symbol and resolution requests that start after the target changes", async () => {
-		const barTime = 60_000;
-		infoClient.candleSnapshot.mockResolvedValueOnce([
-			{
-				T: barTime + 299_999,
-				c: "20",
-				h: "20",
-				i: "5m",
-				l: "20",
-				n: 1,
-				o: "20",
-				s: "NEW",
-				t: barTime,
-				v: "1",
-			},
-		]);
-		let targetGeneration = 0;
-		let target = { coin: "OLD", resolution: "60" as ResolutionString };
+	it("serves other markets and resolutions, such as a study's daily bars, and reports only the chart's own", async () => {
+		const barTime = Date.UTC(2026, 7, 10);
+		infoClient.candleSnapshot.mockImplementation(({ coin, interval }: { coin: string; interval: string }) =>
+			interval === "4h"
+				? Promise.reject(new Error("network down"))
+				: Promise.resolve([snapshotCandle(barTime, coin === "OLD" ? 90 : 20, interval === "1d" ? 24 : 1)]),
+		);
+		const target = { coin: "NEW", resolution: "60" as ResolutionString };
 		const onHistoryError = vi.fn();
 		const onHistorySuccess = vi.fn();
 		const datafeed = createDatafeed({
-			getHistoryTargetGeneration: () => targetGeneration,
+			getHistoryTargetGeneration: () => 1,
 			getHistoryTarget: () => target,
-			getSymbolInfo: (_symbolName, coin) =>
-				coin === "OLD" || coin === "NEW"
-					? { name: `${coin}-USDC`, ticker: coin, description: `${coin}-USDC`, pricescale: 100 }
-					: undefined,
+			getSymbolInfo: getListedSymbolInfo("OLD", "NEW"),
 			onHistoryError,
 			onHistorySuccess,
 		});
 		const oldSymbol = await resolveDatafeedSymbol(datafeed, "OLD");
 		const newSymbol = await resolveDatafeedSymbol(datafeed, "NEW");
-		vi.useFakeTimers();
-		const oldSymbolResult = vi.fn();
-		const oldResolutionResult = vi.fn();
-		const currentResult = vi.fn();
-		const periodParams = { countBack: 1, firstDataRequest: true, from: 60, to: 360 };
+		vi.useFakeTimers({ now: barTime });
+		const oldMarketResult = vi.fn();
+		const dailyResult = vi.fn();
+		const failingResult = vi.fn();
+		const chartResult = vi.fn();
+		const onError = vi.fn();
+		const periodParams = { countBack: 1, firstDataRequest: true, from: barTime / 1_000, to: barTime / 1_000 + 86_400 };
 
-		targetGeneration += 1;
-		target = { coin: "NEW", resolution: "5" as ResolutionString };
-		datafeed.invalidateHistoryRequests();
-		datafeed.getBars(oldSymbol, "60" as ResolutionString, periodParams, oldSymbolResult, vi.fn());
-		datafeed.getBars(newSymbol, "60" as ResolutionString, periodParams, oldResolutionResult, vi.fn());
-		datafeed.getBars(newSymbol, "5" as ResolutionString, periodParams, currentResult, vi.fn());
+		datafeed.getBars(oldSymbol, "60" as ResolutionString, periodParams, oldMarketResult, onError);
+		datafeed.getBars(newSymbol, "1D" as ResolutionString, periodParams, dailyResult, onError);
+		datafeed.getBars(newSymbol, "240" as ResolutionString, periodParams, failingResult, onError);
 		await vi.advanceTimersByTimeAsync(1);
 
-		expect(oldSymbolResult).toHaveBeenCalledWith([], { noData: false });
-		expect(oldResolutionResult).toHaveBeenCalledWith([], { noData: false });
-		expect(infoClient.candleSnapshot).toHaveBeenCalledOnce();
-		expect(infoClient.candleSnapshot).toHaveBeenCalledWith(expect.objectContaining({ coin: "NEW", interval: "5m" }));
-		expect(currentResult).toHaveBeenCalledWith([expect.objectContaining({ time: barTime })], { noData: false });
+		expect(oldMarketResult).toHaveBeenCalledExactlyOnceWith([chartBar(barTime, 90, 1)], { noData: false });
+		expect(dailyResult).toHaveBeenCalledExactlyOnceWith([chartBar(barTime, 20, 24)], { noData: false });
+		expect(onHistorySuccess).not.toHaveBeenCalled();
 		expect(onHistoryError).not.toHaveBeenCalled();
-		expect(onHistorySuccess).toHaveBeenCalledWith("NEW:5m", {
-			requestId: 1,
-			streamGeneration: 1,
-			streamKey: "NEW:5m",
+
+		datafeed.getBars(newSymbol, "60" as ResolutionString, periodParams, chartResult, onError);
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect(chartResult).toHaveBeenCalledExactlyOnceWith([chartBar(barTime, 20, 1)], { noData: false });
+		expect(onHistorySuccess).toHaveBeenCalledExactlyOnceWith("NEW:1h", {
+			requestId: 4,
+			streamKey: "NEW:1h",
 			targetGeneration: 1,
 		});
+		expect(failingResult).not.toHaveBeenCalled();
+		expect(onHistoryError).not.toHaveBeenCalled();
+		expect(onError).not.toHaveBeenCalled();
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(4);
 		datafeed.destroy();
 	});
 
@@ -1859,28 +1916,19 @@ describe("TradingView datafeed", () => {
 		"serves the daily bars TradingView builds %s bars from, history and realtime",
 		async (chartResolution) => {
 			const dayStart = Date.UTC(2026, 0, 5);
-			infoClient.candleSnapshot.mockResolvedValueOnce([
-				{
-					T: dayStart + 86_399_999,
-					c: "20",
-					h: "21",
-					i: "1d",
-					l: "19",
-					n: 1,
-					o: "20",
-					s: "WEEKLY",
-					t: dayStart,
-					v: "1",
-				},
-			]);
+			infoClient.candleSnapshot
+				.mockResolvedValueOnce([snapshotCandle(dayStart, 20, 1)])
+				.mockResolvedValueOnce([snapshotCandle(dayStart, 21, 1)]);
 			let emitCandle: ((event: CandleWsEvent) => void) | undefined;
 			subscriptionClient.candle.mockImplementationOnce((_params: unknown, listener: (event: CandleWsEvent) => void) => {
 				emitCandle = listener;
 				return Promise.resolve({ unsubscribe: subscriptionClient.unsubscribe });
 			});
 			const target = { coin: "WEEKLY", resolution: chartResolution as ResolutionString };
+			const onHistorySuccess = vi.fn();
 			const datafeed = createDatafeed({
 				getHistoryTarget: () => target,
+				onHistorySuccess,
 				getSymbolInfo: (_symbolName, coin) =>
 					coin === "WEEKLY"
 						? { name: "WEEKLY-USDC", ticker: "WEEKLY", description: "WEEKLY-USDC", pricescale: 100 }
@@ -1901,12 +1949,13 @@ describe("TradingView datafeed", () => {
 			datafeed.getBars(symbol, "60" as ResolutionString, periodParams, hourlyResult, vi.fn());
 			await vi.advanceTimersByTimeAsync(1);
 
-			expect(infoClient.candleSnapshot).toHaveBeenCalledOnce();
-			expect(infoClient.candleSnapshot).toHaveBeenCalledWith(
-				expect.objectContaining({ coin: "WEEKLY", interval: "1d" }),
+			expect(infoClient.candleSnapshot.mock.calls.map(([params]) => params.interval)).toEqual(["1d", "1h"]);
+			expect(dailyResult).toHaveBeenCalledWith([chartBar(dayStart, 20, 1)], { noData: false });
+			expect(hourlyResult).toHaveBeenCalledWith([chartBar(dayStart, 21, 1)], { noData: false });
+			expect(onHistorySuccess).toHaveBeenCalledExactlyOnceWith(
+				"WEEKLY:1d",
+				expect.objectContaining({ streamKey: "WEEKLY:1d" }),
 			);
-			expect(dailyResult).toHaveBeenCalledWith([expect.objectContaining({ time: dayStart })], { noData: false });
-			expect(hourlyResult).toHaveBeenCalledWith([], { noData: false });
 
 			const onTick = vi.fn();
 			const onReset = vi.fn();
@@ -1916,7 +1965,7 @@ describe("TradingView datafeed", () => {
 			await Promise.resolve();
 
 			expect(getCandleStore().getState().streams["WEEKLY:1d"]?.listeners.size).toBe(1);
-			expect(getCandleStore().getState().streams["WEEKLY:1h"]).toBeUndefined();
+			expect(getCandleStore().getState().streams["WEEKLY:1h"]?.listeners.size).toBe(1);
 			emitCandle?.({
 				T: dayStart + 86_399_999,
 				c: "22",
@@ -1930,10 +1979,25 @@ describe("TradingView datafeed", () => {
 				v: "3",
 			});
 			expect(onTick).toHaveBeenCalledWith(expect.objectContaining({ time: dayStart, close: 22 }));
+
+			infoClient.candleSnapshot.mockClear();
+			infoClient.candleSnapshot
+				.mockResolvedValueOnce([snapshotCandle(dayStart, 24, 9), snapshotCandle(dayStart + 86_400_000, 25, 1)])
+				.mockResolvedValueOnce([snapshotCandle(dayStart, 21, 1)]);
+			datafeed.handleConnectionLoss();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(infoClient.candleSnapshot.mock.calls.map(([params]) => [params.interval, params.startTime])).toEqual([
+				["1d", dayStart],
+				["1h", dayStart],
+			]);
+			expect(onTick.mock.calls.slice(-2)).toEqual([
+				[chartBar(dayStart, 24, 9)],
+				[chartBar(dayStart + 86_400_000, 25, 1)],
+			]);
+			expect(onReset).not.toHaveBeenCalled();
 			expect(datafeed.resetRealtimeCache("WEEKLY:1h")).toBe(false);
 			expect(datafeed.resetRealtimeCache("WEEKLY:1d")).toBe(true);
 			expect(onReset).toHaveBeenCalledOnce();
-			getCandleStore().getState().clearLastBar("WEEKLY:1D");
 
 			datafeed.unsubscribeBars("weekly-listener");
 			datafeed.unsubscribeBars("hourly-listener");
@@ -2015,13 +2079,14 @@ describe("TradingView datafeed", () => {
 		});
 		const symbol = await resolveDatafeedSymbol(datafeed, "RECOVERY");
 		vi.useFakeTimers();
+		const onResult = vi.fn();
 		const onError = vi.fn();
 
 		datafeed.getBars(
 			symbol,
 			"60" as ResolutionString,
 			{ countBack: 1, firstDataRequest: true, from: 1, to: 2 },
-			vi.fn(),
+			onResult,
 			onError,
 		);
 		await vi.advanceTimersByTimeAsync(1);
@@ -2029,16 +2094,16 @@ describe("TradingView datafeed", () => {
 		expect(onHistoryError).toHaveBeenCalledOnce();
 		expect(onHistoryError).toHaveBeenCalledWith(historyError, "RECOVERY:1h", {
 			requestId: 1,
-			streamGeneration: 1,
 			streamKey: "RECOVERY:1h",
 			targetGeneration: 0,
 		});
 		expect(onHistorySuccess).not.toHaveBeenCalled();
-		expect(onError).toHaveBeenCalledWith("Chart data could not be loaded");
+		expect(onResult).not.toHaveBeenCalled();
+		expect(onError).not.toHaveBeenCalled();
 		datafeed.destroy();
 	});
 
-	it("never hands raw transport text to TradingView and follows the active language", async () => {
+	it("hands TradingView neither the text nor the failure of a transport error", async () => {
 		const transportError = Object.assign(
 			new Error("503 Service Unavailable - <html><body>upstream connect error</body></html>"),
 			{ name: "HttpRequestError", response: { status: 503 } },
@@ -2051,27 +2116,26 @@ describe("TradingView datafeed", () => {
 					: undefined,
 		});
 		const symbol = await resolveDatafeedSymbol(datafeed, "OUTAGE");
-		i18n.loadAndActivate({
-			locale: "zh",
-			messages: { [messageId("Chart data could not be loaded")]: "图表数据无法加载" },
-		});
 		vi.useFakeTimers();
+		const onResult = vi.fn();
 		const onError = vi.fn();
 
 		datafeed.getBars(
 			symbol,
 			"60" as ResolutionString,
 			{ countBack: 1, firstDataRequest: true, from: 1, to: 2 },
-			vi.fn(),
+			onResult,
 			onError,
 		);
 		await vi.advanceTimersByTimeAsync(1);
 
-		expect(onError).toHaveBeenCalledExactlyOnceWith("图表数据无法加载");
+		expect(infoClient.candleSnapshot).toHaveBeenCalledOnce();
+		expect(onError).not.toHaveBeenCalled();
+		expect(onResult).not.toHaveBeenCalled();
 		datafeed.destroy();
 	});
 
-	it("reports an unexpected symbol resolution failure without its internal message", async () => {
+	it("reports an unexpected symbol resolution failure in the active language without its internal message", async () => {
 		const datafeed = createDatafeed({
 			getSymbolInfo: () => {
 				throw new Error("Cannot read properties of undefined (reading 'szDecimals')");
@@ -2079,6 +2143,11 @@ describe("TradingView datafeed", () => {
 		});
 
 		await expect(resolveDatafeedSymbol(datafeed, "HYPE")).rejects.toBe("Chart data could not be loaded");
+		i18n.loadAndActivate({
+			locale: "zh",
+			messages: { [messageId("Chart data could not be loaded")]: "图表数据无法加载" },
+		});
+		await expect(resolveDatafeedSymbol(datafeed, "HYPE")).rejects.toBe("图表数据无法加载");
 	});
 
 	it("joins concurrent identical history requests into one HTTP request", async () => {
@@ -2118,7 +2187,584 @@ describe("TradingView datafeed", () => {
 		expect(firstResult).toHaveBeenCalledTimes(1);
 		expect(secondResult).toHaveBeenCalledTimes(1);
 		expect(firstResult.mock.calls[0]?.[0]).not.toBe(secondResult.mock.calls[0]?.[0]);
-		getCandleStore().getState().clearLastBar("SHARED:60");
 		datafeed.destroy();
+	});
+});
+
+describe("TradingView datafeed recovery", () => {
+	type SnapshotRequest = {
+		coin: string;
+		interval: string;
+		startTime: number;
+		endTime: number;
+		answer: (...candles: CandleWsEvent[]) => Promise<void>;
+		fail: () => Promise<void>;
+	};
+	type Load = { onResult: ReturnType<typeof vi.fn>; onError: ReturnType<typeof vi.fn> };
+
+	const minuteMs = 60_000;
+	const start = Date.UTC(2026, 11, 1, 10);
+	const firstLoad = { countBack: 1, firstDataRequest: true, from: start / 1_000, to: start / 1_000 + 60 };
+	const olderLoad = { countBack: 1, firstDataRequest: false, from: start / 1_000 - 60, to: start / 1_000 };
+	const requests: SnapshotRequest[] = [];
+	const streams = new Map<string, { push: (candle: CandleWsEvent) => void; fail: (error: unknown) => void }>();
+	const openDatafeeds: Array<ReturnType<typeof createDatafeed>> = [];
+	let marketCount = 0;
+
+	const minute = (index: number, close: number, volume: number) =>
+		snapshotCandle(start + index * minuteMs, close, volume);
+	const minuteBar = (index: number, close: number, volume: number) => chartBar(start + index * minuteMs, close, volume);
+	const settle = () => vi.advanceTimersByTimeAsync(1);
+
+	function createChart(options: Parameters<typeof createDatafeed>[0] = {}) {
+		const callbacks = { onHistoryError: vi.fn(), onHistorySuccess: vi.fn(), onRealtimeReset: vi.fn() };
+		const datafeed = createDatafeed({
+			getSymbolInfo: (_symbolName, coin) => ({ name: coin, ticker: coin, description: coin, pricescale: 100 }),
+			...callbacks,
+			...options,
+		});
+		openDatafeeds.push(datafeed);
+		return { datafeed, ...callbacks };
+	}
+
+	async function resolveMarket(datafeed: ReturnType<typeof createDatafeed>, coin: string) {
+		const symbol = resolveDatafeedSymbol(datafeed, coin);
+		await settle();
+		return symbol;
+	}
+
+	function nextMarket(): string {
+		marketCount += 1;
+		return `RECOVER${marketCount}`;
+	}
+
+	function load(
+		datafeed: ReturnType<typeof createDatafeed>,
+		symbol: LibrarySymbolInfo,
+		periodParams = firstLoad,
+		resolution = "1",
+	): Load {
+		const onResult = vi.fn();
+		const onError = vi.fn();
+		datafeed.getBars(symbol, resolution as ResolutionString, periodParams, onResult, onError);
+		return { onResult, onError };
+	}
+
+	function subscribe(
+		datafeed: ReturnType<typeof createDatafeed>,
+		symbol: LibrarySymbolInfo,
+		listenerGuid = "main",
+		resolution = "1",
+	) {
+		const bars: Bar[] = [];
+		const onReset = vi.fn();
+		const onTick = vi.fn((bar: Bar) => {
+			const newest = bars.at(-1);
+			if (newest && bar.time < newest.time) throw new Error("time order violation");
+			if (newest?.time === bar.time) bars.pop();
+			bars.push({ ...bar });
+		});
+		datafeed.subscribeBars(symbol, resolution as ResolutionString, onTick, listenerGuid, onReset);
+		return { bars, onReset };
+	}
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		resetCandleGates();
+		requests.length = 0;
+		streams.clear();
+		vi.useFakeTimers({ now: start });
+		infoClient.candleSnapshot.mockReset().mockImplementation(
+			(params: { coin: string; interval: string; startTime: number; endTime: number }) =>
+				new Promise((resolve, reject) => {
+					requests.push({
+						...params,
+						answer: async (...candles) => {
+							resolve(candles.filter((candle) => candle.t >= params.startTime && candle.t <= params.endTime));
+							await settle();
+						},
+						fail: async () => {
+							reject(new Error("network down"));
+							await settle();
+						},
+					});
+				}),
+		);
+		subscriptionClient.candle
+			.mockReset()
+			.mockImplementation(
+				(
+					{ coin, interval }: { coin: string; interval: string },
+					push: (candle: CandleWsEvent) => void,
+					options: { onError: (error: unknown) => void },
+				) => {
+					streams.set(`${coin}:${interval}`, { push, fail: options.onError });
+					return Promise.resolve({ unsubscribe: subscriptionClient.unsubscribe });
+				},
+			);
+		subscriptionClient.unsubscribe.mockResolvedValue(undefined);
+	});
+
+	afterEach(async () => {
+		for (const datafeed of openDatafeeds.splice(0)) datafeed.destroy();
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(vi.getTimerCount()).toBe(0);
+		vi.useRealTimers();
+	});
+
+	it("shows the final values of a bar that closed while its history was loading", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		const history = load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const { bars, onReset } = subscribe(datafeed, symbol);
+		await settle();
+
+		streams.get(`${coin}:1m`)?.push(minute(1, 110, 1));
+		expect(bars).toEqual([]);
+		expect(requests).toHaveLength(2);
+		expect(requests[1]).toMatchObject({ coin, interval: "1m", startTime: start });
+		await requests[1]?.answer(minute(0, 109, 8), minute(1, 110, 1));
+
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 101, 1)], { noData: false });
+		expect(bars).toEqual([minuteBar(0, 109, 8), minuteBar(1, 110, 1)]);
+		streams.get(`${coin}:1m`)?.push(minute(2, 120, 1));
+		expect(bars.at(-1)).toEqual(minuteBar(2, 120, 1));
+		expect(requests).toHaveLength(2);
+		expect(onReset).not.toHaveBeenCalled();
+	});
+
+	it("repairs the shown bars after a reconnect without reloading the chart", async () => {
+		const coin = nextMarket();
+		const { datafeed, onRealtimeReset } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const { bars, onReset } = subscribe(datafeed, symbol);
+		await settle();
+		streams.get(`${coin}:1m`)?.push(minute(0, 102, 2));
+
+		datafeed.handleConnectionLoss();
+		expect(requests).toHaveLength(2);
+		streams.get(`${coin}:1m`)?.push(minute(3, 130, 1));
+		await requests[1]?.answer(minute(0, 109, 8), minute(1, 110, 7), minute(2, 120, 6), minute(3, 130, 1));
+
+		expect(bars).toEqual([minuteBar(0, 109, 8), minuteBar(1, 110, 7), minuteBar(2, 120, 6), minuteBar(3, 130, 1)]);
+		expect(requests).toHaveLength(2);
+		expect(onReset).not.toHaveBeenCalled();
+		expect(onRealtimeReset).not.toHaveBeenCalled();
+	});
+
+	it("sends no repair request while requests are not allowed and exactly one afterwards", async () => {
+		const coin = nextMarket();
+		let canRequest = true;
+		const { datafeed } = createChart({ canRequest: () => canRequest });
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const { bars } = subscribe(datafeed, symbol);
+		await settle();
+
+		canRequest = false;
+		datafeed.handleConnectionLoss();
+		streams.get(`${coin}:1m`)?.push(minute(1, 110, 1));
+		expect(datafeed.resume()).toBe(false);
+		await vi.advanceTimersByTimeAsync(10 * minuteMs);
+		expect(requests).toHaveLength(1);
+
+		canRequest = true;
+		datafeed.resume();
+		datafeed.resume();
+		expect(requests).toHaveLength(2);
+		await requests[1]?.answer(minute(0, 109, 8), minute(1, 110, 1));
+		expect(bars).toEqual([minuteBar(0, 109, 8), minuteBar(1, 110, 1)]);
+	});
+
+	it("reloads only the series that missed more than 500 bars", async () => {
+		const coin = nextMarket();
+		const { datafeed, onRealtimeReset } = createChart({
+			getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }),
+		});
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const daily = load(datafeed, symbol, { ...firstLoad, countBack: 1, to: firstLoad.to + 86_400 }, "1D");
+		await requests[1]?.answer(minute(0, 101, 1));
+		expect(daily.onResult).toHaveBeenCalledOnce();
+		const chart = subscribe(datafeed, symbol);
+		const study = subscribe(datafeed, symbol, "study", "1D");
+		await settle();
+
+		datafeed.handleConnectionLoss();
+		expect(requests.slice(2).map((request) => request.interval)).toEqual(["1m", "1d"]);
+		await requests[2]?.answer(...Array.from({ length: 501 }, (_, index) => minute(index, 101, 9)));
+		await requests[3]?.answer(minute(0, 109, 9));
+
+		expect(chart.onReset).toHaveBeenCalledOnce();
+		expect(chart.bars).toEqual([]);
+		expect(onRealtimeReset).toHaveBeenCalledOnce();
+		expect(study.onReset).not.toHaveBeenCalled();
+		expect(study.bars).toEqual([minuteBar(0, 109, 9)]);
+	});
+
+	it("finds the first trade after a pause longer than one candle window with one request", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const { bars } = subscribe(datafeed, symbol);
+		await settle();
+
+		await vi.advanceTimersByTimeAsync(7_000 * minuteMs);
+		streams.get(`${coin}:1m`)?.push(minute(7_000, 110, 1));
+		await requests[1]?.answer(minute(0, 101, 1), minute(7_000, 110, 1));
+		await vi.advanceTimersByTimeAsync(minuteMs);
+
+		expect(bars).toEqual([minuteBar(0, 101, 1), minuteBar(7_000, 110, 1)]);
+		expect(requests).toHaveLength(2);
+	});
+
+	it("shows the stream of a market without any history", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		const history = load(datafeed, symbol);
+		await requests[0]?.answer();
+		await requests[1]?.answer();
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+		const { bars } = subscribe(datafeed, symbol);
+		await settle();
+
+		streams.get(`${coin}:1m`)?.push(minute(0, 101, 1));
+		expect(bars).toEqual([minuteBar(0, 101, 1)]);
+		datafeed.handleConnectionLoss();
+		await requests[2]?.answer(minute(0, 109, 8), minute(1, 110, 1));
+
+		expect(bars).toEqual([minuteBar(0, 109, 8), minuteBar(1, 110, 1)]);
+		expect(requests).toHaveLength(3);
+	});
+
+	it("does not confirm a returning chart with a frame from before a reconnect", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		subscribe(datafeed, symbol);
+		await settle();
+		streams.get(`${coin}:1m`)?.push(minute(0, 103, 3));
+		datafeed.unsubscribeBars("main");
+		expect(getCandleStore().getState().streams[`${coin}:1m`]?.listeners.size).toBe(0);
+
+		datafeed.handleConnectionLoss();
+		expect(getCandleStore().getState().streams[`${coin}:1m`]?.lastBar).toBeUndefined();
+		load(datafeed, symbol);
+		await requests[1]?.answer(minute(0, 103, 3));
+		const { bars } = subscribe(datafeed, symbol);
+		await settle();
+		streams.get(`${coin}:1m`)?.push(minute(1, 110, 1));
+
+		expect(bars).toEqual([]);
+		await requests[2]?.answer(minute(0, 109, 8), minute(1, 110, 1));
+		expect(bars).toEqual([minuteBar(0, 109, 8), minuteBar(1, 110, 1)]);
+		expect(subscriptionClient.candle).toHaveBeenCalledTimes(1);
+	});
+
+	it("repairs from the bars of the latest first load, not from one the library never subscribed to", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+
+		load(datafeed, symbol, { ...firstLoad, to: firstLoad.to + 300 });
+		await requests[1]?.answer(minute(0, 109, 8), minute(5, 150, 1));
+		const { bars } = subscribe(datafeed, symbol);
+		await settle();
+		streams.get(`${coin}:1m`)?.push(minute(6, 160, 1));
+
+		expect(requests[2]).toMatchObject({ startTime: start + 5 * minuteMs });
+		await requests[2]?.answer(minute(5, 159, 9), minute(6, 160, 1));
+		expect(bars).toEqual([minuteBar(5, 159, 9), minuteBar(6, 160, 1)]);
+	});
+
+	it("keeps one series per datafeed on a shared stream", async () => {
+		const coin = nextMarket();
+		const older = createChart();
+		const newer = createChart();
+		const olderSymbol = await resolveMarket(older.datafeed, coin);
+		const newerSymbol = await resolveMarket(newer.datafeed, coin);
+		load(older.datafeed, olderSymbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		load(newer.datafeed, newerSymbol, { ...firstLoad, to: firstLoad.to + 60 });
+		await requests[1]?.answer(minute(0, 109, 8), minute(1, 110, 1));
+		const olderStream = subscribe(older.datafeed, olderSymbol);
+		const newerStream = subscribe(newer.datafeed, newerSymbol);
+		await settle();
+
+		streams.get(`${coin}:1m`)?.push(minute(1, 111, 2));
+		expect(newerStream.bars).toEqual([minuteBar(1, 111, 2)]);
+		expect(olderStream.bars).toEqual([]);
+		expect(requests).toHaveLength(3);
+		await requests[2]?.answer(minute(0, 109, 8), minute(1, 111, 2));
+
+		expect(olderStream.bars).toEqual([minuteBar(0, 109, 8), minuteBar(1, 111, 2)]);
+		expect(newerStream.bars).toEqual([minuteBar(1, 111, 2)]);
+		expect(subscriptionClient.candle).toHaveBeenCalledTimes(1);
+
+		older.datafeed.destroy();
+		streams.get(`${coin}:1m`)?.push(minute(2, 120, 1));
+		expect(newerStream.bars.at(-1)).toEqual(minuteBar(2, 120, 1));
+		expect(olderStream.bars.at(-1)).toEqual(minuteBar(1, 111, 2));
+	});
+
+	it("parks a failed first load without an error and re-sends it once", async () => {
+		const coin = nextMarket();
+		let canRequest = true;
+		const { datafeed, onHistoryError, onHistorySuccess } = createChart({ canRequest: () => canRequest });
+		const symbol = await resolveMarket(datafeed, coin);
+		const history = load(datafeed, symbol);
+		await requests[0]?.fail();
+
+		expect(history.onError).not.toHaveBeenCalled();
+		expect(history.onResult).not.toHaveBeenCalled();
+		expect(onHistoryError).toHaveBeenCalledOnce();
+		await vi.advanceTimersByTimeAsync(minuteMs);
+		expect(requests).toHaveLength(1);
+
+		canRequest = false;
+		expect(datafeed.resume()).toBe(false);
+		expect(requests).toHaveLength(1);
+
+		canRequest = true;
+		expect(datafeed.resume()).toBe(true);
+		expect(datafeed.resume()).toBe(false);
+		expect(requests).toHaveLength(2);
+		expect(requests[1]).toMatchObject({ startTime: requests[0]?.startTime, endTime: requests[0]?.endTime });
+		await requests[1]?.answer(minute(0, 101, 1));
+
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 101, 1)], { noData: false });
+		expect(history.onError).not.toHaveBeenCalled();
+		expect(onHistorySuccess).toHaveBeenCalledOnce();
+	});
+
+	it("re-sends a parked load of another market only before the chart is ready", async () => {
+		const [coin, otherCoin] = [nextMarket(), nextMarket()];
+		let isChartReady = false;
+		const { datafeed } = createChart({
+			isChartReady: () => isChartReady,
+			getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }),
+		});
+		const otherSymbol = await resolveMarket(datafeed, otherCoin);
+		const history = load(datafeed, otherSymbol);
+		await requests[0]?.fail();
+		expect(history.onError).not.toHaveBeenCalled();
+
+		expect(datafeed.resume()).toBe(true);
+		expect(requests).toHaveLength(2);
+		await requests[1]?.fail();
+
+		isChartReady = true;
+		expect(datafeed.resume()).toBe(false);
+		expect(requests).toHaveLength(2);
+	});
+
+	it("ends a failed older load of the market on screen as the start of its history", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart({ getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }) });
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const { bars } = subscribe(datafeed, symbol);
+		await settle();
+		const older = load(datafeed, symbol, olderLoad);
+		await requests[1]?.fail();
+		expect(older.onError).not.toHaveBeenCalled();
+		expect(older.onResult).not.toHaveBeenCalled();
+
+		expect(datafeed.giveUpHistory()).toBe(false);
+		expect(older.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+		expect(datafeed.giveUpHistory()).toBe(false);
+		expect(datafeed.resume()).toBe(false);
+		await settle();
+
+		expect(older.onResult).toHaveBeenCalledOnce();
+		expect(older.onError).not.toHaveBeenCalled();
+		expect(requests).toHaveLength(2);
+		streams.get(`${coin}:1m`)?.push(minute(0, 102, 2));
+		expect(bars).toEqual([minuteBar(0, 102, 2)]);
+	});
+
+	it("keeps another market's parked older load apart from the missing first load on screen", async () => {
+		const [coin, otherCoin] = [nextMarket(), nextMarket()];
+		let target = { coin: otherCoin, resolution: "1" as ResolutionString };
+		const { datafeed } = createChart({ getHistoryTarget: () => target });
+		const symbol = await resolveMarket(datafeed, coin);
+		const otherSymbol = await resolveMarket(datafeed, otherCoin);
+		load(datafeed, otherSymbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const otherOlder = load(datafeed, otherSymbol, olderLoad);
+		await requests[1]?.fail();
+		target = { coin, resolution: "1" as ResolutionString };
+		const history = load(datafeed, symbol);
+		await requests[2]?.fail();
+
+		expect(datafeed.giveUpHistory()).toBe(true);
+		expect(otherOlder.onResult).not.toHaveBeenCalled();
+		expect(history.onResult).not.toHaveBeenCalled();
+		expect(history.onError).not.toHaveBeenCalled();
+
+		expect(datafeed.resume()).toBe(true);
+		expect(requests.slice(3).map((request) => request.coin)).toEqual([coin]);
+		await requests[3]?.answer(minute(0, 50, 1));
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 50, 1)], { noData: false });
+		expect(datafeed.giveUpHistory()).toBe(false);
+		expect(otherOlder.onResult).not.toHaveBeenCalled();
+
+		target = { coin: otherCoin, resolution: "1" as ResolutionString };
+		expect(datafeed.resume()).toBe(true);
+		await requests[4]?.answer(minute(-1, 99, 9));
+		expect(otherOlder.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(-1, 99, 9)], { noData: false });
+	});
+
+	it("does not count a study's missing daily load as the chart's own", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart({ getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }) });
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const daily = load(datafeed, symbol, firstLoad, "1D");
+		await requests[1]?.fail();
+
+		expect(datafeed.giveUpHistory()).toBe(false);
+		expect(daily.onResult).not.toHaveBeenCalled();
+		expect(daily.onError).not.toHaveBeenCalled();
+		expect(datafeed.resume()).toBe(true);
+		expect(requests[2]).toMatchObject({ coin, interval: "1d" });
+	});
+
+	it("gives up older loads and misses first loads of any market before the chart is ready", async () => {
+		const [coin, otherCoin] = [nextMarket(), nextMarket()];
+		const { datafeed } = createChart({
+			isChartReady: () => false,
+			getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }),
+		});
+		const otherSymbol = await resolveMarket(datafeed, otherCoin);
+		const history = load(datafeed, otherSymbol);
+		await requests[0]?.fail();
+		expect(datafeed.giveUpHistory()).toBe(true);
+		expect(history.onResult).not.toHaveBeenCalled();
+
+		datafeed.resume();
+		await requests[1]?.answer(minute(0, 101, 1));
+		const older = load(datafeed, otherSymbol, olderLoad);
+		await requests[2]?.fail();
+		expect(datafeed.giveUpHistory()).toBe(false);
+		expect(older.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+	});
+
+	it("does not mark a series the library emptied as complete when its older load is given up", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart({ getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }) });
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		subscribe(datafeed, symbol);
+		const older = load(datafeed, symbol, olderLoad);
+		await requests[1]?.fail();
+		datafeed.unsubscribeBars("main");
+
+		expect(datafeed.giveUpHistory()).toBe(false);
+		expect(older.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: false });
+	});
+
+	it("does not mark a series the library emptied as complete when its older load finds nothing", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart({ getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }) });
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		subscribe(datafeed, symbol);
+		const older = load(datafeed, symbol, olderLoad);
+		await requests[1]?.fail();
+		datafeed.unsubscribeBars("main");
+
+		datafeed.resume();
+		await requests[2]?.answer();
+		await requests[3]?.answer();
+		expect(older.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: false });
+	});
+
+	it.each(["answers", "fails"])(
+		"drops an older load that %s after the library reloaded its series",
+		async (outcome) => {
+			const coin = nextMarket();
+			const { datafeed, onHistoryError, onHistorySuccess } = createChart({
+				getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }),
+			});
+			const symbol = await resolveMarket(datafeed, coin);
+			load(datafeed, symbol);
+			await requests[0]?.answer(minute(0, 101, 1));
+			const { onReset } = subscribe(datafeed, symbol);
+			await settle();
+			const older = load(datafeed, symbol, olderLoad);
+
+			expect(datafeed.resetRealtimeCache()).toBe(true);
+			expect(onReset).toHaveBeenCalledOnce();
+			datafeed.unsubscribeBars("main");
+			const reloaded = load(datafeed, symbol, { ...firstLoad, countBack: 2 });
+			if (outcome === "answers") await requests[1]?.answer(minute(-1, 99, 9));
+			else await requests[1]?.fail();
+
+			expect(older.onResult).not.toHaveBeenCalled();
+			expect(older.onError).not.toHaveBeenCalled();
+			expect(onHistorySuccess).toHaveBeenCalledOnce();
+			expect(onHistoryError).not.toHaveBeenCalled();
+			expect(datafeed.resume()).toBe(false);
+
+			await requests[2]?.answer(minute(-1, 99, 9), minute(0, 109, 8));
+			expect(reloaded.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(-1, 99, 9), minuteBar(0, 109, 8)], {
+				noData: false,
+			});
+			expect(requests).toHaveLength(3);
+		},
+	);
+
+	it("drops a parked older load when the library reloads its series", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart({ getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }) });
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const older = load(datafeed, symbol, olderLoad);
+		await requests[1]?.fail();
+
+		load(datafeed, symbol);
+		expect(datafeed.resume()).toBe(false);
+		expect(datafeed.giveUpHistory()).toBe(false);
+		expect(older.onResult).not.toHaveBeenCalled();
+		expect(requests).toHaveLength(3);
+	});
+
+	it("drops a repair that answers after destroy", async () => {
+		const coin = nextMarket();
+		const { datafeed, onRealtimeReset } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const { bars, onReset } = subscribe(datafeed, symbol);
+		await settle();
+		datafeed.handleConnectionLoss();
+
+		datafeed.destroy();
+		await requests[1]?.answer(minute(1, 110, 1));
+		await vi.advanceTimersByTimeAsync(minuteMs);
+
+		expect(bars).toEqual([]);
+		expect(onReset).not.toHaveBeenCalled();
+		expect(onRealtimeReset).not.toHaveBeenCalled();
+		expect(requests).toHaveLength(2);
 	});
 });

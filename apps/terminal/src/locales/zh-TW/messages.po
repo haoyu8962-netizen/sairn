@@ -1496,17 +1496,8 @@ msgid "Chart"
 msgstr "圖表"
 
 #: src/components/trade/chart/datafeed.ts
-#: src/components/trade/chart/datafeed.ts
 msgid "Chart data could not be loaded"
 msgstr "無法載入圖表資料"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart data is temporarily rate limited"
-msgstr "圖表資料暫時受到速率限制"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart history request timed out"
-msgstr "圖表歷史資料請求逾時"
 
 #: src/components/trade/chart/chart-panel.tsx
 msgid "Chart views"
