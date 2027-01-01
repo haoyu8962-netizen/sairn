@@ -74,6 +74,7 @@ const orderQueueMetadataSchema = z.object({
 	tpPrice: z.string().optional(),
 	slPrice: z.string().optional(),
 	countMode: z.enum(["accepted", "filled"]).optional(),
+	existingTpSlCancelled: z.boolean().optional(),
 	children: z
 		.array(
 			z.object({

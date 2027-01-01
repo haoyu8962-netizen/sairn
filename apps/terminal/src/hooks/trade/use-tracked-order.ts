@@ -67,6 +67,10 @@ interface UseTrackedOrderOptions {
 
 export type TrackedOrderResult =
 	| { state: "confirmed"; result: ExchangeResponse<"order"> }
+	/**
+	 * The root host now owns the order's notification task, already marked `confirming`, and may have settled it before
+	 * the caller continues. The caller writes no status to that task.
+	 */
 	| { state: "reconciling"; submissionId: string }
 	| { state: "blocked" };
 
@@ -288,6 +292,7 @@ function getQueueFeedback(queueId: string | undefined): OrderQueueMetadata | und
 		tpPrice: item.tpPrice,
 		slPrice: item.slPrice,
 		countMode: item.countMode,
+		existingTpSlCancelled: item.existingTpSlCancelled,
 		children: item.children,
 		title: item.title,
 		message: item.message,

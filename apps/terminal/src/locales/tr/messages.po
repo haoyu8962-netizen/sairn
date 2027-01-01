@@ -8562,7 +8562,7 @@ msgstr "Borsa nihai bir emir durumu döndürmedi. Tekrar denemeden önce açık 
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "Borsa nihai bir TWAP durumu döndürmedi. Tekrar denemeden önce etkin TWAP emirlerini inceleyin."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "Mevcut TP/SL iptal edildi, ancak yeni TP/SL verilmedi."
 

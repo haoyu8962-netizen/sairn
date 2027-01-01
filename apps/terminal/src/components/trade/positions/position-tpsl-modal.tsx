@@ -68,6 +68,7 @@ import {
 	reserveOrderAssets,
 	runWithAvailableOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
+import { tpSlReplacementNotPlacedMessage } from "@/lib/trade/order-reconciliation-feedback";
 import {
 	getOrderSubmissionFeedback,
 	type OrderSubmissionFeedback,
@@ -1141,10 +1142,9 @@ function PositionTpSlForm({
 		if (returnUnit === "roe") {
 			return formatLinkedReturn(calculateRoeMagnitudeFromPriceExact(entryPx, targetPrice, side, type, leverage), 1);
 		}
-		return formatLinkedReturn(
-			calculateEstimatedPnlExact({ referencePrice: entryPx, side, size: effectiveOrderSize }, targetPrice),
-			2,
-		);
+		const pnl = calculateEstimatedPnlExact({ referencePrice: entryPx, side, size: effectiveOrderSize }, targetPrice);
+		const fitsLeg = type === "tp" ? toBig(pnl)?.gt(0) : toBig(pnl)?.lt(0);
+		return fitsLeg ? formatLinkedReturn(pnl, 2) : "";
 	}
 
 	function handlePriceChange(type: "tp" | "sl", value: string) {
@@ -1256,6 +1256,7 @@ function PositionTpSlForm({
 						const result = await cancelOrders({ cancels: workflowCancels });
 						assertCompleteCancelResponse(result, activeExpectedCount);
 						completedMutation = true;
+						updateOrderQueueItem(queueId, { existingTpSlCancelled: true });
 						if (!recordCompletedCancels(workflowCancels)) {
 							throw new PositionTpSlMutationResponseError(null, true);
 						}
@@ -1279,7 +1280,7 @@ function PositionTpSlForm({
 							}
 							return { state: "blocked" } as const;
 						}
-						if (submission.state === "reconciling") return { state: "uncertain" } as const;
+						if (submission.state === "reconciling") return { state: "reconciling" } as const;
 						assertCompleteOrderResponse(submission.result, activeExpectedCount);
 						completedMutation = true;
 					}
@@ -1343,17 +1344,13 @@ function PositionTpSlForm({
 				});
 			} else if (lockResult.value.state === "blocked") {
 				updateOrderQueueItem(queueId, { status: "failed", error: getSubmitFeedback({ kind: "blocked" }) });
-			} else if (lockResult.value.state === "uncertain") {
-				updateOrderQueueItem(queueId, { status: "confirming" });
 			} else if (lockResult.value.state === "failed") {
 				updateOrderQueueItem(queueId, {
 					status: lockResult.value.uncertain ? "unconfirmed" : "failed",
-					...(lockResult.value.replacementRefused
-						? { message: msg`The existing TP/SL was cancelled, but the new TP/SL was not placed.` }
-						: {}),
+					...(lockResult.value.replacementRefused ? { message: tpSlReplacementNotPlacedMessage } : {}),
 					error: getSubmitFeedback(toSubmitError(lockResult.value.error, lockResult.value.uncertain)),
 				});
-			} else {
+			} else if (lockResult.value.state === "confirmed") {
 				updateOrderQueueItem(queueId, { status: "success", message: msg`Updated` });
 			}
 		} catch (err) {

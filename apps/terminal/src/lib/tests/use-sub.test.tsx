@@ -669,6 +669,173 @@ describe("useSub hook surface", () => {
 		expect(captured?.map((trade) => trade.coin)).toEqual(["BTC"]);
 	});
 
+	describe("when the first consumer of a shared key moves to another market", () => {
+		type Listener = (event: unknown) => void;
+		interface ServerSubscription {
+			coin: string;
+			listener: Listener;
+			fail: () => void;
+		}
+
+		function setHidden(hidden: boolean) {
+			Object.defineProperty(document, "hidden", { value: hidden, configurable: true });
+			document.dispatchEvent(new Event("visibilitychange"));
+		}
+
+		function createServer(method: "activeAssetCtx" | "bbo" | "trades") {
+			const live = new Set<ServerSubscription>();
+			const requested: string[] = [];
+			const subscribe = async (
+				params: { coin: string },
+				listener: Listener,
+				options?: { onError?: (error: unknown) => void },
+			) => {
+				requested.push(params.coin);
+				const entry: ServerSubscription = {
+					coin: params.coin,
+					listener,
+					fail: () => {
+						live.delete(entry);
+						options?.onError?.(new Error("subscription failed"));
+					},
+				};
+				live.add(entry);
+				return { unsubscribe: async () => void live.delete(entry) };
+			};
+			return {
+				client: { [method]: subscribe } as unknown as CompactSubscriptionClient,
+				live,
+				requested,
+				send: (createEvent: (coin: string) => unknown) => {
+					for (const entry of [...live]) entry.listener(createEvent(entry.coin));
+				},
+			};
+		}
+
+		function setup(method: "activeAssetCtx" | "bbo" | "trades") {
+			const server = createServer(method);
+			const seen: { page?: unknown; dialog?: unknown } = {};
+
+			function Page({ coin }: { coin: string }) {
+				seen.page = useSubscription(method, { coin }).data;
+				return null;
+			}
+
+			function Dialog() {
+				seen.dialog = useSubscription(method, { coin: "BTC" }).data;
+				return null;
+			}
+
+			async function show(coin: string, dialogOpen: boolean) {
+				act(() => {
+					root.render(
+						<FullWrapper subscription={server.client}>
+							<Page coin={coin} />
+							{dialogOpen ? <Dialog /> : null}
+						</FullWrapper>,
+					);
+				});
+				await act(() => vi.advanceTimersByTimeAsync(0));
+			}
+
+			return { ...server, seen, show };
+		}
+
+		it("resubscribes the market the key names after the page was suspended", async () => {
+			const { requested, seen, send, show } = setup("activeAssetCtx");
+			const createEvent = (coin: string) => ({ coin, ctx: { markPx: coin === "BTC" ? "100000" : "3000" } });
+
+			await show("BTC", true);
+			await show("ETH", true);
+			act(() => send(createEvent));
+			expect(seen.dialog).toMatchObject({ coin: "BTC", ctx: { markPx: "100000" } });
+
+			act(() => setHidden(true));
+			await act(() => vi.advanceTimersByTimeAsync(12_000));
+			act(() => setHidden(false));
+			await act(() => vi.advanceTimersByTimeAsync(0));
+			act(() => send(createEvent));
+
+			expect(requested.slice(2).sort()).toEqual(["BTC", "ETH"]);
+			expect(seen.dialog).toMatchObject({ coin: "BTC", ctx: { markPx: "100000" } });
+			expect(seen.page).toMatchObject({ coin: "ETH", ctx: { markPx: "3000" } });
+
+			await show("BTC", true);
+			await show("BTC", false);
+			act(() => send(createEvent));
+			expect(seen.page).toMatchObject({ coin: "BTC", ctx: { markPx: "100000" } });
+		});
+
+		it.each(["activeAssetCtx", "bbo"] as const)(
+			"retries a failed %s subscription for the same market",
+			async (method) => {
+				const { live, requested, seen, send, show } = setup(method);
+
+				await show("BTC", true);
+				await show("ETH", true);
+				expect(requested).toEqual(["BTC", "ETH"]);
+
+				act(() => [...live].find((entry) => entry.coin === "BTC")?.fail());
+				await act(() => vi.advanceTimersByTimeAsync(5_000));
+				expect(requested).toEqual(["BTC", "ETH", "BTC"]);
+
+				act(() => send((coin) => ({ coin })));
+				await act(() => vi.advanceTimersByTimeAsync(16));
+				expect(seen.dialog).toEqual({ coin: "BTC" });
+				expect(seen.page).toEqual({ coin: "ETH" });
+			},
+		);
+
+		it("accumulates each market's trades separately", async () => {
+			const { seen, send, show } = setup("trades");
+			let tid = 0;
+			const createEvent = (coin: string) => [{ coin, time: ++tid, tid }];
+			const coins = (value: unknown) => (value as Array<{ coin: string }>).map((trade) => trade.coin);
+
+			await show("BTC", true);
+			act(() => send(createEvent));
+			await show("ETH", true);
+			act(() => send(createEvent));
+
+			expect(coins(seen.dialog)).toEqual(["BTC", "BTC"]);
+			expect(coins(seen.page)).toEqual(["ETH"]);
+
+			await show("BTC", true);
+			act(() => send(createEvent));
+			expect(coins(seen.page)).toEqual(["BTC", "BTC", "BTC"]);
+		});
+
+		it("keeps trades that arrive for the left market out of the next market's list", async () => {
+			const listeners = new Map<string, Listener>();
+			const subscription = {
+				trades: ({ coin }: { coin: string }, listener: Listener) => {
+					listeners.set(coin, listener);
+					return new Promise(() => {});
+				},
+			} as unknown as CompactSubscriptionClient;
+			let trades: Array<{ coin: string }> | undefined;
+
+			function Panel({ coin }: { coin: string }) {
+				trades = useSubscription("trades", { coin }).data;
+				return null;
+			}
+
+			for (const coin of ["BTC", "ETH"]) {
+				act(() => {
+					root.render(
+						<FullWrapper subscription={subscription}>
+							<Panel coin={coin} />
+						</FullWrapper>,
+					);
+				});
+			}
+			act(() => listeners.get("BTC")?.([{ coin: "BTC", time: 2, tid: 2 }]));
+			act(() => listeners.get("ETH")?.([{ coin: "ETH", time: 1, tid: 1 }]));
+
+			expect(trades?.map((trade) => trade.coin)).toEqual(["ETH"]);
+		});
+	});
+
 	it("keeps a replayed frame's original receipt time through confirmation and staleness", async () => {
 		const receivedAt = Date.now() - 20_000;
 		const monotonicReceivedAt = performance.now() - 20_000;

@@ -73,6 +73,8 @@ describe("position TP/SL ROE pricing", () => {
 
 		expect(pnl).toBe("0.123456789012345678");
 		expect(calculateRiskRewardRatioExact(pnl, "-0.041152263004115226")).toBe("3");
+		expect(calculateRiskRewardRatioExact("-10", "-30")).toBeNull();
+		expect(calculateRiskRewardRatioExact("0", "-30")).toBeNull();
 	});
 
 	it("keeps a position stop strictly between mark and liquidation when liquidation is known", () => {

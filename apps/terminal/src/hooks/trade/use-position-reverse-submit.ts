@@ -304,7 +304,6 @@ export function usePositionReverseSubmit(target: PositionReverseTarget) {
 					}
 					if (outcome.state === "reconciling") {
 						updateOrderQueueItem(queueId, {
-							status: "confirming",
 							children: getOrderQueueItem(queueId)?.children?.map((child) =>
 								child.status === "pending" ? { ...child, status: "unknown" } : child,
 							),

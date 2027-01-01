@@ -8562,7 +8562,7 @@ msgstr "交易所未返回最终订单状态。重试前请检查当前委托和
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "交易所未返回最终 TWAP 状态。重试前请检查当前 TWAP 委托。"
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "原有 TP/SL 已撤销，但新的 TP/SL 未能下达。"
 

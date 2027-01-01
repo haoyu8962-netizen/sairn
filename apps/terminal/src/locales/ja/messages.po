@@ -8562,7 +8562,7 @@ msgstr "取引所が注文の最終状態を返しませんでした。再試行
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "取引所が TWAP の最終状態を返しませんでした。再試行する前に稼働中の TWAP 注文を確認してください。"
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "既存の TP/SL はキャンセルされましたが、新しい TP/SL は発注されませんでした。"
 

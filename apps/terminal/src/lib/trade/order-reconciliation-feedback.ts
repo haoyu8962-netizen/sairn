@@ -26,6 +26,8 @@ const statusUnconfirmedMessage = msg`The exchange did not return a final order s
 const twapOrderRejectedMessage = msg`The exchange did not accept the TWAP order.`;
 const twapStatusUnconfirmedMessage = msg`The exchange did not return a final TWAP status. Review active TWAP orders before retrying.`;
 
+export const tpSlReplacementNotPlacedMessage = msg`The existing TP/SL was cancelled, but the new TP/SL was not placed.`;
+
 export function orderReconciliationError(code: OrderReconciliationErrorCode): OrderReconciliationError {
 	return { kind: "order-reconciliation", code };
 }
