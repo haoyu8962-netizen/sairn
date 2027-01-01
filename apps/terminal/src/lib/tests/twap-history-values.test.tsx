@@ -1,19 +1,19 @@
 /** @vitest-environment jsdom */
 
-import type { TwapHistoryResponse } from "@nktkas/hyperliquid";
+import type { TwapHistoryResponse, UserFillsResponse } from "@nktkas/hyperliquid";
 import { act, type ComponentType } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createI18nRoot } from "./harness/react";
 
-// The real TWAP history and fill lists on the real hooks and the real market catalog, which leaves out delisted
+// The real TWAP history, fill and running lists on the real hooks and the real market catalog, which leaves out delisted
 // HIP-3 markets; only the transport hooks of @/lib/hyperliquid are replaced.
 
 const OWNER = "0x1111111111111111111111111111111111111111";
 const LISTED = "xyz:LIVE";
 const DELISTED = "xyz:GONE";
 
-const mocks = vi.hoisted(() => ({ data: [] as unknown, markets: undefined as unknown }));
+const mocks = vi.hoisted(() => ({ data: [] as unknown, markets: undefined as unknown, running: [] as unknown }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 	useWalletSession: () => ({ address: OWNER, isConnected: true }),
@@ -22,10 +22,23 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 vi.mock("@/lib/hyperliquid", () => ({
 	useInfo: () => ({ data: mocks.data, error: null, fetchStatus: "idle", isError: false, refetch: () => {} }),
 	useMarkets: () => mocks.markets,
-	useSubscription: () => ({ data: undefined, error: undefined, isStale: false, status: "active" }),
+	useSubscription: (method: string) => ({
+		data: method === "twapStates" ? { states: mocks.running } : undefined,
+		error: undefined,
+		isStale: false,
+		status: "active",
+	}),
 }));
 
 vi.mock("@/hooks/trade/use-market-navigation", () => ({ useMarketNavigation: () => vi.fn() }));
+
+vi.mock("@/hooks/trade/use-twap-cancel", () => ({
+	useTwapCancel: () => ({ cancelTwap: vi.fn(), cancellingTwapId: null, feedback: null }),
+}));
+
+vi.mock("@/hooks/trade/use-twap-fill-history-csv", () => ({
+	useTwapFillHistoryCsv: () => ({ exportCsv: vi.fn(), isExporting: false }),
+}));
 
 vi.mock("@/components/trade/mobile/use-mobile-terminal-tab", () => ({
 	useMobileTerminalTab: () => ({ setActiveTab: vi.fn() }),
@@ -36,8 +49,12 @@ vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 	getResolvedFormatLocale: () => "en-US",
 }));
 
+import { MobileTwapFillHistoryList } from "@/components/trade/mobile/mobile-twap-fill-history-list";
 import { MobileTwapHistoryList } from "@/components/trade/mobile/mobile-twap-history-list";
+import { MobileTwapTab } from "@/components/trade/mobile/mobile-twap-tab";
+import { TwapFillHistoryTable } from "@/components/trade/positions/twap-fill-history-table";
 import { TwapHistoryTable } from "@/components/trade/positions/twap-history-table";
+import { TwapTab } from "@/components/trade/positions/twap-tab";
 import { createMarkets } from "@/lib/hyperliquid/markets/use-markets";
 
 function createToken(index: number, name: string) {
@@ -100,9 +117,37 @@ function createHistory(
 	];
 }
 
+function createFill(coin: string, sz = "0.00001"): UserFillsResponse[number] {
+	return {
+		closedPnl: "1",
+		coin,
+		crossed: true,
+		dir: "Open Long",
+		fee: "0.01",
+		feeToken: "USDT0",
+		hash: `0x${"0".repeat(64)}`,
+		oid: 7,
+		px: "2000000",
+		side: "B",
+		startPosition: "0",
+		sz,
+		tid: 7,
+		time: 2_000_000,
+		twapId: 7,
+	};
+}
+
 const HISTORY_LISTS = [
 	["desktop", TwapHistoryTable],
 	["phone", MobileTwapHistoryList],
+] as const;
+const FILL_LISTS = [
+	["desktop", TwapFillHistoryTable],
+	["phone", MobileTwapFillHistoryList],
+] as const;
+const RUNNING_LISTS = [
+	["desktop", TwapTab],
+	["phone", MobileTwapTab],
 ] as const;
 
 describe("TWAP history values", () => {
@@ -110,6 +155,7 @@ describe("TWAP history values", () => {
 	let root: Root;
 
 	beforeEach(() => {
+		mocks.running = [];
 		mocks.markets = createCatalog();
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -129,6 +175,10 @@ describe("TWAP history values", () => {
 
 	function getLabelledSpan(label: string): HTMLSpanElement | undefined {
 		return Array.from(container.querySelectorAll("span")).find((span) => span.textContent === label);
+	}
+
+	function hasElementReading(text: string): boolean {
+		return Array.from(container.querySelectorAll("td, div")).some((element) => element.textContent === text);
 	}
 
 	describe.each(HISTORY_LISTS)("%s history", (_name, List) => {
@@ -165,6 +215,67 @@ describe("TWAP history values", () => {
 
 			expect(getLabelledSpan(label)?.className).toContain("text-market-close-muted");
 			expect(text).not.toContain("Partially filled");
+		});
+
+		it("keeps the exact sizes of a delisted market", () => {
+			const text = render(
+				List,
+				createHistory({ coin: DELISTED, executedNtl: "240", executedSz: "0.00012", sz: "0.00034" }),
+			);
+
+			expect(text).toContain(`0.00012 ${DELISTED}`);
+			expect(text).toContain(`0.00034 ${DELISTED}`);
+		});
+
+		it("pads the sizes of a listed market to its size decimals", () => {
+			const text = render(List, createHistory({ coin: LISTED }));
+
+			expect(text).toContain("3.00000 LIVE");
+			expect(text).toContain("10.00000 LIVE");
+		});
+	});
+
+	describe.each(FILL_LISTS)("%s fill history", (_name, List) => {
+		it("shows a delisted HIP-3 fill with its exact size and no guessed quote token", () => {
+			const text = render(List, [{ fill: createFill(DELISTED), twapId: 7 }]);
+
+			expect(text).toContain(`0.00001 ${DELISTED}`);
+			expect(hasElementReading("20.00")).toBe(true);
+			expect(text).not.toContain("USDC");
+		});
+
+		it("names the collateral of a listed HIP-3 market in the trade value", () => {
+			const text = render(List, [{ fill: createFill(LISTED, "0.0001"), twapId: 7 }]);
+
+			expect(text).toContain("0.00010 LIVE");
+			expect(hasElementReading("200.00 USDT")).toBe(true);
+			expect(text).not.toContain("USDC");
+		});
+
+		it("keeps USDC for a main-DEX perp, listed or not", () => {
+			expect(render(List, [{ fill: createFill("BTC"), twapId: 7 }])).toContain("20.00 USDC");
+			expect(render(List, [{ fill: createFill("RETIRED"), twapId: 7 }])).toContain("20.00 USDC");
+		});
+	});
+
+	describe.each(RUNNING_LISTS)("%s running TWAPs", (_name, List) => {
+		function renderRunning(state: Partial<TwapHistoryResponse[number]["state"]>) {
+			mocks.running = createHistory({ executedNtl: "0.000149988", ...state }).map((entry) => [
+				entry.twapId,
+				entry.state,
+			]);
+			return render(List, []);
+		}
+
+		it("keeps the exact sizes and price of a market missing from the catalog", () => {
+			const text = renderRunning({ coin: DELISTED, executedSz: "0.00012", sz: "0.00034" });
+
+			expect(text).toContain(`0.00012 / 0.00034 ${DELISTED}`);
+			expect(text).toContain("$1.2499");
+		});
+
+		it("pads the sizes of a listed market to its size decimals", () => {
+			expect(renderRunning({ coin: LISTED })).toContain("3.00000 / 10.00000 LIVE");
 		});
 	});
 });

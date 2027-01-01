@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- TWAP sizes on a market that is no longer listed keep every decimal, where a small one used to show as 0.0000, and
+  the trade value of its fills no longer claims to be in USDC. Trade values in USDT0 now read USDT, like the fee.
 - TWAP history no longer calls a TWAP "Filled" when it ended before buying or selling its whole size. It now reads
   "Partially filled", or "Finished" when nothing was executed, and only a complete one is green.
 - A vault withdrawal in Deposits & Withdrawals and its CSV now shows the amount you received, with the leader commission

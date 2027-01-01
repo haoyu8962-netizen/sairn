@@ -26,7 +26,7 @@ interface Props {
 }
 
 export function MobileTwapHistoryList({ className, scrollMode = "contained" }: Props) {
-	const { formatNumber, formatPrice } = useNumberFormat();
+	const { formatDecimalString, formatNumber, formatPrice } = useNumberFormat();
 	const { i18n, t } = useLingui();
 	const locale = i18n.locale;
 	const { canConfirmEmpty, hasMore, history, isConnected, loadMore, status } = useTwapHistory();
@@ -73,7 +73,9 @@ export function MobileTwapHistoryList({ className, scrollMode = "contained" }: P
 				const marketDex = getMarketDexLabel(market);
 				const marketName = marketDex ? `${marketLabel} (${marketDex})` : marketLabel;
 				const sizeUnit = market?.shortName ?? entry.state.coin;
-				const szDecimals = markets.getSzDecimals(entry.state.coin);
+				function formatSize(size: string) {
+					return market ? formatNumber(size, market.szDecimals) : formatDecimalString(size);
+				}
 				const priceOptions = getMarketPriceFormatOptions(market);
 				const averageFillPrice = getTwapAverageFillPrice(entry);
 				const statusLabel = getTwapHistoryStatusLabel(entry);
@@ -121,7 +123,7 @@ export function MobileTwapHistoryList({ className, scrollMode = "contained" }: P
 							<div className="min-w-0">
 								<div className="break-words text-[10px] text-market-close-subtle">{t`Total Size`}</div>
 								<div className="break-words text-xs font-semibold text-market-close-fg tabular-nums [overflow-wrap:anywhere]">
-									{formatNumber(entry.state.sz, szDecimals)} {sizeUnit}
+									{formatSize(entry.state.sz)} {sizeUnit}
 								</div>
 							</div>
 							<div className="min-w-0">
@@ -129,7 +131,7 @@ export function MobileTwapHistoryList({ className, scrollMode = "contained" }: P
 								<div className="break-words text-xs font-semibold text-market-close-fg tabular-nums [overflow-wrap:anywhere]">
 									{averageFillPrice === null
 										? FALLBACK_VALUE_PLACEHOLDER
-										: `${formatNumber(entry.state.executedSz, szDecimals)} ${sizeUnit}`}
+										: `${formatSize(entry.state.executedSz)} ${sizeUnit}`}
 								</div>
 							</div>
 							<div className="min-w-0">

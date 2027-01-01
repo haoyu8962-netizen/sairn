@@ -10,9 +10,10 @@ import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
 import { useTwapCancel } from "@/hooks/trade/use-twap-cancel";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
-import { formatClockDuration, useNumberFormat } from "@/lib/format";
+import { type FormatPriceOptions, formatClockDuration, useNumberFormat } from "@/lib/format";
 import { useMarkets, useSubscription } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
+import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
 import { MobileTwapFillHistoryList } from "./mobile-twap-fill-history-list";
@@ -25,7 +26,7 @@ interface Props {
 }
 
 export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
-	const { formatNumber, formatPercent, formatPrice } = useNumberFormat();
+	const { formatDecimalString, formatNumber, formatPercent, formatPrice } = useNumberFormat();
 	const { t } = useLingui();
 	const [subview, setSubview] = useState<TwapSubview>("current");
 	const { address, isConnected } = useWalletSession();
@@ -99,7 +100,12 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 						const marketDex = getMarketDexLabel(market);
 						const marketName = marketDex ? `${marketLabel} (${marketDex})` : marketLabel;
 						const sizeUnit = market?.shortName ?? state.coin;
-						const szDecimals = markets.getSzDecimals(state.coin);
+						function formatSize(size: string) {
+							return market ? formatNumber(size, market.szDecimals) : formatDecimalString(size);
+						}
+						const priceOptions: FormatPriceOptions = market
+							? { szDecimals: market.szDecimals, marketType: market.kind === "spot" ? "spot" : "perp" }
+							: getMarketPriceFormatOptions(market);
 						const metrics = getToolbarTwapMetrics({
 							sz: state.sz,
 							executedSz: state.executedSz,
@@ -162,18 +168,14 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 									<div className="flex min-w-0 flex-col gap-0.5 text-[11px] text-market-close-muted tabular-nums">
 										<div className="flex min-w-0 items-baseline justify-between gap-2">
 											<span className="min-w-0 break-words">
-												{formatNumber(state.executedSz, szDecimals)} / {formatNumber(state.sz, szDecimals)} {sizeUnit}
+												{formatSize(state.executedSz)} / {formatSize(state.sz)} {sizeUnit}
 											</span>
 											<span className="shrink-0 font-bold text-market-close-fg">
 												{formatPercent(metrics.progressRatio, { decimals: 0, signDisplay: "never" })}
 											</span>
 										</div>
 										<div className="min-w-0 break-words">
-											{t`Avg Price`}{" "}
-											{formatPrice(metrics.executedAvgPx, {
-												szDecimals,
-												marketType: market?.kind === "spot" ? "spot" : "perp",
-											})}
+											{t`Avg Price`} {formatPrice(metrics.executedAvgPx, priceOptions)}
 										</div>
 									</div>
 									<div

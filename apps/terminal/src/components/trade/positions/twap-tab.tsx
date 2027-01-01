@@ -11,8 +11,9 @@ import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
 import { useTwapCancel } from "@/hooks/trade/use-twap-cancel";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
-import { formatClockDuration, useNumberFormat } from "@/lib/format";
+import { type FormatPriceOptions, formatClockDuration, useNumberFormat } from "@/lib/format";
 import { useMarkets, useSubscription } from "@/lib/hyperliquid";
+import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
 import { useOrderEntryActions } from "@/stores/use-order-entry-store";
 import { PassiveDataPlaceholder } from "./passive-data-placeholder";
 import { ConnectPlaceholder } from "./placeholder";
@@ -24,7 +25,7 @@ const twapGridClass =
 	"grid min-w-[1280px] grid-cols-[110px_90px_minmax(18rem,1fr)_130px_130px_110px_150px] gap-x-4 px-5";
 
 export function TwapTab() {
-	const { formatNumber, formatPercent, formatPrice } = useNumberFormat();
+	const { formatDecimalString, formatNumber, formatPercent, formatPrice } = useNumberFormat();
 	const { t } = useLingui();
 	const [subview, setSubview] = useState<TwapSubview>("current");
 	const { address, isConnected } = useWalletSession();
@@ -134,7 +135,12 @@ export function TwapTab() {
 										const isBuy = state.side === "B";
 										const market = markets.getMarket(state.coin);
 										const marketLabel = market?.shortName ?? state.coin;
-										const szDecimals = markets.getSzDecimals(state.coin);
+										function formatSize(size: string) {
+											return market ? formatNumber(size, market.szDecimals) : formatDecimalString(size);
+										}
+										const priceOptions: FormatPriceOptions = market
+											? { szDecimals: market.szDecimals, marketType: market.kind === "spot" ? "spot" : "perp" }
+											: getMarketPriceFormatOptions(market);
 										const metrics = getToolbarTwapMetrics({
 											sz: state.sz,
 											executedSz: state.executedSz,
@@ -178,8 +184,7 @@ export function TwapTab() {
 												<td className="flex min-w-0 flex-col gap-1 p-0">
 													<div className="flex items-center justify-between gap-3 text-[11px] tabular-nums">
 														<span className="shrink-0 whitespace-nowrap text-market-close-muted">
-															{formatNumber(state.executedSz, szDecimals)} / {formatNumber(state.sz, szDecimals)}{" "}
-															{marketLabel}
+															{formatSize(state.executedSz)} / {formatSize(state.sz)} {marketLabel}
 														</span>
 														<span className="shrink-0 whitespace-nowrap font-bold text-market-close-fg">
 															{progressLabel}
@@ -204,10 +209,7 @@ export function TwapTab() {
 													</div>
 												</td>
 												<td className="p-0 text-right text-[13px] font-semibold text-market-close-fg tabular-nums">
-													{formatPrice(metrics.executedAvgPx, {
-														szDecimals,
-														marketType: market?.kind === "spot" ? "spot" : "perp",
-													})}
+													{formatPrice(metrics.executedAvgPx, priceOptions)}
 												</td>
 												<td className="p-0 text-right text-xs leading-tight text-market-close-muted tabular-nums">
 													{t`Every ${TWAP_SUBORDER_INTERVAL_SECONDS} seconds`}
