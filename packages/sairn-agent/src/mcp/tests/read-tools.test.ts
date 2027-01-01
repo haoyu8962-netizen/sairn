@@ -291,20 +291,20 @@ describe("get_candles", () => {
 		])(
 			"a minute that began by %s and was then set back keeps the note (retry %s, limit %i)",
 			async (_, retry, limit) => {
-				let now = NOW - 100;
+				let now = NOW - 5_200;
 				const session = await connect({
 					handler: { now: () => now },
 					routes: {
 						metaAndAssetCtxs: () => {
-							if (!retry) now = NOW + 10;
+							if (!retry) now = NOW - 4_900;
 							return perpSnapshot();
 						},
 						candleSnapshot: (body, call) => {
 							if (retry && call === 1) {
-								now = NOW + 10;
+								now = NOW - 4_900;
 								return new Response(null, { status: 503 });
 							}
-							now = NOW - 50;
+							now = NOW - 5_001;
 							return kept(body);
 						},
 					},
