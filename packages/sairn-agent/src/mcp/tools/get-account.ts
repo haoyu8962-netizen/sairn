@@ -82,6 +82,10 @@ const NOTES: Record<EquityBasis, string> = {
 const SCOPE_NOTE =
 	"equityUsdc covers spot balances and the main perp DEX only; positions, margin and open orders on other perp DEXs (HIP-3) are not read and not included.";
 
+/**
+ * What an order can spend, as in the terminal (`docs/order-entry-surface-parity.md`, 现货可用数量). The exchange's
+ * `tokenToAvailableAfterMaintenance` is the distance to liquidation, not an available balance.
+ */
 function freeAmount(total: string, hold: string): string {
 	const free = Big(total).minus(hold);
 	return free.gt(0) ? free.toFixed() : "0";
@@ -169,15 +173,13 @@ function describeBalances(spot: SpotClearinghouseState, book: MarketBook, prices
 		const rowValue = price === undefined ? null : total.times(price).toFixed();
 		if (rowValue === null) unpriced.push(token);
 		else value = value.plus(rowValue);
-		const afterMaintenance = balance.token === null ? undefined : spot.availableAfterMaintenance.get(balance.token);
 		rows.push({
 			token,
 			coin,
 			untrustedText: untrusted,
 			total: balance.total,
 			hold: balance.hold,
-			available:
-				afterMaintenance === undefined ? freeAmount(balance.total, balance.hold) : freeAmount(afterMaintenance, "0"),
+			available: freeAmount(balance.total, balance.hold),
 			valueUsdc: rowValue,
 		});
 	}
@@ -208,8 +210,6 @@ function balanceNames(balance: SpotBalance, book: MarketBook) {
 
 function usdcAvailable(spot: SpotClearinghouseState): string {
 	const usdc = spot.balances.find((balance) => balance.token === USDC_TOKEN_INDEX);
-	const afterMaintenance = spot.availableAfterMaintenance.get(USDC_TOKEN_INDEX);
-	if (afterMaintenance !== undefined) return freeAmount(afterMaintenance, "0");
 	return usdc ? freeAmount(usdc.total, usdc.hold) : "0";
 }
 

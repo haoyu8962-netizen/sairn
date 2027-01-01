@@ -234,6 +234,40 @@ describe("get_account", () => {
 		await session.close();
 	});
 
+	test.each([
+		["unifiedAccount", { shared: "100", perp: null, spot: null }],
+		["portfolioMargin", { shared: "100", perp: null, spot: null }],
+		["disabled", { shared: null, perp: "900", spot: "100" }],
+	])("%s: available is total minus hold, never the distance to liquidation", async (mode, availableUsdc) => {
+		const session = await connect({
+			routes: {
+				userAbstraction: () => mode,
+				spotClearinghouseState: () =>
+					spotClearinghouseState({
+						balances: [
+							{ coin: "USDC", token: 0, total: "1000", hold: "900", entryNtl: "0" },
+							{ coin: "HYPE", token: 150, total: "10", hold: "10", entryNtl: "0" },
+							{ coin: "PURR", token: 1, total: "50", hold: "0", entryNtl: "10" },
+						],
+						tokenToAvailableAfterMaintenance: [
+							[0, "950"],
+							[150, "10"],
+							[1, "20"],
+						],
+					}),
+			},
+		});
+		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		expect(structured?.summary).toMatchObject({ availableUsdc });
+		const balances = structured?.balances as { token: string; available: string }[];
+		expect(Object.fromEntries(balances.map((row) => [row.token, row.available]))).toEqual({
+			USDC: "100",
+			HYPE: "0",
+			PURR: "50",
+		});
+		await session.close();
+	});
+
 	test("a separate account adds perp and spot, and lists their available USDC apart", async () => {
 		const session = await connect({ routes: { userAbstraction: () => "disabled" } });
 		const { structured } = await callOk(session, "get_account", { account: ACCOUNT, include: ["positions"] });

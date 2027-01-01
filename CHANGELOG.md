@@ -107,6 +107,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   submission attempt finishes.
   The confirmation reminds you to use one device to avoid duplicate orders. Reload your AI app's MCP tools
   or start a new session if it still checks results against the previous format.
+- AI tools: an account's available USDC and token balances are now the total minus what is on hold, as in Sairn. In
+  unified and portfolio margin accounts they could show more than you can spend.
 - The local testnet executor honors a repeated stop during renewal, including while it checks the old approval.
   It distinguishes a removed permit from a confirmed stop and reports pending buys and exhausted budgets.
   The stop command keeps the network and pending buy visible when limit settings are invalid.
