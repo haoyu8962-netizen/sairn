@@ -207,6 +207,7 @@ import { SpotSwapModal } from "@/components/trade/components/spot-swap-modal";
 import { DEFAULT_SWAP_SLIPPAGE_BPS, getMaxSwapInput } from "@/domain/trade/swap";
 import { type ActionFailure, describeActionFailure } from "@/lib/errors/action-error";
 import { getNumberFormatters } from "@/lib/format";
+import { getOrderNotificationGlyph } from "@/lib/trade/order-notification-glyph";
 import { getSpotSwapFeedback } from "@/lib/trade/spot-swap-feedback";
 import {
 	getOrderQueueItem,
@@ -736,7 +737,9 @@ describe("SpotSwapModal submission", () => {
 	it("does not describe a partial fill as complete", async () => {
 		mocks.submitOrder.mockImplementationOnce(() => Promise.resolve(filledResponse("1")));
 		await act(async () => confirm().click());
-		expect(queuedItem()).toMatchObject({ status: "partial", children: [{ status: "partial", filledSize: "1" }] });
+		const item = queuedItem();
+		expect(item).toMatchObject({ status: "partial", children: [{ status: "partial", filledSize: "1" }] });
+		expect(item && getOrderNotificationGlyph(item).id).toBe("partial");
 	});
 
 	it.each([

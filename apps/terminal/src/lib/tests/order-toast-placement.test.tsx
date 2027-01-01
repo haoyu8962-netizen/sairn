@@ -317,6 +317,26 @@ describe("global order notifications", () => {
 				},
 				"partial",
 			],
+			[{ children: [{ assetId: 1, market: "BTC", size: "1", filledSize: "0.4", status: "partial" }] }, "partial"],
+			[{ children: [{ assetId: 1, market: "BTC", size: "1", status: "partial" }] }, "warning"],
+			[
+				{
+					countMode: "accepted",
+					children: [{ assetId: 1, market: "BTC", size: "1", filledSize: "0.4", status: "partial" }],
+					error: orderReconciliationError("accepted-orders-canceled"),
+				},
+				"warning",
+			],
+			...(["accepted", "rejected", "canceled", "unknown"] as const).map((status): [Partial<OrderQueueItem>, string] => [
+				{
+					countMode: "accepted",
+					children: [
+						{ assetId: 1, market: "BTC", size: "1", filledSize: "0.4", status: "partial" },
+						{ assetId: 1, market: "BTC", size: "1", status },
+					],
+				},
+				"warning",
+			]),
 		];
 		for (const [update, glyph] of cases) {
 			let id = "";

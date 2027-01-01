@@ -8,7 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- A Limit Close that the exchange fills only in part at once is now headed "Partially filled" instead of "Filled".
+- A Limit Close that the exchange fills only in part at once is now headed "Partially filled" instead of "Filled". It and
+  a partly filled swap show the half-filled icon instead of a warning sign.
 - The TP/SL dialog now rewrites a trigger price with too many digits as soon as you leave the field, so the price you see
   is the one that is sent. It used to keep showing 88000.5 while sending 88001.
 - Typing a leverage above the maximum, or clearing the field, no longer leaves its first digits selected: the slider goes
