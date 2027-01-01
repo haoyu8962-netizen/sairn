@@ -17,6 +17,7 @@ import {
 } from "@/hooks/trade/use-account-abstraction-guard";
 import { isSupportedAccountAbstraction, useDefaultDexBalances } from "@/hooks/trade/use-account-balances";
 import { FundsActionGeoExecutionError, useFundsActionAvailability } from "@/hooks/trade/use-funds-action-availability";
+import { type FundsRequestAttempt, useFundsRequestOutcome } from "@/hooks/trade/use-funds-request-outcome";
 import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
 import { useLiveSessionToken } from "@/hooks/wallet/use-live-session-token";
@@ -43,6 +44,7 @@ type TransferDirection = "toSpot" | "toPerp";
 interface TransferSubmission {
 	identity: object;
 	sequence: number;
+	outcome: FundsRequestAttempt;
 	amount: string;
 	toPerp: boolean;
 }
@@ -106,7 +108,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		spotStateStatus === "success" && perpStateStatus === "success" && !isDataStale && !hasBalanceError;
 	const accountModeReady = isSupportedAccountAbstraction(accountAbstraction);
 	const { clientKey, env, exchangeLifecycle, sessionMode: exchangeSessionMode } = useHyperliquid();
-	const toast = accountOutcomeToast({ env, owner: clientKey });
+	const toast = accountOutcomeToast({ env, owner: clientKey }, { waitsForAccount: true });
 	const liveSubmissionIdentityKey = [
 		env,
 		clientKey.toLowerCase(),
@@ -118,6 +120,9 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 	].join(":");
 	const fundsSessionHeld = useFundsSessionHold();
 	const submissionIdentityKey = useHeldWhileResolving(liveSubmissionIdentityKey, fundsSessionHeld);
+	const requestOutcome = useFundsRequestOutcome(
+		useHeldWhileResolving(`${env}:${clientKey.toLowerCase()}`, fundsSessionHeld),
+	);
 	const liveSessionTokenRef = useLiveSessionToken(liveSubmissionIdentityKey, isResolving);
 	useLayoutEffect(() => {
 		const identity = { exchangeLifecycle, key: submissionIdentityKey };
@@ -206,6 +211,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		);
 	}
 	const { mutateAsync: usdClassTransfer, isPending } = useExchange("usdClassTransfer", {
+		onRequestStart: () => requestOutcome.markStarted(submissionRef.current?.outcome),
 		executionGuard: (params) => {
 			try {
 				assertCurrentTransferSubmission(params);
@@ -286,6 +292,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		const submission: TransferSubmission = {
 			identity: submissionIdentity,
 			sequence: submissionSequence,
+			outcome: requestOutcome.begin(() => onOpenChange(false)),
 			amount,
 			toPerp: direction === "toPerp",
 		};
@@ -300,17 +307,26 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 				· {fromLabel} → {toLabel}
 			</span>
 		);
-		let cancelledBeforeSending = false;
+		let failure: { error: unknown } | null = null;
 		try {
 			await usdClassTransfer({ amount, toPerp: direction === "toPerp" });
-			if (isCurrentSubmission()) toast.success(t`Transfer confirmed`, { description: transferSummary });
-		} catch (err) {
-			cancelledBeforeSending = isUnsentFailure(err) && liveSessionTokenRef.current !== submissionSession;
-			if (isCurrentSubmission() && !cancelledBeforeSending) notifyTransferFailure(err);
-		} finally {
-			if (submissionRef.current === submission) submissionRef.current = null;
-			if (isCurrentSubmission() && !cancelledBeforeSending) onOpenChange(false);
+		} catch (error) {
+			failure = { error };
 		}
+		const settled = requestOutcome.settle(submission.outcome);
+		const isCurrent = isCurrentSubmission();
+		if (submissionRef.current === submission) submissionRef.current = null;
+		const cancelledBeforeSending =
+			failure !== null &&
+			!settled.unmounted &&
+			isUnsentFailure(failure.error) &&
+			liveSessionTokenRef.current !== submissionSession;
+		if (cancelledBeforeSending) return;
+		if (isCurrent || settled.reports) {
+			if (failure) notifyTransferFailure(failure.error);
+			else toast.success(t`Transfer confirmed`, { description: transferSummary });
+		}
+		if (isCurrent || settled.closes) onOpenChange(false);
 	}
 
 	function handleAmountChange(value: string) {

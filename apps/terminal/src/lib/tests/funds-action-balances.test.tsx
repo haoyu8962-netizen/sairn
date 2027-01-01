@@ -858,7 +858,10 @@ describe("funds action balance wiring", () => {
 
 		await act(async () => settleMutation());
 		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false));
-		expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: testState.exchangeIdentity.clientKey });
+		expect(scopedOutcomes).toHaveBeenCalledWith(
+			{ env: "Mainnet", owner: testState.exchangeIdentity.clientKey },
+			{ waitsForAccount: true },
+		);
 		expect(toastMocks.success).toHaveBeenCalledExactlyOnceWith("Transfer confirmed", expect.anything());
 		const options = toastMocks.success.mock.calls[0]?.[1] as { description: ReactNode };
 		const host = document.createElement("div");

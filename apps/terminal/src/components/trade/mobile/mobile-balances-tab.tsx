@@ -1,10 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { WalletIcon } from "@phosphor-icons/react";
 import { Button } from "@sairn/ui";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { DataPendingState } from "@/components/ui/data-pending-state";
-import { LazyDialogHost } from "@/components/ui/lazy-dialog-host";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { isTradingToolbarBalancePositive } from "@/domain/trade/balance-toolbar";
 import { getBalanceRowDisplayAvailable } from "@/domain/trade/balances";
@@ -15,27 +14,19 @@ import { useFundsActionAvailability } from "@/hooks/trade/use-funds-action-avail
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { useNumberFormat } from "@/lib/format";
 import { useSpotTokens } from "@/lib/hyperliquid/markets/use-spot-tokens";
-import { createRetryableLazyComponent } from "@/lib/lazy";
-import { useDepositModalActions } from "@/stores/use-global-modal-store";
+import { useDepositModalActions, useTransferModalActions } from "@/stores/use-global-modal-store";
 import { AssetDisplay } from "../components/asset-display";
-
-const TransferModal = createRetryableLazyComponent(() => import("../positions/transfer-modal"), "TransferModal");
-
-type TransferDirection = "toSpot" | "toPerp";
 
 export function MobileBalancesTab() {
 	const { formatToken, formatUSD } = useNumberFormat();
 	const { t } = useLingui();
 	const { getToken } = useSpotTokens();
 	const { open: openDepositModal } = useDepositModalActions();
+	const { open: openTransferModal } = useTransferModalActions();
 	const depositAvailability = useDepositAvailability();
 	const depositNotice = getFundsAvailabilityNotice(depositAvailability);
 	const { hasWalletAccess, sessionMode } = useWalletSession();
 	const transferReasonId = useId();
-	const [transferState, setTransferState] = useState<{
-		open: boolean;
-		direction: TransferDirection;
-	}>({ open: false, direction: "toSpot" });
 	const {
 		accountAbstraction,
 		accountDataReady,
@@ -75,17 +66,6 @@ export function MobileBalancesTab() {
 	}
 
 	const showsTransferReason = agentOnlySession && balances.some(isTransferEligible);
-
-	function handleTransfer(rowType: "perp" | "spot") {
-		setTransferState({
-			open: true,
-			direction: rowType === "perp" ? "toSpot" : "toPerp",
-		});
-	}
-
-	function handleTransferOpenChange(open: boolean) {
-		setTransferState((current) => ({ ...current, open }));
-	}
 
 	if (!isConnected) {
 		if (depositAvailability.path === "sponsored") {
@@ -171,9 +151,9 @@ export function MobileBalancesTab() {
 											disabled={!canTransfer}
 											focusableWhenDisabled
 											aria-describedby={showsDisabledTransfer && transferAgentOnlyReason ? transferReasonId : undefined}
-											onPointerDown={canTransfer ? TransferModal.preload : undefined}
-											onFocus={canTransfer ? TransferModal.preload : undefined}
-											onClick={canTransfer ? () => handleTransfer(row.type) : undefined}
+											onClick={
+												canTransfer ? () => openTransferModal(row.type === "perp" ? "toSpot" : "toPerp") : undefined
+											}
 											className="min-h-11 shrink-0 rounded-[6px] border-transparent bg-fill-weak px-2.5 text-xs font-semibold text-market-close-fg shadow-none hover:bg-fill-press data-disabled:border-transparent active:scale-100"
 										>
 											{t`Transfer`}
@@ -185,13 +165,6 @@ export function MobileBalancesTab() {
 					})}
 				</div>
 			)}
-			<LazyDialogHost open={transferState.open} onOpenChange={handleTransferOpenChange} presentation="modal">
-				<TransferModal
-					open={transferState.open}
-					onOpenChange={handleTransferOpenChange}
-					initialDirection={transferState.direction}
-				/>
-			</LazyDialogHost>
 		</div>
 	);
 }

@@ -66,6 +66,16 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Switching the size unit no longer keeps the number when it cannot be converted. `0.5` USDC used to become `0.5` BTC. An
   amount below the smallest order size is now cleared, and the unit stays as it is while no price is available. The same
   happened with any amount when the browser had no storage space left for the setting; both now change together.
+- Send, Transfer and Withdraw now tell you what happened to a request that was already sent, also when you go back to
+  another page or the legal check fails while it is pending. If your wallet is away when the answer arrives, you see it
+  once the same account is back, unless you reload the page. Before, the result was lost and an empty dialog could come
+  back, as if nothing had been sent.
+- Transfer and Send opened from the Balances tab now work like the same dialogs elsewhere. On phones, Transfer keeps the
+  amount when your wallet briefly reconnects and no longer comes back empty after you sent it. The address and amount you
+  typed are cleared when you switch account or network or sign out.
+- Earn keeps the amount you typed when your wallet briefly reconnects, and tells you what happened to a request that was
+  already sent in the same way, also after you leave the page. Its "status unknown" warning stays through a reconnect.
+- An empty Swap dialog no longer appears on the next page when you leave while a swap is being submitted.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.

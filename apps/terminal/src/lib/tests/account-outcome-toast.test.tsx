@@ -4,7 +4,7 @@ import { act, createContext, useContext } from "react";
 import type { Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
+import { AccountOutcomeHost, accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { Toaster } from "@/components/ui/sonner";
 import { createI18nRoot } from "./harness/react";
 
@@ -32,6 +32,7 @@ describe("account-scoped funds receipts", () => {
 			root.render(
 				<Identity.Provider value={value}>
 					<Toaster />
+					<AccountOutcomeHost />
 				</Identity.Provider>,
 			),
 		);
@@ -47,12 +48,13 @@ describe("account-scoped funds receipts", () => {
 		root = createI18nRoot(container);
 		setIdentity(initial);
 	});
-	afterEach(() => {
+	afterEach(async () => {
+		// Only a toast dismissed by its id leaves Sonner's active list, which the next test's Toaster would show again.
 		act(() => {
-			toast.dismiss();
-			vi.runAllTimers();
-			root.unmount();
+			for (const entry of toast.getToasts()) toast.dismiss(entry.id);
 		});
+		await flush(1000);
+		act(() => root.unmount());
 		container.remove();
 		vi.useRealTimers();
 	});
@@ -142,6 +144,147 @@ describe("account-scoped funds receipts", () => {
 		await flush();
 		setIdentity({ env: "Testnet", clientKey: "disconnected", held: true });
 		expect(container.textContent).not.toContain("123.45");
+	});
+
+	it.each([
+		{ ...initial, clientKey: "disconnected" },
+		{ ...initial, clientKey: "0xdef" },
+		{ ...initial, env: "Testnet" },
+	])("shows a sent request's outcome that arrived under %j once its account is back", async (away) => {
+		const notices = accountOutcomeToast({ env: initial.env, owner: "0xABC" }, { waitsForAccount: true });
+		setIdentity(away);
+		notices.warning("Send status unknown", { duration: Infinity, description: "Check your balances" });
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
+
+		setIdentity({ ...initial, clientKey: "0xdef" });
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
+
+		setIdentity(initial);
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(1);
+		expect(container.textContent).toContain("Send status unknown");
+		expect(container.textContent).toContain("Check your balances");
+
+		act(() => void toast.dismiss());
+		await flush(1000);
+		setIdentity(away);
+		setIdentity(initial);
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
+	});
+
+	const AWAY = [
+		["another account", { ...initial, clientKey: "0xdef" }],
+		["another network", { ...initial, env: "Testnet" }],
+		["a session without a wallet", { ...initial, clientKey: "disconnected" }],
+	] as const;
+
+	function publishSentOutcome() {
+		accountOutcomeToast({ env: initial.env, owner: initial.clientKey }, { waitsForAccount: true }).warning(
+			"Send status unknown",
+			{ duration: Infinity, description: "Check your balances" },
+		);
+	}
+
+	function expectShownOnce() {
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(1);
+		expect(container.textContent?.split("Send status unknown")).toHaveLength(2);
+		expect(container.textContent?.split("Check your balances")).toHaveLength(2);
+	}
+
+	// The identity changes below are back to back: nothing is flushed between them, so Sonner has not mounted the
+	// notice yet when the account leaves again.
+	it.each(AWAY)("keeps a waiting outcome when %s takes over before its notice mounts", async (_, away) => {
+		setIdentity(away);
+		publishSentOutcome();
+		await flush(1000);
+		for (let round = 0; round < 2; round += 1) {
+			setIdentity(initial);
+			setIdentity(away);
+			await flush(1000);
+			expect(container.textContent).toBe("");
+		}
+
+		setIdentity(initial);
+		await flush(1000);
+		expectShownOnce();
+	});
+
+	it.each(AWAY)("keeps an outcome published in front when %s takes over before its notice mounts", async (_, away) => {
+		publishSentOutcome();
+		setIdentity(away);
+		await flush(1000);
+		expect(container.textContent).toBe("");
+
+		setIdentity(initial);
+		await flush(1000);
+		expectShownOnce();
+	});
+
+	it("shows a waiting outcome once when its account leaves and returns before the notice mounts", async () => {
+		setIdentity(AWAY[0][1]);
+		publishSentOutcome();
+		setIdentity(initial);
+		setIdentity(AWAY[0][1]);
+		setIdentity(initial);
+		await flush(1000);
+		expectShownOnce();
+
+		act(() => void toast.dismiss());
+		await flush(1000);
+		setIdentity(AWAY[0][1]);
+		setIdentity(initial);
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
+	});
+
+	it("never shows an outcome while the next account resolves, and keeps it for its own account", async () => {
+		const other = { ...initial, clientKey: "0xdef" };
+		setIdentity(other);
+		publishSentOutcome();
+		setIdentity(initial);
+		setIdentity(other);
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		await flush(1000);
+		expect(container.textContent).toBe("");
+		setIdentity(other);
+		await flush(1000);
+		expect(container.textContent).toBe("");
+
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		setIdentity(initial);
+		await flush(1000);
+		expectShownOnce();
+	});
+
+	it("mounts a waiting outcome while its own account resolves", async () => {
+		setIdentity({ ...initial, clientKey: "0xdef" });
+		publishSentOutcome();
+		setIdentity(initial);
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		await flush(1000);
+		expectShownOnce();
+	});
+
+	it("does not show a receipt mounted for the first time while another account resolves", async () => {
+		const other = { ...initial, clientKey: "0xdef" };
+		accountOutcomeToast({ env: initial.env, owner: initial.clientKey }).success("Sent 123.45 USDC");
+		setIdentity(other);
+		setIdentity({ ...other, clientKey: "disconnected", held: true });
+		await flush(1000);
+		expect(container.textContent).toBe("");
+	});
+
+	it("shows a sent request's outcome at once during a reconnect of its account", async () => {
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		accountOutcomeToast({ env: initial.env, owner: initial.clientKey }, { waitsForAccount: true }).success(
+			"Sent 1 USDC",
+		);
+		await flush(1000);
+		expect(container.textContent).toContain("Sent 1 USDC");
 	});
 
 	it.each([

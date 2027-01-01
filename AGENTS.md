@@ -609,6 +609,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/account-mode-modal.test.tsx \
   src/lib/tests/use-asset-leverage.test.tsx \
   src/lib/tests/funds-dialog-display-submit.test.tsx \
+  src/lib/tests/funds-outcome-after-unmount.test.tsx \
+  src/lib/tests/account-outcome-toast.test.tsx \
   src/lib/tests/funds-action-balances.test.tsx \
   src/lib/tests/exchange-action-acknowledgement.test.ts \
   src/lib/tests/funds-destination-rules.test.ts \
@@ -623,6 +625,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/vault-action-domain.test.ts \
   src/lib/tests/vault-detail-page-outcomes.test.tsx \
   src/lib/tests/earn-action-modal.test.tsx \
+  src/lib/tests/earn-session-reconnect.test.tsx \
   src/lib/tests/earn-domain.test.ts \
   src/lib/tests/earn-view.test.tsx \
   src/lib/tests/earn-interest-history.test.ts \
