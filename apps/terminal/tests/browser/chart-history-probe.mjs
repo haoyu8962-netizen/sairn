@@ -204,7 +204,7 @@ function returnSoonAfterEmptyLoad(resolution, interval, barMs) {
 		await shows("the next trade brings the first one with it", [bar, bar + barMs], [CLOSED, SECOND], 2);
 		await pause(3_000);
 		const asked = (await call("requests")).filter((request) => request === `HYPE ${interval}`).length;
-		check(asked === 3, "the market is loaded once more", asked);
+		check(asked === 3, "the market is asked about once more", asked);
 		await hasNoError("no error covers the chart");
 	};
 }
@@ -290,7 +290,7 @@ const scenarios = {
 		await shows("the trades are there without another one", [bar - MINUTE, bar], [CLOSED, SECOND], 2);
 		await pause(3_000);
 		const asked = (await call("requests")).filter((request) => request === "HYPE 1m").length;
-		check(asked === 3, "the market is loaded once more", asked);
+		check(asked === 3, "the market is asked about once more", asked);
 		await hasNoError("no error covers the chart");
 	},
 

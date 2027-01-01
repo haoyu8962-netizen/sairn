@@ -6,7 +6,6 @@ const LOAD_FRESH_MS = 5_000;
 const MAX_CATCH_UP_BARS = 500;
 
 interface Options {
-	barMs: number;
 	canRequest: () => boolean;
 	fetchFrom: (time: number) => Promise<Bar[]>;
 }
@@ -15,12 +14,11 @@ export type CandleSeries = ReturnType<typeof createCandleSeries>;
 
 // The library can replace its newest bar and append newer ones, nothing else. A stream may therefore open a new
 // bar only after one of its frames has confirmed the newest bar the library holds; until then the bars in between
-// come from a snapshot that starts at that bar. A series whose history came back empty has no bar to start from: it is
-// complete only up to the bar that was open at its request, and a later first frame loads it again.
-export function createCandleSeries({ barMs, canRequest, fetchFrom }: Options) {
+// come from a snapshot that starts at that bar. A series whose history came back empty holds no bar at all: its first
+// frame confirms nothing, and its snapshot starts at the beginning.
+export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 	let last: Bar | undefined;
-	let loadedAt = 0;
-	let emptyUntil = Number.POSITIVE_INFINITY;
+	let loadedAt: number | undefined;
 	let ahead: Bar | undefined;
 	let seenTime = 0;
 	let confirmed = false;
@@ -54,25 +52,20 @@ export function createCandleSeries({ barMs, canRequest, fetchFrom }: Options) {
 		stale = true;
 		attempt += 1;
 		if (!sink || !canRequest()) return;
-		if (!last) {
-			settle();
-			sink.onReload();
-			return;
-		}
-		const from = last.time;
+		const from = last?.time;
 		const current = attempt;
 		requested = current;
-		fetchFrom(from).then(
+		fetchFrom(from ?? 0).then(
 			(bars) => {
 				if (attempt !== current) return;
 				const newest = bars.at(-1);
-				if (newest && (bars[0].time !== from || bars.length > MAX_CATCH_UP_BARS)) {
+				if (newest && (bars[0].time !== (from ?? bars[0].time) || bars.length > MAX_CATCH_UP_BARS)) {
 					settle();
 					sink?.onReload();
 					return;
 				}
 				for (const bar of bars) deliver(bar);
-				if (!newest || seenTime > newest.time) {
+				if (seenTime > (newest?.time ?? 0)) {
 					retry(behindDelayMs);
 					behindDelayMs = Math.min(behindDelayMs * 2, RETRY_MS);
 					return;
@@ -90,7 +83,7 @@ export function createCandleSeries({ barMs, canRequest, fetchFrom }: Options) {
 	function push(bar: Bar) {
 		seenTime = Math.max(seenTime, bar.time);
 		if (last && bar.time < last.time) return;
-		if (!confirmed && bar.time > (last ? last.time : emptyUntil)) {
+		if (!confirmed && loadedAt !== undefined && bar.time > (last?.time ?? 0)) {
 			ahead = bar;
 			if (!stale) catchUp();
 			return;
@@ -113,13 +106,12 @@ export function createCandleSeries({ barMs, canRequest, fetchFrom }: Options) {
 		load: (bar: Bar | undefined, sentAt: number) => {
 			if (last) return;
 			last = bar;
-			emptyUntil = sentAt - (sentAt % barMs);
-			// An empty load counts from its answer: counted from its request, it would repeat without end on a slow network.
-			loadedAt = bar ? sentAt : Date.now();
+			seenTime = Math.max(seenTime, bar?.time ?? 0);
+			loadedAt = sentAt;
 		},
 		open: (onBar: (bar: Bar) => void, onReload: () => void) => {
 			sink = { onBar, onReload };
-			if (loadedAt && (stale || Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
+			if (loadedAt !== undefined && (stale || Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
 		},
 		push,
 		resume: () => {
