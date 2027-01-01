@@ -164,6 +164,105 @@ describe("personal trading limits", () => {
 		expect(f.submitted).toEqual([]);
 	});
 
+	describe("resuming an unfinished binding later", () => {
+		const DAY = 86_400_000;
+		async function unfinished(network: "mainnet" | "testnet") {
+			const f = new Fixture(network, false);
+			f.approved = false;
+			const operator = { book: f.book, directory: f.directory, venue: f.venue };
+			const first = input(OWNER, "7", "25", "75", "60", "3", `BIND ${network}`);
+			await expect(bindAccount({ ...operator, ...first })).rejects.toBeInstanceOf(PromptClosedError);
+			f.agent = listAgents(f.directory)[0];
+			f.now += 60_001;
+			const saved = f.book.current;
+			/** Sairn grants its full term from the moment of signing, whatever this binding still allows. */
+			async function resume() {
+				const ui = input(`SHOW ${network}`);
+				const { ask } = ui.prompt;
+				let signed = 0;
+				ui.prompt.ask = async (question) => {
+					if (!question.includes("完成签名")) return ask(question);
+					signed++;
+					f.approved = true;
+					f.until = f.now + (network === "mainnet" ? 7 : 30) * DAY;
+					return "";
+				};
+				const outcome = await bindAccount({ ...operator, ...ui }).then(
+					() => "bound",
+					(error) => error,
+				);
+				return { ui, outcome, signed };
+			}
+			return { f, operator, saved, resume };
+		}
+		it.each([
+			["mainnet", 8],
+			["mainnet", 6],
+			["testnet", 31],
+			["testnet", 29],
+		] as const)("refuses on %s after %s days before asking for a signature", async (network, days) => {
+			const { f, operator, saved, resume } = await unfinished(network);
+			f.now += days * DAY;
+			const { ui, outcome, signed } = await resume();
+			expect(signed).toBe(0);
+			expect(outcome).toMatchObject({ code: "BINDING_EXPIRED", message: expect.stringContaining("没有签名") });
+			expect(ui.questions).toEqual([]);
+			expect(ui.output.join("\n")).not.toContain("sairn-ai:");
+			expect(f.book.current).toEqual(saved);
+			f.now += 60_001;
+			await removeAccount({ ...operator, ...input(`REMOVED ${network}`) });
+			expect(f.book.current).toBeNull();
+			expect(listAgents(f.directory)).toHaveLength(0);
+		});
+		it.each([
+			["mainnet", 5],
+			["testnet", 28],
+		] as const)("still binds on %s after %s days with the original deadline", async (network, days) => {
+			const { f, saved, resume } = await unfinished(network);
+			f.now += days * DAY;
+			expect(await resume()).toMatchObject({ outcome: "bound", signed: 1 });
+			expect(f.book.active).toMatchObject({ ...saved, approvedUntil: f.until });
+		});
+		it.each([
+			["MODE_CHANGED", { mode: "unifiedAccount" }],
+			["ACCOUNT_MODE", { mode: "portfolioMargin" }],
+			["LEGAL", { allowed: false }],
+			["REGION", { region: false }],
+		] as const)("refuses with %s before asking for a signature", async (code, change) => {
+			const { f, saved, resume } = await unfinished("mainnet");
+			Object.assign(f, change);
+			const { ui, outcome, signed } = await resume();
+			expect(signed).toBe(0);
+			expect(outcome).toMatchObject({ code });
+			expect(ui.questions).toEqual([]);
+			expect(f.book.current).toEqual(saved);
+		});
+		it("does not read a failed check as a missing approval", async () => {
+			const { f, resume } = await unfinished("mainnet");
+			let failed = false;
+			f.infoOverride = (q) => {
+				if (q.type !== "extraAgents" || failed) return undefined;
+				failed = true;
+				throw new Error("lost answer");
+			};
+			const { ui, outcome, signed } = await resume();
+			expect(signed).toBe(0);
+			expect(outcome).toMatchObject({ message: "lost answer" });
+			expect(ui.questions).toEqual([]);
+			f.now += 60_001;
+			expect(await resume()).toMatchObject({ outcome: "bound", signed: 1 });
+		});
+		it("names an approval that was already signed too late", async () => {
+			const { f, resume } = await unfinished("mainnet");
+			f.now += 8 * DAY;
+			f.approved = true;
+			f.until = f.now + 7 * DAY;
+			const { outcome, signed } = await resume();
+			expect(signed).toBe(0);
+			expect(outcome).toMatchObject({ code: "EXPIRED" });
+		});
+	});
+
 	it("reprompts only the invalid field and compares all decimals exactly", async () => {
 		const ui = input(
 			"9",

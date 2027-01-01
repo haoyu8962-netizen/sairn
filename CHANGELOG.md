@@ -51,6 +51,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   changes while the order is being sent.
 - Personal trading now warns when the order cap rules out both perpetual directions or the rolling
   daily cap cannot cover one long and one short. Setup, startup and status checks leave limits unchanged.
+- Resuming an unfinished personal executor setup no longer asks for a wallet signature that cannot be used. When less
+  than 24 hours of the original term remain or the account mode changed, it stops first and explains how to start over.
 - A trailing stop still waiting for its activation price no longer makes the personal executor refuse every request.
   Closes, stops, cancels and order lookups keep working. It is listed as an unsupported order and never counts as a stop.
 - The personal executor now rechecks stop coverage when a client repeats a recorded submission.

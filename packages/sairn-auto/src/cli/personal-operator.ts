@@ -8,7 +8,7 @@ import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../key
 import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
 import { ensure, isRequestId, Refused } from "../personal/contract.ts";
-import { checkAddress, sessionPolicy, usableUntil } from "../personal/profile.ts";
+import { checkAddress, localEnd, sessionPolicy, usableUntil } from "../personal/profile.ts";
 import { describeReceipt, TradingService } from "../personal/service.ts";
 import { listenOnSocket } from "../socket/server.ts";
 import { describeExecutorApproval } from "./executor-approval.ts";
@@ -103,7 +103,13 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 	} else {
 		const p = book.current;
 		write("发现未完成的绑定。只核对同一授权，不会生成第二把钥匙。");
-		const until = await prompt.during(v.verify(p).catch(() => null));
+		// Only a missing approval may lead to another signature request. Any other refusal would outlast it.
+		const until = await prompt.during(
+			v.verify(p).catch((error) => {
+				if (error instanceof Refused && error.code === "APPROVAL") return null;
+				throw error;
+			}),
+		);
 		if (until !== null) {
 			wallet(directory, p.agent);
 			write(`已有链上授权。核对账户 ${p.owner} 和执行器 ${p.agent}\n${describePolicy(p.policy)}`);
@@ -112,6 +118,11 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 			return;
 		}
 		await prompt.during(v.prepareOwner(p.owner));
+		ensure(
+			localEnd(p) - v.now() > 86_400_000,
+			"BINDING_EXPIRED",
+			"这份未完成的绑定剩余不足 24 小时或已到期，不再显示请求，本次没有签名。请重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
+		);
 		write(
 			`请核对原绑定 · ${network} · ${p.owner}\n${describePolicy(p.policy)}\n` +
 				"重新显示请求会沿用原来的 API 钱包和限额。若限额不符合你的意愿，请退出，不要签名。",
