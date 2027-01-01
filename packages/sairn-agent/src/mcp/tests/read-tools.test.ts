@@ -10,6 +10,7 @@ import {
 	INJECTION,
 	l2Book,
 	NOW,
+	perpSnapshot,
 	spotClearinghouseState,
 	spotSnapshot,
 	WHOLE_ACCOUNT,
@@ -180,6 +181,230 @@ describe("get_candles", () => {
 		await session.close();
 	});
 
+	describe("past the 5,000 candles the exchange keeps", () => {
+		const MINUTE = 60_000;
+		const HOUR = 60 * MINUTE;
+		/** Off the minute, as a real clock is. */
+		const CLOCK = NOW + 25_000;
+		const OLDEST_KEPT = NOW - 4999 * MINUTE;
+		const kept = (body: Record<string, unknown>) => {
+			const { startTime, endTime } = body.req as { startTime: number; endTime: number };
+			const first = Math.max(OLDEST_KEPT, Math.ceil(startTime / MINUTE) * MINUTE);
+			const count = Math.max(0, Math.floor((Math.min(endTime, NOW) - first) / MINUTE) + 1);
+			return Array.from({ length: count }, (_, index) => candle(first + index * MINUTE));
+		};
+		const read = async (endTime: number, limit = 100, now = CLOCK) => {
+			const session = await connect({ routes: { candleSnapshot: kept } });
+			session.clock.now = now;
+			const { structured } = await callOk(session, "get_candles", {
+				market: "perp:BTC",
+				interval: "1m",
+				limit,
+				endTime: new Date(endTime).toISOString(),
+			});
+			await session.close();
+			return structured as { candles: unknown[]; note: string | null; olderEndTime: string | null };
+		};
+
+		test.each([
+			["empty answer", NOW - 16 * 24 * 60 * MINUTE, 0],
+			["answer cut short", OLDEST_KEPT + 40 * MINUTE, 41],
+			["answer one candle short", OLDEST_KEPT + 99 * MINUTE - 1, 99],
+		])("an %s says why", async (_, endTime, count) => {
+			const result = await read(endTime);
+			expect(result.candles).toHaveLength(count);
+			expect(result.olderEndTime).toBeNull();
+			expect(result.note).toContain("5,000 most recent candles");
+			expect(result.note).toContain("longer interval");
+		});
+
+		test.each([NOW, NOW + 1, CLOCK, NOW + 59_999])("one candle past the limit says why at clock %d", async (now) => {
+			const result = await read(OLDEST_KEPT + 98 * MINUTE, 100, now);
+			expect(result.candles).toHaveLength(99);
+			expect(result.note).toContain("5,000 most recent candles");
+		});
+
+		test.each([
+			["while the market was looked up", "metaAndAssetCtxs", 1],
+			["while the market was looked up", "metaAndAssetCtxs", 100],
+			["while the candles were read", "candleSnapshot", 1],
+			["while the candles were read", "candleSnapshot", 100],
+		])("a minute that ends %s moves the limit too (%s, limit %i)", async (_, during, limit) => {
+			let now = NOW - 1;
+			const startMinute = () => {
+				now = NOW;
+			};
+			const session = await connect({
+				handler: { now: () => now },
+				routes: {
+					metaAndAssetCtxs: () => {
+						if (during === "metaAndAssetCtxs") startMinute();
+						return perpSnapshot();
+					},
+					candleSnapshot: (body) => {
+						startMinute();
+						return kept(body);
+					},
+				},
+			});
+			const { structured } = await callOk(session, "get_candles", {
+				market: "perp:BTC",
+				interval: "1m",
+				limit,
+				endTime: new Date(NOW - (5001 - limit) * MINUTE).toISOString(),
+			});
+			expect(structured?.candles).toHaveLength(limit - 1);
+			expect(structured?.note).toContain("5,000 most recent candles");
+			await session.close();
+		});
+
+		test.each([1, 100])(
+			"a clock set back over the minute while the candles were read keeps the note, limit %i",
+			async (limit) => {
+				let now = NOW + 100;
+				const session = await connect({
+					handler: { now: () => now },
+					routes: {
+						candleSnapshot: (body) => {
+							now = NOW - 100;
+							return kept(body);
+						},
+					},
+				});
+				const { structured } = await callOk(session, "get_candles", {
+					market: "perp:BTC",
+					interval: "1m",
+					limit,
+					endTime: new Date(NOW - (5001 - limit) * MINUTE).toISOString(),
+				});
+				expect(structured?.candles).toHaveLength(limit - 1);
+				expect(structured?.note).toContain("5,000 most recent candles");
+				await session.close();
+			},
+		);
+
+		test.each([
+			["the market lookup", false, 1],
+			["the market lookup", false, 100],
+			["a retry", true, 1],
+			["a retry", true, 100],
+		])(
+			"a minute that began by %s and was then set back keeps the note (retry %s, limit %i)",
+			async (_, retry, limit) => {
+				let now = NOW - 100;
+				const session = await connect({
+					handler: { now: () => now },
+					routes: {
+						metaAndAssetCtxs: () => {
+							if (!retry) now = NOW + 10;
+							return perpSnapshot();
+						},
+						candleSnapshot: (body, call) => {
+							if (retry && call === 1) {
+								now = NOW + 10;
+								return new Response(null, { status: 503 });
+							}
+							now = NOW - 50;
+							return kept(body);
+						},
+					},
+				});
+				const { structured } = await callOk(session, "get_candles", {
+					market: "perp:BTC",
+					interval: "1m",
+					limit,
+					endTime: new Date(NOW - (5001 - limit) * MINUTE).toISOString(),
+				});
+				expect(session.info.count("candleSnapshot")).toBe(retry ? 2 : 1);
+				expect(structured?.candles).toHaveLength(limit - 1);
+				expect(structured?.note).toContain("5,000 most recent candles");
+				await session.close();
+			},
+		);
+
+		test.each([
+			["began the minute before this clock did", -100, -50, 1],
+			["began the minute before this clock did", -100, -50, 100],
+			["may have answered before the minute began", -50, 10, 100],
+		])("names the limit only as possible when the exchange %s (%i, %i, limit %i)", async (_, before, after, limit) => {
+			let now = NOW + before;
+			const session = await connect({
+				handler: { now: () => now },
+				routes: {
+					candleSnapshot: (body) => {
+						now = NOW + after;
+						return kept(body);
+					},
+				},
+			});
+			const { structured } = await callOk(session, "get_candles", {
+				market: "perp:BTC",
+				interval: "1m",
+				limit,
+				endTime: new Date(NOW - (5001 - limit) * MINUTE).toISOString(),
+			});
+			expect(structured?.candles).toHaveLength(limit - 1);
+			expect(structured?.olderEndTime).toBeNull();
+			expect(structured?.note).toContain("5,000 most recent candles");
+			expect(structured?.note).toContain("before the market was listed");
+			await session.close();
+		});
+
+		test("blames the limit for certain once the window starts well before it", async () => {
+			expect((await read(OLDEST_KEPT + 98 * MINUTE)).note).toContain("part of the time asked for is older");
+		});
+
+		test("a full page has no note, the last one the exchange keeps included", async () => {
+			expect((await read(NOW)).note).toBeNull();
+			const last = await read(OLDEST_KEPT + 99 * MINUTE);
+			expect(last.candles).toHaveLength(100);
+			expect(last.note).toBeNull();
+			expect((await read(Date.parse(last.olderEndTime as string))).note).toContain("5,000");
+		});
+
+		test.each([
+			["newest 1m page", "1m", MINUTE, CLOCK],
+			["newest 1h page", "1h", HOUR, CLOCK],
+			["1h page inside the oldest kept candle", "1h", HOUR, NOW - 4899 * HOUR],
+			["1h page that starts at the oldest kept candle", "1h", HOUR, NOW - 4900 * HOUR],
+			["1m page that starts at the oldest kept candle, on the minute", "1m", MINUTE, NOW - 4900 * MINUTE, NOW],
+			[
+				"1m page that starts at the oldest kept candle, a millisecond later",
+				"1m",
+				MINUTE,
+				NOW - 4900 * MINUTE,
+				NOW + 1,
+			],
+			[
+				"1m page that starts at the oldest kept candle, late in the minute",
+				"1m",
+				MINUTE,
+				NOW - 4900 * MINUTE,
+				NOW + 59_999,
+			],
+		])(
+			"a short %s of a market listed inside it is not blamed on the limit",
+			async (_, interval, length, endTime, clock = CLOCK) => {
+				const newest = Math.floor(endTime / length) * length;
+				const listed = Array.from({ length: 11 }, (_, index) => {
+					const t = newest - (10 - index) * length;
+					return { ...candle(t), T: t + length - 1, i: interval };
+				});
+				const session = await connect({ routes: { candleSnapshot: () => listed } });
+				session.clock.now = clock;
+				const { structured } = await callOk(session, "get_candles", {
+					market: "perp:BTC",
+					interval,
+					limit: 100,
+					endTime: new Date(endTime).toISOString(),
+				});
+				expect(structured?.candles).toHaveLength(11);
+				expect(structured).toMatchObject({ note: null, olderEndTime: null });
+				await session.close();
+			},
+		);
+	});
+
 	test("a bad time or interval is INVALID_ARGUMENT, a broken candle UPSTREAM_INVALID", async () => {
 		const session = await connect({ routes: { candleSnapshot: () => [{ ...candle(NOW), c: null }] } });
 		expect(
@@ -231,6 +456,58 @@ describe("get_account", () => {
 		});
 		const [order] = structured?.openOrders as Record<string, unknown>[];
 		expect(order).toMatchObject({ market: "perp:BTC", side: "buy", orderId: "77", source: "draft" });
+		await session.close();
+	});
+
+	test.each([
+		["unifiedAccount", { shared: "100", perp: null, spot: null }],
+		["portfolioMargin", { shared: "100", perp: null, spot: null }],
+		["disabled", { shared: null, perp: "900", spot: "100" }],
+	])("%s: available is total minus hold, never the distance to liquidation", async (mode, availableUsdc) => {
+		const session = await connect({
+			routes: {
+				userAbstraction: () => mode,
+				spotClearinghouseState: () =>
+					spotClearinghouseState({
+						balances: [
+							{ coin: "USDC", token: 0, total: "1000", hold: "900", entryNtl: "0" },
+							{ coin: "HYPE", token: 150, total: "10", hold: "10", entryNtl: "0" },
+							{ coin: "PURR", token: 1, total: "50", hold: "0", entryNtl: "10" },
+						],
+						tokenToAvailableAfterMaintenance: [
+							[0, "950"],
+							[150, "10"],
+							[1, "20"],
+						],
+					}),
+			},
+		});
+		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		expect(structured?.summary).toMatchObject({ availableUsdc });
+		const balances = structured?.balances as { token: string; available: string }[];
+		expect(Object.fromEntries(balances.map((row) => [row.token, row.available]))).toEqual({
+			USDC: "100",
+			HYPE: "0",
+			PURR: "50",
+		});
+		await session.close();
+	});
+
+	test.each([
+		["12.5", "-12.5"],
+		["-0.5", "0.5"],
+		["0.0", "0"],
+	])("funding the exchange counts as %s paid is shown as %s, signed as in get_history", async (sinceOpen, shown) => {
+		const state = clearinghouseState();
+		(state.assetPositions[0] as { position: Record<string, unknown> }).position.cumFunding = {
+			allTime: "7",
+			sinceOpen,
+			sinceChange: "3",
+		};
+		const session = await connect({ routes: { clearinghouseState: () => state } });
+		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		expect((structured?.positions as { fundingSinceOpen: string }[])[0]?.fundingSinceOpen).toBe(shown);
+		expect(structured?.note).toContain("A negative fundingSinceOpen was paid by the account");
 		await session.close();
 	});
 
@@ -400,6 +677,9 @@ describe("get_history", () => {
 		const busy = await connect({ routes: { userFunding: (body) => page(body.startTime as number) } });
 		const error = await callError(busy, "get_history", { account: ACCOUNT, type: "funding" });
 		expect(error.code).toBe("INVALID_ARGUMENT");
+		expect(error.next).toBe(
+			"Call get_history again with a later since and no cursor. A market does not make the range smaller.",
+		);
 		expect(busy.info.count("userFunding")).toBe(4);
 		await busy.close();
 	});

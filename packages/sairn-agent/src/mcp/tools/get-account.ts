@@ -81,7 +81,12 @@ const NOTES: Record<EquityBasis, string> = {
 };
 const SCOPE_NOTE =
 	"equityUsdc covers spot balances and the main perp DEX only; positions, margin and open orders on other perp DEXs (HIP-3) are not read and not included.";
+const FUNDING_SIGN_NOTE = "A negative fundingSinceOpen was paid by the account, a positive one received.";
 
+/**
+ * What an order can spend, as in the terminal (`docs/order-entry-surface-parity.md`, 现货可用数量). The exchange's
+ * `tokenToAvailableAfterMaintenance` is the distance to liquidation, not an available balance.
+ */
 function freeAmount(total: string, hold: string): string {
 	const free = Big(total).minus(hold);
 	return free.gt(0) ? free.toFixed() : "0";
@@ -137,7 +142,8 @@ function describePositions(state: ClearinghouseState, book: MarketBook, perp: Pe
 			marginUsed: position.marginUsed,
 			liquidationPrice: position.liquidationPx,
 			liquidationDistancePercent: distance,
-			fundingSinceOpen: position.cumFundingSinceOpen,
+			// The exchange counts what the account paid; the terminal and get_history show payments as negative.
+			fundingSinceOpen: Big(position.cumFundingSinceOpen).times(-1).toFixed(),
 		};
 	});
 }
@@ -169,15 +175,13 @@ function describeBalances(spot: SpotClearinghouseState, book: MarketBook, prices
 		const rowValue = price === undefined ? null : total.times(price).toFixed();
 		if (rowValue === null) unpriced.push(token);
 		else value = value.plus(rowValue);
-		const afterMaintenance = balance.token === null ? undefined : spot.availableAfterMaintenance.get(balance.token);
 		rows.push({
 			token,
 			coin,
 			untrustedText: untrusted,
 			total: balance.total,
 			hold: balance.hold,
-			available:
-				afterMaintenance === undefined ? freeAmount(balance.total, balance.hold) : freeAmount(afterMaintenance, "0"),
+			available: freeAmount(balance.total, balance.hold),
 			valueUsdc: rowValue,
 		});
 	}
@@ -208,8 +212,6 @@ function balanceNames(balance: SpotBalance, book: MarketBook) {
 
 function usdcAvailable(spot: SpotClearinghouseState): string {
 	const usdc = spot.balances.find((balance) => balance.token === USDC_TOKEN_INDEX);
-	const afterMaintenance = spot.availableAfterMaintenance.get(USDC_TOKEN_INDEX);
-	if (afterMaintenance !== undefined) return freeAmount(afterMaintenance, "0");
 	return usdc ? freeAmount(usdc.total, usdc.hold) : "0";
 }
 
@@ -392,7 +394,7 @@ export const getAccount: ToolDefinition = {
 				unreadableOpenOrders > 0
 					? " unreadableOpenOrders counts open orders Sairn could not read; they are not in openOrders."
 					: ""
-			} ${POSITION_SIZED_NOTE} A null accountMode, orderType or timeInForce means the exchange sent a value Sairn does not know; its text is in untrustedText.`,
+			} ${FUNDING_SIGN_NOTE} ${POSITION_SIZED_NOTE} A null accountMode, orderType or timeInForce means the exchange sent a value Sairn does not know; its text is in untrustedText.`,
 		});
 		const kept = { balances: balanceRows.length, positions: positions.length, openOrders: openOrders.length };
 		for (const section of ["openOrders", "balances", "positions"] as const) {

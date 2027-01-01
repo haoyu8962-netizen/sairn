@@ -216,9 +216,11 @@ async function loadFunding(
 		skipped += answer.skipped.length;
 		if (answer.received < FUNDING_PAGE_CAP) break;
 		if (page === FUNDING_MAX_PAGES) {
-			throw invalidArgument("There are too many funding payments in this time range to read at once.", {
-				next: "Call get_history again with a later since, or with a market.",
-			});
+			throw new ToolError(
+				"INVALID_ARGUMENT",
+				"There are too many funding payments in this time range to read at once.",
+				"Call get_history again with a later since and no cursor. A market does not make the range smaller.",
+			);
 		}
 		startTime = answer.records.reduce((time, payment) => Math.max(time, payment.time), startTime);
 	}

@@ -553,23 +553,11 @@ export interface SpotBalance {
 
 export interface SpotClearinghouseState {
 	balances: SpotBalance[];
-	/** Token index → amount free after maintenance margin; only unified and portfolio-margin accounts send it. */
-	availableAfterMaintenance: Map<number, string>;
 }
 
 export function readSpotClearinghouseState(value: unknown): SpotClearinghouseState {
 	const read = new Reader("spot account");
 	const state = read.record(value);
-	const availableAfterMaintenance = new Map<number, string>();
-	if (state.tokenToAvailableAfterMaintenance !== undefined) {
-		const entries = read.array(state.tokenToAvailableAfterMaintenance).map((entry) => {
-			const pair = read.array(entry);
-			if (pair.length !== 2) read.fail();
-			return [read.integer(pair[0]), read.decimal(pair[1])] as const;
-		});
-		read.unique(entries.map(([token]) => token));
-		for (const [token, amount] of entries) availableAfterMaintenance.set(token, amount);
-	}
 	const balances = read.array(state.balances).map((entry) => {
 		const balance = read.record(entry);
 		const coin = read.name(balance.coin);
@@ -583,7 +571,7 @@ export function readSpotClearinghouseState(value: unknown): SpotClearinghouseSta
 	});
 	read.unique(balances.filter((balance) => balance.token !== null).map((balance) => balance.token));
 	read.unique(balances.filter((balance) => balance.token === null).map((balance) => balance.coin));
-	return { balances, availableAfterMaintenance };
+	return { balances };
 }
 
 export interface FrontendOrder {
