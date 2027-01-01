@@ -6396,8 +6396,8 @@ msgstr "कोट अपडेट हो गया है। पुष्टि 
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "टाइमिंग को रैंडमाइज़ करें"
+msgid "Randomize size"
+msgstr "आकार को रैंडमाइज़ करें"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx

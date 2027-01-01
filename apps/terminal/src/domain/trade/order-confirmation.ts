@@ -242,7 +242,7 @@ function getTwapPriceRows(
 	const rows: OrderConfirmationRow[] = [
 		{ key: "price", label: t`Price`, value: getMarketExecutionLabel() },
 		{ key: "twapRuntime", label: t`Runtime`, value: getRuntimeValue(draft.twapMinutes, locale) },
-		{ key: "twapRandomize", label: t`Randomize timing`, value: draft.twapRandomize ? t`Yes` : t`No` },
+		{ key: "twapRandomize", label: t`Randomize size`, value: draft.twapRandomize ? t`Yes` : t`No` },
 	];
 	if (isPositive(draft.twapTriggerPrice)) {
 		rows.push({

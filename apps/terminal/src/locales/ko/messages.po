@@ -6396,8 +6396,8 @@ msgstr "견적이 업데이트되었습니다. 확인하기 전에 새 금액을
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "시간 무작위화"
+msgid "Randomize size"
+msgstr "수량 무작위화"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx

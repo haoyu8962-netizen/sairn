@@ -6396,8 +6396,8 @@ msgstr "Quote updated. Review the new amount before confirming."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Randomize timing"
+msgid "Randomize size"
+msgstr "Randomize size"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx

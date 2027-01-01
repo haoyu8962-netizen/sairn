@@ -6396,8 +6396,8 @@ msgstr "報價已更新，請核對新金額後再確認。"
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "隨機化時間"
+msgid "Randomize size"
+msgstr "隨機化數量"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx

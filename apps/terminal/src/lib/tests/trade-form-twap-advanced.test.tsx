@@ -79,7 +79,7 @@ describe("TWAP advanced controls with the real draft store", () => {
 	});
 
 	it("groups randomization and reduce-only without coupling their state", () => {
-		const randomize = checkbox("Randomize timing");
+		const randomize = checkbox("Randomize size");
 		const reduceOnly = checkbox("Reduce Only");
 		const group = container.querySelector('[data-slot="trade-twap-options"]');
 		expect(group?.contains(randomize)).toBe(true);
@@ -97,7 +97,7 @@ describe("TWAP advanced controls with the real draft store", () => {
 
 	it("keeps trading fields disabled while allowing advanced preview and omits reduce-only for spot", () => {
 		act(() => root.render(<Form disabled />));
-		for (const name of ["Randomize timing", "Reduce Only"]) {
+		for (const name of ["Randomize size", "Reduce Only"]) {
 			expect(checkbox(name).hasAttribute("data-disabled")).toBe(true);
 		}
 		const advanced = checkbox("Advanced Settings");
