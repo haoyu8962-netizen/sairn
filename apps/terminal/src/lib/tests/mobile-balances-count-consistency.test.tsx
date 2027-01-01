@@ -56,6 +56,7 @@ vi.mock("@/stores/use-order-entry-store", () => ({
 
 vi.mock("@/stores/use-global-modal-store", () => ({
 	useDepositModalActions: () => ({ open: vi.fn() }),
+	useTransferModalActions: () => ({ open: vi.fn() }),
 }));
 
 vi.mock("@/hooks/trade/use-active-asset-data", () => ({
@@ -101,10 +102,6 @@ vi.mock("@/components/trade/components/asset-display", () => ({
 			{coin}
 		</span>
 	),
-}));
-
-vi.mock("@/components/trade/positions/transfer-modal", () => ({
-	TransferModal: () => null,
 }));
 
 vi.mock("@/hooks/trade/use-account-balances", () => ({

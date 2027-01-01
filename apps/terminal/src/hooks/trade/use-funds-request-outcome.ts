@@ -15,7 +15,7 @@ interface FundsRequestSettlement {
 	reports: boolean;
 	/** The dialog is still mounted for the account that sent the request. */
 	sameAccount: boolean;
-	/** The dialog on screen is still the opening that sent the request. */
+	/** A started request whose opening is still on screen for the same account, also when its submission is stale. */
 	closes: boolean;
 }
 
@@ -28,8 +28,11 @@ interface FundsRequestSettlement {
  * - `reports` is true for every started request. Whether another account, or none, is in front is not decided here:
  *   `accountOutcomeToast` with `waitsForAccount` shows the notice to its own account only, when it is back.
  * - `closes` is true only while the same opening is still shown to the same account.
- * - A dialog that unmounts with a started request ends its opening in the store at once. A dialog mounted later
- *   is therefore always a new opening, which a late answer never closes.
+ *   The Send, Transfer and Withdraw dialogs also close while the submission is current, whatever `closes` says: a
+ *   dialog of the same kind opened again over a mounted one is closed with the old result (operator decision of
+ *   2026-11-23, docs/confirmation-surfaces.md).
+ * - A dialog that unmounts with a started request ends its opening in the store at once. A dialog mounted after
+ *   that is a new opening, which the late answer does not close.
  *
  * Nothing here runs before the SDK call: an attempt that has not started keeps the dialog's own rules, and the
  * execution guards still fail it closed when the dialog unmounts.

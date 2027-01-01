@@ -17,6 +17,8 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-toast";
 import { GlobalModals } from "@/components/trade/components/global-modals";
+import { MobileBalancesTab } from "@/components/trade/mobile/mobile-balances-tab";
+import { BalancesTab } from "@/components/trade/positions/balances-tab";
 import {
 	getGlobalModalOpening,
 	useDepositModalActions,
@@ -61,6 +63,21 @@ vi.mock("sonner", () => {
 });
 
 const balances = vi.hoisted(() => ({ accountAbstraction: "disabled" }));
+const pageState = vi.hoisted(() => {
+	const listeners = new Set<() => void>();
+	let current: { env: "Mainnet" | "Testnet"; tab: "desktop" | "phone" | null } = { env: "Mainnet", tab: null };
+	return {
+		get: () => current,
+		set: (next: Partial<typeof current>) => {
+			current = { ...current, ...next };
+			for (const listener of listeners) listener();
+		},
+		subscribe: (listener: () => void) => {
+			listeners.add(listener);
+			return () => listeners.delete(listener);
+		},
+	};
+});
 const sdk = vi.hoisted(() => ({
 	legalCheck: vi.fn(),
 	preTransferCheck: vi.fn(),
@@ -74,6 +91,13 @@ vi.mock("@sairn/ui", () => {
 	const button = ({ children, disabled, onClick }: ButtonHTMLAttributes<HTMLButtonElement>) =>
 		createElement("button", { disabled, onClick, type: "button" }, children);
 	return {
+		Table: box,
+		TableBody: box,
+		TableCell: box,
+		TableHead: box,
+		TableHeader: box,
+		TableRow: box,
+		Tooltip: box,
 		AdaptiveModal: ({ children, open }: { children: ReactNode; open: boolean }) =>
 			open ? createElement("section", { role: "dialog" }, children) : null,
 		Button: button,
@@ -103,6 +127,7 @@ vi.mock("@sairn/hl-react/provider", async () => {
 		useHyperliquid: () => ({
 			exchangeLifecycle,
 			...useHyperliquidSession(),
+			env: useSyncExternalStore(pageState.subscribe, pageState.get).env,
 			builderConfig: { b: "0x0000000000000000000000000000000000000000", f: 0 },
 			enforceLegalActions: true,
 			exchangeSession: { active: true },
@@ -168,6 +193,36 @@ vi.mock("@/hooks/trade/use-account-balances", async () => {
 		},
 	};
 });
+vi.mock("@/hooks/trade/use-balance-rows", async () => {
+	const { useWalletSession } = await import("@/hooks/wallet/use-wallet-session");
+	const row = { asset: "USDC", type: "spot", available: "100", transferable: "100", total: "100", usdValue: "100" };
+	return {
+		useBalanceRows: () => {
+			const { isConnected } = useWalletSession();
+			const rows = isConnected ? [row] : [];
+			return {
+				accountAbstraction: balances.accountAbstraction,
+				accountDataReady: isConnected,
+				accountModeReady: isConnected,
+				balances: rows,
+				hasError: false,
+				internalTransfersEnabled: isConnected,
+				isConnected,
+				isDataStale: false,
+				isLoading: false,
+				perpBalances: [],
+				perpFundsActionsEnabled: isConnected,
+				spotBalanceRows: rows,
+			};
+		},
+	};
+});
+vi.mock("@/components/trade/components/asset-display", () => ({
+	AssetDisplay: ({ coin }: { coin: string }) => createElement("span", null, coin),
+}));
+vi.mock("@/components/ui/scroll-area", () => ({
+	ScrollArea: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+}));
 vi.mock("@/hooks/trade/use-account-abstraction-guard", () => ({
 	AccountAbstractionExecutionError: class AccountAbstractionExecutionError extends Error {},
 	useAccountAbstractionPreExecutionGuard: () => async () => {},
@@ -295,7 +350,14 @@ function Page() {
 		transfer: useTransferModalActions(),
 		deposit: useDepositModalActions(),
 	};
-	return createElement(GlobalModals, { enableLegalGate: true });
+	const { tab } = useSyncExternalStore(pageState.subscribe, pageState.get);
+	return createElement(
+		"main",
+		null,
+		tab === "desktop" && createElement(BalancesTab),
+		tab === "phone" && createElement(MobileBalancesTab),
+		createElement(GlobalModals, { enableLegalGate: true }),
+	);
 }
 
 function openDialog(dialog: Dialog) {
@@ -373,6 +435,7 @@ describe("a funds request in flight while its dialog unmounts", () => {
 		);
 		resetWalletSessionStage("connected");
 		balances.accountAbstraction = "disabled";
+		pageState.set({ env: "Mainnet", tab: null });
 		resetSendDraft();
 		notices.list = [];
 		notices.dismissed = [];
@@ -654,6 +717,96 @@ describe("a funds request in flight while its dialog unmounts", () => {
 
 		expect(sdk.user[DIALOGS[dialog].method]).not.toHaveBeenCalled();
 		expect(notices.list).toEqual([]);
+	});
+
+	describe.each([
+		["Transfer", "the phone", "phone", "Transfer"],
+		["Transfer", "the desktop", "desktop", "To Perp"],
+		["Send", "the desktop", "desktop", "Send"],
+	] as const)("%s opened from a row of %s Balances tab", (dialog, _surface, tab, rowAction) => {
+		function dialogNode() {
+			return container.querySelector('[role="dialog"]');
+		}
+
+		function pressIn(scope: Element | null, label: string) {
+			const button = [...(scope?.querySelectorAll("button") ?? [])].find((item) => item.textContent?.trim() === label);
+			if (!button) throw new Error(`Missing ${label} button`);
+			act(() => button.click());
+		}
+
+		async function changeStage(stage: WalletSessionStage) {
+			act(() => setWalletSessionStage(stage));
+			await flush();
+		}
+
+		function expectDraft(amount: string) {
+			expect(input("Amount")?.value ?? "").toBe(amount);
+			if (dialog === "Send") expect(input("Destination address")?.value ?? "").toBe(amount && DESTINATION);
+		}
+
+		beforeEach(async () => {
+			act(() => pageState.set({ tab }));
+			await flush();
+			expect(dialogNode()).toBeNull();
+			pressIn(container.querySelector("main"), rowAction);
+			await flush();
+			if (dialog === "Send") type("Destination address", DESTINATION);
+			type("Amount", "10");
+			expectDraft("10");
+		});
+
+		it.each(OUTCOMES)(
+			"reports a %s that arrives during a reconnect once, and no empty form comes back",
+			async (outcome) => {
+				const call = sdk.user[DIALOGS[dialog].method];
+				call.mockReturnValue(
+					new Promise((resolve, reject) => {
+						settleHeld = (result) => {
+							if (result === "success") resolve({ status: "ok", response: { type: "default" } });
+							else if (result === "unknown") reject(new HttpRequestError({ detail: "Request timed out" }));
+							else reject(new ApiRequestError({ status: "err", response: REJECTION }));
+						};
+					}),
+				);
+				pressIn(dialogNode(), dialog);
+				await flush();
+				expect(call).toHaveBeenCalledOnce();
+
+				await changeStage("reconnecting");
+				await act(async () => settleHeld(outcome));
+				await flush();
+				await changeStage("connected");
+
+				expectReported(dialog, outcome);
+				expect(dialogNode()).toBeNull();
+				expect(call).toHaveBeenCalledOnce();
+			},
+		);
+
+		it.each(["reconnecting", "connecting", "directory-initialising"] as const)(
+			"keeps an unsent draft through %s of the same wallet",
+			async (stage) => {
+				await changeStage(stage);
+				await changeStage("connected");
+				expectDraft("10");
+			},
+		);
+
+		it.each([
+			["another account", ["connected-other-owner"]],
+			["another account after a reconnect", ["reconnecting", "connected-other-owner"]],
+			["a sign-out", ["signed-out", "connected"]],
+			["an Agent-only session", ["agent-only"]],
+		] as const)("shows nothing typed before %s", async (_change, stages) => {
+			for (const stage of stages) await changeStage(stage);
+			expectDraft("");
+		});
+
+		it("shows nothing typed on another network", async () => {
+			act(() => pageState.set({ env: "Testnet" }));
+			await flush();
+			expectDraft("");
+		});
 	});
 
 	it("keeps a rejected Send as the retry draft of the account that sent it", async () => {

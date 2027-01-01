@@ -12,6 +12,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   another page or the legal check fails while it is pending. If your wallet is away when the answer arrives, you see it
   once the same account is back, unless you reload the page. Before, the result was lost and an empty dialog could come
   back, as if nothing had been sent.
+- Transfer and Send opened from the Balances tab now work like the same dialogs elsewhere. On phones, Transfer keeps the
+  amount when your wallet briefly reconnects and no longer comes back empty after you sent it. The address and amount you
+  typed are cleared when you switch account or network or sign out.
 - Earn keeps the amount you typed when your wallet briefly reconnects, and tells you what happened to a request that was
   already sent in the same way, also after you leave the page. Its "status unknown" warning stays through a reconnect.
 - An empty Swap dialog no longer appears on the next page when you leave while a swap is being submitted.

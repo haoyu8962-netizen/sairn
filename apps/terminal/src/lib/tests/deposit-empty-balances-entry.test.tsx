@@ -5,8 +5,10 @@ import { I18nProvider } from "@lingui/react";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GlobalModals } from "@/components/trade/components/global-modals";
 import { MobileBalancesTab } from "@/components/trade/mobile/mobile-balances-tab";
 import { BalancesTab } from "@/components/trade/positions/balances-tab";
+import { closeGlobalModal, getGlobalModalOpening } from "@/stores/use-global-modal-store";
 import { stubReducedMotion } from "./harness/media-query";
 
 vi.mock("@/components/trade/components/asset-display", () => ({
@@ -131,7 +133,8 @@ vi.mock("@/lib/hyperliquid/markets/use-spot-tokens", () => ({
 	useSpotTokens: () => ({ getToken: () => undefined }),
 }));
 
-vi.mock("@/stores/use-global-modal-store", () => ({
+vi.mock("@/stores/use-global-modal-store", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/stores/use-global-modal-store")>()),
 	useDepositModalActions: () => ({ open: testState.openDeposit }),
 	useSwapModalActions: () => ({ open: vi.fn() }),
 }));
@@ -142,7 +145,21 @@ vi.mock("@/stores/use-global-settings-store", () => ({
 	useHideSmallBalances: () => true,
 }));
 
-vi.mock("@/components/trade/positions/send-modal", () => ({ SendModal: () => null }));
+vi.mock("@/lib/hyperliquid", () => ({
+	useHyperliquid: () => ({ clientKey: "0xabc", env: "Mainnet", sessionMode: "wallet" }),
+}));
+vi.mock("@/lib/error-reporting/client", () => ({ reportClientError: vi.fn() }));
+vi.mock("@/hooks/trade/use-legal-gate", () => ({ useLegalGate: () => ({ state: "inactive" }) }));
+vi.mock("@/hooks/trade/use-hip3-disclaimer", () => ({ useHip3DisclaimerRequirement: () => ({ isRequired: false }) }));
+vi.mock("@/hooks/trade/use-market-navigation", () => ({ useMarketNavigation: () => vi.fn() }));
+vi.mock("@/components/trade/components/deposit-modal-host", () => ({ DepositModalHost: () => null }));
+vi.mock("@/components/trade/components/hip3-deployer-disclaimer", () => ({ Hip3DeployerDisclaimer: () => null }));
+vi.mock("@/components/trade/components/legal-acceptance-modal", () => ({ LegalAcceptanceModal: () => null }));
+vi.mock("@/components/trade/components/position-dialog-host-gate", () => ({ PositionDialogHostGate: () => null }));
+vi.mock("@/components/trade/components/position-market-close-submit-host-gate", () => ({
+	PositionMarketCloseSubmitHostGate: () => null,
+}));
+vi.mock("@/components/trade/components/trading-onboarding-gate", () => ({ TradingOnboardingGate: () => null }));
 function mockTransferModule() {
 	return { TransferModal: ({ open }: { open: boolean }) => (open ? <input aria-label="Transfer draft" /> : null) };
 }
@@ -178,6 +195,7 @@ describe("empty balance Deposit entries", () => {
 	});
 
 	afterEach(() => {
+		act(() => closeGlobalModal());
 		act(() => root.unmount());
 		container.remove();
 		vi.unstubAllGlobals();
@@ -338,7 +356,7 @@ describe("empty balance Deposit entries", () => {
 			expect(reasonId ? document.getElementById(reasonId)?.textContent : null).toBe(AGENT_ONLY_FUNDS_REASON);
 			act(() => button.click());
 		}
-		expect(container.querySelector('input[aria-label="Transfer draft"]')).toBeNull();
+		expect(getGlobalModalOpening()).toBeNull();
 		expect(testState.openDeposit).not.toHaveBeenCalled();
 		expect(container.textContent).not.toContain("Connect");
 	});
@@ -371,13 +389,15 @@ describe("empty balance Deposit entries", () => {
 				act(() => button.click());
 			}
 			expect(container.textContent).not.toContain(REGION_UNRESOLVED_REASON);
-			expect(container.querySelector('input[aria-label="Transfer draft"]')).toBeNull();
+			expect(getGlobalModalOpening()).toBeNull();
 		},
 	);
 
 	it("retries a failed mobile transfer download with the order draft intact, then preserves the transfer draft across reconnects", async () => {
 		testState.hasBalance = true;
 		stubReducedMotion();
+		vi.stubGlobal("requestIdleCallback", () => 0);
+		vi.stubGlobal("cancelIdleCallback", () => {});
 		const modulePath = "@/components/trade/positions/transfer-modal";
 		const failedImport = vi.fn(() => {
 			throw new Error("Failed to fetch dynamically imported module: /assets/transfer-modal.js");
@@ -389,6 +409,7 @@ describe("empty balance Deposit entries", () => {
 					<I18nProvider i18n={i18n}>
 						<input aria-label="Order draft" />
 						<MobileBalancesTab />
+						<GlobalModals />
 					</I18nProvider>,
 				),
 			);
@@ -434,6 +455,21 @@ describe("empty balance Deposit entries", () => {
 		testState.isDataStale = false;
 		renderMobile();
 		expect(container.querySelector('input[aria-label="Transfer draft"]')).toBe(draft);
+	});
+
+	it("opens Transfer and Send through the global funds dialogs on both surfaces", () => {
+		testState.hasBalance = true;
+		renderEntries();
+		for (const [label, opening] of [
+			["To Perp", /^internalTransfer:/],
+			["Send", /^send:/],
+			["Transfer", /^internalTransfer:/],
+		] as const) {
+			const button = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === label);
+			act(() => button?.click());
+			expect(getGlobalModalOpening()).toMatch(opening);
+			act(() => closeGlobalModal());
+		}
 	});
 
 	it("opens Deposit from both desktop and mobile when the path is available", () => {

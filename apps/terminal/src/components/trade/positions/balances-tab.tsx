@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button, Checkbox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip } from "@sairn/ui";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
@@ -16,7 +16,12 @@ import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { useSpotTokens } from "@/lib/hyperliquid/markets/use-spot-tokens";
-import { useDepositModalActions, useSwapModalActions } from "@/stores/use-global-modal-store";
+import {
+	useDepositModalActions,
+	useSendModalActions,
+	useSwapModalActions,
+	useTransferModalActions,
+} from "@/stores/use-global-modal-store";
 import { useGlobalSettingsActions, useHideSmallBalances } from "@/stores/use-global-settings-store";
 import { AssetDisplay } from "../components/asset-display";
 import {
@@ -35,10 +40,6 @@ import {
 	positionsPanelTableShellClass,
 	positionsPanelTabRootClass,
 } from "./positions-panel-table-styles";
-import { SendModal } from "./send-modal";
-import { TransferModal } from "./transfer-modal";
-
-type TransferDirection = "toSpot" | "toPerp";
 
 interface Props {
 	toolbarTarget?: HTMLElement | null;
@@ -54,23 +55,9 @@ export function BalancesTab({ toolbarTarget }: Props) {
 	const depositAvailability = useDepositAvailability();
 	const { hasWalletAccess, sessionMode } = useWalletSession();
 	const { open: openSwapModal } = useSwapModalActions();
+	const { open: openTransferModal } = useTransferModalActions();
+	const { open: openSendModal } = useSendModalActions();
 	const fundsReasonId = useId();
-	const [transferState, setTransferState] = useState<{
-		open: boolean;
-		direction: TransferDirection;
-	}>({
-		open: false,
-		direction: "toSpot",
-	});
-	const [sendState, setSendState] = useState<{
-		open: boolean;
-		asset: string;
-		accountType: "perp" | "spot";
-	}>({
-		open: false,
-		asset: DEFAULT_QUOTE_TOKEN,
-		accountType: "spot",
-	});
 
 	const {
 		accountAbstraction,
@@ -116,19 +103,7 @@ export function BalancesTab({ toolbarTarget }: Props) {
 
 	function handleTransferClick(row: BalanceRow) {
 		if (row.asset !== DEFAULT_QUOTE_TOKEN) return;
-		const direction: TransferDirection = row.type === "perp" ? "toSpot" : "toPerp";
-		setTransferState({
-			open: true,
-			direction,
-		});
-	}
-
-	function handleSendClick(row: BalanceRow) {
-		setSendState({
-			open: true,
-			asset: row.asset,
-			accountType: row.type,
-		});
+		openTransferModal(row.type === "perp" ? "toSpot" : "toPerp");
 	}
 
 	function renderBalanceRow(row: BalanceRow) {
@@ -236,7 +211,7 @@ export function BalancesTab({ toolbarTarget }: Props) {
 								intent="neutral"
 								size="xxs"
 								{...lockedActionProps}
-								onClick={canSend ? () => handleSendClick(row) : undefined}
+								onClick={canSend ? () => openSendModal(row.asset, row.type) : undefined}
 								className={balancesTableActionClass}
 							>
 								{t`Send`}
@@ -356,19 +331,6 @@ export function BalancesTab({ toolbarTarget }: Props) {
 					</div>
 				)}
 			</div>
-
-			<TransferModal
-				open={transferState.open}
-				onOpenChange={(open) => setTransferState((prev) => ({ ...prev, open }))}
-				initialDirection={transferState.direction}
-			/>
-
-			<SendModal
-				open={sendState.open}
-				onOpenChange={(open) => setSendState((prev) => ({ ...prev, open }))}
-				initialAsset={sendState.asset}
-				initialAccountType={sendState.accountType}
-			/>
 		</div>
 	);
 }
