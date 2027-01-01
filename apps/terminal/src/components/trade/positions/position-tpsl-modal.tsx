@@ -1280,7 +1280,7 @@ function PositionTpSlForm({
 							}
 							return { state: "blocked" } as const;
 						}
-						if (submission.state === "reconciling") return { state: "uncertain" } as const;
+						if (submission.state === "reconciling") return { state: "reconciling" } as const;
 						assertCompleteOrderResponse(submission.result, activeExpectedCount);
 						completedMutation = true;
 					}
@@ -1344,15 +1344,13 @@ function PositionTpSlForm({
 				});
 			} else if (lockResult.value.state === "blocked") {
 				updateOrderQueueItem(queueId, { status: "failed", error: getSubmitFeedback({ kind: "blocked" }) });
-			} else if (lockResult.value.state === "uncertain") {
-				updateOrderQueueItem(queueId, { status: "confirming" });
 			} else if (lockResult.value.state === "failed") {
 				updateOrderQueueItem(queueId, {
 					status: lockResult.value.uncertain ? "unconfirmed" : "failed",
 					...(lockResult.value.replacementRefused ? { message: tpSlReplacementNotPlacedMessage } : {}),
 					error: getSubmitFeedback(toSubmitError(lockResult.value.error, lockResult.value.uncertain)),
 				});
-			} else {
+			} else if (lockResult.value.state === "confirmed") {
 				updateOrderQueueItem(queueId, { status: "success", message: msg`Updated` });
 			}
 		} catch (err) {

@@ -11,7 +11,12 @@ import {
 } from "@/hooks/trade/use-position-limit-close-submit";
 import { getNumberFormatters } from "@/lib/format";
 import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
-import { type OrderQueueItem, removeOrderQueueItem, useOrderQueue } from "@/stores/use-order-queue-store";
+import {
+	type OrderQueueItem,
+	removeOrderQueueItem,
+	updateOrderQueueItem,
+	useOrderQueue,
+} from "@/stores/use-order-queue-store";
 import { createExchangeHarness } from "./harness/hyperliquid-exchange";
 import { createI18nRoot } from "./harness/react";
 
@@ -395,7 +400,10 @@ describe("usePositionLimitCloseSubmit", () => {
 	});
 
 	it("keeps reconciliation terminal and prevents retrying the ambiguous submit", async () => {
-		mocks.submitOrder.mockResolvedValueOnce({ state: "reconciling", submissionId: "submission-1" });
+		mocks.submitOrder.mockImplementationOnce(async (_params: OrderParams, options: { queueId: string }) => {
+			updateOrderQueueItem(options.queueId, { status: "confirming" });
+			return { state: "reconciling", submissionId: "submission-1" };
+		});
 
 		await act(async () => {
 			const outcome = await currentHook().submit({ price: "100", size: "1" });

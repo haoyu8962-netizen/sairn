@@ -208,7 +208,12 @@ import { DEFAULT_SWAP_SLIPPAGE_BPS, getMaxSwapInput } from "@/domain/trade/swap"
 import { type ActionFailure, describeActionFailure } from "@/lib/errors/action-error";
 import { getNumberFormatters } from "@/lib/format";
 import { getSpotSwapFeedback } from "@/lib/trade/spot-swap-feedback";
-import { getOrderQueueItem, getOrderQueueItems, removeOrderQueueItem } from "@/stores/use-order-queue-store";
+import {
+	getOrderQueueItem,
+	getOrderQueueItems,
+	removeOrderQueueItem,
+	updateOrderQueueItem,
+} from "@/stores/use-order-queue-store";
 
 function setInputValue(input: HTMLInputElement, value: string) {
 	const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -719,7 +724,10 @@ describe("SpotSwapModal submission", () => {
 		["blocked", "failed"],
 		["reconciling", "confirming"],
 	] as const)("keeps a %s submission in the same notification task", async (state, status) => {
-		mocks.submitOrder.mockResolvedValueOnce({ state });
+		mocks.submitOrder.mockImplementationOnce(async (_params: unknown, options: { queueId: string }) => {
+			if (state === "reconciling") updateOrderQueueItem(options.queueId, { status: "confirming" });
+			return { state };
+		});
 		await act(async () => confirm().click());
 		expect(queuedItem()).toMatchObject({ status });
 		expect(mocks.closeSwap).toHaveBeenCalledOnce();

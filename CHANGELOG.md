@@ -10,6 +10,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 - When a TP/SL change cancels the old order and the new one turns out to be rejected only after a lost reply, the
   notification now says that the old TP/SL was cancelled and the new one was not placed, also after a reload.
+- A TP/SL change, a market or limit close, Close All, Reverse or a swap whose reply is lost no longer stays on
+  "Confirming — do not resubmit" when the exchange had already reported the result before the request timed out. The
+  notification now shows that result.
 - In the TP/SL dialog, a stop loss set on the profit side of your entry price, or a take profit on the loss side, no longer
   shows its amount as an ordinary loss or profit. The amount stays blank, as the percentage already did, so editing it
   cannot start from a wrong number.

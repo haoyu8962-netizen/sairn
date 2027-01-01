@@ -278,7 +278,6 @@ export function usePositionMarketCloseSubmit() {
 					}
 					if (submission.state === "reconciling") {
 						updateOrderQueueItem(queueId, {
-							status: "confirming",
 							children: getOrderQueueItem(queueId)?.children?.map((child) =>
 								child.status === "pending" ? { ...child, status: "unknown" } : child,
 							),

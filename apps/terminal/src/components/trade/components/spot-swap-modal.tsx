@@ -370,9 +370,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 			);
 			if (submission.state === "blocked") {
 				updateOrderQueueItem(queueId, { status: "failed", error: orderSubmissionFeedback("blocked-order") });
-			} else if (submission.state === "reconciling") {
-				updateOrderQueueItem(queueId, { status: "confirming" });
-			} else {
+			} else if (submission.state !== "reconciling") {
 				throwIfAnyResponseError(submission.result.response?.data?.statuses);
 				const children = getCloseOrderFeedbackChildren(
 					[{ assetId: expectedOrder.a, market: spotMarket.pairName, size: expectedOrder.s }],
