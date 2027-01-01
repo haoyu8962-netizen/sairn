@@ -226,6 +226,7 @@ export function TpSlSection({
 				icon={TrendUpIcon}
 				value={tpPrice}
 				onChange={onTpPriceChange}
+				onPriceBlur={onTpPriceBlur}
 				percentOptions={TP_QUICK_PERCENT_OPTIONS}
 				onPercentClick={handleTpPercentClick}
 				pnlValue={tpPnl}
@@ -252,6 +253,7 @@ export function TpSlSection({
 				icon={TrendDownIcon}
 				value={slPrice}
 				onChange={onSlPriceChange}
+				onPriceBlur={onSlPriceBlur}
 				percentOptions={SL_QUICK_PERCENT_OPTIONS}
 				onPercentClick={handleSlPercentClick}
 				pnlValue={slPnl}

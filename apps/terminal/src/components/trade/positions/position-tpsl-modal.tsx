@@ -1157,6 +1157,14 @@ function PositionTpSlForm({
 		}
 	}
 
+	function handlePriceBlur(type: "tp" | "sl") {
+		const value = type === "tp" ? tpPriceInput : slPriceInput;
+		const normalized = formatPriceForInput(value, priceMarket);
+		if (!toBig(normalized)?.gt(0) || toBig(value)?.eq(normalized)) return;
+		if (type === "tp") setTpPriceInput(normalized);
+		else setSlPriceInput(normalized);
+	}
+
 	function handleLinkedReturnChange(type: "tp" | "sl", value: string) {
 		if (!/^\d*\.?\d*$/.test(value)) return;
 		if (type === "tp") setTpReturnDraft(value);
@@ -1482,6 +1490,8 @@ function PositionTpSlForm({
 						slPrice={slDisplayPrice}
 						onTpPriceChange={(value) => handlePriceChange("tp", value)}
 						onSlPriceChange={(value) => handlePriceChange("sl", value)}
+						onTpPriceBlur={() => handlePriceBlur("tp")}
+						onSlPriceBlur={() => handlePriceBlur("sl")}
 						tpError={shownErrors.tp}
 						slError={shownErrors.sl}
 						quickPercentMode="roe"

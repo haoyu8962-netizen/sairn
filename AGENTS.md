@@ -564,6 +564,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/position-limit-close-modal.test.tsx \
   src/lib/tests/use-after-press.test.tsx \
   src/lib/tests/position-tpsl-modal.test.tsx \
+  src/lib/tests/position-tpsl-price-commit.test.tsx \
   src/lib/tests/leverage-modal.test.tsx \
   src/lib/tests/margin-mode-modal.test.tsx \
   src/lib/tests/order-submission-wiring.test.ts \
