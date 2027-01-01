@@ -818,6 +818,7 @@ export function TradePanel() {
 			slPrice: slPriceInput,
 			scaleStartPrice: scaleStartPriceInput,
 			scaleEndPrice: scaleEndPriceInput,
+			scaleLevels: scaleLevelsNum,
 		},
 	};
 	const visibleValidationErrors = getOrderValidationPresentation(

@@ -35,6 +35,7 @@ interface PresentationState {
 		slPrice: string;
 		scaleStartPrice: string;
 		scaleEndPrice: string;
+		scaleLevels: number | null;
 	};
 }
 
@@ -77,6 +78,7 @@ export function getOrderValidationPresentation(
 			return false;
 		if (error.id === "enter-trigger-price" && !state.draft.triggerPrice.trim()) return false;
 		if (error.id === "enter-tpsl-price" && !state.draft.tpPrice.trim() && !state.draft.slPrice.trim()) return false;
+		if (error.id === "scale-levels-range" && state.draft.scaleLevels === null) return false;
 		if (
 			error.id === "enter-price-range" &&
 			(!state.draft.scaleStartPrice.trim() || !state.draft.scaleEndPrice.trim()) &&

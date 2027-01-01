@@ -393,8 +393,7 @@ function ActionsProbe() {
 /** The phone surface as `MobileTradeLayout` mounts it; `revision` makes every test render reach the view. */
 function MobileSurface({ revision }: { revision: number }) {
 	const sizeMode = useSizeMode();
-	const { setSizeMode } = useOrderEntryActions();
-	return createElement(MobileTradeView, { key: "view", sizeMode, onSizeModeChange: setSizeMode, "data-revision": revision } as never);
+	return createElement(MobileTradeView, { key: "view", sizeMode, "data-revision": revision } as never);
 }
 
 function draft(patch: Partial<OrderDraft> = {}): OrderDraft {

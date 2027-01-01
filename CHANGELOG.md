@@ -33,6 +33,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Changing the market while the TP/SL dialog is open no longer lets the dialog, or the page you return to, show another
   market's price after the browser was in the background. Recent trades can no longer stay empty when you change the market
   before its first trades arrive.
+- Typing a decimal over a selected number no longer loses its point. With `1.5` selected, typing `.5` gave `5`, ten times
+  the size or price you meant, in the order form and every other number field that uses the same input.
+- The number of orders in a Scale order can be cleared and retyped. Clearing it used to put 4 back at once, so typing `2`
+  gave 42 orders. An empty field now keeps the order button off until you type a number.
+- Number fields that take no negative value now ignore a pasted or inserted minus sign, as they already ignored the key.
+- Switching the size unit no longer keeps the number when it cannot be converted. `0.5` USDC used to become `0.5` BTC. An
+  amount below the smallest order size is now cleared, and the unit stays as it is while no price is available. The same
+  happened with any amount when the browser had no storage space left for the setting; both now change together.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.

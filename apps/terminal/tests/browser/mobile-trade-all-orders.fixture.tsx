@@ -402,7 +402,7 @@ function Fixture() {
 							data-order-type={orderType}
 							className="flex min-h-0 min-w-0 flex-[1.53] flex-col self-stretch"
 						>
-							<MobileTradeView embedded sizeMode={sizeMode} onSizeModeChange={actions.setSizeMode} />
+							<MobileTradeView embedded sizeMode={sizeMode} />
 						</div>
 					</MobileTradeOrderSplit>
 				) : quietAudit ? (
