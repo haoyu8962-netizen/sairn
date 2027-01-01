@@ -8,7 +8,7 @@ import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../key
 import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
 import { ensure, isRequestId, Refused } from "../personal/contract.ts";
-import { checkAddress, localEnd, sessionPolicy, usableUntil } from "../personal/profile.ts";
+import { checkAddress, localEnd, type Profile, sessionPolicy, usableUntil } from "../personal/profile.ts";
 import { describeReceipt, TradingService } from "../personal/service.ts";
 import { listenOnSocket } from "../socket/server.ts";
 import { describeExecutorApproval } from "./executor-approval.ts";
@@ -69,6 +69,20 @@ function wallet(directory: string, agent: string) {
 	return key;
 }
 
+/** The account mode is part of the binding, so setup can only start over once it differs. */
+async function verifySetup(venue: PersonalVenue, p: Profile) {
+	try {
+		return await venue.verify(p);
+	} catch (error) {
+		if (error instanceof Refused && error.code === "MODE_CHANGED")
+			throw new Refused(
+				error.code,
+				"账户模式与绑定时不同，这份绑定不能继续，请勿再次签名。若已签过授权，先在 Sairn 移除 sairn-ai。再重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
+			);
+		throw error;
+	}
+}
+
 export async function bindAccount({ book, venue: v, directory, prompt, write }: Operator) {
 	const network = book.network;
 	write(`Sairn · ${network} · ${PAGE[network]}\n${RISK}`);
@@ -105,7 +119,7 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 		write("发现未完成的绑定。只核对同一授权，不会生成第二把钥匙。");
 		// Only a missing approval may lead to another signature request. Any other refusal would outlast it.
 		const until = await prompt.during(
-			v.verify(p).catch((error) => {
+			verifySetup(v, p).catch((error) => {
 				if (error instanceof Refused && error.code === "APPROVAL") return null;
 				throw error;
 			}),
@@ -114,7 +128,7 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 			wallet(directory, p.agent);
 			write(`已有链上授权。核对账户 ${p.owner} 和执行器 ${p.agent}\n${describePolicy(p.policy)}`);
 			await accept(prompt, `RESUME ${network}`);
-			book.save({ type: "approved", data: { until: await prompt.during(v.verify(p)) } });
+			book.save({ type: "approved", data: { until: await prompt.during(verifySetup(v, p)) } });
 			return;
 		}
 		await prompt.during(v.prepareOwner(p.owner));
@@ -134,7 +148,7 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 	wallet(directory, p.agent);
 	write(describeExecutorApproval(network, PAGE[network], p.owner, p.agent, "personal"));
 	await prompt.ask("本人在 Sairn 完成签名后按回车核对，未确认时按 Ctrl-C 退出 > ");
-	const until = await prompt.during(v.verify(p));
+	const until = await prompt.during(verifySetup(v, p));
 	book.save({ type: "approved", data: { until } });
 }
 

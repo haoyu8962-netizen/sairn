@@ -237,6 +237,44 @@ describe("personal trading limits", () => {
 			expect(ui.questions).toEqual([]);
 			expect(f.book.current).toEqual(saved);
 		});
+		it.each([
+			["before any approval", false],
+			["after the approval was signed", true],
+		] as const)("says how to start over when the account mode changed %s", async (_, signedBefore) => {
+			const { f, operator, resume } = await unfinished("mainnet");
+			f.mode = "unifiedAccount";
+			f.approved = signedBefore;
+			f.until = f.now + 7 * DAY;
+			const { outcome, signed } = await resume();
+			expect(signed).toBe(0);
+			expect(outcome).toMatchObject({ code: "MODE_CHANGED" });
+			for (const step of ["移除 sairn-ai", "选项 4 清理", "选项 1 重新绑定"]) expect(outcome.message).toContain(step);
+			f.approved = false;
+			f.now += 60_001;
+			await removeAccount({ ...operator, ...input("REMOVED mainnet") });
+			expect(listAgents(f.directory)).toHaveLength(0);
+			await expect(
+				bindAccount({ ...operator, ...input(OWNER, "7", "25", "75", "60", "3", "BIND mainnet") }),
+			).rejects.toBeInstanceOf(PromptClosedError);
+			expect(f.book.current).toMatchObject({ mode: "unifiedAccount" });
+		});
+		it("says how to start over when the account mode changes while the wallet signs", async () => {
+			const { f, operator } = await unfinished("mainnet");
+			const ui = input("SHOW mainnet");
+			const { ask } = ui.prompt;
+			ui.prompt.ask = async (question) => {
+				if (!question.includes("完成签名")) return ask(question);
+				f.approved = true;
+				f.until = f.now + 7 * DAY;
+				f.mode = "unifiedAccount";
+				return "";
+			};
+			await expect(bindAccount({ ...operator, ...ui })).rejects.toMatchObject({
+				code: "MODE_CHANGED",
+				message: expect.stringMatching(/移除 sairn-ai.*选项 4 清理.*选项 1 重新绑定/),
+			});
+			expect(f.book.active).toBeNull();
+		});
 		it("does not read a failed check as a missing approval", async () => {
 			const { f, resume } = await unfinished("mainnet");
 			let failed = false;
