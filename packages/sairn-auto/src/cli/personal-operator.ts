@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { platform } from "node:os";
 import { readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
-import type { PersonalVenue } from "../hyperliquid/personal-venue.ts";
+import { NotApprovedError, type PersonalVenue } from "../hyperliquid/personal-venue.ts";
 import { AlreadyRunningError } from "../journal/instance-lock.ts";
 import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../keys/agent-key.ts";
 import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
@@ -70,17 +70,32 @@ function wallet(directory: string, agent: string) {
 }
 
 /** The account mode is part of the binding, so setup can only start over once it differs. */
+const MODE_CHANGED =
+	"账户模式与绑定时不同，这份绑定不能继续，请勿再次签名。若已签过授权，先在 Sairn 移除 sairn-ai。再重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。";
+
 async function verifySetup(venue: PersonalVenue, p: Profile) {
 	try {
 		return await venue.verify(p);
 	} catch (error) {
-		if (error instanceof Refused && error.code === "MODE_CHANGED")
-			throw new Refused(
-				error.code,
-				"账户模式与绑定时不同，这份绑定不能继续，请勿再次签名。若已签过授权，先在 Sairn 移除 sairn-ai。再重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
-			);
+		if (error instanceof Refused && error.code === "MODE_CHANGED") throw new Refused(error.code, MODE_CHANGED);
 		throw error;
 	}
+}
+
+/** When the approval of an unfinished binding ends; null when it certainly has none and its term allows a request. */
+async function findApproval(venue: PersonalVenue, p: Profile) {
+	try {
+		return await verifySetup(venue, p);
+	} catch (error) {
+		// Only a certain absence may lead to another signature request. Any other refusal would outlast it.
+		if (!(error instanceof NotApprovedError)) throw error;
+	}
+	ensure(
+		localEnd(p) - venue.now() > 86_400_000,
+		"BINDING_EXPIRED",
+		"这份未完成的绑定剩余不足 24 小时或已到期，不再显示请求，本次没有签名。请重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
+	);
+	return null;
 }
 
 export async function bindAccount({ book, venue: v, directory, prompt, write }: Operator) {
@@ -110,20 +125,19 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 				"确认后才会创建本机 API 钱包。主钱包签名后将授予账户级交易权限。",
 		);
 		await accept(prompt, `BIND ${network}`);
-		const issuedAt = await prompt.during(v.refresh());
+		ensure(
+			(await prompt.during(v.recheckMode(owner))) === mode,
+			"MODE_CHANGED",
+			"填写期间账户模式已变化，尚未创建 API 钱包，也没有签名。请重新绑定。",
+		);
+		const issuedAt = v.now();
 		book.check();
 		const agent = createAgentKey(directory);
 		book.save({ type: "pending", data: { owner, network, agent, mode, policy, issuedAt, profileId: randomUUID() } });
 	} else {
 		const p = book.current;
 		write("发现未完成的绑定。只核对同一授权，不会生成第二把钥匙。");
-		// Only a missing approval may lead to another signature request. Any other refusal would outlast it.
-		const until = await prompt.during(
-			verifySetup(v, p).catch((error) => {
-				if (error instanceof Refused && error.code === "APPROVAL") return null;
-				throw error;
-			}),
-		);
+		const until = await prompt.during(findApproval(v, p));
 		if (until !== null) {
 			wallet(directory, p.agent);
 			write(`已有链上授权。核对账户 ${p.owner} 和执行器 ${p.agent}\n${describePolicy(p.policy)}`);
@@ -131,17 +145,18 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 			book.save({ type: "approved", data: { until: await prompt.during(verifySetup(v, p)) } });
 			return;
 		}
-		await prompt.during(v.prepareOwner(p.owner));
-		ensure(
-			localEnd(p) - v.now() > 86_400_000,
-			"BINDING_EXPIRED",
-			"这份未完成的绑定剩余不足 24 小时或已到期，不再显示请求，本次没有签名。请重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
-		);
+		ensure((await prompt.during(v.prepareOwner(p.owner))) === p.mode, "MODE_CHANGED", MODE_CHANGED);
 		write(
 			`请核对原绑定 · ${network} · ${p.owner}\n${describePolicy(p.policy)}\n` +
 				"重新显示请求会沿用原来的 API 钱包和限额。若限额不符合你的意愿，请退出，不要签名。",
 		);
 		await accept(prompt, `SHOW ${network}`);
+		// The question has no time limit, so nothing that was checked before it still counts.
+		ensure(
+			(await prompt.during(findApproval(v, p))) === null,
+			"ALREADY_APPROVED",
+			"等待期间查到了原授权，没有显示新的请求，请勿再次签名。请重开启动器，选同一网络，用选项 1 核对后继续。",
+		);
 	}
 	const p = book.current;
 	ensure(p, "BOOK", "未能保存绑定。");

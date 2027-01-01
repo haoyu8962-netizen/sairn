@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { bindAccount, removeAccount } from "../cli/personal-operator.ts";
 import { askPolicy, askSessionAmounts, describePolicy } from "../cli/personal-policy.ts";
@@ -22,6 +24,12 @@ function input(...answers: string[]) {
 	};
 	return { prompt, questions, output, write: (text: string) => output.push(text) };
 }
+
+/** Every file of the executor: its journal and its keys. */
+const filesOf = (f: Fixture) =>
+	readdirSync(f.directory, { withFileTypes: true })
+		.filter((entry) => entry.isFile())
+		.map(({ name }) => [name, readFileSync(join(f.directory, name), "utf8")]);
 
 describe("personal trading limits", () => {
 	it("requires an explicit session amount and calculates a two-order budget with decimal arithmetic", async () => {
@@ -176,12 +184,15 @@ describe("personal trading limits", () => {
 			f.now += 60_001;
 			const saved = f.book.current;
 			/** Sairn grants its full term from the moment of signing, whatever this binding still allows. */
-			async function resume() {
+			async function resume(whileAsked = () => {}) {
 				const ui = input(`SHOW ${network}`);
 				const { ask } = ui.prompt;
 				let signed = 0;
 				ui.prompt.ask = async (question) => {
-					if (!question.includes("完成签名")) return ask(question);
+					if (!question.includes("完成签名")) {
+						whileAsked();
+						return ask(question);
+					}
 					signed++;
 					f.approved = true;
 					f.until = f.now + (network === "mainnet" ? 7 : 30) * DAY;
@@ -193,7 +204,19 @@ describe("personal trading limits", () => {
 				);
 				return { ui, outcome, signed };
 			}
-			return { f, operator, saved, resume };
+			/** Resumes where nothing may be shown, signed or recorded. `asked` is how often the person was asked. */
+			async function refuses(expected: object, asked: 0 | 1, whileAsked?: () => void) {
+				const files = filesOf(f);
+				const { ui, outcome, signed } = await resume(whileAsked);
+				expect(signed).toBe(0);
+				expect(outcome).toMatchObject(expected);
+				expect(ui.questions).toHaveLength(asked);
+				expect(ui.output.join("\n")).not.toMatch(/sairn-ai:|校验码/);
+				expect(filesOf(f)).toEqual(files);
+				expect(f.book.current).toEqual(saved);
+				expect(f.book.active).toBeNull();
+			}
+			return { f, operator, saved, resume, refuses };
 		}
 		it.each([
 			["mainnet", 8],
@@ -290,6 +313,101 @@ describe("personal trading limits", () => {
 			f.now += 60_001;
 			expect(await resume()).toMatchObject({ outcome: "bound", signed: 1 });
 		});
+		const MODE_CHANGED = {
+			code: "MODE_CHANGED",
+			message: expect.stringMatching(/移除 sairn-ai.*选项 4 清理.*选项 1 重新绑定/),
+		};
+		it("refuses a mode that changed between the two checks before the request", async () => {
+			const { f, refuses } = await unfinished("mainnet");
+			let reads = 0;
+			f.infoOverride = (q) =>
+				q.type === "userAbstraction" ? (++reads === 1 ? "disabled" : "unifiedAccount") : undefined;
+			await refuses(MODE_CHANGED, 0);
+		});
+		it.each([
+			["the mode changed", MODE_CHANGED, (f: Fixture) => Object.assign(f, { mode: "unifiedAccount" })],
+			["the terms were withdrawn", { code: "LEGAL" }, (f: Fixture) => Object.assign(f, { allowed: false })],
+			["the region changed", { code: "REGION" }, (f: Fixture) => Object.assign(f, { region: false })],
+			[
+				"the first request was signed",
+				{ code: "ALREADY_APPROVED", message: expect.stringContaining("请勿再次签名") },
+				(f: Fixture) => Object.assign(f, { approved: true, until: f.now + 7 * DAY }),
+			],
+		])("checks everything again after SHOW: %s", async (_, expected, change) => {
+			const { f, refuses } = await unfinished("mainnet");
+			await refuses(expected, 1, () => change(f));
+		});
+		it.each([
+			["mainnet", 7, 1_000, 2_000],
+			["mainnet", 7, 1_000, 1_000],
+			["mainnet", 7, 3 * DAY, 4 * DAY],
+			["testnet", 30, 1_000, 2_000],
+		] as const)(
+			"on %s refuses a term of %s days that ran short while SHOW waited (%#)",
+			async (network, days, spare, wait) => {
+				const { f, saved, refuses } = await unfinished(network);
+				f.now = (saved?.issuedAt ?? 0) + (days - 1) * DAY - spare;
+				await refuses({ code: "BINDING_EXPIRED" }, 1, () => {
+					f.now += wait;
+				});
+			},
+		);
+		it("still binds after a long wait that leaves more than 24 hours", async () => {
+			const { f, saved, resume } = await unfinished("mainnet");
+			const wait = () => {
+				f.now = (saved?.issuedAt ?? 0) + 6 * DAY - 1;
+			};
+			expect(await resume(wait)).toMatchObject({ outcome: "bound", signed: 1 });
+			expect(f.book.active).toMatchObject({ ...saved, approvedUntil: f.until });
+		});
+		it.each([
+			["is lost", () => Promise.reject(new Error("lost answer")), { message: "lost answer" }],
+			[
+				"is lost after every other answer arrived",
+				() => new Promise((_, reject) => setTimeout(() => reject(new Error("lost late")), 20)),
+				{ message: "lost late" },
+			],
+			["is unreadable", () => ({ time: "soon" }), {}],
+			["disagrees with this computer", (f: Fixture) => ({ time: f.now - 60_000 }), { code: "CLOCK" }],
+		] as const)("refuses when the exchange time after SHOW %s", async (_, answer, expected) => {
+			const { f, refuses } = await unfinished("mainnet");
+			await refuses(expected, 1, () => {
+				f.infoOverride = (q) => (q.type === "exchangeStatus" ? answer(f) : undefined);
+			});
+		});
+		const agentOf = (user: string) => ({ role: "agent", data: { user } });
+		const contradictions: [string, (agent: string) => { role?: unknown; agents?: unknown }][] = [
+			["the key is this owner's agent but is not listed", () => ({ role: agentOf(OWNER) })],
+			["the key is another account's agent", () => ({ role: agentOf(`0x${"e".repeat(40)}`) })],
+			["the key is an account of its own", () => ({ role: { role: "user" } })],
+			["the key has an unknown role", () => ({ role: { role: "new kind" } })],
+			["the role is unreadable", () => ({ role: [] })],
+			["the key is listed but has no role", (address) => ({ agents: [{ address, name: "sairn-ai", validUntil: 1 }] })],
+			["the name belongs to another key", () => ({ agents: [{ address: OWNER, name: "sairn-ai", validUntil: 1 }] })],
+			["the list is unreadable", () => ({ agents: {} })],
+		];
+		const contradict = (f: Fixture, { role, agents }: { role?: unknown; agents?: unknown }) => {
+			f.infoOverride = (q) => {
+				if (q.type === "userRole" && q.user === f.agent) return role;
+				return q.type === "extraAgents" ? agents : undefined;
+			};
+		};
+		it.each(contradictions)("does not take it for a missing approval when %s", async (_, answers) => {
+			const before = await unfinished("mainnet");
+			contradict(before.f, answers(before.f.agent));
+			await before.refuses({}, 0);
+			const after = await unfinished("mainnet");
+			await after.refuses({}, 1, () => contradict(after.f, answers(after.f.agent)));
+		});
+		it("stops at a contradiction even when the next answer no longer shows it", async () => {
+			const { f, resume, refuses } = await unfinished("mainnet");
+			let reads = 0;
+			f.infoOverride = (q) =>
+				q.type === "userRole" && q.user === f.agent && ++reads === 1 ? agentOf(OWNER) : undefined;
+			await refuses({ code: "APPROVAL", message: expect.stringContaining("避免重复签名") }, 0);
+			f.now += 60_001;
+			expect(await resume()).toMatchObject({ outcome: "bound", signed: 1 });
+		});
 		it("names an approval that was already signed too late", async () => {
 			const { f, resume } = await unfinished("mainnet");
 			f.now += 8 * DAY;
@@ -298,6 +416,43 @@ describe("personal trading limits", () => {
 			const { outcome, signed } = await resume();
 			expect(signed).toBe(0);
 			expect(outcome).toMatchObject({ code: "EXPIRED" });
+		});
+	});
+
+	describe("a first binding that waits for the person", () => {
+		const DAY = 86_400_000;
+		async function bind(whileAsked: (f: Fixture) => void) {
+			const f = new Fixture("mainnet", false);
+			f.approved = false;
+			const ui = input(OWNER, "7", "25", "75", "60", "3", "BIND mainnet");
+			const { ask } = ui.prompt;
+			ui.prompt.ask = async (question) => {
+				if (question.includes("BIND mainnet")) whileAsked(f);
+				return ask(question);
+			};
+			const files = filesOf(f);
+			const error = await bindAccount({ ...ui, book: f.book, venue: f.venue, directory: f.directory }).catch((e) => e);
+			return { f, ui, error, files };
+		}
+		it("starts the term when the person has confirmed, not before", async () => {
+			const { f, ui, error } = await bind((waiting) => {
+				waiting.now += 8 * DAY;
+			});
+			expect(error).toBeInstanceOf(PromptClosedError);
+			expect(ui.output.at(-1)).toContain("sairn-ai:");
+			expect(f.book.current?.issuedAt).toBe(f.now);
+		});
+		it.each([
+			["the mode changed", { mode: "unifiedAccount" }, { code: "MODE_CHANGED" }],
+			["the mode is no longer supported", { mode: "portfolioMargin" }, { code: "ACCOUNT_MODE" }],
+		])("creates no key and shows no request when %s meanwhile", async (_, change, expected) => {
+			const { f, ui, error, files } = await bind((waiting) => Object.assign(waiting, change));
+			expect(error).toMatchObject(expected);
+			expect(ui.questions.at(-1)).toContain("BIND mainnet");
+			expect(ui.output.join("\n")).not.toMatch(/sairn-ai:|校验码/);
+			expect(filesOf(f)).toEqual(files);
+			expect(f.book.current).toBeNull();
+			expect(listAgents(f.directory)).toEqual([]);
 		});
 	});
 

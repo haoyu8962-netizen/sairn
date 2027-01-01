@@ -3,7 +3,7 @@ import { EXECUTOR_AGENT_NAME } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { ageOf, ExchangeClock, type LocalClock, type Moment, momentOf, systemClock } from "../clock.ts";
 import { ACTION_LIFETIME_MS, ACTION_SETTLE_MARGIN_MS, READ_TIMEOUT_MS, SNAPSHOT_MAX_AGE_MS } from "../limits.ts";
-import { ensure, type Intent, type Market } from "../personal/contract.ts";
+import { ensure, type Intent, type Market, Refused } from "../personal/contract.ts";
 import { type Inputs, increasesRisk, isProtected, type Plan } from "../personal/plan.ts";
 import type { ActiveProfile, Mode, Profile } from "../personal/profile.ts";
 import { localEnd, usableUntil } from "../personal/profile.ts";
@@ -43,6 +43,15 @@ const ENDPOINTS = {
 export function personalVenue(network: DraftNetwork) {
 	const { exchange, region } = ENDPOINTS[network];
 	return new PersonalVenue(network, createPost(exchange), (signal) => getRegion(region, signal));
+}
+
+const NOT_CONFIRMED = "未能确认该账户的唯一 sairn-ai 授权和归属，请在 Sairn 核对，避免重复签名。";
+
+/** The list and the key's own role agree that this key was never approved. Nothing else allows a request for it. */
+export class NotApprovedError extends Refused {
+	constructor() {
+		super("APPROVAL", NOT_CONFIRMED);
+	}
 }
 
 function isAbsent(answer: unknown) {
@@ -136,28 +145,36 @@ export class PersonalVenue {
 		ensure(agents.length === 0, "AGENT_EXISTS", "已有具名 API 钱包，请先在 Sairn 确认其用途。本机不会覆盖授权。");
 		return mode;
 	}
+	/** The mode and the exchange's time once more, for after a question that a person may leave open for days. */
+	async recheckMode(owner: string) {
+		const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
+		const [mode] = await Promise.all([this.#mode(owner, signal), this.refresh(signal)]);
+		return mode;
+	}
 	async #agents(user: string, signal: AbortSignal) {
 		return readAgents(await this.#info("extraAgents", { user }, signal));
 	}
+	/** When the approval ends; null only when it is certain that there is none, which takes the key's role to tell. */
 	async #authorization(p: Profile, signal: AbortSignal, verifyOwner: boolean, exclusive = false) {
 		ensure(p.network === this.network, "WRONG_NETWORK", "网络不匹配。");
-		const [agents, owner, mode] = await Promise.all([
+		const [agents, role, mode] = await Promise.all([
 			this.#agents(p.owner, signal),
-			verifyOwner ? this.#info("userRole", { user: p.agent }, signal).then(readOwner) : Promise.resolve(p.owner),
+			verifyOwner ? this.#info("userRole", { user: p.agent }, signal) : undefined,
 			this.#mode(p.owner, signal),
 		]);
 		ensure(mode === p.mode, "MODE_CHANGED", "账户模式已变化，请本人核对。");
 		// Other named wallets must never mask a replacement or duplicate of this binding.
 		const matches = agents.filter((a) => a.name.toLowerCase() === EXECUTOR_AGENT_NAME || a.address === p.agent);
+		if (verifyOwner && matches.length === 0 && readObject(role).role === "missing") return null;
 		const listed = matches[0];
 		ensure(
-			owner === p.owner &&
+			(!verifyOwner || readOwner(role) === p.owner) &&
 				matches.length === 1 &&
 				listed.address === p.agent &&
 				listed.name === EXECUTOR_AGENT_NAME &&
 				listed.validUntil !== null,
 			"APPROVAL",
-			"未能确认该账户的唯一 sairn-ai 授权和归属，请在 Sairn 核对，避免重复签名。",
+			NOT_CONFIRMED,
 		);
 		ensure(
 			!exclusive || agents.length === 1,
@@ -174,6 +191,7 @@ export class PersonalVenue {
 			trade ? this.#regionCheck(signal) : undefined,
 		]);
 		const now = this.now();
+		if (until === null) throw new NotApprovedError();
 		ensure(
 			p.issuedAt <= now + 2_000 &&
 				Math.min(until, localEnd(p)) > now + ACTION_LIFETIME_MS &&

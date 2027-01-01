@@ -402,11 +402,11 @@ describe("the foreground delivery path", () => {
 			const invoke = (method: Method, args: Record<string, unknown> = {}) =>
 				requestPersonal(socketPath(f.directory), { ...f.message(method, args), profileId: active.profileId });
 			expect(f.reads.filter((t) => t === "userRole")).toHaveLength(2);
-			expect(f.weight).toBe(246);
+			expect(f.weight).toBe(266);
 			expect((await invoke("get_account")).isError).toBe(false);
-			expect(f.weight).toBe(246 + 106);
+			expect(f.weight).toBe(266 + 106);
 			expect((await invoke("get_quote", { market: LONG.market })).isError).toBe(false);
-			const before = 246 + 106 + 64;
+			const before = 266 + 106 + 64;
 			expect(f.weight).toBe(before);
 			const ready = await invoke("preview_order", LONG);
 			expect(ready.data).toMatchObject({ state: "not_submitted" });
