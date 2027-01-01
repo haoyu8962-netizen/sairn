@@ -10416,7 +10416,7 @@ msgstr "볼트"
 msgid "Verification reference"
 msgstr "검증 참조 정보"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "확인된 지갑 잔고: {0}"

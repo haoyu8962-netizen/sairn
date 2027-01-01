@@ -741,6 +741,20 @@ describe("MobileTradeView order-size validation accessibility", () => {
 		expect(available?.textContent).toMatch(/^Available \S+ USDC$/);
 	});
 
+	it.each([
+		["sell", 1.9996, "Available 1.999 BTC"],
+		["sell", 1.5, "Available 1.500 BTC"],
+		["buy", 99.996, "Available 99.99 USDC"],
+	] as const)("never rounds the spot balance a %s can use up past %s", async (side, balance, expected) => {
+		activateLocale("en");
+		testState.kind = "spot";
+		testState.side = side;
+		testState.availableBalance = balance;
+		await renderView(root);
+		const available = container.querySelector<HTMLButtonElement>('button[title="Use max available balance"]');
+		expect(available?.textContent).toBe(expected);
+	});
+
 	it("lets the Privy owner enable trading without any wagmi client", async () => {
 		activateLocale("en");
 		testState.tradingReady = false;

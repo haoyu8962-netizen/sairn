@@ -10416,7 +10416,7 @@ msgstr "Bóvedas"
 msgid "Verification reference"
 msgstr "Referencia de verificación"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Saldo verificado del monedero: {0}"

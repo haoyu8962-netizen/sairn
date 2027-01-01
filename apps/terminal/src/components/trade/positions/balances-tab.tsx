@@ -16,6 +16,7 @@ import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { useSpotTokens } from "@/lib/hyperliquid/markets/use-spot-tokens";
+import { formatBalanceAmount } from "@/lib/trade/balance-format";
 import { useDepositModalActions, useSwapModalActions } from "@/stores/use-global-modal-store";
 import { useGlobalSettingsActions, useHideSmallBalances } from "@/stores/use-global-settings-store";
 import { AssetDisplay } from "../components/asset-display";
@@ -46,7 +47,8 @@ interface Props {
 
 export function BalancesTab({ toolbarTarget }: Props) {
 	const { t } = useLingui();
-	const { formatToken, formatUSD } = useNumberFormat();
+	const numberFormat = useNumberFormat();
+	const { formatUSD } = numberFormat;
 	const { getToken } = useSpotTokens();
 	const hideSmallBalances = useHideSmallBalances();
 	const { setHideSmallBalances } = useGlobalSettingsActions();
@@ -189,17 +191,17 @@ export function BalancesTab({ toolbarTarget }: Props) {
 					</div>
 				</TableCell>
 				<TableCell size="dense" className={cn(balancesTableCellClass, "text-right tabular-nums text-market-close-fg")}>
-					{formatToken(row.total, decimals)}
+					{formatBalanceAmount(row.total, { decimals }, numberFormat)}
 				</TableCell>
 				<TableCell size="dense" className={cn(balancesTableCellClass, "text-right tabular-nums text-market-close-fg")}>
 					{row.tradeAvailable !== undefined ? (
 						<Tooltip content={t`Balance available to trade`} side="top">
 							<span className="cursor-default border-b border-dashed border-market-close-stroke-control">
-								{displayAvailable === null ? "—" : formatToken(displayAvailable, decimals)}
+								{displayAvailable === null ? "—" : formatBalanceAmount(displayAvailable, { decimals }, numberFormat)}
 							</span>
 						</Tooltip>
 					) : (
-						formatToken(displayAvailable, decimals)
+						formatBalanceAmount(displayAvailable, { decimals }, numberFormat)
 					)}
 				</TableCell>
 				<TableCell size="dense" className={cn(balancesTableCellClass, "text-right tabular-nums text-market-close-fg")}>

@@ -10416,7 +10416,7 @@ msgstr "Хранилища"
 msgid "Verification reference"
 msgstr "Сведения для проверки"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Подтвержденный баланс кошелька: {0}"

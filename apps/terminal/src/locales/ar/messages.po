@@ -10416,7 +10416,7 @@ msgstr "الخزائن"
 msgid "Verification reference"
 msgstr "مرجع التحقق"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "رصيد المحفظة المتحقق منه: {0}"

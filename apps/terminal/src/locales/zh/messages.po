@@ -10416,7 +10416,7 @@ msgstr "金库"
 msgid "Verification reference"
 msgstr "验证参考"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "已验证的钱包余额：{0}"

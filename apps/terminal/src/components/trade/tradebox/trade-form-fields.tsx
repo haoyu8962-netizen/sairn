@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import type { ValidationError } from "@/lib/errors/types";
 import { useNumberFormat } from "@/lib/format";
 import { useSelectedMarketInfo } from "@/lib/hyperliquid";
+import { formatBalanceAmount } from "@/lib/trade/balance-format";
 import { formatDecimalFloor, toNumberOrZero } from "@/lib/trade/numbers";
 import {
 	canUseTpSl as canUseTpSlForOrder,
@@ -98,7 +99,7 @@ export function TradeFormFields({
 	onSizeInteractionChange,
 	onSwapClick,
 }: Props) {
-	const { formatDecimalString, formatToken, markLeadingSign } = useNumberFormat();
+	const { formatDecimalString, markLeadingSign } = useNumberFormat();
 	const { t } = useLingui();
 	const sizeFieldId = useId();
 	const sizeErrorId = useId();
@@ -230,10 +231,11 @@ export function TradeFormFields({
 	function formatAvailableBalance(): string {
 		const isBaseToken = isSpotMarket && side === "sell";
 		const decimals = isBaseToken ? szDecimals : 2;
-		return formatToken(!isConnected || isBalanceAvailabilityBlocked ? "0" : displayAvailableBalance, {
-			decimals,
-			symbol: displayAvailableBalanceToken ?? undefined,
-		});
+		return formatBalanceAmount(
+			!isConnected || isBalanceAvailabilityBlocked ? "0" : displayAvailableBalance,
+			{ decimals, symbol: displayAvailableBalanceToken ?? undefined },
+			{ formatDecimalString },
+		);
 	}
 
 	function getSwapAction() {

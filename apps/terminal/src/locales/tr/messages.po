@@ -10416,7 +10416,7 @@ msgstr "Kasalar"
 msgid "Verification reference"
 msgstr "Doğrulama referansı"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Doğrulanmış cüzdan bakiyesi: {0}"

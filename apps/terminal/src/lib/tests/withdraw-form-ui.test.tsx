@@ -238,6 +238,11 @@ describe("WithdrawForm UI", () => {
 		expect(onAmountChange).toHaveBeenCalledWith("1000000000000000.99");
 	});
 
+	it("never rounds the USDC held in the Spot account up", async () => {
+		await renderForm({ showSpotFundsNotice: true, spotAvailable: 1234.999 });
+		expect(container.textContent).toContain("Funds are in Spot account: 1,234.99 USDC");
+	});
+
 	it("keeps the external owner destination a focusable read-only field on desktop", async () => {
 		const destination = "0x1111111111111111111111111111111111111111";
 		await renderForm({ destination, destinationRequired: false });

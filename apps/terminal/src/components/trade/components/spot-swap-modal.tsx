@@ -38,6 +38,7 @@ import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { type ExchangeParams, useHyperliquid } from "@/lib/hyperliquid";
 import { useMarketsInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
+import { formatBalanceAmount } from "@/lib/trade/balance-format";
 import { deriveOrderOutcome } from "@/lib/trade/extract-order-status";
 import { toBig } from "@/lib/trade/numbers";
 import { orderSubmissionFeedback } from "@/lib/trade/order-submission-feedback";
@@ -745,10 +746,10 @@ function TokenBalance({
 	onMaxClick?: () => void;
 	disabled?: boolean;
 }) {
-	const { formatToken } = useNumberFormat();
+	const numberFormat = useNumberFormat();
 	if (!show) return null;
 
-	const formattedBalance = formatToken(balance, { decimals: 4, symbol: balanceToken });
+	const formattedBalance = formatBalanceAmount(balance, { decimals: 4, symbol: balanceToken }, numberFormat);
 	if (!editable) {
 		return <span className="text-3xs text-fg-muted tabular-nums leading-none">{`${label}: ${formattedBalance}`}</span>;
 	}

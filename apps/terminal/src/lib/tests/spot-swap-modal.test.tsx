@@ -396,6 +396,15 @@ describe("SpotSwapModal submission", () => {
 		expect(getMaxSwapInput(Number(exactBalance), true, DEFAULT_SWAP_SLIPPAGE_BPS, 8)).not.toBe(expected);
 	});
 
+	it("shows the available balance cut off at four decimals, never rounded up past what is held", () => {
+		mocks.spotTotal = "99.99996";
+		act(() => root.render(createElement(SpotSwapModal, { key: "rounding" })));
+		const maxButton = [...container.querySelectorAll("button")].find((button) =>
+			button.textContent?.startsWith("Available:"),
+		);
+		expect(maxButton?.textContent).toBe("Available: 99.9999 USDC");
+	});
+
 	it("offers only the balance that margin and orders do not hold", () => {
 		mocks.spotTotal = "488.239063";
 		mocks.spotHold = "388.239063";

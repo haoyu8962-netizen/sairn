@@ -9,6 +9,7 @@ import { USDC_DECIMALS } from "@/config/contracts";
 import type { UsdcRoutingQueryStatus } from "@/domain/trade/usdc-routing";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
+import { formatBalanceAmount } from "@/lib/trade/balance-format";
 import { floorToString, limitDecimalInput } from "@/lib/trade/numbers";
 import { getMinimumWithdrawal, getWithdrawalNetReceived, type WithdrawalRoute } from "@/lib/trade/withdrawal";
 import { FUNDS_MODAL_HEADING_SLOT, FUNDS_MODAL_LEADING_HEADING_CLASS } from "@/lib/ui/funds-modal-scroll";
@@ -280,7 +281,8 @@ export function WithdrawForm({
 			{showSpotFundsNotice && (
 				<div className="rounded-[10px] border border-market-close-warning/30 bg-warning-soft px-3 py-2.5 text-xs leading-[17px] text-market-close-warning">
 					<div className="tabular-nums">
-						<Trans>Funds are in Spot account</Trans>: {formatNumber(spotAvailable, 2)} USDC
+						<Trans>Funds are in Spot account</Trans>:{" "}
+						{formatBalanceAmount(spotAvailable, { decimals: 2, symbol: "USDC" }, { formatDecimalString })}
 					</div>
 					{onTransferClick ? (
 						<Button
