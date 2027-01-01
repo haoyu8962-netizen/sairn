@@ -171,7 +171,10 @@ export function readOrders(value: unknown): OpenOrder[] {
 		const oid = readInteger(o.oid);
 		readable(oid > 0 && !seen.has(oid) && (o.side === "B" || o.side === "A"));
 		seen.add(oid);
-		const kind = readText(o.orderType);
+		const type = readText(o.orderType);
+		const kind = /^(?:(?:Stop |Take Profit )?(?:Limit|Market)|Twap Slice)$/.test(type) ? type : "other";
+		// A trailing stop that waits for its activation has no trigger price yet.
+		const trigger = readFlag(o.isTrigger) ? unsigned(o.triggerPx, kind !== "other") : "0";
 		return {
 			coin: readText(o.coin),
 			oid,
@@ -180,10 +183,10 @@ export function readOrders(value: unknown): OpenOrder[] {
 			originalSize: unsigned(o.origSz),
 			isPositionTpsl: readFlag(o.isPositionTpsl),
 			limitPrice: unsigned(o.limitPx),
-			...(readFlag(o.isTrigger) ? { triggerPrice: unsigned(o.triggerPx, true) } : {}),
+			...(Big(trigger).gt(0) ? { triggerPrice: trigger } : {}),
 			reduceOnly: readFlag(o.reduceOnly),
 			hasChildren: readList(o.children).length > 0,
-			kind: /^(?:(?:Stop |Take Profit )?(?:Limit|Market)|Twap Slice)$/.test(kind) ? kind : "other",
+			kind,
 		};
 	});
 }

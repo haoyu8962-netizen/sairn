@@ -76,6 +76,22 @@ changes, not evidence that a build has been deployed or accepted on real devices
   changes while the order is being sent.
 - Personal trading now warns when the order cap rules out both perpetual directions or the rolling
   daily cap cannot cover one long and one short. Setup, startup and status checks leave limits unchanged.
+- After trading is stopped, the private preview client is told that the run has stopped and how to look up an order.
+  It used to report that the person had declined, although nobody was asked.
+- Resuming an unfinished personal executor setup no longer asks for a wallet signature that cannot be used. When 24 hours
+  and 11 minutes or less of the original term remain, so that signing could leave no time to open a position, or the
+  account switched between manual and unified mode, it stops first and explains how to start over. It checks again after you confirm, however long that took, and asks for a new signature
+  only when the exchange shows no approval for this executor at that moment. It cannot tell one that you approved and
+  removed before. A first setup also stops if the mode changes meanwhile. When all of this took less than a minute, it
+  waits out the rest of that minute before it starts, so the first quote and order preview are not refused. When the
+  clock check fails, it says that the approval is unverified, never that nothing was signed.
+- The personal executor no longer sends a new position, a spot buy or a leverage change once 24 hours or less of the
+  approval remain. An order confirmed just before that moment could still go out just after it. It now stops when less
+  than five seconds are left before the limit. Closes, stops, take profits, cancels and spot sales are unaffected.
+- A trailing stop still waiting for its activation price no longer makes the personal executor refuse every request.
+  Closes, stops, cancels and order lookups keep working. It is listed as an unsupported order and never counts as a stop.
+- AI tools: a trailing stop still waiting for its activation price is listed without a trigger price, and its status can
+  be looked up. Lists left it out and only counted it, and the status lookup failed.
 - The personal executor now rechecks stop coverage when a client repeats a recorded submission.
   A removed stop could previously appear active. The executor still sends each order only once.
 - Personal trading setup now explains and checks each limit separately. You can correct a market or limit

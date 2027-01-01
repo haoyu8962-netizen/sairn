@@ -2,9 +2,10 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { connection } from "../cli/personal-connect.ts";
-import { runPersonal } from "../cli/personal-operator.ts";
-import type { Prompt } from "../cli/prompt.ts";
+import { bindAccount, runPersonal } from "../cli/personal-operator.ts";
+import { type Prompt, PromptClosedError } from "../cli/prompt.ts";
 import { listAgents } from "../keys/agent-key.ts";
+import { minimumEntry, readProposal } from "../mcp/personal-proposal.ts";
 import { requestPersonal } from "../mcp/personal-server.ts";
 import type { Method } from "../personal/contract.ts";
 import { socketPath } from "../socket/path.ts";
@@ -402,11 +403,11 @@ describe("the foreground delivery path", () => {
 			const invoke = (method: Method, args: Record<string, unknown> = {}) =>
 				requestPersonal(socketPath(f.directory), { ...f.message(method, args), profileId: active.profileId });
 			expect(f.reads.filter((t) => t === "userRole")).toHaveLength(2);
-			expect(f.weight).toBe(246);
+			expect(f.weight).toBe(266);
 			expect((await invoke("get_account")).isError).toBe(false);
-			expect(f.weight).toBe(246 + 106);
+			expect(f.weight).toBe(266 + 106);
 			expect((await invoke("get_quote", { market: LONG.market })).isError).toBe(false);
-			const before = 246 + 106 + 64;
+			const before = 266 + 106 + 64;
 			expect(f.weight).toBe(before);
 			const ready = await invoke("preview_order", LONG);
 			expect(ready.data).toMatchObject({ state: "not_submitted" });
@@ -430,6 +431,77 @@ describe("the foreground delivery path", () => {
 			code: "APPROVAL",
 		});
 		expect(f.submitted).toHaveLength(1);
+	});
+	/** The latest moment of a seven-day term at which a new request is still shown. */
+	const LAST_START = 6 * 86_400_000 - 11 * 60_000 - 1;
+	it.each([
+		["right after it", 86_400_000, 0, undefined],
+		["after a quote", 86_400_000, 0, {}],
+		["with the smallest entry that a quote returned", 86_400_000, 0, { minimumFor: "open_long", stopLoss: "96000" }],
+		["after a quote when signing took a minute", 86_400_000, 60_001, {}],
+		["when the term is almost too short", LAST_START, 10_000, {}],
+		["when the term is almost too short and signing took all the time it may", LAST_START, 599_999, {}],
+	] as const)("opens a position within the minute budget after resuming, %s", async (_, elapsed, signing, quoted) => {
+		const f = new Fixture("mainnet", false),
+			first = new Operator();
+		f.approved = false;
+		vi.spyOn(first, "ask")
+			.mockResolvedValueOnce(OWNER)
+			.mockResolvedValueOnce("1 5")
+			.mockResolvedValueOnce("25 75 60 3")
+			.mockResolvedValueOnce("BIND mainnet")
+			.mockRejectedValueOnce(new PromptClosedError());
+		const operator = { directory: f.directory, book: f.book, venue: f.venue };
+		await expect(bindAccount({ ...operator, prompt: first, write: first.write })).rejects.toBeInstanceOf(
+			PromptClosedError,
+		);
+		f.agent = listAgents(f.directory)[0];
+		f.now += elapsed;
+		const before = f.weight;
+		const panel = new Operator();
+		let waited = 0;
+		const still = f.clock.after;
+		f.clock.after = (ms, callback) => {
+			waited += ms;
+			f.now += ms;
+			queueMicrotask(callback);
+			return () => {};
+		};
+		vi.spyOn(panel, "ask")
+			.mockResolvedValueOnce("SHOW mainnet")
+			.mockImplementationOnce(async () => {
+				f.now += signing;
+				f.approved = true;
+				f.until = f.now + 7 * 86_400_000;
+				return "";
+			});
+		const running = runPersonal({ ...operator, prompt: panel, write: panel.write }, true, false, "setup");
+		try {
+			await Promise.race([panel.lineWith("已启动"), running]);
+			f.clock.after = still;
+			expect(f.weight - before).toBe(426);
+			f.now += 1;
+			const active = f.book.active;
+			if (!active) throw new Error("test profile missing");
+			const { profileId } = active;
+			let order: Record<string, unknown> = LONG;
+			if (quoted) {
+				const quote = await requestPersonal(socketPath(f.directory), {
+					...f.message("get_quote", { market: LONG.market }),
+					profileId,
+				});
+				expect(quote.data).not.toHaveProperty("code");
+				const smallest = readProposal({ market: LONG.market, ...quoted });
+				if (smallest) order = { ...minimumEntry(smallest, quote.data), requestId: LONG.requestId };
+			}
+			const ready = await requestPersonal(socketPath(f.directory), { ...f.message("preview_order", order), profileId });
+			expect(ready.data).toMatchObject({ state: "not_submitted" });
+			expect(waited).toBe(Math.max(0, 60_000 - signing));
+			expect(panel.lines.some((line) => line.includes("查询额度"))).toBe(waited > 0);
+		} finally {
+			panel.close();
+			await running;
+		}
 	});
 	it("uses an independent input at the foreground terminal, then refuses the next order on stop", async () => {
 		const f = new Fixture(),

@@ -74,6 +74,9 @@ it.skipIf(!existsSync("/usr/bin/zip") || !existsSync("/usr/bin/unzip"))(
 	"runs the unpacked launcher and Claude server outside the checkout without any node_modules",
 	async () => {
 		const f = new Fixture("testnet");
+		// The launchers and the client are real processes on the real clock, and the two builds before them can take longer
+		// than the five seconds a request may be old.
+		Object.defineProperty(f, "now", { get: () => Date.now() });
 		const home = await serve(f);
 		const env = { HOME: home, PATH: "/usr/bin:/bin" };
 		const opts = { cwd: home, env, timeout: 20000, encoding: "utf8" as const };

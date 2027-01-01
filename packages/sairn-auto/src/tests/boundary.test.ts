@@ -51,6 +51,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
 		"readExecutorAccountCode",
 		"EXECUTOR_AGENT_NAME",
 		"EXECUTOR_APPROVAL_DAYS",
+		"EXECUTOR_CODE_LIFETIME_MS",
 	],
 	"@sairn/hl-core/market-ids": [
 		"buildMarketDirectory",
