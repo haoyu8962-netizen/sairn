@@ -4062,6 +4062,7 @@ msgstr "目的地址无效"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "杠杆无效"
 

@@ -870,6 +870,40 @@ describe("useAssetLeverage", () => {
 		expect(currentHook().committedLeverage).toBe(20);
 	});
 
+	it("rejects a mode switch while the account's leverage is above the market's maximum", async () => {
+		setActiveAsset("ETH", "cross", 40);
+		mocks.market = { ...corePerp(), maxLeverage: 20 };
+		renderHook();
+
+		await act(async () => {
+			await expect(currentHook().applyMarginAndLeverage("isolated", 40)).rejects.toThrow("Invalid leverage");
+			await expect(currentHook().switchMarginMode("isolated")).rejects.toThrow("Invalid leverage");
+		});
+		expect(mocks.updateLeverage).not.toHaveBeenCalled();
+
+		await act(async () => currentHook().applyMarginAndLeverage("isolated", 10));
+		expect(mocks.updateLeverage.mock.calls).toEqual([[{ asset: 1, isCross: false, leverage: 10 }]]);
+	});
+
+	it("switches the mode with the leverage the exchange applied, not its reduced display", async () => {
+		renderHook();
+		await act(async () => currentHook().applyMarginAndLeverage("cross", 40));
+		mocks.updateLeverage.mockClear();
+
+		mocks.market = { ...corePerp(), maxLeverage: 20 };
+		renderHook();
+		expect(currentHook().committedLeverage).toBe(20);
+		await act(async () => {
+			await expect(currentHook().applyMarginAndLeverage("isolated", 20)).rejects.toThrow("Invalid leverage");
+		});
+		expect(mocks.updateLeverage).not.toHaveBeenCalled();
+
+		mocks.market = { ...corePerp(), maxLeverage: 50 };
+		renderHook();
+		await act(async () => currentHook().applyMarginAndLeverage("isolated", 20));
+		expect(mocks.updateLeverage.mock.calls).toEqual([[{ asset: 1, isCross: false, leverage: 40 }]]);
+	});
+
 	it("keeps modal action references stable across unrelated subscription renders", () => {
 		const first = renderHook();
 		const firstSetPending = first.setPendingLeverage;

@@ -89,6 +89,13 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 		isDataStale: mocks.isDataStale,
 		isLoading: mocks.isLoading,
 		hasError: mocks.hasError,
+		hasOwnerBalanceSnapshots: true,
+		snapshotAvailability: {
+			perpStateStatus: mocks.perpStateStatus,
+			isDataStale: mocks.isDataStale,
+			isLoading: mocks.isLoading,
+			hasError: mocks.hasError,
+		},
 	}),
 }));
 

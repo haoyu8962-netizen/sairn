@@ -4062,6 +4062,7 @@ msgstr "Недействительный адрес назначения"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Недопустимое плечо"
 

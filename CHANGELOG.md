@@ -16,6 +16,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - On desktop, opening Margin mode before your account's settings have loaded no longer offers to switch you to the mode
   this browser remembered. The dialog waits for the account's own mode and sends a switch only when you choose one. Settings
   that arrive without a readable mode or leverage count as not loaded on phones too, and cannot be changed.
+- Switching only the margin mode never changes your leverage, on desktop or phones. If your leverage is above the market's
+  current maximum, the switch is refused before signing instead of lowering the leverage without telling you.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.

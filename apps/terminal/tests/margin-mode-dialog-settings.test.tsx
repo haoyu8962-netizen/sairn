@@ -18,6 +18,7 @@ const OWNER = "0x1111111111111111111111111111111111111111";
 const state = vi.hoisted(() => ({
 	clock: 1_800_000_000_000,
 	markPx: "100000",
+	maxLeverage: 40,
 	updateLeverage: vi.fn(),
 	owner: "0x1111111111111111111111111111111111111111",
 	session: { id: Symbol("margin-mode-dialog"), active: true },
@@ -97,7 +98,7 @@ function market() {
 		name: "BTC",
 		pairName: "BTC-USDC",
 		szDecimals: 5,
-		maxLeverage: 40,
+		maxLeverage: state.maxLeverage,
 		marginMetadataReady: true,
 		markPx: state.markPx,
 		midPx: state.markPx,
@@ -410,6 +411,7 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 		vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 		resetWalletSessionStage("connected");
 		state.activeAssetFrame = undefined;
+		state.maxLeverage = 40;
 		state.updateLeverage.mockReset().mockResolvedValue({ status: "ok", response: { type: "default" } });
 		query = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 		container = document.createElement("div");
@@ -490,6 +492,24 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 			expect(dialogButton("Confirm").disabled).toBe(true);
 			await pressConfirm();
 			expect(sentUpdates()).toEqual([]);
+		});
+
+		it("never lowers the leverage to the market's reduced maximum with a mode the user picks", async () => {
+			await receiveSettings(surface, "cross", 40);
+			await openDialog();
+			state.maxLeverage = 20;
+			await render(surface);
+			await act(async () => dialogButton("Isolated").click());
+			await pressConfirm();
+			expect(sentUpdates()).toEqual([]);
+
+			state.maxLeverage = 40;
+			await render(surface);
+			if (!findDialogButton("Confirm")) await openDialog();
+			expect(pressedModes()).toEqual(["cross"]);
+			await act(async () => dialogButton("Isolated").click());
+			await pressConfirm();
+			expect(sentUpdates()).toEqual([{ asset: 0, isCross: false, leverage: 40 }]);
 		});
 
 		it("follows a change made elsewhere after the user picks the current mode again", async () => {

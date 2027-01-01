@@ -4062,6 +4062,7 @@ msgstr "Địa chỉ đích không hợp lệ"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Đòn bẩy không hợp lệ"
 

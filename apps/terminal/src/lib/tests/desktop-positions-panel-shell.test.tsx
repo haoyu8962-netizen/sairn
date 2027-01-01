@@ -86,6 +86,13 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 		isLoading: !testState.snapshotsReady,
 		perpStateStatus: testState.snapshotsReady ? "success" : "pending",
 		spotStateStatus: testState.snapshotsReady ? "success" : "pending",
+		hasOwnerBalanceSnapshots: testState.snapshotsReady,
+		snapshotAvailability: {
+			perpStateStatus: testState.snapshotsReady ? "success" : "pending",
+			isDataStale: false,
+			isLoading: !testState.snapshotsReady,
+			hasError: false,
+		},
 	}),
 }));
 

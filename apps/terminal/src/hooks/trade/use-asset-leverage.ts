@@ -34,6 +34,8 @@ type CommittedLeverageSettings = {
 	transactionIdentity: string;
 	mode: MarginMode;
 	leverage: number;
+	/** The leverage the exchange applied; `leverage` follows a reduced market maximum, this never does. */
+	appliedLeverage: number;
 	observedSnapshot: ActiveAssetDataWsEvent | undefined;
 	observedReceivedAt: number | undefined;
 };
@@ -182,6 +184,11 @@ function leverageUpdateInProgressError(): Error {
 	return new LocalizedActionError(msg`Another action for this market is already in progress.`);
 }
 
+/** The exchange sets mode and leverage together, so a mode switch resends the account's leverage or is not sent. */
+function assertModeSwitchKeepsLeverage(accountLeverage: number, maxLeverage: number): void {
+	if (accountLeverage > maxLeverage) throw new LocalizedActionError(msg`Invalid leverage`);
+}
+
 function getLeverageExecutionIntentKind(
 	modeChanged: boolean,
 	leverageChanged: boolean,
@@ -283,6 +290,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 	const committedLeverage = committedLeverageSettings?.leverage ?? null;
 	const marginMode = committedLeverageSettings?.mode ?? authoritativeMarginMode;
 	const effectiveLeverage = committedLeverage ?? currentLeverage;
+	const accountLeverage = committedLeverageSettings?.appliedLeverage ?? currentLeverage;
 	const hasAccountLeverageSettings = subscriptionStatus === "success" && onChainLeverage !== null;
 	// An unavailable account snapshot can yield the same 10x fallback as the user's draft.
 	const draftBaseline =
@@ -307,7 +315,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		positionStateReady,
 		positionReceivedAt: userPositions.receivedAt,
 		hasPosition,
-		currentLeverage: effectiveLeverage,
+		currentLeverage: accountLeverage,
 		intent: executionIntentRef.current,
 	});
 	// Update during render so a queued mutation cannot observe the previous render's market or position state.
@@ -326,7 +334,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		positionStateReady,
 		positionReceivedAt: userPositions.receivedAt,
 		hasPosition,
-		currentLeverage: effectiveLeverage,
+		currentLeverage: accountLeverage,
 		intent: executionIntentRef.current,
 	};
 
@@ -471,6 +479,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 				transactionIdentity: requestIdentity,
 				mode: marginMode,
 				leverage: pendingLeverage,
+				appliedLeverage: pendingLeverage,
 				observedSnapshot: leverageExecutionStateRef.current.activeAssetSnapshot,
 				observedReceivedAt: leverageExecutionStateRef.current.activeAssetReceivedAt,
 			});
@@ -498,15 +507,17 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			if (hasPosition) throw new LocalizedActionError(msg`Cannot switch to isolated mode with an open position`);
 		}
 
+		assertModeSwitchKeepsLeverage(accountLeverage, maxLeverage);
+
 		operationTypeRef.current = "mode";
-		executionIntentRef.current = { kind: "mode", mode, leverage: effectiveLeverage };
+		executionIntentRef.current = { kind: "mode", mode, leverage: accountLeverage };
 		const requestIdentity = transactionIdentity;
 		requestInFlightRef.current = true;
 		try {
 			await sendLeverageUpdate({
 				asset: assetId,
 				isCross: mode === "cross",
-				leverage: effectiveLeverage,
+				leverage: accountLeverage,
 			});
 
 			if (leverageExecutionStateRef.current.transactionIdentity !== requestIdentity) return;
@@ -514,7 +525,8 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			setCommittedLeverageSettingsState({
 				transactionIdentity: requestIdentity,
 				mode,
-				leverage: effectiveLeverage,
+				leverage: accountLeverage,
+				appliedLeverage: accountLeverage,
 				observedSnapshot: leverageExecutionStateRef.current.activeAssetSnapshot,
 				observedReceivedAt: leverageExecutionStateRef.current.activeAssetReceivedAt,
 			});
@@ -531,7 +543,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 
 			const clamped = normalizeLeverage(leverageValue, maxLeverage);
 			const modeChanged = mode !== marginMode;
-			const leverageChanged = clamped !== effectiveLeverage;
+			const leverageChanged = leverageValue !== effectiveLeverage && clamped !== effectiveLeverage;
 			if (!modeChanged && !leverageChanged) {
 				setPendingLeverageState(null);
 				return null;
@@ -553,16 +565,18 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 				if (hasPosition) throw new LocalizedActionError(msg`Cannot switch to isolated mode with an open position`);
 			}
 
+			if (!leverageChanged) assertModeSwitchKeepsLeverage(accountLeverage, maxLeverage);
+			const nextLeverage = leverageChanged ? clamped : accountLeverage;
 			const intentKind = getLeverageExecutionIntentKind(modeChanged, leverageChanged);
 			operationTypeRef.current = intentKind === "leverage" ? "leverage" : "mode";
-			executionIntentRef.current = { kind: intentKind, mode, leverage: clamped };
+			executionIntentRef.current = { kind: intentKind, mode, leverage: nextLeverage };
 			const requestIdentity = transactionIdentity;
 			requestInFlightRef.current = true;
 			try {
 				await sendLeverageUpdate({
 					asset: assetId,
 					isCross: mode === "cross",
-					leverage: clamped,
+					leverage: nextLeverage,
 				});
 
 				if (leverageExecutionStateRef.current.transactionIdentity !== requestIdentity) return null;
@@ -570,17 +584,19 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 				setCommittedLeverageSettingsState({
 					transactionIdentity: requestIdentity,
 					mode,
-					leverage: clamped,
+					leverage: nextLeverage,
+					appliedLeverage: nextLeverage,
 					observedSnapshot: leverageExecutionStateRef.current.activeAssetSnapshot,
 					observedReceivedAt: leverageExecutionStateRef.current.activeAssetReceivedAt,
 				});
 				setPendingLeverageState(null);
-				return clamped;
+				return nextLeverage;
 			} finally {
 				requestInFlightRef.current = false;
 			}
 		},
 		[
+			accountLeverage,
 			assetId,
 			effectiveLeverage,
 			hasPosition,

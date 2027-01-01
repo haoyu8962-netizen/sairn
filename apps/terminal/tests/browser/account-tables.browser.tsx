@@ -535,6 +535,7 @@ const BALANCES = {
 	dex: "",
 	allDexClearinghouseStates: [],
 	hasAllDexsSnapshot: true,
+	hasOwnerBalanceSnapshots: true,
 	hasSpotStateSnapshot: true,
 	marginSummary: PERP_SUMMARY,
 	perpSummary: PERP_SUMMARY,
@@ -558,6 +559,7 @@ const BALANCES = {
 	isDataStale: false,
 	isLoading: false,
 	hasError: false,
+	snapshotAvailability: { perpStateStatus: "success" as const, isDataStale: false, isLoading: false, hasError: false },
 };
 
 export function getFixtureDefaultBalances() {
