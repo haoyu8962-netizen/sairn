@@ -238,14 +238,14 @@ describe("a limit close reply read by the real order tracking", () => {
 	});
 
 	it.each([
-		["another order's fill", "filled", () => OTHER_CLOID],
-		["another order resting", "open", () => OTHER_CLOID],
-		["another order's rejection", "rejected", () => OTHER_CLOID],
-		["a malformed client order ID", "filled", () => "0x12"],
-		["a numeric client order ID", "filled", () => 7],
-	] as const)("keeps asking when the order status names %s", async (_label, status, buildCloid) => {
+		["another order's fill", "filled", OTHER_CLOID],
+		["another order resting", "open", OTHER_CLOID],
+		["another order's rejection", "rejected", OTHER_CLOID],
+		["a malformed client order ID", "filled", "0x12"],
+		["a numeric client order ID", "filled", 7],
+	])("keeps asking when the order status names %s", async (_label, status, cloid) => {
 		await reply({ filled: { ...VALID_FILL, cloid: OTHER_CLOID } });
-		await reconcileAs(status, buildCloid);
+		await reconcileAs(status, () => cloid);
 		expect(notification()).toMatchObject({ item: { status: "confirming" }, glyph: "pending" });
 		expect(hasPendingOrderForAssets("Mainnet", USER, [1])).toBe(true);
 		expect(createPendingOrderStore(window.localStorage).getState().submissions).toHaveLength(1);

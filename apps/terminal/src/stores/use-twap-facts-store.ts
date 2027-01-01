@@ -65,6 +65,7 @@ function confirmTwapFacts(
 	const next = new Map(activeIds && isActiveListCurrent ? [] : known);
 	const eventsById = new Map<number, TwapEvent[]>();
 	for (const event of events) {
+		if (event.twapId === undefined) continue;
 		const own = eventsById.get(event.twapId);
 		if (own) own.push(event);
 		else eventsById.set(event.twapId, [event]);

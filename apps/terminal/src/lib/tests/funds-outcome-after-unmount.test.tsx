@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { createHash } from "node:crypto";
-import { i18n } from "@lingui/core";
+import { i18n, type Messages } from "@lingui/core";
 import { ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
 import { ExchangeRequestInvalidatedError } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -410,7 +410,7 @@ function messageId(message: string): string {
 	return createHash("sha256").update(`${message}\x1f`).digest("base64").slice(0, 6);
 }
 
-const CHINESE = {
+const CHINESE: Messages = {
 	[messageId("Sent {sentAmount} {sentToken}")]: [["sentAmount"], " ", ["sentToken"], " 已发送"],
 	[messageId("Send status unknown")]: "发送状态未知",
 	[messageId("Transfer confirmed")]: "划转已确认",

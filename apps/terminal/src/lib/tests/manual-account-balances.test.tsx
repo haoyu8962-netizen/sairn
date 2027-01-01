@@ -344,7 +344,11 @@ describe.each([
 				{ mode, answer: "is out of date", restStatus: "success", restIsStale: true, restValues: { xyz: "25" } },
 				{ mode, answer: "failed", restStatus: "error", restIsStale: true, restValues: {} },
 				{ mode, answer: "is pending", restStatus: "pending", restIsStale: true, restValues: {} },
-			].map((entry) => ({ ...entry, restStatus: entry.restStatus as typeof state.restStatus })),
+			].map((entry) => ({
+				...entry,
+				restStatus: entry.restStatus as typeof state.restStatus,
+				restValues: entry.restValues as Record<string, string>,
+			})),
 		),
 	)("keeps the shared $mode balance while the selected DEX's REST answer $answer", (entry) => {
 		state.mode = entry.mode;
