@@ -83,7 +83,15 @@ Do not collapse these states into one boolean.
   clears the matching active agent-only owner (`hyperliquid_active_agent_owner`)
   before logging out of Privy (`use-wallet-session.ts`,
   `closeAgentRegistrationSessionAndRemove`). If the key cannot be removed, the
-  disconnect fails and does not log out. Another tab's `sessionStorage` cannot
+  disconnect fails and does not log out. The owner is the active one, or the one
+  this page last verified. A page loaded while the external login wallet is
+  locked, has lost its permission or is on another account never verified one;
+  it then takes the exact address the login is bound to
+  (`getExternalWalletIntentAddress`: the address recorded for this login while it
+  is still linked, or the only linked external address when none is recorded),
+  never the first linked or the connected wallet. An identity without such an
+  address is refused and nothing is removed (2027-01-01,
+  `disconnect-after-reload.test.tsx`). Another tab's `sessionStorage` cannot
   be reached from here, so session-scoped keys carry a generation
   (2026-12-03, deep-audit L3a-01): the owner's current one is in `localStorage`
   (`hyperliquid_agent_session_generation_{env}_{owner}`, created by the first

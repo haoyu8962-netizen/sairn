@@ -43,6 +43,7 @@ const testState = vi.hoisted(() => ({
 	ready: true,
 	userId: "did:privy:test-user",
 	userWalletAddress: undefined as string | undefined,
+	externalWalletIntentAddress: undefined as string | undefined,
 	sessionMode: "wallet" as "wallet" | "agent-only" | "disconnected",
 	env: "Mainnet" as "Mainnet" | "Testnet",
 	clientKey: "0x1111111111111111111111111111111111111111",
@@ -115,6 +116,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/lib/wallet/privy-wagmi", () => ({
+	getExternalWalletIntentAddress: () => testState.externalWalletIntentAddress,
 	getPrivyEmailAddress: () => testState.emailAddress,
 	getPrivyEmbeddedWalletAddress: () => testState.embeddedWalletAddress,
 	hasPrivyEmbeddedWallet: () => testState.hasEmbeddedWallet,
@@ -194,6 +196,7 @@ describe("useDisconnectWallet", () => {
 		testState.ready = true;
 		testState.userId = "did:privy:test-user";
 		testState.userWalletAddress = USER_ADDRESS;
+		testState.externalWalletIntentAddress = undefined;
 		testState.embeddedWalletAddress = undefined;
 		testState.hasEmbeddedWallet = true;
 		testState.needsEmbeddedWallet = false;
@@ -341,22 +344,34 @@ describe("useDisconnectWallet", () => {
 		);
 	});
 
-	it("does not treat Privy's first verified wallet as the owner of a disconnected trading session", async () => {
+	function setDisconnectedExternalSession() {
 		testState.sessionMode = "disconnected";
 		testState.walletAddress = undefined;
 		testState.walletConnected = false;
 		testState.clientKey = "disconnected";
+	}
 
-		act(() => {
-			root.render(createElement(DisconnectButton));
-		});
-		act(() => {
-			container.querySelector("button")?.click();
-		});
-		await flushAsyncWork();
+	// Privy's primary wallet (user.wallet) only says which wallet was verified first. The login is bound to the
+	// address getExternalWalletIntentAddress resolves, so the next two tests keep those two sources apart.
+	it("does not treat Privy's first verified wallet as the owner of a disconnected trading session", async () => {
+		setDisconnectedExternalSession();
+
+		await clickDisconnect();
 
 		expect(testState.removeAgent).not.toHaveBeenCalled();
 		expect(testState.logout).not.toHaveBeenCalled();
+		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).toBe(AGENT_STORAGE_VALUE);
+	});
+
+	it("closes the address the login is bound to when a disconnected session never verified an owner", async () => {
+		const boundOwner = "0x3333333333333333333333333333333333333333";
+		setDisconnectedExternalSession();
+		testState.externalWalletIntentAddress = boundOwner;
+
+		await clickDisconnect();
+
+		expect(testState.removeAgent.mock.calls).toEqual([["Mainnet", boundOwner]]);
+		expect(testState.logout).toHaveBeenCalledTimes(1);
 		expect(window.localStorage.getItem(AGENT_STORAGE_KEY)).toBe(AGENT_STORAGE_VALUE);
 	});
 

@@ -258,7 +258,9 @@ is connecting. Only after the grace does a missing owner become
 is `wallet_setup_failed`.
 The policy dialog cannot be dismissed, so its `wallet_required`,
 `wallet_setup_failed` and `error` states each offer Disconnect next to their
-Reconnect or Retry action. While the status is being checked, trading and funds dialogs are
+Reconnect or Retry action. Disconnect also works when the page was loaded with the
+external login wallet locked, removed or switched to another account
+([runtime guardrails](runtime-guardrails.md) §1 owns which owner it closes). While the status is being checked, trading and funds dialogs are
 suspended rather than discarded: the global modal store keeps them, and they
 return once the status resolves. Order entry shows no passive verification
 notice, matching the official terminal, whose equivalent `acceptTermsLoading`

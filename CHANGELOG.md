@@ -11,6 +11,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - When an order only reduces a cross position, the estimated liquidation price in the order summary now uses your account's
   real equity. With little equity left it used to look much safer than it was, and the warning for a price within 5% did
   not appear.
+- Disconnect in the "Reconnect wallet" dialog now works after you reload the page while your wallet is locked, removed or
+  switched to another account. It used to fail every time, so you could neither leave the dialog nor log in with the
+  other account.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.
