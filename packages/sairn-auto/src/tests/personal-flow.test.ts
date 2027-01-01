@@ -5,6 +5,7 @@ import { connection } from "../cli/personal-connect.ts";
 import { bindAccount, runPersonal } from "../cli/personal-operator.ts";
 import { type Prompt, PromptClosedError } from "../cli/prompt.ts";
 import { listAgents } from "../keys/agent-key.ts";
+import { minimumEntry, readProposal } from "../mcp/personal-proposal.ts";
 import { requestPersonal } from "../mcp/personal-server.ts";
 import type { Method } from "../personal/contract.ts";
 import { socketPath } from "../socket/path.ts";
@@ -431,7 +432,12 @@ describe("the foreground delivery path", () => {
 		});
 		expect(f.submitted).toHaveLength(1);
 	});
-	it("opens a position within the minute budget right after a resumed setup", async () => {
+	it.each([
+		["right after it", 0, undefined],
+		["after a quote", 0, {}],
+		["with the smallest entry that a quote returned", 0, { minimumFor: "open_long", stopLoss: "96000" }],
+		["after a quote when signing took a minute", 60_001, {}],
+	] as const)("opens a position within the minute budget of a resumed setup, %s", async (_, signing, quoted) => {
 		const f = new Fixture("mainnet", false),
 			first = new Operator();
 		f.approved = false;
@@ -449,9 +455,18 @@ describe("the foreground delivery path", () => {
 		f.now += 86_400_000;
 		const before = f.weight;
 		const panel = new Operator();
+		let waited = 0;
+		const still = f.clock.after;
+		f.clock.after = (ms, callback) => {
+			waited += ms;
+			f.now += ms;
+			queueMicrotask(callback);
+			return () => {};
+		};
 		vi.spyOn(panel, "ask")
 			.mockResolvedValueOnce("SHOW mainnet")
 			.mockImplementationOnce(async () => {
+				f.now += signing;
 				f.approved = true;
 				f.until = f.now + 7 * 86_400_000;
 				return "";
@@ -459,15 +474,26 @@ describe("the foreground delivery path", () => {
 		const running = runPersonal({ ...operator, prompt: panel, write: panel.write }, true, false, "setup");
 		try {
 			await Promise.race([panel.lineWith("已启动"), running]);
+			f.clock.after = still;
 			expect(f.weight - before).toBe(426);
-			f.now += 5_000;
+			f.now += 1;
 			const active = f.book.active;
 			if (!active) throw new Error("test profile missing");
-			const ready = await requestPersonal(socketPath(f.directory), {
-				...f.message("preview_order", LONG),
-				profileId: active.profileId,
-			});
+			const { profileId } = active;
+			let order: Record<string, unknown> = LONG;
+			if (quoted) {
+				const quote = await requestPersonal(socketPath(f.directory), {
+					...f.message("get_quote", { market: LONG.market }),
+					profileId,
+				});
+				expect(quote.data).not.toHaveProperty("code");
+				const smallest = readProposal({ market: LONG.market, ...quoted });
+				if (smallest) order = { ...minimumEntry(smallest, quote.data), requestId: LONG.requestId };
+			}
+			const ready = await requestPersonal(socketPath(f.directory), { ...f.message("preview_order", order), profileId });
 			expect(ready.data).toMatchObject({ state: "not_submitted" });
+			expect(waited).toBe(signing ? 0 : 60_000);
+			expect(panel.lines.some((line) => line.includes("查询额度"))).toBe(!signing);
 		} finally {
 			panel.close();
 			await running;

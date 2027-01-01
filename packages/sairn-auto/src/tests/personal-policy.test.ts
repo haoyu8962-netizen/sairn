@@ -340,6 +340,32 @@ describe("personal trading limits", () => {
 				await refuses({ code: "CLOCK", message: expect.stringContaining("没有签名") }, asked, behind);
 			}
 		});
+		it.each([
+			["the exchange is behind and shows no approval yet", false, 7_001],
+			["the exchange disagrees with this computer", true, 31_000],
+		])("never says that nothing was signed once the person signed: %s", async (_, listed, behind) => {
+			const { f, saved, resume } = await unfinished("mainnet");
+			f.now = (saved?.issuedAt ?? 0) + 5_000;
+			f.infoOverride = (q) => {
+				if (!f.approved) return undefined;
+				if (q.type === "exchangeStatus") return { time: f.now - behind };
+				if (listed) return undefined;
+				if (q.type === "extraAgents") return [];
+				return q.type === "userRole" && q.user === f.agent ? { role: "missing" } : undefined;
+			};
+			const { outcome, signed } = await resume();
+			expect(signed).toBe(1);
+			expect(outcome).toMatchObject({ code: "CLOCK", message: expect.stringContaining("不要直接重签") });
+			expect(outcome.message).not.toContain("没有签名");
+			expect(f.book.current).toEqual(saved);
+			expect(f.book.active).toBeNull();
+			expect(f.submitted).toEqual([]);
+			f.infoOverride = undefined;
+			f.now += 60_001;
+			const again = input("RESUME mainnet");
+			await bindAccount({ ...again, book: f.book, venue: f.venue, directory: f.directory });
+			expect(f.book.active).toMatchObject({ agent: f.agent });
+		});
 		it("still binds when the exchange is as far behind as a start may be", async () => {
 			const { f, saved, resume } = await unfinished("mainnet");
 			f.now = (saved?.issuedAt ?? 0) + 5_000;
@@ -398,7 +424,11 @@ describe("personal trading limits", () => {
 				{ message: "lost late" },
 			],
 			["is unreadable", () => ({ time: "soon" }), {}],
-			["disagrees with this computer", (f: Fixture) => ({ time: f.now - 60_000 }), { code: "CLOCK" }],
+			[
+				"disagrees with this computer",
+				(f: Fixture) => ({ time: f.now - 60_000 }),
+				{ code: "CLOCK", message: expect.stringContaining("没有签名") },
+			],
 		] as const)("refuses when the exchange time after SHOW %s", async (_, answer, expected) => {
 			const { f, refuses } = await unfinished("mainnet");
 			await refuses(expected, 1, () => {

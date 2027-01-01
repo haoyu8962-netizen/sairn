@@ -34,6 +34,7 @@ const ACCOUNT_WEIGHT =
 	weightOf("clearinghouseState") + weightOf("spotClearinghouseState") + weightOf("frontendOpenOrders");
 const ENTRY_PREVIEW_WEIGHT = 88;
 const ENTRY_SEND_WEIGHT = 217 + ACCOUNT_WEIGHT; // Includes one exceptional second protection check.
+const QUOTE_WEIGHT = 104; // The first one, with the directory.
 const PROTECTED_LOOKUP_WEIGHT = weightOf("orderStatus") + weightOf("exchangeStatus") + ACCOUNT_WEIGHT;
 const ENDPOINTS = {
 	mainnet: { exchange: "https://api.hyperliquid.xyz", region: "https://app.sairn.ai/api/geo" },
@@ -94,6 +95,33 @@ export class PersonalVenue {
 			"本机一分钟查询预算不足，请稍后重查，不自动重试。",
 		);
 		if (weight > 0) this.#usage.push({ at: momentOf(this.clock), weight });
+	}
+	/** Waits, a minute at most, until earlier reads leave room for a first quote and the preview of an entry. */
+	async settle(onWait: () => void, signal: AbortSignal) {
+		const ceiling = WINDOW_WEIGHT - EXIT_RESERVE - ENTRY_SEND_WEIGHT - ENTRY_PREVIEW_WEIGHT - QUOTE_WEIGHT;
+		let used = this.#usage.reduce((sum, v) => sum + (ageOf(v.at, this.clock) < 60_000 ? v.weight : 0), 0);
+		let wait = 0;
+		for (const { at, weight } of this.#usage) {
+			if (used <= ceiling) break;
+			const left = 60_000 - ageOf(at, this.clock);
+			if (left <= 0) continue;
+			used -= weight;
+			wait = Math.max(wait, left);
+		}
+		if (wait === 0) return;
+		onWait();
+		await new Promise<void>((resolve, reject) => {
+			const stop = () => {
+				cancel();
+				reject(signal.reason);
+			};
+			const cancel = this.clock.after(wait, () => {
+				signal.removeEventListener("abort", stop);
+				resolve();
+			});
+			if (signal.aborted) stop();
+			else signal.addEventListener("abort", stop, { once: true });
+		});
 	}
 	async #info(type: string, fields: Record<string, unknown> = {}, signal?: AbortSignal): Promise<unknown> {
 		this.#limit(weightOf(type));
@@ -199,11 +227,7 @@ export class PersonalVenue {
 		]);
 		const now = this.now();
 		if (until === null) {
-			ensure(
-				p.issuedAt <= now + 2_000,
-				"CLOCK",
-				"交易所时间早于这份绑定的开始时间，本次没有签名。请核对系统时钟，稍后重新选 1 核对，不必清理绑定。",
-			);
+			ensure(p.issuedAt <= now + 2_000, "CLOCK", "交易所时间早于这份绑定的开始时间，请核对系统时钟，不必清理绑定。");
 			throw new NotApprovedError();
 		}
 		ensure(

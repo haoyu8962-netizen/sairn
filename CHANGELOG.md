@@ -53,11 +53,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
   daily cap cannot cover one long and one short. Setup, startup and status checks leave limits unchanged.
 - After trading is stopped, the private preview client is told that the run has stopped and how to look up an order.
   It used to report that the person had declined, although nobody was asked.
-- Resuming an unfinished personal executor setup no longer asks for a wallet signature that cannot be used. When less
-  than 24 hours of the original term remain, or the account switched between manual and unified mode, it stops first and
+- Resuming an unfinished personal executor setup no longer asks for a wallet signature that cannot be used. When 24 hours
+  or less of the original term remain, or the account switched between manual and unified mode, it stops first and
   explains how to start over. It checks again after you confirm, however long that took, and asks for a new signature
   only when the exchange shows no approval for this executor at that moment. It cannot tell one that you approved and
-  removed before. A first setup also stops if the mode changes meanwhile.
+  removed before. A first setup also stops if the mode changes meanwhile. When all of this took less than a minute, it
+  waits out the rest of that minute before it starts, so the first quote and order preview are not refused.
 - A trailing stop still waiting for its activation price no longer makes the personal executor refuse every request.
   Closes, stops, cancels and order lookups keep working. It is listed as an unsupported order and never counts as a stop.
 - AI tools: a trailing stop still waiting for its activation price is listed without a trigger price, and its status can

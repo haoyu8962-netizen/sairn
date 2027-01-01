@@ -73,11 +73,17 @@ function wallet(directory: string, agent: string) {
 const MODE_CHANGED =
 	"账户模式与绑定时不同，这份绑定不能继续，请勿再次签名。若已签过授权，先在 Sairn 移除 sairn-ai。再重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。";
 
-async function verifySetup(venue: PersonalVenue, p: Profile) {
+const NOTHING_SIGNED = "本次没有显示请求，也没有签名。稍后重新选 1 核对。";
+/** Once a request was shown, or an approval found, a failed check says nothing about what the person signed. */
+const MAYBE_SIGNED = "尚未核实授权状态。保留记录，稍后重新选 1 核对，不要直接重签。";
+
+async function verifySetup(venue: PersonalVenue, p: Profile, clockNote = MAYBE_SIGNED) {
 	try {
 		return await venue.verify(p);
 	} catch (error) {
-		if (error instanceof Refused && error.code === "MODE_CHANGED") throw new Refused(error.code, MODE_CHANGED);
+		if (!(error instanceof Refused)) throw error;
+		if (error.code === "MODE_CHANGED") throw new Refused(error.code, MODE_CHANGED);
+		if (error.code === "CLOCK") throw new Refused(error.code, error.message + clockNote);
 		throw error;
 	}
 }
@@ -85,7 +91,7 @@ async function verifySetup(venue: PersonalVenue, p: Profile) {
 /** When the approval of an unfinished binding ends; null when it certainly has none now and its term allows a request. */
 async function findApproval(venue: PersonalVenue, p: Profile) {
 	try {
-		return await verifySetup(venue, p);
+		return await verifySetup(venue, p, NOTHING_SIGNED);
 	} catch (error) {
 		// Only a certain absence may lead to another signature request. Any other refusal would outlast it.
 		if (!(error instanceof NotApprovedError)) throw error;
@@ -93,7 +99,7 @@ async function findApproval(venue: PersonalVenue, p: Profile) {
 	ensure(
 		localEnd(p) - venue.now() > 86_400_000,
 		"BINDING_EXPIRED",
-		"这份未完成的绑定剩余不足 24 小时或已到期，不再显示请求，本次没有签名。请重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
+		"这份未完成的绑定剩余不超过 24 小时或已到期，不再显示请求，本次没有签名。请重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
 	);
 	return null;
 }
@@ -260,6 +266,14 @@ export async function runPersonal(
 		return book.withSessionLimits(amounts, () => servePersonal(operator, terminal, allowPreview));
 	}
 	await accept(prompt, `START ${p.network}`);
+	// A resumed setup checks the approval up to three times. Without a pause the first entry would meet the query limit.
+	if (firstSetup)
+		await prompt.during(
+			venue.settle(
+				() => write("绑定时已多次核对授权，正在等待本机查询额度恢复，最多一分钟，随后自动启动。"),
+				prompt.ended,
+			),
+		);
 	return servePersonal(operator, terminal, allowPreview);
 }
 
