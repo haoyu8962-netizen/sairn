@@ -452,6 +452,9 @@ describe("get_history", () => {
 		const busy = await connect({ routes: { userFunding: (body) => page(body.startTime as number) } });
 		const error = await callError(busy, "get_history", { account: ACCOUNT, type: "funding" });
 		expect(error.code).toBe("INVALID_ARGUMENT");
+		expect(error.next).toBe(
+			"Call get_history again with a later since and no cursor. A market does not make the range smaller.",
+		);
 		expect(busy.info.count("userFunding")).toBe(4);
 		await busy.close();
 	});
