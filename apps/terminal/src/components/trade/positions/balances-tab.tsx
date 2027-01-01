@@ -108,6 +108,10 @@ export function BalancesTab({ toolbarTarget }: Props) {
 		openTransferModal(row.type === "perp" ? "toSpot" : "toPerp");
 	}
 
+	function handleSendClick(row: BalanceRow) {
+		openSendModal(row.asset, row.type);
+	}
+
 	function renderBalanceRow(row: BalanceRow) {
 		const token = getToken(row.asset);
 		const decimals = row.type === "perp" ? 2 : (token?.szDecimals ?? 2);
@@ -213,7 +217,7 @@ export function BalancesTab({ toolbarTarget }: Props) {
 								intent="neutral"
 								size="xxs"
 								{...lockedActionProps}
-								onClick={canSend ? () => openSendModal(row.asset, row.type) : undefined}
+								onClick={canSend ? () => handleSendClick(row) : undefined}
 								className={balancesTableActionClass}
 							>
 								{t`Send`}
