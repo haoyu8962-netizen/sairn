@@ -775,7 +775,9 @@ mobile regressions.
     history was requested is repaired the same way, which covers an interval left
     while it was loading and a slow answer. The look back for older candles, sent
     when that part has no trades, does not count: it says nothing about the newest
-    ones.
+    ones. A chart that joins another chart's request takes the time that request was
+    sent, not the time it joined: a daily chart built again for a new language asks
+    for the same range and would take candles from before for current ones.
   - A failed snapshot is asked for again every five seconds. One that ends before
     the waiting frame is asked for again after one, two, four and then every five
     seconds, so a server that stays behind never costs one request a second. Until

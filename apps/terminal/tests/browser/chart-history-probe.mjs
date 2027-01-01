@@ -245,6 +245,27 @@ const scenarios = {
 		await showsNewest("the trade is there without another one", bar + MINUTE, CLOSED);
 	},
 
+	"the language changes while a daily chart loads": async (chart) => {
+		const { advance, call, requested, shows } = chart;
+		await call("setHeld", { interval: "1d" });
+		await call("setResolution", "1D");
+		await requested("BTC 1d");
+		const today = await call("openBar", "1d");
+		await call("trade", "BTC", "1d", today, CLOSED);
+		await advance(7_000);
+		await call("setLocale", "zh");
+		await until(
+			"the chart is built again",
+			() => call("countWidgets"),
+			(widgets) => widgets === 2,
+		);
+		await pause(3_000);
+		const asked = (await call("requests")).filter((request) => request === "BTC 1d").length;
+		check(asked === 1, "the new chart waits for the same answer", asked);
+		await call("release");
+		await shows("the trade is there without another one", [today], [CLOSED]);
+	},
+
 	"a second reconnect follows while the chart still repairs the first": async (chart) => {
 		const { call, closeBar, loaded, sends, shows } = chart;
 		const { size } = await loaded("BTC", "1");

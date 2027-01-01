@@ -2462,6 +2462,32 @@ describe("TradingView datafeed recovery", () => {
 		expect(requests).toHaveLength(3);
 	});
 
+	it.each([
+		["stays open", 7_000, 2],
+		["is closed first", 7_000, 2],
+		["stays open", 4_000, 1],
+	])(
+		"dates candles shared with an earlier chart that %s by their own request, %i ms later",
+		async (earlier, ageMs, sent) => {
+			const coin = nextMarket();
+			const { datafeed: earlierDatafeed } = createChart();
+			const { datafeed } = createChart();
+			const symbol = await resolveMarket(datafeed, coin);
+			load(earlierDatafeed, await resolveMarket(earlierDatafeed, coin));
+			await vi.advanceTimersByTimeAsync(ageMs);
+			if (earlier === "is closed first") earlierDatafeed.destroy();
+			const history = load(datafeed, symbol);
+			expect(requests).toHaveLength(1);
+			await requests[0]?.answer(minute(0, 101, 1));
+			expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 101, 1)], { noData: false });
+			const { bars } = subscribe(datafeed, symbol);
+
+			expect(requests).toHaveLength(sent);
+			await requests[1]?.answer(minute(0, 109, 8));
+			expect(bars).toEqual(sent === 2 ? [minuteBar(0, 109, 8)] : []);
+		},
+	);
+
 	it("reloads a series of another market without resetting the chart on screen", async () => {
 		const [coin, otherCoin] = [nextMarket(), nextMarket()];
 		const { datafeed, onRealtimeReset } = createChart({
