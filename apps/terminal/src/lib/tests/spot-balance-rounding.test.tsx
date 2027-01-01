@@ -215,20 +215,24 @@ describe("held and available balances never read above the real balance", () => 
 		expect(renderFormAvailable("buy")).toBe("99.99 USDC");
 	});
 
-	it("keeps the placeholder while the amount available to trade is unknown", () => {
+	it.each([
+		{ tradeAvailable: null, available: "—" },
+		{ tradeAvailable: "99.996", available: "99.99" },
+		{ tradeAvailable: "99.99", available: "99.99" },
+	])("the collateral row shows $tradeAvailable available to trade as $available", ({ tradeAvailable, available }) => {
 		const row: BalanceRow = {
 			asset: "USDC",
 			type: "perp",
-			available: "99.996",
-			transferable: "99.996",
-			tradeAvailable: null,
+			available: "250.5",
+			transferable: "250.5",
+			tradeAvailable,
 			inOrder: "0",
-			total: "99.996",
-			usdValue: "99.996",
+			total: "299.996",
+			usdValue: "299.996",
 			entryNtl: "0",
 		};
 		state.perpRows = [row];
-		expect(renderTables()).toEqual({ total: "99.99", available: "—", phone: "Available —" });
+		expect(renderTables()).toEqual({ total: "299.99", available, phone: `Available ${available}` });
 	});
 
 	it("writes the balances with the number-format separators and follows a change", () => {
