@@ -339,7 +339,8 @@ inspect entry visibility at 375, 1100 and 1440 pixels without exposing a real ke
   selected market's context must match the market, be active and be within
   the live-mark limit. When the stream is stale, failed, offline or has not
   delivered yet, on the first load or for a newly selected market, the
-  title is the pair alone ("HYPE/USDC · Sairn"). A spot pair keeps its name
+  title is the pair alone ("HYPE/USDC · Sairn"), and a buffered frame that
+  arrives while the browser reports offline does not bring the price back. A spot pair keeps its name
   as listed ("PUMP-26/USDC"). `document-title-freshness.test.tsx` covers it.
 - Cover delayed navigation from trading and dashboard routes to every legal
   page, the reverse direction, cancellation and browser history with a real

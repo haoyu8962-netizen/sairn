@@ -139,15 +139,32 @@ describe("market document title freshness", () => {
 		expect(document.title).toBe("61.120 HYPE/USDC · Sairn");
 	});
 
-	it("drops the price when the page goes offline", async () => {
-		await renderTitle();
-		await receive("HYPE", "61.12");
-		await act(async () => {
-			window.dispatchEvent(new Event("offline"));
-			await vi.advanceTimersByTimeAsync(0);
-		});
-		expect(document.title).toBe("HYPE/USDC · Sairn");
-	});
+	it.each([HYPE, HYPE_SPOT])(
+		"shows no price while the page is offline, also when a buffered $kind frame arrives",
+		async (market) => {
+			state.market = market;
+			await renderTitle();
+			await receive(market.coin, "61.12");
+			async function setOnline(online: boolean) {
+				Object.defineProperty(navigator, "onLine", { value: online, configurable: true });
+				await act(async () => {
+					window.dispatchEvent(new Event(online ? "online" : "offline"));
+					await vi.advanceTimersByTimeAsync(0);
+				});
+			}
+			try {
+				await setOnline(false);
+				expect(document.title).toBe("HYPE/USDC · Sairn");
+				await receive(market.coin, "61.12");
+				await receive(market.coin, "62");
+				expect(document.title).toBe("HYPE/USDC · Sairn");
+			} finally {
+				await setOnline(true);
+			}
+			await receive(market.coin, "63");
+			expect(document.title).toBe("63.000 HYPE/USDC · Sairn");
+		},
+	);
 
 	it("follows prices in a hidden tab and drops the last one when they stop", async () => {
 		await renderTitle();

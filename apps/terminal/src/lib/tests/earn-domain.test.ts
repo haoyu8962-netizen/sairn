@@ -303,6 +303,19 @@ describe("earn max amounts next to a rounding boundary", () => {
 		expect(maxBtcWithdrawal(borrowed, borrowed.startsWith("105006") ? undefined : "0.0")).toEqual({ limit, max });
 	});
 
+	it.each([20, 21, 24])("keeps both limits exact for a token of %i decimals", (weiDecimals) => {
+		const { snapshot } = buildSnapshot();
+		const usdc = snapshot.borrowRows.find((entry) => entry.token === 0);
+		if (!usdc) throw new Error("row missing");
+		const row = { ...usdc, weiDecimals, oraclePx: "3", ltv: "1", isCollateral: true, supplied: "9" };
+		const summary = { ...snapshot.summary, availableToBorrowUsd: "2.999999999999999999999" };
+		for (const operation of ["borrow", "withdraw"] as const) {
+			const max = Big(getEarnMaxAmount({ operation, row, summary, spotAvailable: "0" }) ?? "0");
+			expect(max.times(3).lte(summary.availableToBorrowUsd)).toBe(true);
+			expect(max.plus(`1e-${weiDecimals}`).times(3).gt(summary.availableToBorrowUsd)).toBe(true);
+		}
+	});
+
 	it.each([
 		["2.999999999999999999999", "0.99999999"],
 		["3", "1.00"],

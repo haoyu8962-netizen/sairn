@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { SEO_DEFAULTS } from "@/config/seo";
 import { isLiveMarkPriceReady, resolveActiveMarketPrice } from "@/domain/trade/market-price";
+import { useOnlineStatus } from "@/hooks/use-mobile";
 import { useNumberFormat } from "@/lib/format";
 import { getMarketApiCoin, getSpotMarketApiCoin, useSelectedMarketInfo, useSubscription } from "@/lib/hyperliquid";
 import { buildMarketDocumentTitle } from "@/lib/seo";
@@ -13,6 +14,7 @@ export function TabTitleSync() {
 export function useDocumentTitle() {
 	const lastWrittenTitleRef = useRef<string | null>(null);
 	const { formatPrice } = useNumberFormat();
+	const isOnline = useOnlineStatus();
 	const { data: market } = useSelectedMarketInfo();
 
 	const isSpot = market?.kind === "spot";
@@ -40,7 +42,8 @@ export function useDocumentTitle() {
 		isStale: selectedCtx.isStale,
 		lastMessageAt: selectedCtx.lastMessageAt,
 	});
-	const markPx = isLiveMarkPriceReady(price.status, price.markPx, price.receivedAt) ? price.markPx : undefined;
+	const markPx =
+		isOnline && isLiveMarkPriceReady(price.status, price.markPx, price.receivedAt) ? price.markPx : undefined;
 	const pairName = market?.pairName;
 	const szDecimals = market?.szDecimals;
 
