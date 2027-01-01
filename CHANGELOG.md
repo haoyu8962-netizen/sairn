@@ -22,6 +22,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Disconnect in the "Reconnect wallet" dialog now works after you reload the page while your wallet is locked, removed or
   switched to another account. It used to fail every time, so you could neither leave the dialog nor log in with the
   other account.
+- Reconnect wallet now says in the wallet window which address to connect, where it used to open the wallet list without
+  naming the expected account. It is a reminder only: you still choose the wallet, and another account is still refused.
 - Trade history and TWAP fills no longer show a small fee as zero or round it heavily. A spot buy pays its fee in the
   coin you bought, so the fee on a $500 BTC buy read 0.00000 BTC; it now reads 0.0000035 BTC. Fees below 0.001 are shown
   exactly.
@@ -33,6 +35,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   activation is not known, and the list says that a TWAP waits only when its history shows it, also after a reconnect
   or a long history. A TWAP that is known to have ended no longer shows a remaining time or Terminate while the list
   still names it.
+- TWAP › Current no longer says that every TWAP trades every 30 seconds. Hyperliquid spaces the suborders by size and
+  running time, with 30 seconds as the minimum, and does not report the interval, so the column is gone.
 - A TWAP with a trigger price keeps blocking new orders that add risk in its market while it waits or runs, for up to
   7 days after it is created. The block used to end two minutes after its running time counted from creation, even when
   it had not started. A block that an earlier version set and that has not ended yet is lengthened the same way.
@@ -55,6 +59,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   a valid size or price is no longer shown as a fill or an accepted order: the terminal asks the exchange what happened
   first, and does not take another order's status as the answer. A reply of another kind to an order change is shown as
   unconfirmed.
+- When the exchange refuses a new price for an open limit order because it would trade at once, the message now says that
+  an edited limit order, like a Post Only order, can only rest in the order book. It used to speak of a Post Only order
+  you never chose. To trade right away, cancel the order and place a new one.
 - When a TP/SL change cancels the old order and the new one turns out to be rejected only after a lost reply, the
   notification now says that the old TP/SL was cancelled and the new one was not placed, also after a reload.
 - A TP/SL change, a market or limit close, Close All, Reverse or a swap whose reply is lost no longer stays on
@@ -104,6 +111,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - A liquidation in Deposits & Withdrawals and its CSV no longer shows your account's value at that moment as the amount
   you lost. Hyperliquid reports no such amount, so it is blank. Liquidations with a negative account value were missing
   from the list and are now shown.
+- Paying for extra API requests (`reserveRequestWeight`) now shows in Deposits & Withdrawals and its CSV as a cost on
+  Perps, where Hyperliquid takes it from. It used to look like an amount received on Spot.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.
@@ -226,6 +235,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   missing. Reload your AI app's MCP tools or start a new session if it still checks results against the previous format.
 - AI tools: for a unified or portfolio margin account, the answer now says that the perp account value and withdrawable
   amount are not usable balances, and that portfolio margin orders can spend more than the available amount by borrowing.
+- AI tools: an account still in the discontinued DEX abstraction mode is now named as such instead of as an unknown mode.
+  It still gets no total. This takes effect only once the remote address is updated, which is deployed separately.
 - The local testnet executor honors a repeated stop during renewal, including while it checks the old approval.
   It distinguishes a removed permit from a confirmed stop and reports pending buys and exhausted budgets.
   The stop command keeps the network and pending buy visible when limit settings are invalid.
