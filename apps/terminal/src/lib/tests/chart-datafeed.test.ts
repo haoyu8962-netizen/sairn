@@ -3184,6 +3184,29 @@ describe("TradingView datafeed recovery", () => {
 		},
 	);
 
+	it("asks once every five seconds for a study's failed load however often the page returns", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart({ getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }) });
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		load(datafeed, symbol, firstLoad, "1D");
+		await requests[1]?.fail();
+		for (let returned = 0; returned < 6; returned += 1) {
+			await vi.advanceTimersByTimeAsync(700);
+			expect(datafeed.resume()).toBe(true);
+			await requests.at(-1)?.fail();
+		}
+		const sent = requests.length;
+		for (let second = 0; second < 60; second += 1) {
+			const seen = requests.length;
+			await vi.advanceTimersByTimeAsync(1_000);
+			for (const request of requests.slice(seen)) await request.fail();
+		}
+
+		expect(requests.length - sent).toBe(12);
+	});
+
 	it("gives up older loads and misses first loads of any market before the chart is ready", async () => {
 		const [coin, otherCoin] = [nextMarket(), nextMarket()];
 		const { datafeed } = createChart({

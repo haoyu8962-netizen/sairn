@@ -152,6 +152,17 @@ async function openChart(outsideRequests) {
 				() => call("isSubscribed", market, interval),
 				(isSubscribed) => isSubscribed,
 			),
+		scrollsPast: (resolution, size) =>
+			until(
+				`the wheel brings more than ${size} candles`,
+				async () => {
+					await page.mouse.move(600, 300);
+					for (let turn = 0; turn < 6; turn += 1) await page.mouse.wheel(-900, 0);
+					return call("readBars");
+				},
+				(bars) => bars.resolution === resolution && bars.size > size,
+				20_000,
+			),
 		failed: (count) =>
 			until(
 				`${count} requests have failed`,
@@ -458,16 +469,18 @@ const scenarios = {
 		await shows("the daily chart has the same candles", [today, today + DAY], [QUIET, CLOSED]);
 	},
 
-	"an indicator's daily data fails once and the chart scrolls back": async (chart) => {
-		const { call, failed, loaded } = chart;
+	// The wheel takes the path of a user who scrolls; setVisibleRange asks for its range even while an indicator waits.
+	"an indicator's daily data fails at first and the chart scrolls back": async (chart) => {
+		const { call, failed, loaded, scrollsPast } = chart;
 		await call("setResolution", "60");
 		const { size } = await loaded("BTC", "60");
 		await call("setFailing", { interval: "1d" });
 		await call("addYearHigh");
 		await failed(1);
+		const older = await scrollsPast("60", size);
 		await call("setFailing");
-		await call("scrollBack", 24 * 60);
-		await loaded("BTC", "60", size + 300);
+		const oldest = await scrollsPast("60", older.size);
+		await scrollsPast("60", oldest.size);
 		await until(
 			"the indicator has the highest daily close",
 			() => call("readYearHighs"),
