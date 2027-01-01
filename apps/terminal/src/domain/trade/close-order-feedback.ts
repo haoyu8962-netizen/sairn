@@ -1,4 +1,5 @@
 import { toBig } from "@/lib/trade/numbers";
+import { readOrderReply } from "./order-reply";
 
 export interface CloseOrderFeedbackTarget {
 	assetId: number;
@@ -34,18 +35,14 @@ export function getCloseOrderFeedbackChildren(
 		const status = items.length === targets.length ? items[index] : undefined;
 		const error = batchError ?? sharedError ?? getStatusError(status);
 		if (error) return { ...target, status: "rejected", error };
-		const record = asRecord(status);
-		const filled = asRecord(record?.filled);
-		if (filled) {
-			const filledSize = typeof filled.totalSz === "string" ? filled.totalSz : undefined;
-			const actual = toBig(filledSize);
+		const reply = readOrderReply(status);
+		if (reply.kind === "filled") {
+			const actual = toBig(reply.filledSize);
 			const expected = toBig(target.size);
-			if (!actual || actual.lt(0) || !expected?.gt(0) || actual.gt(expected)) {
-				return { ...target, status: "unknown" };
-			}
-			return { ...target, filledSize, status: actual.eq(expected) ? "filled" : "partial" };
+			if (!actual || !expected?.gt(0) || actual.gt(expected)) return { ...target, status: "unknown" };
+			return { ...target, filledSize: reply.filledSize, status: actual.eq(expected) ? "filled" : "partial" };
 		}
-		if (record?.resting || status === "success" || status === "waitingForFill" || status === "waitingForTrigger") {
+		if (reply.kind === "resting" || reply.kind === "waiting" || status === "success") {
 			return { ...target, status: "accepted" };
 		}
 		return { ...target, status: "unknown" };
@@ -68,6 +65,6 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 function getStatusError(value: unknown): string | undefined {
-	const error = asRecord(value)?.error;
-	return typeof error === "string" ? error : undefined;
+	const reply = readOrderReply(value);
+	return reply.kind === "rejected" ? reply.error : undefined;
 }

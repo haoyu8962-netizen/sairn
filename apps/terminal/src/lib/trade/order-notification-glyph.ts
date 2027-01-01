@@ -9,6 +9,7 @@ import {
 	STATUS_GLYPH_WARNING,
 	type StatusGlyphDefinition,
 } from "@/lib/brand/status-glyph.gen";
+import { toBig } from "@/lib/trade/numbers";
 import type { OrderQueueChild, OrderQueueItem } from "@/stores/use-order-queue-store";
 
 const WARNING_CHILD_STATUSES: ReadonlySet<OrderQueueChild["status"]> = new Set(["rejected", "canceled", "unknown"]);
@@ -51,6 +52,8 @@ function isVerifiedPartialFill(order: Pick<OrderQueueItem, "error" | "execution"
 function provesPartialFill(children: readonly OrderQueueChild[] = []): boolean {
 	return (
 		children.some((child) => child.status === "partial") &&
-		children.every((child) => (child.status === "partial" || child.status === "filled") && child.filledSize)
+		children.every(
+			(child) => (child.status === "partial" || child.status === "filled") && toBig(child.filledSize)?.gt(0),
+		)
 	);
 }

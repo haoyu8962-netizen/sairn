@@ -1,5 +1,6 @@
 import Big from "big.js";
 import type { TrackedOrderParams } from "@/domain/trade/order-tracking";
+import { readOrderReply } from "./order-reply";
 
 export interface OrderExecutionSummary {
 	evidence: "exchange-response";
@@ -38,6 +39,7 @@ export function getOrderExecutionSummary(
 		requestedSize = requestedSize.plus(requested);
 		const status = asRecord(statuses[index]);
 		if (!status || !("filled" in status)) continue;
+		if (readOrderReply(status).kind !== "filled") return;
 		const fill = asRecord(status.filled);
 		const actual = positiveDecimal(fill?.totalSz);
 		const price = positiveDecimal(fill?.avgPx);

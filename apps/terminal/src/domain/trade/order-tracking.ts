@@ -2,6 +2,7 @@ import type { InfoClient } from "@nktkas/hyperliquid";
 import Big from "big.js";
 import type { ExchangeErrorEntry } from "@/lib/errors/exchange-error-text";
 import type { ExchangeParams } from "@/lib/hyperliquid";
+import { readOrderReply } from "./order-reply";
 
 export const ORDER_RECONCILIATION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const ORDER_RECONCILIATION_CONFIRMATION_WINDOW_MS = 2 * 60 * 1000;
@@ -194,7 +195,7 @@ export function resolveOrderBatchResponse(
 	if (
 		grouping === "normalTpsl" &&
 		getOrderStatusError(statuses[0]) &&
-		statuses.slice(1).some(isWaitingOrderResponseStatus)
+		statuses.slice(1).some((status) => readOrderReply(status).kind === "waiting")
 	) {
 		return null;
 	}
@@ -202,13 +203,12 @@ export function resolveOrderBatchResponse(
 	const errors: ExchangeErrorEntry[] = [];
 	let acceptedCount = 0;
 	for (let index = 0; index < statuses.length; index += 1) {
-		const status = statuses[index];
-		const error = getOrderStatusError(status);
-		if (error) {
-			errors.push({ index, text: error });
+		const reply = readOrderReply(statuses[index]);
+		if (reply.kind === "invalid") return null;
+		if (reply.kind === "rejected") {
+			errors.push({ index, text: reply.error });
 			continue;
 		}
-		if (!isAcceptedOrderResponseStatus(status)) return null;
 		acceptedCount += 1;
 	}
 	const rejectedCount = errors.length;
@@ -241,17 +241,14 @@ export function resolveFilledOrderBatchResponse(
 	const errors: ExchangeErrorEntry[] = [];
 	let acceptedCount = 0;
 	for (let index = 0; index < statuses.length; index += 1) {
-		const status = statuses[index];
-		const exchangeError = getOrderStatusError(status);
-		if (exchangeError) {
-			errors.push({ index, text: exchangeError });
+		const reply = readOrderReply(statuses[index]);
+		if (reply.kind === "rejected") {
+			errors.push({ index, text: reply.error });
 			continue;
 		}
-
-		const filledSize = getOrderStatusFilledSize(status);
-		if (filledSize === null) return null;
+		if (reply.kind !== "filled") return null;
 		const expectedSize = parsePositiveDecimal(expectedSizes[index]);
-		const actualSize = parsePositiveDecimal(filledSize);
+		const actualSize = parsePositiveDecimal(reply.filledSize);
 		if (!expectedSize || !actualSize || !actualSize.eq(expectedSize)) continue;
 		acceptedCount += 1;
 	}
@@ -295,33 +292,8 @@ function getOrderStatuses(response: unknown): unknown[] | null {
 }
 
 function getOrderStatusError(status: unknown): string | null {
-	if (!isRecord(status) || typeof status.error !== "string") return null;
-	return status.error;
-}
-
-function isWaitingOrderResponseStatus(status: unknown): boolean {
-	return status === "waitingForFill" || status === "waitingForTrigger";
-}
-
-function isAcceptedOrderResponseStatus(status: unknown): boolean {
-	if (isWaitingOrderResponseStatus(status)) return true;
-	if (!isRecord(status)) return false;
-	if (isRecord(status.resting)) return isValidOrderId(status.resting.oid) && isValidOptionalCloid(status.resting.cloid);
-	if (!isRecord(status.filled)) return false;
-	return (
-		isValidOrderId(status.filled.oid) &&
-		isValidOptionalCloid(status.filled.cloid) &&
-		parsePositiveDecimalValue(status.filled.totalSz) !== null &&
-		parsePositiveDecimalValue(status.filled.avgPx) !== null
-	);
-}
-
-function isValidOrderId(value: unknown): boolean {
-	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
-function isValidOptionalCloid(value: unknown): boolean {
-	return value === undefined || (typeof value === "string" && /^0x[a-fA-F0-9]{32}$/.test(value));
+	const reply = readOrderReply(status);
+	return reply.kind === "rejected" ? reply.error : null;
 }
 
 function parsePositiveDecimalValue(value: unknown): Big | null {
@@ -332,12 +304,6 @@ function parsePositiveDecimalValue(value: unknown): Big | null {
 	} catch {
 		return null;
 	}
-}
-
-function getOrderStatusFilledSize(status: unknown): string | null {
-	if (!isRecord(status) || !isRecord(status.filled)) return null;
-	const totalSize = status.filled.totalSz;
-	return typeof totalSize === "string" || typeof totalSize === "number" ? String(totalSize) : null;
 }
 
 function parsePositiveDecimal(value: string | undefined): Big | null {

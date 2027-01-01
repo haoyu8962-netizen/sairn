@@ -14,7 +14,10 @@ describe("close order feedback", () => {
 	it("keeps decimal fill quantities exact and counts only complete fills", () => {
 		const children = getCloseOrderFeedbackChildren(
 			targets,
-			response([{ filled: { totalSz: "0.100000000000000000" } }, { filled: { totalSz: "2.000" } }]),
+			response([
+				{ filled: { totalSz: "0.100000000000000000", avgPx: "100", oid: 1 } },
+				{ filled: { totalSz: "2.000", avgPx: "100", oid: 2 } },
+			]),
 		);
 		expect(children).toEqual([
 			{ ...targets[0], status: "partial", filledSize: "0.100000000000000000" },
@@ -48,8 +51,8 @@ describe("close order feedback", () => {
 	it.each([
 		undefined,
 		response([]),
-		response([{ filled: { totalSz: "1" } }]),
-		response([{ filled: { totalSz: "9" } }, {}]),
+		response([{ filled: { totalSz: "1", avgPx: "100", oid: 1 } }]),
+		response([{ filled: { totalSz: "9", avgPx: "100", oid: 1 } }, {}]),
 	])("does not infer execution from a missing, malformed or oversized response", (raw) => {
 		const children = getCloseOrderFeedbackChildren(targets, raw);
 		expect(children.every((child) => child.status === "unknown")).toBe(true);

@@ -121,6 +121,7 @@ SDK 返回有效的 `twapId` 时，`useTrackedTwapOrder` 先将它绑定到本�
 | 带 TP/SL 的市价或限价单，已核实执行摘要为部分成交 | 在部分成交摘要下追加一句中性规则：附带 TP/SL 只在订单完全成交，或剩余部分因保证金不足被取消时才会下达，并提示检查持仓的 TP/SL | 只写「完全成交后才下达」而漏掉保证金不足的例外，声称 TP/SL 已生效、已取消或已按成交量缩小，或对未携带 TP/SL、完全成交、失败的结果显示该句 |
 | WS / REST 只有 `filled`，缺少完整数量证据 | 顶层 Filled；子项 `filled-unverified`，显示 Filled (quantity unverified) | 子项 Fully filled 或虚构完全成交计数 |
 | 拒绝、取消、未知混合 | 逐项区分 rejected / canceled / unknown；汇总 partial 或对应结局 | 顶层 `ok` 代表整批成功，或未知等于拒单 |
+| 单项回包同时写了两种结局（例如 `resting` 与 `filled`），或成交缺少有效的订单号、正数成交量、正数均价（2027-01-01） | 这一项什么也证明不了：不计数、不显示成交量，转入确认中按 `cloid` 查询（`domain/trade/order-reply.ts`，跟踪与展示共用） | 部分成交、已成交或已受理 |
 | `normalTpsl` 批次的父项（首项）为 `error`，附属项为 `waitingForFill` / `waitingForTrigger`（2026-11-19） | 不按回包计数，转入既有确认中，按 `cloid` 查询，两分钟内查不到转为结果待确认；查到父项 `rejected`、附属项 `open` 时为部分受理并带批次拒绝说明 | 「部分受理 2/3」：等待标记不证明附属单已受理，官方文档没有说明父项报错时附属项如何回填；也不直接判整批拒绝 |
 | 完整成交加原提交路径取得的新账户仓位快照确认 | All positions closed | 后台 orderStatus 单独提供同样结论 |
 
