@@ -66,6 +66,10 @@ export function equityBasis(accountMode: AccountMode | null): EquityBasis {
 	return "unavailable";
 }
 
+function equityNote(basis: EquityBasis, accountMode: AccountMode | null): string {
+	return `${NOTES[basis]}${accountMode === "portfolioMargin" ? PORTFOLIO_MARGIN_NOTE : ""} ${SCOPE_NOTE}`;
+}
+
 function combineEquity(basis: EquityBasis, perpAccountValue: string, spotValue: string): string | null {
 	if (basis === "unified-spot-balances") return spotValue;
 	if (basis === "perp-plus-spot") return Big(perpAccountValue).plus(spotValue).toFixed();
@@ -74,17 +78,20 @@ function combineEquity(basis: EquityBasis, perpAccountValue: string, spotValue: 
 
 const NOTES: Record<EquityBasis, string> = {
 	"unified-spot-balances":
-		"Unified account: perp margin is part of the spot USDC balance, so equity is the value of the spot balances only. Do not add perp.accountValue to it.",
+		"Unified account: perp margin is part of the spot USDC balance, so equity is the value of the spot balances only. Do not add perp.accountValue to it. In this mode perp.accountValue and perp.withdrawable are not usable balances; use availableUsdc.shared.",
 	"perp-plus-spot": "Separate perp and spot balances: equity is perp.accountValue plus the value of the spot balances.",
 	unavailable:
 		"Sairn does not combine balances for this account mode. The parts are listed separately; do not add them up.",
 };
+const PORTFOLIO_MARGIN_NOTE =
+	" Portfolio margin can borrow against collateral when an order is placed, so an order may spend more than the available amounts shown, and what can be withdrawn depends on the account's health.";
 const SCOPE_NOTE =
 	"equityUsdc covers spot balances and the main perp DEX only; positions, margin and open orders on other perp DEXs (HIP-3) are not read and not included.";
 const FUNDING_SIGN_NOTE = "A negative fundingSinceOpen was paid by the account, a positive one received.";
 
 /**
- * What an order can spend, as in the terminal (`docs/order-entry-surface-parity.md`, 现货可用数量). The exchange's
+ * The part of a balance that is not held, as in the terminal (`docs/order-entry-surface-parity.md`, 现货可用数量). A
+ * portfolio-margin order can spend more by borrowing, which PORTFOLIO_MARGIN_NOTE says. The exchange's
  * `tokenToAvailableAfterMaintenance` is the distance to liquidation, not an available balance.
  */
 function freeAmount(total: string, hold: string): string {
@@ -342,6 +349,7 @@ export const getAccount: ToolDefinition = {
 		const balances = describeBalances(spotState, book, spotTokenUsdcPrices(spot));
 		const sharedUsdc = basis === "unified-spot-balances";
 		const equityUsdc = combineEquity(basis, perpState.accountValue, balances.value);
+		const note = equityNote(basis, mode.value);
 		const unpriced = unpricedSummary(balances.unpriced);
 		const positions = describePositions(perpState, book, perp).slice(0, MAX_LIST);
 		const balanceRows = balances.rows.slice(0, MAX_LIST);
@@ -370,8 +378,8 @@ export const getAccount: ToolDefinition = {
 				unpricedCount: unpriced.count,
 				note:
 					equityUsdc !== null && unpriced.count > 0
-						? `${NOTES[basis]} ${SCOPE_NOTE} Tokens without a USDC price (unpricedTokens, unpricedCount) are left out of equity. Report only a priced subtotal. Even a zero subtotal does not mean the account is empty.`
-						: `${NOTES[basis]} ${SCOPE_NOTE}`,
+						? `${note} Tokens without a USDC price (unpricedTokens, unpricedCount) are left out of equity. Report only a priced subtotal. Even a zero subtotal does not mean the account is empty.`
+						: note,
 			},
 			perp: {
 				accountValue: perpState.accountValue,

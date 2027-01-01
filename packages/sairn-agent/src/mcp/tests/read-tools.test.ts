@@ -493,6 +493,23 @@ describe("get_account", () => {
 		await session.close();
 	});
 
+	const PERP_FIGURES_NOTE = "perp.accountValue and perp.withdrawable are not usable balances";
+	const BORROWING_NOTE = "can borrow against collateral";
+
+	test.each([
+		["unifiedAccount", { perpFigures: true, borrowing: false }],
+		["portfolioMargin", { perpFigures: true, borrowing: true }],
+		["disabled", { perpFigures: false, borrowing: false }],
+	])("%s: the note says which figures are not what the account can use", async (mode, expected) => {
+		const session = await connect({ routes: { userAbstraction: () => mode } });
+		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		const { note } = structured?.summary as { note: string };
+		expect({ perpFigures: note.includes(PERP_FIGURES_NOTE), borrowing: note.includes(BORROWING_NOTE) }).toEqual(
+			expected,
+		);
+		await session.close();
+	});
+
 	test.each([
 		["12.5", "-12.5"],
 		["-0.5", "0.5"],
