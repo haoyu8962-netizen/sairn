@@ -663,6 +663,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/leverage-slider.test.tsx \
   src/lib/tests/leverage-editor.test.tsx \
   src/lib/tests/leverage-dialog-risk-warning.test.tsx \
+  src/lib/tests/leverage-rejected-text.test.tsx \
   src/lib/tests/use-size-slider-interaction.test.tsx \
   src/lib/tests/size-percent-input.test.tsx \
   src/lib/tests/order-entry-percent-basis.test.tsx

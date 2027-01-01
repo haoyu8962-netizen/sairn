@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import type { MarginTierInput } from "@/domain/trade/order/liquidation";
 import { cn } from "@/lib/cn";
@@ -44,11 +44,13 @@ export function LeverageEditor({
 	const { t } = useLingui();
 	const isSheet = variant === "sheet";
 	const [draftText, setDraftText] = useState<string | null>(null);
+	const valueBeforeTextEditRef = useRef<number | null>(null);
 	const [heldHighLeverageWarning, setHeldHighLeverageWarning] = useState<boolean | null>(null);
 	const showHighLeverageWarning = heldHighLeverageWarning ?? value > HIGH_LEVERAGE_WARNING_ABOVE;
 
 	useEffect(() => {
 		if (!disabled || draftText === null) return;
+		valueBeforeTextEditRef.current = null;
 		setDraftText(null);
 		onInputValidityChange?.(true);
 	}, [disabled, draftText, onInputValidityChange]);
@@ -74,6 +76,7 @@ export function LeverageEditor({
 	}
 
 	function handleSliderInteractionStart(startValue: number) {
+		endTextEdit();
 		setHeldHighLeverageWarning(showHighLeverageWarning);
 		onDraftChange?.(startValue);
 	}
@@ -88,17 +91,23 @@ export function LeverageEditor({
 		onDraftChange?.(null);
 		const parsed = parseLeverageInput(text, max);
 		onInputValidityChange?.(parsed !== null);
-		if (parsed !== null) onChange(parsed);
+		if (parsed === null) return;
+		valueBeforeTextEditRef.current ??= value;
+		onChange(parsed);
 	}
 
 	function clearTextDraft() {
+		valueBeforeTextEditRef.current = null;
 		if (draftText === null) return;
 		setDraftText(null);
 		onInputValidityChange?.(true);
 	}
 
-	function restoreCanonicalValue() {
+	function endTextEdit() {
+		const valueBeforeTextEdit = valueBeforeTextEditRef.current;
+		const isRejected = draftText !== null && parseLeverageInput(draftText, max) === null;
 		clearTextDraft();
+		if (isRejected && valueBeforeTextEdit !== null && valueBeforeTextEdit !== value) onChange(valueBeforeTextEdit);
 	}
 
 	function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -106,7 +115,7 @@ export function LeverageEditor({
 		event.preventDefault();
 		event.stopPropagation();
 		if (event.key === "Enter" && draftText !== null && parseLeverageInput(draftText, max) === null) return;
-		restoreCanonicalValue();
+		endTextEdit();
 	}
 
 	return (
@@ -132,7 +141,7 @@ export function LeverageEditor({
 					mobileSafe={isSheet}
 					value={draftText ?? String(value)}
 					onChange={(e) => handleInputChange(e.target.value)}
-					onBlur={restoreCanonicalValue}
+					onBlur={endTextEdit}
 					onKeyDown={handleInputKeyDown}
 					aria-invalid={draftText !== null && parseLeverageInput(draftText, max) === null}
 					className="h-9 min-w-0 flex-1 bg-transparent px-0 text-base font-semibold tabular-nums text-trading-panel-fg"

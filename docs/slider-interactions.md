@@ -238,6 +238,11 @@ cancels the gesture, so holding its presence also holds its height. Typed values
 native range input are not gestures and update the warning at once. The warning has no part in
 Confirm, which keeps using the ref lock and the committed pending leverage.
 
+Typing in the same field commits each valid number at once, so `50` under a 40x maximum first commits `5`. When the
+edit ends on a text the editor rejects (blur, Escape, or a slider press taking the focus), the editor commits the value
+it had before the edit again, so no leading digit stays behind as the pending leverage. Enter on a rejected text keeps
+it for correction.
+
 ## Quantity and execution boundaries
 
 Quantity arithmetic stays in domain modules and uses Big.js. Multiply the precise
@@ -328,6 +333,9 @@ Regression coverage includes:
   without extra drawer-shell renders (`leverage-editor.test.tsx`,
   `margin-mode-modal.test.tsx`, `leverage-position-limit-row.test.tsx`; jsdom with
   script-invoked slider callbacks, not physical input).
+- A rejected leverage text returning to the value before the edit, in the leverage dialog, the margin mode dialog and
+  the phone leverage drawer, and Confirm staying locked when a slider press ends the edit
+  (`leverage-rejected-text.test.tsx`; jsdom).
 - Real Chromium pointer/touch interactions, 390/1000/1001/1333/1920px layouts in both
   themes, exact geometry, no horizontal clipping, and the existing all-order-form
   desktop layout suite.
