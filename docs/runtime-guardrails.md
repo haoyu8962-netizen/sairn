@@ -333,6 +333,11 @@ inspect entry visibility at 375, 1100 and 1440 pixels without exposing a real ke
 - A departing market title synchronizer may clear only its own last
   applied title. It must preserve a destination title already installed
   by the router's head renderer.
+- The tab title shows a price only while the trade header would: the
+  selected market's context must match the market, be active and be within
+  the live-mark limit. When the stream is stale, failed, offline or has not
+  delivered for a newly selected market, the title is the pair alone
+  ("HYPE/USDC · Sairn"). `document-title-freshness.test.tsx` covers it.
 - Cover delayed navigation from trading and dashboard routes to every legal
   page, the reverse direction, cancellation and browser history with a real
   router. Mocking only a pathname cannot verify provider/Outlet alignment.

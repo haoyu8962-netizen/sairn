@@ -40,7 +40,13 @@ describe("market document title ownership", () => {
 		runtime.spotPrice = "62.23";
 		runtime.useSubscription.mockReset();
 		runtime.useSubscription.mockImplementation((type: string) => ({
-			data: { ctx: { markPx: type === "activeAssetCtx" ? runtime.perpPrice : runtime.spotPrice } },
+			data:
+				type === "activeAssetCtx"
+					? { coin: "HYPE", ctx: { markPx: runtime.perpPrice } }
+					: { coin: "@107", ctx: { markPx: runtime.spotPrice } },
+			status: "active",
+			isStale: false,
+			lastMessageAt: Date.now(),
 		}));
 		document.title = SEO_DEFAULTS.defaultTitle;
 		container = document.createElement("div");

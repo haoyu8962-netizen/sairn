@@ -11,6 +11,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Token balances and available amounts are never shown higher than what you hold. Small differences used to round up, so
   9.993 could read 10 and an order for 10 was rejected. This covers the order form, Balances, swaps, deposits, withdrawals
   and vault deposits.
+- The browser tab no longer keeps showing an old price when live prices stop arriving, for example while you are offline or
+  right after you switch markets. It shows the market name alone until a current price is back.
 - When an order only reduces a cross position, the estimated liquidation price in the order summary now uses your account's
   real equity. With little equity left it used to look much safer than it was, and the warning for a price within 5% did
   not appear.

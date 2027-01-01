@@ -42,6 +42,7 @@ describe("seo", () => {
 	it("formats live market titles with the price first", () => {
 		expect(buildMarketDocumentTitle("0.8471", "GTU-USDC")).toBe("0.8471 GTU/USDC · Sairn");
 		expect(buildMarketDocumentTitle("0.8471", "GTU/USDC")).toBe("0.8471 GTU/USDC · Sairn");
+		expect(buildMarketDocumentTitle(undefined, "GTU-USDC")).toBe("GTU/USDC · Sairn");
 	});
 
 	it("keeps route-specific social titles when no override is provided", () => {
