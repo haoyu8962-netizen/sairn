@@ -617,6 +617,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/vault-action-domain.test.ts \
   src/lib/tests/vault-detail-page-outcomes.test.tsx \
   src/lib/tests/earn-action-modal.test.tsx \
+  src/lib/tests/earn-session-reconnect.test.tsx \
   src/lib/tests/earn-domain.test.ts \
   src/lib/tests/earn-view.test.tsx \
   src/lib/tests/earn-interest-history.test.ts \

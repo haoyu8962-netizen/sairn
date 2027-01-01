@@ -153,12 +153,15 @@ vi.mock("@/hooks/trade/use-funds-action-availability", () => ({
 	}),
 }));
 
+vi.mock("@sairn/hl-react/provider", () => ({ useHyperliquid: () => testState.exchangeIdentity }));
+
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => testState.exchangeIdentity,
 	useExchange: (
 		_method: string,
 		options?: {
 			executionGuard?: (params: unknown) => void;
+			onRequestStart?: (params: unknown) => void;
 			preExecutionGuard?: (params: unknown, signal: AbortSignal) => Promise<void>;
 		},
 	) => ({
@@ -170,6 +173,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 			await options?.preExecutionGuard?.(requestParams, (testState.guardController ?? new AbortController()).signal);
 			await testState.beforeSdk(requestParams);
 			options?.executionGuard?.(requestParams);
+			options?.onRequestStart?.(requestParams);
 			return testState.borrowLend(requestParams);
 		},
 	}),

@@ -5,8 +5,8 @@ import { WarningCircleIcon } from "@phosphor-icons/react";
 import { ExchangeRequestInvalidatedError } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { ModalContent, ModalDescription, ModalHeader, ModalTitle, Select } from "@sairn/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { StatusGlyph } from "@/components/brand/status-glyph";
+import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { PendingActionModal } from "@/components/trade/components/pending-action-modal";
 import { TradingActionButton } from "@/components/trade/components/trading-action-button";
 import { InfoRow, InfoRowGroup } from "@/components/ui/info-row";
@@ -40,7 +40,10 @@ import {
 	useAccountAbstractionPreExecutionGuard,
 } from "@/hooks/trade/use-account-abstraction-guard";
 import { FundsActionGeoExecutionError, useFundsActionAvailability } from "@/hooks/trade/use-funds-action-availability";
+import { type FundsRequestAttempt, useFundsRequestOutcome } from "@/hooks/trade/use-funds-request-outcome";
+import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { STATUS_GLYPH_UNKNOWN } from "@/lib/brand/status-glyph.gen";
 import { cn } from "@/lib/cn";
@@ -53,7 +56,7 @@ import {
 	fundsActionFeedbackCause,
 } from "@/lib/trade/funds-action-feedback";
 import { limitDecimalInput } from "@/lib/trade/numbers";
-import { EarnOutcomeToastContent, type EarnToastIdentity } from "./earn-outcome-toast";
+import { EarnOutcomeToastContent } from "./earn-outcome-toast";
 
 interface Props {
 	open: boolean;
@@ -70,6 +73,7 @@ const MINIMUM_SUPPLY_EXCHANGE_ERROR = /minimum amount supplied is \$1/i;
 interface EarnSubmission {
 	identity: object;
 	sequence: number;
+	outcome: FundsRequestAttempt;
 	request: EarnSubmissionRequest;
 	enqueued: boolean;
 	verified: { at: number; snapshot: EarnSnapshot } | null;
@@ -118,7 +122,12 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 		walletAddress?.toLowerCase() ?? "no-wallet",
 		data.accountAbstraction,
 	].join(":");
-	const draftOwnerKey = [env, clientKey.toLowerCase(), data.ownerAddress?.toLowerCase() ?? "disconnected"].join(":");
+	const fundsSessionHeld = useFundsSessionHold();
+	const requestOutcome = useFundsRequestOutcome(
+		`${env}:${useHeldWhileResolving(clientKey.toLowerCase(), fundsSessionHeld)}`,
+	);
+	const draftOwnerAddress = [clientKey.toLowerCase(), data.ownerAddress?.toLowerCase() ?? "disconnected"].join(":");
+	const draftOwnerKey = `${env}:${useHeldWhileResolving(draftOwnerAddress, fundsSessionHeld)}`;
 	const [draftOwner, setDraftOwner] = useState(draftOwnerKey);
 	if (draftOwner !== draftOwnerKey) {
 		setDraftOwner(draftOwnerKey);
@@ -186,6 +195,7 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 	const minimumIssue =
 		row && validation === "valid" && !fullIntent ? getEarnMinimumIssue(operation, row, amount) : null;
 	const { mutateAsync: borrowLend, isPending } = useExchange("borrowLend", {
+		onRequestStart: () => requestOutcome.markStarted(submissionRef.current?.outcome),
 		executionGuard: assertCurrentSubmission,
 		preExecutionGuard: verifyInsideFundsLock,
 	});
@@ -310,11 +320,19 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 			displayedMax: maxAmount,
 			full: fullPosition,
 		};
-		const submission: EarnSubmission = { identity, sequence, request, enqueued: false, verified: null };
+		const submission: EarnSubmission = {
+			identity,
+			sequence,
+			outcome: requestOutcome.begin(() => onOpenChange(false)),
+			request,
+			enqueued: false,
+			verified: null,
+		};
 		submissionRef.current = submission;
 		const isCurrent = () => submissionIdentityRef.current === identity && submissionSequenceRef.current === sequence;
 		const tokenLabel = row.displayName;
-		const toastIdentity: EarnToastIdentity = { toastId: `earn:${sequence}:${Date.now()}`, env, clientKey };
+		const notices = accountOutcomeToast({ env, owner: clientKey });
+		let failure: { error: unknown } | null = null;
 		setIsSubmitting(true);
 		try {
 			await borrowLend({
@@ -322,50 +340,40 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 				token: request.token,
 				amount: getEarnProtocolAmount(request),
 			});
-			if (isCurrent()) {
-				toast.success(
-					<EarnOutcomeToastContent
-						{...toastIdentity}
-						render={(translateMessage, numberFormat) =>
-							translateMessage(
-								getSuccessMessage(
-									operation,
-									tokenLabel,
-									request.full ? null : numberFormat.formatNumber(request.amount),
-								),
-							)
-						}
-					/>,
-					{
-						id: toastIdentity.toastId,
-						duration: FUNDS_OUTCOME_TOAST_DURATION_MS,
-					},
-				);
-			}
 		} catch (error) {
-			if (isCurrent()) reportFailure(error, toastIdentity);
-		} finally {
-			if (submissionRef.current === submission) submissionRef.current = null;
-			setIsSubmitting(false);
-			dataRef.current.retryAccount();
-			dataRef.current.retryPublic();
-			if (isCurrent()) onOpenChange(false);
+			failure = { error };
 		}
+		const settled = requestOutcome.settle(submission.outcome);
+		const current = isCurrent();
+		if (submissionRef.current === submission) submissionRef.current = null;
+		setIsSubmitting(false);
+		dataRef.current.retryAccount();
+		dataRef.current.retryPublic();
+		if (!current && !settled.reports) return;
+		if (failure) reportFailure(failure.error, notices);
+		else {
+			notices.success(
+				<EarnOutcomeToastContent
+					render={(translateMessage, numberFormat) =>
+						translateMessage(
+							getSuccessMessage(operation, tokenLabel, request.full ? null : numberFormat.formatNumber(request.amount)),
+						)
+					}
+				/>,
+				{ duration: FUNDS_OUTCOME_TOAST_DURATION_MS },
+			);
+		}
+		if (!settled.unmounted) onOpenChange(false);
 	}
 
-	function reportFailure(error: unknown, identity: EarnToastIdentity) {
+	function reportFailure(error: unknown, notices: ReturnType<typeof accountOutcomeToast>) {
 		if (isAmbiguousExchangeActionError(error)) {
-			toast.warning(
-				<EarnOutcomeToastContent
-					{...identity}
-					render={(translateMessage) => translateMessage(msg`Earn request status unknown`)}
-				/>,
+			notices.warning(
+				<EarnOutcomeToastContent render={(translateMessage) => translateMessage(msg`Earn request status unknown`)} />,
 				{
-					id: identity.toastId,
 					icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
 					description: (
 						<EarnOutcomeToastContent
-							{...identity}
 							render={(translateMessage) => translateMessage(msg`Check Earn Action History before retrying.`)}
 						/>
 					),
@@ -375,12 +383,10 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 			);
 			return;
 		}
-		toast.error(
+		notices.error(
 			<EarnOutcomeToastContent
-				{...identity}
 				render={(translateMessage, numberFormat) => getFailureText(error, translateMessage, numberFormat)}
 			/>,
-			{ id: identity.toastId },
 		);
 	}
 

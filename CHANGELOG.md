@@ -11,6 +11,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Send, Transfer and Withdraw now always tell you what happened to a request that was already sent, also when you go back
   to another page or the legal check fails while it is pending. Before, the result was lost and an empty dialog could
   come back, as if nothing had been sent.
+- Earn keeps the amount you typed when your wallet briefly reconnects, and always tells you what happened to a request
+  that was already sent, also after you leave the page. Its "status unknown" warning stays through a reconnect too.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.
