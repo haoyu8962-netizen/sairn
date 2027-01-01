@@ -322,6 +322,38 @@ describe("get_candles", () => {
 			},
 		);
 
+		test.each([
+			["began the minute before this clock did", -100, -50, 1],
+			["began the minute before this clock did", -100, -50, 100],
+			["may have answered before the minute began", -50, 10, 100],
+		])("names the limit only as possible when the exchange %s (%i, %i, limit %i)", async (_, before, after, limit) => {
+			let now = NOW + before;
+			const session = await connect({
+				handler: { now: () => now },
+				routes: {
+					candleSnapshot: (body) => {
+						now = NOW + after;
+						return kept(body);
+					},
+				},
+			});
+			const { structured } = await callOk(session, "get_candles", {
+				market: "perp:BTC",
+				interval: "1m",
+				limit,
+				endTime: new Date(NOW - (5001 - limit) * MINUTE).toISOString(),
+			});
+			expect(structured?.candles).toHaveLength(limit - 1);
+			expect(structured?.olderEndTime).toBeNull();
+			expect(structured?.note).toContain("5,000 most recent candles");
+			expect(structured?.note).toContain("before the market was listed");
+			await session.close();
+		});
+
+		test("blames the limit for certain once the window starts well before it", async () => {
+			expect((await read(OLDEST_KEPT + 98 * MINUTE)).note).toContain("part of the time asked for is older");
+		});
+
 		test("a full page has no note, the last one the exchange keeps included", async () => {
 			expect((await read(NOW)).note).toBeNull();
 			const last = await read(OLDEST_KEPT + 99 * MINUTE);
