@@ -157,6 +157,11 @@ describe("account ledger CSV export", () => {
 				hash: `0x${"e".repeat(64)}`,
 				time: 1_000,
 			},
+			{
+				delta: { type: "reserveRequestWeight", weight: 3000, usdc: "0" },
+				hash: `0x${"f".repeat(64)}`,
+				time: 1_000,
+			},
 		]);
 
 		await act(async () => {
@@ -168,6 +173,7 @@ describe("account ledger CSV export", () => {
 		expect(rows.map((row) => row.slice(1))).toEqual([
 			["Other Ledger Update (reserveRequestWeight)", "Perps", "Perps", "-0.5 USDC", "--"],
 			["Other Ledger Update (reserveRequestWeight)", "Perps", "Perps", "-1 USDC", "--"],
+			["Other Ledger Update (reserveRequestWeight)", "Perps", "Perps", "0 USDC", "--"],
 		]);
 	});
 
