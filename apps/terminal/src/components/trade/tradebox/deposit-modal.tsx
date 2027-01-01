@@ -46,6 +46,7 @@ import { useCctpDepositTracking } from "@/hooks/trade/use-cctp-deposit-tracking"
 import { useCctpWithdrawalFee } from "@/hooks/trade/use-cctp-withdrawal-fee";
 import { useDepositAvailability } from "@/hooks/trade/use-deposit-availability";
 import { FundsActionGeoExecutionError, useFundsActionAvailability } from "@/hooks/trade/use-funds-action-availability";
+import { type FundsRequestAttempt, useFundsRequestOutcome } from "@/hooks/trade/use-funds-request-outcome";
 import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { usePrivyFiatFundingOffer } from "@/hooks/trade/use-privy-fiat-funding-offer";
 import {
@@ -136,6 +137,7 @@ interface CctpPreTransferReview {
 }
 
 interface WithdrawalPreflightAttempt {
+	outcome: FundsRequestAttempt;
 	controller: AbortController;
 	contextIdentity: string;
 	requestStarted: boolean;
@@ -546,11 +548,17 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		enabled: withdrawalQueriesEnabled && withdrawalRoute === "arbitrum-cctp",
 		isTestnet,
 	});
+	const withdrawalOutcome = useFundsRequestOutcome(
+		useHeldWhileResolving(`${env}:${clientKey.toLowerCase()}`, fundsSessionHeld),
+	);
+	const markWithdrawalStarted = () => withdrawalOutcome.markStarted(withdrawalPreflightRef.current?.outcome);
 	const cctpWithdrawal = useExchange("sendToEvmWithData", {
+		onRequestStart: markWithdrawalStarted,
 		executionGuard: (params) => assertWithdrawalExecution("arbitrum-cctp", params),
 		preExecutionGuard: (params, signal) => assertFreshWithdrawalExecution("arbitrum-cctp", params.amount, signal),
 	});
 	const legacyWithdrawal = useExchange("withdraw3", {
+		onRequestStart: markWithdrawalStarted,
 		executionGuard: (params) => assertWithdrawalExecution("arbitrum-legacy", params),
 		preExecutionGuard: (params, signal) => assertFreshWithdrawalExecution("arbitrum-legacy", params.amount, signal),
 	});
@@ -856,6 +864,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		if (contextIdentity !== fundsModalContextIdentity) return null;
 		withdrawalPreflightRef.current?.controller.abort();
 		const attempt = {
+			outcome: withdrawalOutcome.begin(close),
 			contextIdentity,
 			controller: new AbortController(),
 			requestStarted: false,
@@ -1222,21 +1231,21 @@ export function DepositModal({ onSurfaceChange }: Props) {
 			}
 			const ownsAttempt = withdrawalOutcomeOwnerRef.current === attempt;
 			if (ownsAttempt) withdrawalOutcomeOwnerRef.current = null;
+			const settled = withdrawalOutcome.settle(attempt.outcome);
 			const cancelledByReconnect =
-				isExchangeRequestNotSentError(mutationError) && liveSessionTokenRef.current !== attempt.sessionToken;
+				!settled.unmounted &&
+				isExchangeRequestNotSentError(mutationError) &&
+				liveSessionTokenRef.current !== attempt.sessionToken;
 			const stoppedBeforeSending = isExchangeRequestStoppedBeforeSending(mutationError);
-			const reportsOutcome =
-				mutationStarted &&
-				ownsAttempt &&
-				!cancelledByReconnect &&
-				(attemptIsCurrent || mutationSucceeded || !stoppedBeforeSending);
-			if (reportsOutcome) {
+			const ownsOutcome =
+				mutationStarted && ownsAttempt && (attemptIsCurrent || mutationSucceeded || !stoppedBeforeSending);
+			if (!cancelledByReconnect && (ownsOutcome || settled.reports)) {
 				if (mutationSucceeded) {
 					notifyWithdrawalSubmitted(reviewedAmount, submittedRouteFee, submittedActivationFee);
 				} else {
 					notifyWithdrawalFailure(mutationError);
 				}
-				handleClose();
+				if (ownsOutcome || settled.closes) handleClose();
 			}
 		}
 	}

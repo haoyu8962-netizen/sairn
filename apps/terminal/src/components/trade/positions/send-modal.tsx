@@ -51,6 +51,7 @@ import {
 	useDefaultDexBalances,
 } from "@/hooks/trade/use-account-balances";
 import { FundsActionGeoExecutionError, useFundsActionAvailability } from "@/hooks/trade/use-funds-action-availability";
+import { type FundsRequestAttempt, useFundsRequestOutcome } from "@/hooks/trade/use-funds-request-outcome";
 import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
 import { useLiveSessionToken } from "@/hooks/wallet/use-live-session-token";
@@ -83,6 +84,7 @@ const SYSTEM_ADDRESS_DESTINATION = msg`This is a HyperCore system address used f
 interface SendSubmission {
 	identity: object;
 	sequence: number;
+	outcome: FundsRequestAttempt;
 	method: "sendAsset" | "spotSend";
 	amount: string;
 	destination: string;
@@ -212,6 +214,9 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 	].join(":");
 	const fundsSessionHeld = useFundsSessionHold();
 	const submissionIdentityKey = useHeldWhileResolving(liveSubmissionIdentityKey, fundsSessionHeld);
+	const requestOutcome = useFundsRequestOutcome(
+		useHeldWhileResolving(`${env}:${clientKey.toLowerCase()}`, fundsSessionHeld),
+	);
 	const destinationCheckRef = useRef<AbortController | null>(null);
 	const liveSessionTokenRef = useLiveSessionToken(liveSubmissionIdentityKey, isResolving, () => {
 		destinationCheckRef.current?.abort();
@@ -339,6 +344,7 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		);
 	}
 	const { mutateAsync: sendAsset, isPending: isSendAssetPending } = useExchange("sendAsset", {
+		onRequestStart: () => requestOutcome.markStarted(submissionRef.current?.outcome),
 		executionGuard: (params) => {
 			try {
 				assertCurrentSendSubmission("sendAsset", params);
@@ -361,6 +367,7 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		},
 	});
 	const { mutateAsync: spotSend, isPending: isSpotSendPending } = useExchange("spotSend", {
+		onRequestStart: () => requestOutcome.markStarted(submissionRef.current?.outcome),
 		executionGuard: (params) => {
 			try {
 				assertCurrentSendSubmission("spotSend", params);
@@ -607,6 +614,7 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		const submission: SendSubmission = {
 			identity: submissionIdentity,
 			sequence: submissionSequence,
+			outcome: requestOutcome.begin(() => onOpenChange(false)),
 			method,
 			amount,
 			destination,
@@ -623,7 +631,7 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		const sentAmount = formatDecimalString(toPlainDecimal(amount));
 		const draftToken = selectedToken;
 		const sentToken = getTokenDisplayName(selectedToken);
-		let cancelledBeforeSending = false;
+		let failure: { error: unknown } | null = null;
 		try {
 			if (usesTradingAccount) {
 				await sendAsset({
@@ -648,35 +656,43 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 					amount,
 				});
 			}
-			clearSendDraft(draftOwnerKey);
-			if (isCurrentSubmission()) toast.success(t`Sent ${sentAmount} ${sentToken}`);
-		} catch (err) {
-			if (isAmbiguousExchangeActionError(err)) {
-				clearSendDraft(draftOwnerKey);
-				if (isCurrentSubmission()) {
-					toast.warning(t`Send status unknown`, {
-						icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
-						description: t`Check your balances and the Deposits & Withdrawals history before retrying.`,
-						duration: Number.POSITIVE_INFINITY,
-						closeButton: true,
-					});
-				}
-			} else if (isUnsentFailure(err) && liveSessionTokenRef.current !== submissionSession) {
-				cancelledBeforeSending = true;
-			} else if (isCurrentSubmission()) {
-				saveSendDraft({
-					ownerKey: draftOwnerKey,
-					destination,
-					amount: draftAmount,
-					token: draftToken,
-					accountType: activeAccountType,
-				});
-				toast.error(formatSendFailure(err));
-			}
-		} finally {
-			if (submissionRef.current === submission) submissionRef.current = null;
-			if (isCurrentSubmission() && !cancelledBeforeSending) onOpenChange(false);
+		} catch (error) {
+			failure = { error };
 		}
+		const settled = requestOutcome.settle(submission.outcome);
+		const isCurrent = isCurrentSubmission();
+		const reports = isCurrent || settled.reports;
+		if (submissionRef.current === submission) submissionRef.current = null;
+		if (!failure) {
+			clearSendDraft(draftOwnerKey);
+			if (reports) toast.success(t`Sent ${sentAmount} ${sentToken}`);
+		} else if (isAmbiguousExchangeActionError(failure.error)) {
+			clearSendDraft(draftOwnerKey);
+			if (reports) {
+				toast.warning(t`Send status unknown`, {
+					icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
+					description: t`Check your balances and the Deposits & Withdrawals history before retrying.`,
+					duration: Number.POSITIVE_INFINITY,
+					closeButton: true,
+				});
+			}
+		} else if (
+			!settled.unmounted &&
+			isUnsentFailure(failure.error) &&
+			liveSessionTokenRef.current !== submissionSession
+		) {
+			return;
+		} else if (reports) {
+			saveSendDraft({
+				ownerKey: draftOwnerKey,
+				destination,
+				amount: draftAmount,
+				token: draftToken,
+				accountType: activeAccountType,
+			});
+			toast.error(formatSendFailure(failure.error));
+		}
+		if (isCurrent || settled.closes) onOpenChange(false);
 	}
 
 	const accountTypeOptions = !accountModeReady
