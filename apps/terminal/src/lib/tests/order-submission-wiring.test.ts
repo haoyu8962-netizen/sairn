@@ -13,7 +13,7 @@ describe("order submission wiring", () => {
 	it("records modify receipts through the shared parser on both order surfaces", () => {
 		for (const path of ["components/trade/positions/orders-tab.tsx", "components/trade/mobile/mobile-orders-tab.tsx"]) {
 			const source = readFileSync(resolve(SOURCE_ROOT, path), "utf8");
-			expect(source).toContain("settleModifyReceipt(pendingAction, result.response?.data?.statuses);");
+			expect(source).toContain("settleModifyReceipt(pendingAction, result);");
 			expect(source).toMatch(/originalOrigSz: target(\.size)?\.order\.origSz,/);
 			expect(source).not.toContain("markModificationAwaiting(");
 		}
