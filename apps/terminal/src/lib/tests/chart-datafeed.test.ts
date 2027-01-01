@@ -2727,6 +2727,28 @@ describe("TradingView datafeed recovery", () => {
 		expect(requests).toHaveLength(2);
 	});
 
+	it("holds one parked first load per market, however often it is opened and fails", async () => {
+		const coins = Array.from({ length: 20 }, nextMarket);
+		let isChartReady = true;
+		const { datafeed } = createChart({
+			isChartReady: () => isChartReady,
+			getHistoryTarget: () => ({ coin: "OTHER", resolution: "1" as ResolutionString }),
+		});
+		for (const coin of [...coins, ...coins, ...coins]) {
+			load(datafeed, await resolveMarket(datafeed, coin));
+			await requests.at(-1)?.fail();
+		}
+		expect(requests).toHaveLength(60);
+		expect(datafeed.resume()).toBe(false);
+
+		isChartReady = false;
+		expect(datafeed.resume()).toBe(true);
+		expect(requests.slice(60).map(({ coin }) => coin)).toEqual(coins);
+		datafeed.destroy();
+		expect(datafeed.resume()).toBe(false);
+		expect(requests).toHaveLength(80);
+	});
+
 	it("ends a failed older load of the market on screen as the start of its history", async () => {
 		const coin = nextMarket();
 		const { datafeed } = createChart({ getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }) });
