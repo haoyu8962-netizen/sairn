@@ -157,6 +157,7 @@ export class TradingService {
 			const localOnly = access === "preview";
 			if (localOnly) {
 				ensure(this.#allowPreview, "PREVIEW_DISABLED", "本人未启用私有查询与起草通道。");
+				this.#running();
 				ensure(!this.#busy, "BUSY", "请等待当前请求结束。");
 				ownsSlot = true;
 				this.#busy = true;
@@ -168,6 +169,7 @@ export class TradingService {
 						"\n仅允许本次查询或生成草稿，账户数据将交给正在连接的客户端。未亲自发起请拒绝。不会签名。",
 					disconnected,
 				);
+				if (!ok) this.#running();
 				ensure(ok, "DECLINED", "本机未同意这次数据请求。");
 			}
 			if (method === "stop_trading") {
@@ -316,6 +318,14 @@ export class TradingService {
 			this.#busy = false;
 		}
 	}
+	/** A stopped run also ends every pending question. That is not the person's refusal. */
+	#running() {
+		ensure(
+			!this.#stop.signal.aborted,
+			"STOPPED",
+			"本次运行已停止，没有提供数据，也没有签名。查单请在执行器窗口输入 lookup 和原请求编号，或用本机客户端。",
+		);
+	}
 	#live(signal: AbortSignal) {
 		ensure(!signal.aborted, "STOPPED", "执行器已停止或连接已断开。不会再签名。");
 		this.#book.check();
@@ -352,6 +362,7 @@ export class TradingService {
 			`编号 ${requestId}`,
 		].join("\n");
 		const accepted = await this.#askPerson(prompt, signal);
+		if (!accepted) this.#running();
 		ensure(accepted, "DECLINED", "本人未确认或确认超时，未签名。");
 		checkPreview();
 		const start = momentOf(v.clock);

@@ -452,6 +452,44 @@ describe("single-market full exit and private draft controls", () => {
 		expect((await f.send("place_order", local)).data.state).toBe("filled");
 		expect(f.submitted).toHaveLength(1);
 	});
+	it("tells a private client that the run was stopped, not that the person declined", async () => {
+		const f = new Fixture();
+		await f.place(SPOT);
+		const { requestId } = SPOT;
+		const lookup = () => f.send("get_order", { requestId }, "preview");
+		expect((await lookup()).data.state).toBe("filled");
+		f.accepted = false;
+		expect((await lookup()).data.code).toBe("DECLINED");
+		f.accepted = true;
+		await f.send("stop_trading");
+		const asked = f.promptTexts.length;
+		for (const answer of [
+			await lookup(),
+			await f.send("get_status", {}, "preview"),
+			await f.send("preview_order", { ...SPOT, requestId: "next" }, "preview"),
+		]) {
+			expect(answer).toMatchObject({ isError: true, data: { code: "STOPPED" } });
+			expect(answer.data).toEqual({ code: "STOPPED" });
+			expect(answer.text).toContain("lookup");
+		}
+		expect(f.promptTexts).toHaveLength(asked);
+		expect((await f.send("get_order", { requestId })).data.state).toBe("filled");
+		expect((await f.send("get_status")).data.stopped).toBe(true);
+	});
+	it.each(["data request", "order"])("names a stop while the person is asked about one %s", async (kind) => {
+		const f = new Fixture();
+		const params = await f.preview(SPOT);
+		const reads = f.reads.length;
+		f.confirm = async (_text, signal) => {
+			await f.send("stop_trading");
+			return !signal.aborted;
+		};
+		const answer = await (kind === "order" ? f.send("place_order", params) : f.send("get_account", {}, "preview"));
+		expect(answer.data).toEqual({ code: "STOPPED" });
+		expect(f.reads).toHaveLength(reads);
+		expect(f.calls).toBe(0);
+		expect(f.submitted).toEqual([]);
+	});
 	it("describes an expiring private draft and never revives it after either clock passes the deadline", async () => {
 		const f = new Fixture();
 		const draft = await f.send("preview_order", SPOT, "preview");
