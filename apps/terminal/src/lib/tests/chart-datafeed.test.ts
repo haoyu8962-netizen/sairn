@@ -2411,6 +2411,57 @@ describe("TradingView datafeed recovery", () => {
 		expect(requests).toHaveLength(2);
 	});
 
+	it.each(["had its first trade", "still has no trade"])(
+		"asks once more when an empty chart reloads in the same candle and the market %s",
+		async (outcome) => {
+			const coin = nextMarket();
+			const { datafeed } = createChart();
+			const symbol = await resolveMarket(datafeed, coin);
+			const day = Date.UTC(2026, 11, 1);
+			const daily = { ...firstLoad, from: day / 1_000, to: day / 1_000 + 86_400 };
+			const first = load(datafeed, symbol, daily, "1D");
+			await requests[0]?.answer();
+			await requests[1]?.answer();
+			expect(first.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+
+			await vi.advanceTimersByTimeAsync(minuteMs);
+			const reloaded = load(datafeed, symbol, daily, "1D");
+			expect(requests).toHaveLength(3);
+			expect(requests[2]).toMatchObject({ startTime: day, endTime: day + 86_400_000 });
+			const candles = outcome === "had its first trade" ? [snapshotCandle(day, 101, 1)] : [];
+			await requests[2]?.answer(...candles);
+
+			const bars = candles.length > 0 ? [chartBar(day, 101, 1)] : [];
+			expect(reloaded.onResult).toHaveBeenCalledExactlyOnceWith(bars, { noData: bars.length === 0 });
+			const older = load(datafeed, symbol, { ...olderLoad, from: day / 1_000 - 86_400, to: day / 1_000 }, "1D");
+			await settle();
+			expect(older.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+			expect(requests).toHaveLength(3);
+		},
+	);
+
+	it("repairs a chart whose recent candles loaded slowly and came back empty before the older ones", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		const history = load(datafeed, symbol);
+		await vi.advanceTimersByTimeAsync(7_000);
+		await requests[0]?.answer();
+		expect(requests[1]).toMatchObject({ startTime: 0, endTime: start });
+		await requests[1]?.answer(minute(-300, 101, 1));
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(-300, 101, 1)], { noData: false });
+		const { bars } = subscribe(datafeed, symbol);
+
+		expect(requests).toHaveLength(3);
+		expect(requests[2]).toMatchObject({ startTime: start - 300 * minuteMs });
+		await requests[2]?.answer(minute(-300, 101, 1), minute(0, 110, 1));
+
+		expect(bars).toEqual([minuteBar(-300, 101, 1), minuteBar(0, 110, 1)]);
+		datafeed.resume();
+		await vi.advanceTimersByTimeAsync(minuteMs);
+		expect(requests).toHaveLength(3);
+	});
+
 	it("reloads a series of another market without resetting the chart on screen", async () => {
 		const [coin, otherCoin] = [nextMarket(), nextMarket()];
 		const { datafeed, onRealtimeReset } = createChart({
@@ -2674,6 +2725,28 @@ describe("TradingView datafeed recovery", () => {
 		isChartReady = true;
 		expect(datafeed.resume()).toBe(false);
 		expect(requests).toHaveLength(2);
+	});
+
+	it("holds one parked first load per market, however often it is opened and fails", async () => {
+		const coins = Array.from({ length: 20 }, nextMarket);
+		let isChartReady = true;
+		const { datafeed } = createChart({
+			isChartReady: () => isChartReady,
+			getHistoryTarget: () => ({ coin: "OTHER", resolution: "1" as ResolutionString }),
+		});
+		for (const coin of [...coins, ...coins, ...coins]) {
+			load(datafeed, await resolveMarket(datafeed, coin));
+			await requests.at(-1)?.fail();
+		}
+		expect(requests).toHaveLength(60);
+		expect(datafeed.resume()).toBe(false);
+
+		isChartReady = false;
+		expect(datafeed.resume()).toBe(true);
+		expect(requests.slice(60).map(({ coin }) => coin)).toEqual(coins);
+		datafeed.destroy();
+		expect(datafeed.resume()).toBe(false);
+		expect(requests).toHaveLength(80);
 	});
 
 	it("ends a failed older load of the market on screen as the start of its history", async () => {

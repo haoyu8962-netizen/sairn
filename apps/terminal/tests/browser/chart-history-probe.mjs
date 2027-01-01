@@ -136,6 +136,18 @@ async function openChart(outsideRequests) {
 				() => call("requests"),
 				(requests) => requests.includes(request),
 			),
+		showsNewest: (step, time, candle) =>
+			until(
+				step,
+				() => call("readBars", [time]),
+				(bars) => bars.newest === time && JSON.stringify(bars.candles) === JSON.stringify([candle]),
+			),
+		subscribed: (market, interval) =>
+			until(
+				`${market} ${interval} is subscribed to`,
+				() => call("isSubscribed", market, interval),
+				(isSubscribed) => isSubscribed,
+			),
 		failed: (count) =>
 			until(
 				`${count} requests have failed`,
@@ -198,6 +210,39 @@ const scenarios = {
 		await shows("both bars are right without another trade", [bar, bar + MINUTE], [CLOSED, SECOND_OPEN], size);
 		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
 		await shows("the stream goes on and no loaded bar is lost", [bar, bar + MINUTE], [CLOSED, SECOND], size);
+	},
+
+	"the first trade of a market comes during an outage on a daily chart": async (chart) => {
+		const { call, hasNoError, requested, sends, showsNewest, subscribed } = chart;
+		await call("setUntraded", "HYPE", 0);
+		await call("setResolution", "1D");
+		await requested("BTC 1d");
+		await call("setMarket", "HYPE");
+		await subscribed("HYPE", "1d");
+		await sends("the reconnect asks for the market's first trades", () => call("reconnect"));
+		await pause(3_000);
+		const asked = (await call("requests")).filter((request) => request === "HYPE 1d").length;
+		check(asked === 3, "a market that stays empty is asked about once per reconnect", asked);
+		const today = await call("openBar", "1d");
+		await call("setOffline", true);
+		await call("trade", "HYPE", "1d", today, CLOSED);
+		await call("setOffline", false);
+		await call("reconnect");
+		await showsNewest("the first candle is there without another trade", today, CLOSED);
+		await hasNoError("no error covers the chart");
+	},
+
+	"a quiet market trades again while its newest candles load": async (chart) => {
+		const { call, closeBar, requested, showsNewest } = chart;
+		const bar = await call("openBar", "1m");
+		await call("setUntraded", "HYPE", bar - 1_000 * MINUTE);
+		await call("setHeld", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await requested("HYPE 1m");
+		await closeBar();
+		await call("trade", "HYPE", "1m", bar + MINUTE, CLOSED);
+		await call("release");
+		await showsNewest("the trade is there without another one", bar + MINUTE, CLOSED);
 	},
 
 	"a second reconnect follows while the chart still repairs the first": async (chart) => {
@@ -311,16 +356,28 @@ const scenarios = {
 		await shows("the three hours are there", [bar - 15 * MINUTE, bar], [QUIET, OPEN]);
 	},
 
-	"an indicator with daily data draws on a 1 hour chart": async ({ call, loaded, requested }) => {
+	"two indicators share daily data on a 1 hour chart and one is removed": async (chart) => {
+		const { call, closeBar, loaded, requested, shows } = chart;
+		const showHighs = (step, highs) =>
+			until(
+				step,
+				() => call("readYearHighs"),
+				(values) => JSON.stringify(values) === JSON.stringify(highs),
+			);
 		await call("setResolution", "60");
 		await loaded("BTC", "60");
-		await call("addStudy", "52 Week High/Low");
+		await call("addYearHigh");
 		await requested("BTC 1d");
-		await until(
-			"the indicator has values",
-			() => call("readStudies"),
-			(values) => values.some(Number.isFinite),
-		);
+		await showHighs("the indicator has the highest daily close", [QUIET[3]]);
+		await call("addYearHigh");
+		await showHighs("both indicators have it", [QUIET[3], QUIET[3]]);
+		await call("removeYearHigh");
+		const today = await call("openBar", "1d");
+		await closeBar(DAY);
+		await call("trade", "BTC", "1d", today + DAY, CLOSED);
+		await showHighs("the other one follows the next day", [CLOSED[3]]);
+		await call("setResolution", "1D");
+		await shows("the daily chart has the same candles", [today, today + DAY], [QUIET, CLOSED]);
 	},
 
 	"a market whose first load failed loads on return": async (chart) => {
