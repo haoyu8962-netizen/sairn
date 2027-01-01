@@ -217,6 +217,7 @@ import { SpotSwapModal } from "@/components/trade/components/spot-swap-modal";
 import { DEFAULT_SWAP_SLIPPAGE_BPS, getMaxSwapInput } from "@/domain/trade/swap";
 import { type ActionFailure, describeActionFailure } from "@/lib/errors/action-error";
 import { getNumberFormatters } from "@/lib/format";
+import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
 import { getOrderNotificationGlyph } from "@/lib/trade/order-notification-glyph";
 import { getSpotSwapFeedback } from "@/lib/trade/spot-swap-feedback";
 import {
@@ -831,7 +832,11 @@ describe("SpotSwapModal submission", () => {
 		await act(async () => confirm().click());
 		const item = queuedItem();
 		expect(item).toMatchObject({ status: "partial", children: [{ status: "partial", filledSize: "1" }] });
-		expect(item && getOrderNotificationGlyph(item).id).toBe("partial");
+		if (!item) throw new Error("Expected the swap notification");
+		expect(getOrderNotificationGlyph(item).id).toBe("partial");
+		const copy = getOrderNotificationCopy(item, (descriptor) => i18n._(descriptor), getNumberFormatters());
+		expect(copy.summary).toMatch(/ · Partially filled$/);
+		expect(copy.count).toBeUndefined();
 	});
 
 	it.each([

@@ -75,6 +75,11 @@ const POSITION: PositionMarketCloseRef = {
 	markPx: "100000",
 	marginMode: "cross",
 };
+
+function modifyResponse(statuses: unknown) {
+	return { status: "ok", response: { type: "order", data: { statuses } } };
+}
+
 const mocks = vi.hoisted(() => ({
 	clientKey: "0x1111111111111111111111111111111111111111",
 	env: "Mainnet" as "Mainnet" | "Testnet",
@@ -316,7 +321,7 @@ describe("OrderReconciliation", () => {
 			intentKey: "limit-order",
 			children: [{ assetId: 8, cloid }],
 		});
-		mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "filled" } });
+		mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "filled", order: {} } });
 
 		act(() => root.render(createReconciliation()));
 		await act(() => vi.advanceTimersByTimeAsync(3_000));
@@ -347,7 +352,7 @@ describe("OrderReconciliation", () => {
 				? new Promise((resolve) => {
 						answerFirst = resolve;
 					})
-				: Promise.resolve({ status: "order", order: { status: "open", statusTimestamp: 90 } }),
+				: Promise.resolve({ status: "order", order: { status: "open", statusTimestamp: 90, order: {} } }),
 		);
 
 		act(() => root.render(createReconciliation()));
@@ -359,7 +364,7 @@ describe("OrderReconciliation", () => {
 		mocks.orderUpdatesData = [];
 		act(() => root.render(createReconciliation()));
 		await act(async () => {
-			answerFirst?.({ status: "order", order: { status: "open", statusTimestamp: 100 } });
+			answerFirst?.({ status: "order", order: { status: "open", statusTimestamp: 100, order: {} } });
 		});
 
 		mocks.orderUpdatesData = [{ order: { cloid: second }, status: "filled", statusTimestamp: 300 }];
@@ -653,7 +658,7 @@ describe("OrderReconciliation", () => {
 	});
 
 	it("keeps a late response scoped to the originating account after switching accounts when there are no Web Locks", async () => {
-		let settle!: (result: { status: "order"; order: { status: "filled" } }) => void;
+		let settle!: (result: { status: "order"; order: { status: "filled"; order: object } }) => void;
 		mocks.infoOrderStatus.mockImplementationOnce(
 			() =>
 				new Promise((resolve) => {
@@ -675,7 +680,7 @@ describe("OrderReconciliation", () => {
 		mocks.clientKey = "0x2222222222222222222222222222222222222222";
 		act(() => root.render(createReconciliation()));
 		await act(async () => {
-			settle({ status: "order", order: { status: "filled" } });
+			settle({ status: "order", order: { status: "filled", order: {} } });
 		});
 
 		expect(getOrderQueueItem(`reconcile-${submission.id}`)).toMatchObject({
@@ -1086,7 +1091,7 @@ describe("OrderReconciliation", () => {
 
 		it("follows the order id from a resting receipt instead of the original one", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]))).toBe("awaiting");
 			publish(
 				[
 					{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" },
@@ -1105,7 +1110,7 @@ describe("OrderReconciliation", () => {
 		it("waits for a snapshot after the receipt before concluding the replacement is gone", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
 			publish([{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" }], now, monotonicNow - 1);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]))).toBe("awaiting");
 
 			act(() => root.render(createReconciliation()));
 			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(1);
@@ -1117,7 +1122,7 @@ describe("OrderReconciliation", () => {
 
 		it("confirms a replacement that partly filled before the first snapshot", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]))).toBe("awaiting");
 			publish([{ oid: 99, sz: "5", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
 
 			act(() => root.render(createReconciliation()));
@@ -1127,7 +1132,7 @@ describe("OrderReconciliation", () => {
 
 		it("treats the receipt's order id as the modified order for locking and cancellation", () => {
 			const { action } = claimSizeReduction(41);
-			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]));
 			const current = getPendingTradingActionSnapshot().modifications[0];
 
 			expect(current && modificationTargetsOid(current, 99)).toBe(true);
@@ -1146,7 +1151,7 @@ describe("OrderReconciliation", () => {
 
 		it("keeps waiting while a snapshot after the receipt still lacks the receipt's order", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]))).toBe("awaiting");
 			publish([{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
 
 			act(() => root.render(createReconciliation()));
@@ -1156,7 +1161,7 @@ describe("OrderReconciliation", () => {
 
 		it("lets a cancel of the receipt's order settle and remove the modification", () => {
 			const { action } = claimSizeReduction(41);
-			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]));
 			expect(
 				getPendingTradingActionActions().claimOrderCancellation({ env: "Mainnet", owner: USER, oids: [99] }),
 			).toBeNull();
@@ -1176,12 +1181,14 @@ describe("OrderReconciliation", () => {
 		it("does not report a fill larger than the requested size as filled", () => {
 			const { action } = claimSizeReduction(41);
 
-			expect(settleModifyReceipt(action, [{ filled: { oid: 99, totalSz: "600", avgPx: "100" } }])).toBe("unconfirmed");
+			expect(settleModifyReceipt(action, modifyResponse([{ filled: { oid: 99, totalSz: "600", avgPx: "100" } }]))).toBe(
+				"unconfirmed",
+			);
 		});
 
 		it("confirms a same-id resting receipt by the remaining size", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 41 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 41 } }]))).toBe("awaiting");
 			publish([{ oid: 41, sz: "6", triggerPx: "0", limitPx: "100" }], now + 5_000, monotonicNow + 5_000);
 
 			act(() => root.render(createReconciliation()));
@@ -1192,7 +1199,9 @@ describe("OrderReconciliation", () => {
 		it("settles a filled receipt at once", () => {
 			const { action } = claimSizeReduction(41);
 
-			expect(settleModifyReceipt(action, [{ filled: { oid: 41, totalSz: "6", avgPx: "100" } }])).toBe("filled");
+			expect(settleModifyReceipt(action, modifyResponse([{ filled: { oid: 41, totalSz: "6", avgPx: "100" } }]))).toBe(
+				"filled",
+			);
 			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
 			expectActionFeedback(action.id, "success", "Filled");
 		});
@@ -1209,13 +1218,13 @@ describe("OrderReconciliation", () => {
 		] as const)("keeps a receipt without a valid status (%j) unconfirmed", (statuses) => {
 			const { action } = claimSizeReduction(41);
 
-			expect(settleModifyReceipt(action, statuses as unknown[] | undefined)).toBe("unconfirmed");
+			expect(settleModifyReceipt(action, modifyResponse(statuses))).toBe("unconfirmed");
 			expect(getPendingTradingActionSnapshot().modifications[0]?.phase).toBe("unconfirmed");
 		});
 
 		it("does not reuse a frame from before the timeout to conclude the receipt's order is gone (R3-M01)", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]))).toBe("awaiting");
 			publish([{ oid: 41, sz: "10", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 100, monotonicNow + 100);
 			act(() => root.render(createReconciliation()));
 
@@ -1241,7 +1250,7 @@ describe("OrderReconciliation", () => {
 
 		it("concludes the receipt's order is gone from a frame received after the timeout (R3-M01)", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 99 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]))).toBe("awaiting");
 			publish([], now + 100, monotonicNow + 100);
 			act(() => root.render(createReconciliation()));
 			act(() => vi.advanceTimersByTime(TRADING_ACTION_CONFIRMATION_TIMEOUT_MS));
@@ -1260,7 +1269,7 @@ describe("OrderReconciliation", () => {
 
 		it("keeps waiting inside the window when a late frame contradicts a same-id receipt (R3-M01)", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 41 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 41 } }]))).toBe("awaiting");
 			publish([{ oid: 41, sz: "8", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 100, monotonicNow + 100);
 
 			act(() => root.render(createReconciliation()));
@@ -1276,7 +1285,7 @@ describe("OrderReconciliation", () => {
 
 		it("still reports a changed order once the window passed and a later frame contradicts the receipt (R3-M01)", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			expect(settleModifyReceipt(action, [{ resting: { oid: 41 } }])).toBe("awaiting");
+			expect(settleModifyReceipt(action, modifyResponse([{ resting: { oid: 41 } }]))).toBe("awaiting");
 			publish([{ oid: 41, sz: "8", origSz: "10", triggerPx: "0", limitPx: "100" }], now + 100, monotonicNow + 100);
 			act(() => root.render(createReconciliation()));
 			act(() => vi.advanceTimersByTime(TRADING_ACTION_CONFIRMATION_TIMEOUT_MS));
@@ -1298,7 +1307,7 @@ describe("OrderReconciliation", () => {
 
 		it("keeps the modification when a cancel of the original order id settles (R3-M02)", () => {
 			const { action } = claimSizeReduction(41);
-			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]));
 			getPendingTradingActionActions().markModificationUnconfirmed(action.id);
 			const cancellation = getPendingTradingActionActions().claimOrderCancellation({
 				env: "Mainnet",
@@ -1317,7 +1326,7 @@ describe("OrderReconciliation", () => {
 
 		it("does not report the replacement canceled when the original order id's cancel is confirmed (R3-M02)", async () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]));
 			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now + 1, monotonicNow + 1);
 			const cancellation = getPendingTradingActionActions().claimOrderCancellation({
 				env: "Mainnet",
@@ -1327,7 +1336,7 @@ describe("OrderReconciliation", () => {
 			if (!cancellation) throw new Error("Expected a cancellation claim");
 			getPendingTradingActionActions().markOrderCancellationRequestStarted(cancellation.id, now + 2, monotonicNow + 2);
 			getPendingTradingActionActions().markOrderCancellationUnconfirmed(cancellation.id, now + 3, monotonicNow + 3);
-			mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "canceled" } });
+			mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "canceled", order: {} } });
 			publish([{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 10, monotonicNow + 10);
 
 			await act(async () => {
@@ -1344,7 +1353,7 @@ describe("OrderReconciliation", () => {
 
 		it("leaves the modification and its notification alone while only the original order id's cancel settles (R3-M02)", async () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);
-			settleModifyReceipt(action, [{ resting: { oid: 99 } }]);
+			settleModifyReceipt(action, modifyResponse([{ resting: { oid: 99 } }]));
 			getPendingTradingActionActions().markModificationUnconfirmed(action.id, now + 1, monotonicNow + 1);
 			const actions = getPendingTradingActionActions();
 			const replacementCancel = actions.claimOrderCancellation({ env: "Mainnet", owner: USER, oids: [99] });
@@ -1354,7 +1363,7 @@ describe("OrderReconciliation", () => {
 			actions.markOrderCancellationAwaiting(replacementCancel.id, now + 3, monotonicNow + 3);
 			actions.markOrderCancellationRequestStarted(originalCancel.id, now + 2, monotonicNow + 2);
 			actions.markOrderCancellationUnconfirmed(originalCancel.id, now + 3, monotonicNow + 3);
-			mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "canceled" } });
+			mocks.infoOrderStatus.mockResolvedValue({ status: "order", order: { status: "canceled", order: {} } });
 			publish([{ oid: 99, sz: "6", origSz: "6", triggerPx: "0", limitPx: "100" }], now + 10, monotonicNow + 10);
 
 			await act(async () => {
@@ -1379,7 +1388,9 @@ describe("OrderReconciliation", () => {
 		it("reports a receipt that filled less than the requested size as partially filled (R3-M03)", () => {
 			const { action } = claimSizeReduction(41);
 
-			expect(settleModifyReceipt(action, [{ filled: { oid: 99, totalSz: "2", avgPx: "100" } }])).toBe("partial");
+			expect(settleModifyReceipt(action, modifyResponse([{ filled: { oid: 99, totalSz: "2", avgPx: "100" } }]))).toBe(
+				"partial",
+			);
 
 			expect(getPendingTradingActionSnapshot().modifications).toHaveLength(0);
 			const item = getOrderQueueItem(`pending-trading-action:${action.id}`);
@@ -2685,7 +2696,7 @@ describe("OrderReconciliation", () => {
 			expect(otherTab.getState().actions.owns(submission.id)).toBe(true);
 
 			await act(async () => {
-				answer({ status: "order", order: { status: "filled" } });
+				answer({ status: "order", order: { status: "filled", order: {} } });
 				for (let index = 0; index < 5; index += 1) await Promise.resolve();
 			});
 

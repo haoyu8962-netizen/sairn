@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { i18n, type Messages } from "@lingui/core";
-import { HttpRequestError } from "@nktkas/hyperliquid";
+import { ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -264,7 +264,7 @@ describe("mobile order modification", () => {
 		mocks.modifyOrders.mockImplementation(async (params: unknown) => {
 			mocks.batchModifyGuard?.(params);
 			mocks.batchModifyGuard?.(params);
-			return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 		});
 		mocks.resetCancelError.mockReset();
 		mocks.resetModifyError.mockReset();
@@ -317,7 +317,7 @@ describe("mobile order modification", () => {
 				if (changeRegionBetweenGuards) setRegion(changeRegionBetweenGuards);
 				mocks.batchModifyGuard?.(params);
 				sdkModify(params);
-				return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+				return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 			});
 			return sdkModify;
 		}
@@ -489,7 +489,7 @@ describe("mobile order modification", () => {
 			mocks.modifyOrders.mockImplementation(async (params: unknown) => {
 				mocks.batchModifyGuard?.(params);
 				mocks.batchModifyGuard?.(params);
-				return { response: { data: { statuses } } };
+				return { status: "ok", response: { type: "order", data: { statuses } } };
 			});
 			const { size } = openEditor();
 			await act(async () => {
@@ -513,7 +513,10 @@ describe("mobile order modification", () => {
 		mocks.modifyOrders.mockImplementation(async (params: unknown) => {
 			mocks.batchModifyGuard?.(params);
 			mocks.batchModifyGuard?.(params);
-			return { response: { data: { statuses: [{ filled: { oid: 42, totalSz: "1.5", avgPx: "170" } }] } } };
+			return {
+				status: "ok",
+				response: { type: "order", data: { statuses: [{ filled: { oid: 42, totalSz: "1.5", avgPx: "170" } }] } },
+			};
 		});
 		const { size } = openEditor();
 		await act(async () => {
@@ -526,6 +529,52 @@ describe("mobile order modification", () => {
 		expect(getPendingTradingActionSnapshot().modifications).toEqual([]);
 	});
 
+	it.each([
+		["a cancel reply with the full size", { type: "cancel" }, "1.5"],
+		["a cancel reply with a smaller size", { type: "cancel" }, "0.5"],
+		["a reply without a type", {}, "1.5"],
+	])("does not take a fill from %s as the modification's result", async (_label, fields, totalSz) => {
+		mocks.modifyOrders.mockImplementationOnce(async (params: unknown) => {
+			mocks.batchModifyGuard?.(params);
+			mocks.batchModifyGuard?.(params);
+			return {
+				status: "ok",
+				response: { ...fields, data: { statuses: [{ filled: { oid: 42, totalSz, avgPx: "170" } }] } },
+			};
+		});
+		const { size } = openEditor();
+		await act(async () => {
+			if (!size) return;
+			changeInput(size, "1.500");
+			pressKey(size, "Enter");
+			await Promise.resolve();
+		});
+
+		expect(queueItems.at(-1)).toMatchObject({ status: "unconfirmed" });
+		expect(getPendingTradingActionSnapshot().modifications[0]).toMatchObject({ oid: 42, phase: "unconfirmed" });
+	});
+
+	it("keeps a modification unconfirmed when the error belongs to a reply of another type", async () => {
+		mocks.modifyOrders.mockImplementationOnce(async (params: unknown) => {
+			mocks.batchModifyGuard?.(params);
+			mocks.batchModifyGuard?.(params);
+			throw new ApiRequestError({
+				status: "ok",
+				response: { type: "cancel", data: { statuses: [{ error: "Order was never placed" }] } },
+			} as never);
+		});
+		const { size } = openEditor();
+		await act(async () => {
+			if (!size) return;
+			changeInput(size, "1.500");
+			pressKey(size, "Enter");
+			await Promise.resolve();
+		});
+
+		expect(queueItems.at(-1)).toMatchObject({ status: "unconfirmed" });
+		expect(getPendingTradingActionSnapshot().modifications[0]).toMatchObject({ oid: 42, phase: "unconfirmed" });
+	});
+
 	it("changes only the price, closes at once and waits for the new price alone", async () => {
 		let settle!: () => void;
 		mocks.modifyOrders.mockImplementation(async (params: unknown) => {
@@ -534,7 +583,7 @@ describe("mobile order modification", () => {
 				settle = resolve;
 			});
 			mocks.batchModifyGuard?.(params);
-			return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 		});
 		const { price } = openEditor();
 		await act(async () => {
@@ -574,7 +623,7 @@ describe("mobile order modification", () => {
 				};
 				mocks.batchModifyGuard?.(repriced);
 				broadcast(repriced);
-				return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+				return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 			},
 		);
 		const { price } = openEditor();
@@ -822,7 +871,7 @@ describe("mobile order modification", () => {
 		mocks.modifyOrders.mockImplementation(async (params: unknown) => {
 			mocks.markPriceLive = false;
 			mocks.batchModifyGuard?.(params);
-			return { response: { data: { statuses: [{ resting: { oid: 42 } }] } } };
+			return { status: "ok", response: { type: "order", data: { statuses: [{ resting: { oid: 42 } }] } } };
 		});
 		const { trigger } = openEditor();
 		await act(async () => {
