@@ -6,6 +6,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileBalancesTab } from "@/components/trade/mobile/mobile-balances-tab";
 import { BalancesTab } from "@/components/trade/positions/balances-tab";
+import { PositionsPanel } from "@/components/trade/positions/positions-panel";
 import { createI18nRoot } from "./harness/react";
 
 const OWNER = "0x1111111111111111111111111111111111111111";
@@ -22,6 +23,8 @@ const state = vi.hoisted(() => ({
 	mode: "disabled",
 	prices: {} as Record<string, string>,
 	priceStatus: "success",
+	restStatus: "success" as "success" | "pending" | "error",
+	restValues: {} as Record<string, string>,
 	spotBalances: [] as unknown[],
 	tradeAvailable: "0",
 }));
@@ -55,11 +58,20 @@ vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 }));
 vi.mock("@/lib/hyperliquid", () => ({
 	getAccountLedgerRefreshKey: () => undefined,
-	useInfo: (method: string) => ({
-		status: "success",
-		data: method === "userAbstraction" ? state.mode : undefined,
+	useInfo: (method: string, params?: { dex?: string }) => {
+		if (method === "userAbstraction") return { status: "success", data: state.mode };
+		const restValue = state.restValues[params?.dex ?? ""];
+		if (method !== "clearinghouseState" || restValue === undefined)
+			return { status: state.restStatus, data: undefined };
+		return { status: "success", data: dexState(restValue) };
+	},
+	useMarkets: () => ({
+		builderPerp: state.builderPerp,
+		getMarket: () => undefined,
+		getToken: () => ({ index: 0 }),
 	}),
-	useMarkets: () => ({ builderPerp: state.builderPerp }),
+	useSelectedMarketInfo: () => ({ data: state.market }),
+	useUserPositions: () => ({ positions: [], isLoading: false, hasError: false, isStale: false }),
 	useSubscription: (method: string) => ({
 		data:
 			method === "allDexsClearinghouseState"
@@ -104,11 +116,26 @@ vi.mock("@/stores/use-global-modal-store", () => ({
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
 	useHideSmallBalances: () => state.hideSmall,
+	usePositionsActiveTab: () => "balances",
 }));
 vi.mock("@/components/trade/positions/send-modal", () => ({ SendModal: () => null }));
 vi.mock("@/components/trade/positions/transfer-modal", () => ({ TransferModal: () => null }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+function resetState() {
+	state.builderPerp = [XYZ_MARKET, KM_MARKET];
+	state.dexValues = { "": "10000", xyz: "0", km: "0" };
+	state.hideSmall = false;
+	state.market = XYZ_MARKET;
+	state.mode = "disabled";
+	state.prices = {};
+	state.priceStatus = "success";
+	state.restStatus = "success";
+	state.restValues = {};
+	state.spotBalances = [];
+	state.tradeAvailable = "0";
+}
 
 describe.each([
 	{ surface: "desktop", Tab: BalancesTab, rowSelector: "tbody tr", mainActions: ["To Spot", "Send", "Withdraw"] },
@@ -122,15 +149,7 @@ describe.each([
 		container = document.createElement("div");
 		document.body.appendChild(container);
 		root = createI18nRoot(container);
-		state.builderPerp = [XYZ_MARKET, KM_MARKET];
-		state.dexValues = { "": "10000", xyz: "0", km: "0" };
-		state.hideSmall = false;
-		state.market = XYZ_MARKET;
-		state.mode = "disabled";
-		state.prices = {};
-		state.priceStatus = "success";
-		state.spotBalances = [];
-		state.tradeAvailable = "0";
+		resetState();
 	});
 
 	afterEach(() => {
@@ -232,5 +251,65 @@ describe.each([
 		state.prices = { USDH: "0.5" };
 		const names = renderRows().map((row) => /^USD[CH](Trading|xyz|km)/.exec(row.text)?.[1]);
 		expect(names).toEqual(surface === "desktop" ? ["Trading", "xyz"] : ["Trading", "xyz", "km"]);
+	});
+});
+
+const PENDING_LIST = '[data-slot="passive-data-placeholder"]';
+
+describe("desktop Balances count of a Manual account", () => {
+	let container: HTMLDivElement;
+	let root: Root;
+
+	beforeEach(() => {
+		i18n.loadAndActivate({ locale: "en", messages: {} });
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createI18nRoot(container);
+		resetState();
+	});
+
+	afterEach(() => {
+		act(() => root.unmount());
+		container.remove();
+	});
+
+	async function renderPanel() {
+		await act(async () => root.render(<PositionsPanel />));
+		await vi.waitFor(() => expect(container.querySelector(`tbody tr, ${PENDING_LIST}`)).not.toBeNull());
+		return {
+			label: container.querySelector('[data-positions-tab="balances"]')?.textContent,
+			rows: container.querySelectorAll("tbody tr").length,
+			pending: container.querySelector(PENDING_LIST) !== null,
+		};
+	}
+
+	it("counts the selected DEX that only the REST answer knows, as the list does", async () => {
+		state.dexValues = { "": "10000" };
+		state.restValues = { xyz: "25" };
+		expect(await renderPanel()).toEqual({ label: "Balances(2)", rows: 2, pending: false });
+	});
+
+	it("shows no count while the snapshot lacks the main DEX and the list is pending", async () => {
+		state.dexValues = { xyz: "25" };
+		state.restValues = { "": "10000" };
+		expect(await renderPanel()).toMatchObject({ label: "Balances", pending: true });
+	});
+
+	it.each(["pending", "error"] as const)(
+		"shows no count while the list waits for a selected DEX whose REST answer is %s",
+		async (restStatus) => {
+			state.dexValues = { "": "10000" };
+			state.restStatus = restStatus;
+			expect(await renderPanel()).toMatchObject({ label: "Balances", pending: true });
+		},
+	);
+
+	it("counts the same rows whichever market is selected", async () => {
+		state.dexValues = { "": "10000", xyz: "25", km: "40" };
+		state.spotBalances = [{ coin: "USDC", token: 0, total: "500", hold: "0", entryNtl: "0" }];
+		for (const market of [MAIN_MARKET, XYZ_MARKET, KM_MARKET]) {
+			state.market = market;
+			expect(await renderPanel()).toEqual({ label: "Balances(4)", rows: 4, pending: false });
+		}
 	});
 });

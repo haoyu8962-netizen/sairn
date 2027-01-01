@@ -11,6 +11,7 @@ import {
 	getManualPerpBalanceRows,
 	getPerpDexAccounts,
 	getSpotBalance,
+	isManualMainDexMissing,
 	isQuoteBalanceSharedWithPerps,
 } from "@/domain/trade/balances";
 import { getFundsAvailabilityNotice, isFundsActionRestricted } from "@/domain/trade/data-presentation";
@@ -21,6 +22,7 @@ import {
 	type PositionMarketFilter,
 	type PositionMarketIdentity,
 } from "@/domain/trade/position-toolbar";
+import { useSelectedDexBalances } from "@/hooks/trade/use-account-balances";
 import { useAccountOverview } from "@/hooks/trade/use-account-overview";
 import { useDepositAvailability } from "@/hooks/trade/use-deposit-availability";
 import { useFundsActionAvailability } from "@/hooks/trade/use-funds-action-availability";
@@ -131,6 +133,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 	const positionMarketFilter = positionFilters.ownerKey === ownerKey ? positionFilters.market : ALL_POSITION_MARKETS;
 	const markets = useMarkets();
 	const { accountAbstraction, defaultBalances, fundsActionsReady } = useAccountOverview();
+	const selectedBalances = useSelectedDexBalances();
 	const fundsActionAvailability = useFundsActionAvailability({
 		accountDataReady: fundsActionsReady,
 		accountAbstraction,
@@ -289,16 +292,22 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 			!hasSpotStateSnapshot
 		)
 			return null;
+		const isManualAccount = accountAbstraction === "disabled";
+		if (
+			isManualAccount &&
+			(selectedBalances.hasError || selectedBalances.isLoading || isManualMainDexMissing(selectedBalances))
+		)
+			return null;
 		let count = 0;
 		const perpAccountValue = toNumberOrZero(perpSummary?.accountValue);
 		const isSharedQuoteCountedAsSpot =
 			isQuoteBalanceSharedWithPerps(accountAbstraction) &&
 			toNumberOrZero(getSpotBalance(spotBalances, DEFAULT_QUOTE_TOKEN)?.total) > 0;
-		if (accountAbstraction === "disabled") {
+		if (isManualAccount) {
 			count = getManualPerpBalanceRows({
-				accounts: getPerpDexAccounts(defaultBalances),
+				accounts: getPerpDexAccounts(selectedBalances),
 				collateralTokenByDex: new Map(),
-				selectedDex: defaultBalances.dex,
+				selectedDex: selectedBalances.dex,
 			}).length;
 		} else if (perpAccountValue > 0 && !isSharedQuoteCountedAsSpot) count++;
 		if (spotBalances.length) {
@@ -315,6 +324,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 		hasSpotStateSnapshot,
 		isConnected,
 		perpSummary?.accountValue,
+		selectedBalances,
 		spotBalances,
 	]);
 

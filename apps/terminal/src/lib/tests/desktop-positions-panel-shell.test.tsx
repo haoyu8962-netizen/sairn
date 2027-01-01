@@ -78,6 +78,7 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 	}),
 	useSelectedDexBalances: () => ({
 		...accountBalances,
+		...getMainDexBalances(),
 		accountAbstraction: testState.accountAbstraction,
 		spotBalances: testState.spotBalances,
 		hasAllDexsSnapshot: testState.snapshotsReady,

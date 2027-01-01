@@ -8,6 +8,7 @@ import {
 	getPerpBalanceRows,
 	getPerpDexAccounts,
 	getSpotBalanceRows,
+	isManualMainDexMissing,
 	isQuoteBalanceSharedWithPerps,
 } from "@/domain/trade/balances";
 import { getDirectionalAvailableToTrade } from "@/domain/trade/order/availability";
@@ -73,11 +74,12 @@ export function useBalanceRows(): BalanceRowsState {
 	const accountModeReady = isSupportedAccountAbstraction(accountAbstraction);
 	const accountModeSetup = useAccountModeSetupKind(accountAbstraction, address);
 	const isManualAccount = accountAbstraction === "disabled";
-	const isMainDexMissing =
-		isManualAccount &&
-		dex !== "" &&
-		perpStateStatus === "success" &&
-		!allDexClearinghouseStates.some(([entryDex]) => entryDex === "");
+	const isMainDexMissing = isManualMainDexMissing({
+		accountAbstraction,
+		allDexClearinghouseStates,
+		dex,
+		perpStateStatus,
+	});
 	const accountDataReady =
 		perpStateStatus === "success" && spotStateStatus === "success" && !hasError && !isMainDexMissing;
 	const isDataReady =

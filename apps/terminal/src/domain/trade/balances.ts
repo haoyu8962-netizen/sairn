@@ -768,6 +768,21 @@ export function getPerpDexAccounts(
 	return [...accounts, { dex, marginSummary, perpSummary, withdrawable }];
 }
 
+/**
+ * With a HIP-3 market selected only the all-DEX snapshot can hold a Manual account's main balance, so a snapshot
+ * without it has not arrived yet: neither the list nor its count may present the other rows as complete.
+ */
+export function isManualMainDexMissing(
+	balances: Pick<AccountBalances, "accountAbstraction" | "allDexClearinghouseStates" | "dex" | "perpStateStatus">,
+): boolean {
+	return (
+		balances.accountAbstraction === "disabled" &&
+		balances.dex !== "" &&
+		balances.perpStateStatus === "success" &&
+		!balances.allDexClearinghouseStates.some(([dex]) => dex === "")
+	);
+}
+
 const UNKNOWN_COLLATERAL_ASSET = "—";
 
 /**
