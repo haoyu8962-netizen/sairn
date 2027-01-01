@@ -34,6 +34,17 @@ changes, not evidence that a build has been deployed or accepted on real devices
   "Partially filled", or "Finished" when nothing was executed, and only a complete one is green.
 - A vault withdrawal in Deposits & Withdrawals and its CSV now shows the amount you received, with the leader commission
   as the fee. Before, the two were added together and the fee was blank.
+- A Limit Close that the exchange fills only in part at once is now headed "Partially filled" instead of "Filled". It and
+  a partly filled swap show the half-filled icon instead of a warning sign.
+- The TP/SL dialog now rewrites a trigger price with too many digits as soon as you leave the field, so the price you see
+  is the one that is sent. It used to keep showing 88000.5 while sending 88001.
+- Typing a leverage above the maximum, or clearing the field, no longer leaves its first digits selected: the slider goes
+  back to the leverage you had before typing, and so does the field when you leave it or press Esc.
+- A leverage you never chose is no longer left ready to confirm when the account's leverage changes while a rejected
+  number is in the field, and Confirm works again when the maximum changes at that moment.
+- An order reply that contradicts itself, names another order, answers another kind of request, or reports a fill without
+  a valid size or price is no longer shown as a fill or an accepted order: the terminal asks the exchange what happened
+  first.
 - When a TP/SL change cancels the old order and the new one turns out to be rejected only after a lost reply, the
   notification now says that the old TP/SL was cancelled and the new one was not placed, also after a reload.
 - A TP/SL change, a market or limit close, Close All, Reverse or a swap whose reply is lost no longer stays on

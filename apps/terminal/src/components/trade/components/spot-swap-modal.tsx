@@ -11,6 +11,7 @@ import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { getSpotBalance, getSpotTransferable, getSpotTransferableValue } from "@/domain/trade/balances";
 import { getCloseOrderFeedbackChildren } from "@/domain/trade/close-order-feedback";
+import type { TrackedOrderParams } from "@/domain/trade/order-tracking";
 import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import {
 	assertSpotSwapExecutionAllowed,
@@ -364,9 +365,16 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		setSubmittedBook(quotedBook);
 
 		try {
+			let submittedOrders: TrackedOrderParams["orders"] = [expectedOrder];
 			const submission = await submitOrder(
 				{ orders: [expectedOrder], grouping: "na" },
-				{ queueId, riskContext: { marketKind: "spot" } },
+				{
+					queueId,
+					riskContext: { marketKind: "spot" },
+					onResponse: (_response, orders) => {
+						submittedOrders = orders;
+					},
+				},
 			);
 			if (submission.state === "blocked") {
 				updateOrderQueueItem(queueId, { status: "failed", error: orderSubmissionFeedback("blocked-order") });
@@ -374,6 +382,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 				throwIfAnyResponseError(submission.result.response?.data?.statuses);
 				const children = getCloseOrderFeedbackChildren(
 					[{ assetId: expectedOrder.a, market: spotMarket.pairName, size: expectedOrder.s }],
+					submittedOrders,
 					submission.result,
 				);
 				const child = children[0];

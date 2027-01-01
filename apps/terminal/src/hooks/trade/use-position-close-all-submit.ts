@@ -247,8 +247,10 @@ export function usePositionCloseAllSubmit(snapshot: PositionCloseAllSnapshot) {
 						{
 							assetLockLease,
 							queueId,
-							onResponse: (response) =>
-								updateOrderQueueItem(queueId, { children: getCloseOrderFeedbackChildren(feedbackTargets, response) }),
+							onResponse: (response, orders) =>
+								updateOrderQueueItem(queueId, {
+									children: getCloseOrderFeedbackChildren(feedbackTargets, orders, response),
+								}),
 							riskContext: { marketKind: "perp", marginMode: getBatchMarginMode(freshTargets) },
 							exclusiveAssetLock: true,
 							confirmationMode: "filled",
@@ -284,10 +286,7 @@ export function usePositionCloseAllSubmit(snapshot: PositionCloseAllSnapshot) {
 						return outcome;
 					}
 
-					const resolution = resolveFilledOrderBatchResponse(
-						{ response: outcome.result.response },
-						feedbackTargets.map((target) => target.size),
-					);
+					const resolution = resolveFilledOrderBatchResponse(outcome.result, orders);
 					if (resolution?.status === "partial") {
 						const summary = summarizeCloseOrderFeedback(getOrderQueueItem(queueId)?.children ?? []);
 						updateOrderQueueItem(queueId, {

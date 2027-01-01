@@ -26,6 +26,7 @@ interface Props {
 	icon: Icon;
 	value: string;
 	onChange: (value: string) => void;
+	onPriceBlur?: () => void;
 	percentOptions: readonly number[];
 	onPercentClick: (percent: number) => void;
 	pnlValue: FinancialDisplayValue | null;
@@ -50,6 +51,7 @@ export function PriceInputWithPercent({
 	icon: Icon,
 	value,
 	onChange,
+	onPriceBlur,
 	percentOptions,
 	onPercentClick,
 	pnlValue,
@@ -84,6 +86,7 @@ export function PriceInputWithPercent({
 				inputMode="decimal"
 				placeholder={t`Price`}
 				value={value}
+				onBlur={onPriceBlur}
 				onChange={(e) => onChange(normalizeDecimalInputEvent(e).target.value)}
 				className={cn(
 					"min-w-0 flex-1 border-0 bg-transparent tabular-nums focus-visible:border-transparent focus-visible:ring-0",
@@ -191,6 +194,7 @@ export function PriceInputWithPercent({
 						inputMode="decimal"
 						placeholder={t`Price`}
 						value={value}
+						onBlur={onPriceBlur}
 						onChange={(e) => onChange(normalizeDecimalInputEvent(e).target.value)}
 						className={cn(
 							"min-w-0 flex-1 border-0 bg-transparent tabular-nums focus-visible:border-transparent focus-visible:ring-0",

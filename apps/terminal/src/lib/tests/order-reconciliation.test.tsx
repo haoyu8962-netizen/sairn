@@ -1197,15 +1197,21 @@ describe("OrderReconciliation", () => {
 			expectActionFeedback(action.id, "success", "Filled");
 		});
 
-		it.each([[[]], [undefined], [[{ unexpected: true }]], [["success"]], [[{ filled: { oid: 99 } }]]] as const)(
-			"keeps a receipt without a valid status (%j) unconfirmed",
-			(statuses) => {
-				const { action } = claimSizeReduction(41);
+		it.each([
+			[[]],
+			[undefined],
+			[[{ unexpected: true }]],
+			[["success"]],
+			[[{ filled: { oid: 99 } }]],
+			[[{ filled: { oid: 99, totalSz: "6e0", avgPx: "100" } }]],
+			[[{ filled: { oid: 99, totalSz: "6", avgPx: "1e2" } }]],
+			[[{ resting: { oid: 99 }, filled: { oid: 99, totalSz: "6", avgPx: "100" } }]],
+		] as const)("keeps a receipt without a valid status (%j) unconfirmed", (statuses) => {
+			const { action } = claimSizeReduction(41);
 
-				expect(settleModifyReceipt(action, statuses as unknown[] | undefined)).toBe("unconfirmed");
-				expect(getPendingTradingActionSnapshot().modifications[0]?.phase).toBe("unconfirmed");
-			},
-		);
+			expect(settleModifyReceipt(action, statuses as unknown[] | undefined)).toBe("unconfirmed");
+			expect(getPendingTradingActionSnapshot().modifications[0]?.phase).toBe("unconfirmed");
+		});
 
 		it("does not reuse a frame from before the timeout to conclude the receipt's order is gone (R3-M01)", () => {
 			const { action, now, monotonicNow } = claimSizeReduction(41);

@@ -1,5 +1,6 @@
 import Big from "big.js";
 import type { TrackedOrderParams } from "@/domain/trade/order-tracking";
+import { readOrderReply, readOrderResponse } from "./order-reply";
 
 export interface OrderExecutionSummary {
 	evidence: "exchange-response";
@@ -18,11 +19,9 @@ export function getOrderExecutionSummary(
 	grouping?: TrackedOrderParams["grouping"],
 ): OrderExecutionSummary | undefined {
 	if (!Number.isSafeInteger(mainOrderCount) || mainOrderCount < 1 || mainOrderCount > orders.length) return;
-	const envelope = asRecord(response);
-	const result = asRecord(envelope?.response);
-	const statuses = asRecord(result?.data)?.statuses;
-	if (envelope?.status !== "ok" || result?.type !== "order" || !Array.isArray(statuses)) return;
-	if (statuses.length !== orders.length) return;
+	const batch = readOrderResponse(response);
+	if (batch?.kind !== "statuses" || batch.statuses.length !== orders.length) return;
+	const { statuses } = batch;
 
 	const firstOrder = orders[0];
 	let requestedSize = Big(0);
@@ -38,21 +37,13 @@ export function getOrderExecutionSummary(
 		requestedSize = requestedSize.plus(requested);
 		const status = asRecord(statuses[index]);
 		if (!status || !("filled" in status)) continue;
-		const fill = asRecord(status.filled);
-		const actual = positiveDecimal(fill?.totalSz);
-		const price = positiveDecimal(fill?.avgPx);
-		const oid = fill?.oid;
-		if (!actual || !price || actual.gt(requested) || typeof oid !== "number" || !Number.isSafeInteger(oid) || oid < 0) {
-			return;
-		}
-		if (orderIds.includes(oid)) return;
-		if (fill?.cloid !== undefined) {
-			if (typeof fill.cloid !== "string" || !/^0x[a-fA-F0-9]{32}$/.test(fill.cloid)) return;
-			if (order.c !== undefined && fill.cloid.toLowerCase() !== order.c.toLowerCase()) return;
-		}
-		orderIds.push(oid);
+		const reply = readOrderReply(status, order);
+		if (reply.kind !== "filled") return;
+		const actual = Big(reply.filledSize);
+		if (actual.gt(requested) || orderIds.includes(reply.orderId)) return;
+		orderIds.push(reply.orderId);
 		filledSize = filledSize.plus(actual);
-		filledValue = filledValue.plus(actual.times(price));
+		filledValue = filledValue.plus(actual.times(reply.averagePrice));
 		if (
 			mainOrderCount === 1 &&
 			actual.lt(requested) &&
@@ -62,7 +53,7 @@ export function getOrderExecutionSummary(
 			/^0x[a-fA-F0-9]{32}$/.test(order.c)
 		) {
 			const attachedCloids = getAttachedTpslCloids(orders, grouping);
-			partialIoc = { cloid: order.c, orderId: oid, ...(attachedCloids ? { attachedCloids } : {}) };
+			partialIoc = { cloid: order.c, orderId: reply.orderId, ...(attachedCloids ? { attachedCloids } : {}) };
 		}
 	}
 	if (!filledSize.gt(0)) return;

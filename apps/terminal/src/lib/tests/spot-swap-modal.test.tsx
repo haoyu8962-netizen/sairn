@@ -207,6 +207,7 @@ import { SpotSwapModal } from "@/components/trade/components/spot-swap-modal";
 import { DEFAULT_SWAP_SLIPPAGE_BPS, getMaxSwapInput } from "@/domain/trade/swap";
 import { type ActionFailure, describeActionFailure } from "@/lib/errors/action-error";
 import { getNumberFormatters } from "@/lib/format";
+import { getOrderNotificationGlyph } from "@/lib/trade/order-notification-glyph";
 import { getSpotSwapFeedback } from "@/lib/trade/spot-swap-feedback";
 import {
 	getOrderQueueItem,
@@ -214,6 +215,7 @@ import {
 	removeOrderQueueItem,
 	updateOrderQueueItem,
 } from "@/stores/use-order-queue-store";
+import { getPendingOrderActions } from "@/stores/use-pending-order-store";
 
 function setInputValue(input: HTMLInputElement, value: string) {
 	const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -278,7 +280,9 @@ describe("SpotSwapModal submission", () => {
 		return {
 			state: "submitted",
 			result: {
+				status: "ok",
 				response: {
+					type: "order",
 					data: {
 						statuses: [
 							{
@@ -698,6 +702,28 @@ describe("SpotSwapModal submission", () => {
 			expect(mocks.sdkOrder).toHaveBeenCalledOnce();
 			expect(getOrderQueueItem(queueId)).toMatchObject({ owner: SESSION_OWNER, status: "success" });
 		});
+
+		it("keeps confirming a swap whose reply names another client order ID", async () => {
+			onTestFinished(() => {
+				getPendingOrderActions().prune(Number.MAX_SAFE_INTEGER);
+				window.localStorage.clear();
+			});
+			const { grant, queueId } = await clickWhileTheLockWaits();
+			mocks.sdkOrder.mockImplementation(async (params: { orders: Array<{ s: string }> }) => ({
+				status: "ok",
+				response: {
+					type: "order",
+					data: {
+						statuses: [
+							{ filled: { totalSz: params.orders[0]?.s, avgPx: "25", oid: 1, cloid: `0x${"ab".repeat(16)}` } },
+						],
+					},
+				},
+			}));
+			await settle(grant);
+
+			expect(getOrderQueueItem(queueId)).toMatchObject({ status: "confirming", children: [{ status: "pending" }] });
+		});
 	});
 
 	it("records a late error after the original controller has unmounted", async () => {
@@ -736,7 +762,9 @@ describe("SpotSwapModal submission", () => {
 	it("does not describe a partial fill as complete", async () => {
 		mocks.submitOrder.mockImplementationOnce(() => Promise.resolve(filledResponse("1")));
 		await act(async () => confirm().click());
-		expect(queuedItem()).toMatchObject({ status: "partial", children: [{ status: "partial", filledSize: "1" }] });
+		const item = queuedItem();
+		expect(item).toMatchObject({ status: "partial", children: [{ status: "partial", filledSize: "1" }] });
+		expect(item && getOrderNotificationGlyph(item).id).toBe("partial");
 	});
 
 	it.each([

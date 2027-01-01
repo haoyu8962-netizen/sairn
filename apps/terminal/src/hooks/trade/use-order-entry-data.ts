@@ -70,7 +70,7 @@ interface OrderEntryData extends OrderEntryDerived {
 	committedLeverage: number | null;
 	hasAccountLeverageSettings: boolean;
 	maxLeverage: number;
-	setPendingLeverage: (value: number) => void;
+	setPendingLeverage: (value: number, followsAccount?: boolean) => void;
 	resetPendingLeverage: () => void;
 	marginMode: "cross" | "isolated";
 	hasPosition: boolean;

@@ -286,8 +286,10 @@ export function usePositionReverseSubmit(target: PositionReverseTarget) {
 						{
 							assetLockLease,
 							queueId,
-							onResponse: (response) =>
-								updateOrderQueueItem(queueId, { children: getCloseOrderFeedbackChildren(feedbackTargets, response) }),
+							onResponse: (response, orders) =>
+								updateOrderQueueItem(queueId, {
+									children: getCloseOrderFeedbackChildren(feedbackTargets, orders, response),
+								}),
 							riskContext: { marketKind: "perp", marginMode: fresh.marginMode },
 							exclusiveAssetLock: true,
 							confirmationMode: "filled",

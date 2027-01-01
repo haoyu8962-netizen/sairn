@@ -163,6 +163,15 @@ describe("order execution summary", () => {
 		},
 	);
 
+	it.each([
+		{ totalSz: 1, avgPx: "100", oid: 1 },
+		{ totalSz: "1", avgPx: 100, oid: 1 },
+		{ totalSz: "4e-1", avgPx: "100", oid: 1 },
+		{ totalSz: "1", avgPx: "1e2", oid: 1 },
+	])("omits a fill whose amounts are not plain decimal strings (%j)", (fill) => {
+		expect(getOrderExecutionSummary([order()], response([{ filled: fill }]), 1)).toBeUndefined();
+	});
+
 	it("matches a supplied exchange cloid to the submitted order", () => {
 		const cloid = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 		const requested = { ...order(), c: cloid };

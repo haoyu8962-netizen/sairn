@@ -569,12 +569,14 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/position-limit-close-modal.test.tsx \
   src/lib/tests/use-after-press.test.tsx \
   src/lib/tests/position-tpsl-modal.test.tsx \
+  src/lib/tests/position-tpsl-price-commit.test.tsx \
   src/lib/tests/leverage-modal.test.tsx \
   src/lib/tests/margin-mode-modal.test.tsx \
   src/lib/tests/order-submission-wiring.test.ts \
   src/lib/tests/position-close-all-modal.test.tsx \
   src/lib/tests/position-close-all-submit.test.tsx \
   src/lib/tests/position-limit-close-submit.test.tsx \
+  src/lib/tests/limit-close-reply-shape.test.tsx \
   src/lib/tests/position-reverse-submit.test.tsx \
   src/lib/tests/position-reverse-confirmation-controller.test.tsx \
   src/lib/tests/position-reverse-confirmation-modal.test.tsx \
@@ -668,6 +670,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/leverage-slider.test.tsx \
   src/lib/tests/leverage-editor.test.tsx \
   src/lib/tests/leverage-dialog-risk-warning.test.tsx \
+  src/lib/tests/leverage-rejected-text.test.tsx \
   src/lib/tests/use-size-slider-interaction.test.tsx \
   src/lib/tests/size-percent-input.test.tsx \
   src/lib/tests/order-entry-percent-basis.test.tsx

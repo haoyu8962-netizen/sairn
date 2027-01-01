@@ -773,8 +773,8 @@ function PositionTpSlForm({
 		}
 	}
 
-	function assertCompleteOrderResponse(response: unknown, expectedCount: number): void {
-		const resolution = resolveOrderBatchResponse(response, expectedCount);
+	function assertCompleteOrderResponse(response: unknown, orders: ExchangeParams<"order">["orders"]): void {
+		const resolution = resolveOrderBatchResponse(response, orders);
 		if (resolution?.status === "accepted") return;
 		const uncertain = resolution === null || resolution?.status === "partial";
 		const failure = resolution?.errors.length ? exchangeActionFailure(resolution.errors) : null;
@@ -1157,6 +1157,14 @@ function PositionTpSlForm({
 		}
 	}
 
+	function handlePriceBlur(type: "tp" | "sl") {
+		const value = type === "tp" ? tpPriceInput : slPriceInput;
+		const normalized = formatPriceForInput(value, priceMarket);
+		if (!toBig(normalized)?.gt(0) || toBig(value)?.eq(normalized)) return;
+		if (type === "tp") setTpPriceInput(normalized);
+		else setSlPriceInput(normalized);
+	}
+
 	function handleLinkedReturnChange(type: "tp" | "sl", value: string) {
 		if (!/^\d*\.?\d*$/.test(value)) return;
 		if (type === "tp") setTpReturnDraft(value);
@@ -1232,6 +1240,7 @@ function PositionTpSlForm({
 				let completedMutation = false;
 				let activeStep: "place" | "cancel" | null = null;
 				let activeExpectedCount = 0;
+				let placedOrders: ExchangeParams<"order">["orders"] = [];
 				try {
 					const riskContext = { marketKind: "perp", marginMode: position.leverage.type } as const;
 					const replacementCancels = updatePlan.modifies.map((modify) => ({
@@ -1264,6 +1273,7 @@ function PositionTpSlForm({
 					if (workflowOrders.length > 0) {
 						activeStep = "place";
 						activeExpectedCount = workflowOrders.length;
+						placedOrders = workflowOrders;
 						mutationStarted = true;
 						const submission = await submitOrder(
 							{ orders: workflowOrders, grouping: "positionTpsl" },
@@ -1272,6 +1282,9 @@ function PositionTpSlForm({
 								assetLockLease: lease,
 								exclusiveAssetLock: true,
 								riskContext,
+								onResponse: (_response, orders) => {
+									placedOrders = orders;
+								},
 							},
 						);
 						if (submission.state === "blocked") {
@@ -1281,7 +1294,7 @@ function PositionTpSlForm({
 							return { state: "blocked" } as const;
 						}
 						if (submission.state === "reconciling") return { state: "reconciling" } as const;
-						assertCompleteOrderResponse(submission.result, activeExpectedCount);
+						assertCompleteOrderResponse(submission.result, placedOrders);
 						completedMutation = true;
 					}
 					return { state: "confirmed" } as const;
@@ -1294,7 +1307,7 @@ function PositionTpSlForm({
 						activeExpectedCount > 0 && isApiOrderResponseError(error)
 							? activeStep === "cancel"
 								? resolvePositionTpSlCancelResponse(error.response, activeExpectedCount)
-								: resolveOrderBatchResponse(error.response, activeExpectedCount)
+								: resolveOrderBatchResponse(error.response, placedOrders)
 							: null;
 					const responseUncertain =
 						error instanceof PositionTpSlMutationResponseError
@@ -1482,6 +1495,8 @@ function PositionTpSlForm({
 						slPrice={slDisplayPrice}
 						onTpPriceChange={(value) => handlePriceChange("tp", value)}
 						onSlPriceChange={(value) => handlePriceChange("sl", value)}
+						onTpPriceBlur={() => handlePriceBlur("tp")}
+						onSlPriceBlur={() => handlePriceBlur("sl")}
 						tpError={shownErrors.tp}
 						slError={shownErrors.sl}
 						quickPercentMode="roe"

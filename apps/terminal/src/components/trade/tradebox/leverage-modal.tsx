@@ -16,7 +16,7 @@ interface Props {
 	pendingLeverage: number | null;
 	committedLeverage?: number | null;
 	maxLeverage: number;
-	onPendingLeverageChange: (value: number) => void;
+	onPendingLeverageChange: (value: number, followsAccount?: boolean) => void;
 	isUpdating: boolean;
 	onApply: (leverage: number) => Promise<number | null>;
 	marketIdentity?: string;
@@ -62,7 +62,13 @@ function LeverageModalContent({
 	const [dragLeverage, setDragLeverage] = useState<number | null>(null);
 	const leverageDragActiveRef = useRef(false);
 	const [leverageInputValid, setLeverageInputValid] = useState(true);
+	const [inputMaxLeverage, setInputMaxLeverage] = useState(maxLeverage);
 	const applyInFlightRef = useRef(false);
+
+	if (inputMaxLeverage !== maxLeverage) {
+		setInputMaxLeverage(maxLeverage);
+		setLeverageInputValid(true);
+	}
 
 	useEffect(() => {
 		if (open) return;
@@ -76,10 +82,10 @@ function LeverageModalContent({
 	const displayLeverage = dragLeverage ?? canonicalLeverage;
 	const isDirty = pendingLeverage !== null && pendingLeverage !== effectiveLeverage;
 
-	function handleLeverageChange(value: number) {
+	function handleLeverageChange(...change: Parameters<Props["onPendingLeverageChange"]>) {
 		leverageDragActiveRef.current = false;
 		setDragLeverage(null);
-		onPendingLeverageChange(value);
+		onPendingLeverageChange(...change);
 	}
 
 	function handleLeverageDraftChange(value: number | null) {
@@ -135,6 +141,7 @@ function LeverageModalContent({
 				<LeverageEditor
 					key={maxLeverage}
 					value={displayLeverage}
+					followsAccount={pendingLeverage === null}
 					max={maxLeverage}
 					disabled={isUpdating || !open}
 					onChange={handleLeverageChange}

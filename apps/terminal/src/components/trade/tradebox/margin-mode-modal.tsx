@@ -65,7 +65,7 @@ interface Props {
 	committedLeverage?: number | null;
 	settingsReady?: boolean;
 	maxLeverage: number;
-	onPendingLeverageChange: (value: number) => void;
+	onPendingLeverageChange: (value: number, followsAccount?: boolean) => void;
 	hasPosition: boolean;
 	positionStateReady: boolean;
 	positionStateLoading?: boolean;
@@ -405,10 +405,10 @@ function MarginModeForm({
 	const canonicalLeverage = pendingLeverage ?? effectiveLeverage;
 	const displayLeverage = leverageDraft ?? canonicalLeverage;
 
-	function handleLeverageChange(value: number) {
+	function handleLeverageChange(...change: Parameters<FormProps["onPendingLeverageChange"]>) {
 		leverageGestureActiveRef.current = false;
 		onLeverageDraftChange?.(null);
-		onPendingLeverageChange(value);
+		onPendingLeverageChange(...change);
 	}
 
 	function handleLeverageGestureDraftChange(value: number | null) {
@@ -516,6 +516,7 @@ function MarginModeForm({
 					<LeverageEditor
 						key={maxLeverage}
 						value={displayLeverage}
+						followsAccount={pendingLeverage === null}
 						max={maxLeverage}
 						disabled={isUpdating || !sessionOpen}
 						onChange={handleLeverageChange}
