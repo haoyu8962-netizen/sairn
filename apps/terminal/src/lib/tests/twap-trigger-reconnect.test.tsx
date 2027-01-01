@@ -169,6 +169,25 @@ describe.each([
 			expect(receiveHistory(event("activated", 10), event("waitingForTrigger", 45))).toContain("00:20:00");
 		});
 
+		it("keeps an ending the history gave before the first active list", async () => {
+			await mount();
+			receiveHistory(event("terminated", 10), event("activated", 10));
+			disconnect();
+			receiveHistory(event("activated", 10));
+
+			expectUnknown(receiveStates());
+			expect(terminateButton()).toBeNull();
+		});
+
+		it("keeps an activation the history gave before the first active list", async () => {
+			await mount();
+			receiveHistory(event("activated", 10));
+			disconnect();
+			receiveHistory(event("finished", 1, 7));
+
+			expect(receiveStates()).toContain("00:20:00");
+		});
+
 		it("does not take the history from before the disconnect as proof that it still waits", async () => {
 			await mount();
 			receiveHistory(event("waitingForTrigger", 45));
