@@ -32,8 +32,8 @@ export function createValidatedStorage<T>(schema: ZodType<T>, label: string): St
 			try {
 				localStorage.setItem(name, value);
 			} catch (err) {
-				// The store already holds the new value. Throwing here would stop the caller halfway through its own update.
-				console.warn(`[${label}] could not be persisted, kept for this page only`, err);
+				// A Zustand store already holds the new value in memory; throwing here would stop its caller halfway through an update.
+				console.warn(`[${label}] could not be persisted`, err);
 			}
 		},
 		removeItem: (name: string): void => {
