@@ -183,7 +183,7 @@ describe("get_candles", () => {
 	describe("past the 5,000 candles the exchange keeps", () => {
 		const MINUTE = 60_000;
 		const HOUR = 60 * MINUTE;
-		/** Off the minute, as a real clock is: on it, the strict comparison alone would clear the last full page. */
+		/** Off the minute, as a real clock is. */
 		const CLOCK = NOW + 25_000;
 		const OLDEST_KEPT = NOW - 4999 * MINUTE;
 		const kept = (body: Record<string, unknown>) => {
@@ -192,9 +192,9 @@ describe("get_candles", () => {
 			const count = Math.max(0, Math.floor((Math.min(endTime, NOW) - first) / MINUTE) + 1);
 			return Array.from({ length: count }, (_, index) => candle(first + index * MINUTE));
 		};
-		const read = async (endTime: number, limit = 100) => {
+		const read = async (endTime: number, limit = 100, now = CLOCK) => {
 			const session = await connect({ routes: { candleSnapshot: kept } });
-			session.clock.now = CLOCK;
+			session.clock.now = now;
 			const { structured } = await callOk(session, "get_candles", {
 				market: "perp:BTC",
 				interval: "1m",
@@ -217,6 +217,12 @@ describe("get_candles", () => {
 			expect(result.note).toContain("longer interval");
 		});
 
+		test.each([NOW, NOW + 1, CLOCK, NOW + 59_999])("one candle past the limit says why at clock %d", async (now) => {
+			const result = await read(OLDEST_KEPT + 98 * MINUTE, 100, now);
+			expect(result.candles).toHaveLength(99);
+			expect(result.note).toContain("5,000 most recent candles");
+		});
+
 		test("a full page has no note, the last one the exchange keeps included", async () => {
 			expect((await read(NOW)).note).toBeNull();
 			const last = await read(OLDEST_KEPT + 99 * MINUTE);
@@ -228,25 +234,44 @@ describe("get_candles", () => {
 		test.each([
 			["newest 1m page", "1m", MINUTE, CLOCK],
 			["newest 1h page", "1h", HOUR, CLOCK],
-			["1h page from the oldest kept candle", "1h", HOUR, NOW - 4899 * HOUR],
-		])("a short %s of a market listed inside it is not blamed on the limit", async (_, interval, length, endTime) => {
-			const newest = Math.floor(endTime / length) * length;
-			const listed = Array.from({ length: 11 }, (_, index) => {
-				const t = newest - (10 - index) * length;
-				return { ...candle(t), T: t + length - 1, i: interval };
-			});
-			const session = await connect({ routes: { candleSnapshot: () => listed } });
-			session.clock.now = CLOCK;
-			const { structured } = await callOk(session, "get_candles", {
-				market: "perp:BTC",
-				interval,
-				limit: 100,
-				endTime: new Date(endTime).toISOString(),
-			});
-			expect(structured?.candles).toHaveLength(11);
-			expect(structured).toMatchObject({ note: null, olderEndTime: null });
-			await session.close();
-		});
+			["1h page inside the oldest kept candle", "1h", HOUR, NOW - 4899 * HOUR],
+			["1h page that starts at the oldest kept candle", "1h", HOUR, NOW - 4900 * HOUR],
+			["1m page that starts at the oldest kept candle, on the minute", "1m", MINUTE, NOW - 4900 * MINUTE, NOW],
+			[
+				"1m page that starts at the oldest kept candle, a millisecond later",
+				"1m",
+				MINUTE,
+				NOW - 4900 * MINUTE,
+				NOW + 1,
+			],
+			[
+				"1m page that starts at the oldest kept candle, late in the minute",
+				"1m",
+				MINUTE,
+				NOW - 4900 * MINUTE,
+				NOW + 59_999,
+			],
+		])(
+			"a short %s of a market listed inside it is not blamed on the limit",
+			async (_, interval, length, endTime, clock = CLOCK) => {
+				const newest = Math.floor(endTime / length) * length;
+				const listed = Array.from({ length: 11 }, (_, index) => {
+					const t = newest - (10 - index) * length;
+					return { ...candle(t), T: t + length - 1, i: interval };
+				});
+				const session = await connect({ routes: { candleSnapshot: () => listed } });
+				session.clock.now = clock;
+				const { structured } = await callOk(session, "get_candles", {
+					market: "perp:BTC",
+					interval,
+					limit: 100,
+					endTime: new Date(endTime).toISOString(),
+				});
+				expect(structured?.candles).toHaveLength(11);
+				expect(structured).toMatchObject({ note: null, olderEndTime: null });
+				await session.close();
+			},
+		);
 	});
 
 	test("a bad time or interval is INVALID_ARGUMENT, a broken candle UPSTREAM_INVALID", async () => {
