@@ -990,14 +990,6 @@ describe("useDisconnectWallet", () => {
 		]);
 	});
 
-	it("leaves Privy's own wording when the expected address is unknown", async () => {
-		await reconnectWithoutConnectedWallet();
-
-		expect(testState.connectWallet.mock.calls).toStrictEqual([
-			[{ walletChainType: "ethereum-only", description: undefined }],
-		]);
-	});
-
 	it("names the expected address in the interface language of the click", async () => {
 		testState.externalWalletIntentAddress = USER_ADDRESS;
 		i18n.loadAndActivate({

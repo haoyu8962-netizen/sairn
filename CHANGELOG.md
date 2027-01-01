@@ -31,8 +31,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Disconnect in the "Reconnect wallet" dialog now works after you reload the page while your wallet is locked, removed or
   switched to another account. It used to fail every time, so you could neither leave the dialog nor log in with the
   other account.
-- Reconnect wallet now says in the wallet window which address to connect, where it used to open the wallet list without
-  naming the expected account. It is a reminder only: you still choose the wallet, and another account is still refused.
+- Reconnect wallet now gives the wallet window the address to connect, to show above its wallet list. It is a reminder
+  only: you still choose the wallet, and another account is still refused.
 - Trade history and TWAP fills no longer show a small fee as zero or round it heavily. A spot buy pays its fee in the
   coin you bought, so the fee on a $500 BTC buy read 0.00000 BTC; it now reads 0.0000035 BTC. Fees below 0.001 are shown
   exactly.
@@ -68,9 +68,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   a valid size or price is no longer shown as a fill or an accepted order: the terminal asks the exchange what happened
   first, and does not take another order's status as the answer. A reply of another kind to an order change is shown as
   unconfirmed.
-- When the exchange refuses a new price for an open limit order because it would trade at once, the message now says that
-  an edited limit order, like a Post Only order, can only rest in the order book. It used to speak of a Post Only order
-  you never chose. To trade right away, cancel the order and place a new one.
+- When the exchange answers a new price for an open limit order with its Post Only rejection, the message now says that an
+  edited limit order, like a Post Only order, can only rest in the order book. It used to speak of a Post Only order you
+  never chose. To trade right away, check in Open Orders what became of the order before you cancel it and place a new one.
 - When a TP/SL change cancels the old order and the new one turns out to be rejected only after a lost reply, the
   notification now says that the old TP/SL was cancelled and the new one was not placed, also after a reload.
 - A TP/SL change, a market or limit close, Close All, Reverse or a swap whose reply is lost no longer stays on
