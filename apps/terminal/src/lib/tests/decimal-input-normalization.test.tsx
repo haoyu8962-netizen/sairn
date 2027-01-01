@@ -206,6 +206,31 @@ describe("decimal input normalization", () => {
 		expect(accepted).toEqual(expected === null ? [] : [expected]);
 	});
 
+	it.each([
+		["-", false, null],
+		["-.", false, null],
+		[".", false, "."],
+		["", false, ""],
+		["-", true, "-"],
+		["-.", true, "-."],
+	])(
+		"takes an inserted %j with allowNegative=%s only when a number can follow it",
+		(inserted, allowNegative, expected) => {
+			const accepted: string[] = [];
+			act(() =>
+				root.render(
+					<NumberInput
+						allowNegative={allowNegative}
+						value="1"
+						onChange={(event) => accepted.push(event.target.value)}
+					/>,
+				),
+			);
+			typeValue(inserted);
+			expect(accepted).toEqual(expected === null ? [] : [expected]);
+		},
+	);
+
 	it("keeps rejecting a comma in NumberInput under the default format", () => {
 		const onChange = vi.fn();
 		act(() => root.render(<NumberInput value="" onChange={onChange} />));

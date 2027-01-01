@@ -46,15 +46,19 @@ describe("TradeFormScale number of orders", () => {
 		return input;
 	}
 
+	function insert(value: string) {
+		const input = field();
+		const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+		act(() => {
+			setter?.call(input, value);
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+	}
+
 	function press(keys: string[]) {
 		for (const key of keys) {
-			const input = field();
-			const value = key === "Backspace" ? input.value.slice(0, -1) : input.value + key;
-			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-			act(() => {
-				setter?.call(input, value);
-				input.dispatchEvent(new Event("input", { bubbles: true }));
-			});
+			const { value } = field();
+			insert(key === "Backspace" ? value.slice(0, -1) : value + key);
 		}
 	}
 
@@ -88,6 +92,26 @@ describe("TradeFormScale number of orders", () => {
 		press(["Backspace", "Backspace", "5"]);
 		expect(field().value).toBe("5");
 		expect(levels).toBe(5);
+	});
+
+	it.each([
+		["a lone minus", "-"],
+		["a lone point", "."],
+		["a minus and a point", "-."],
+		["a number too long to count", "9".repeat(400)],
+		["a number that would read back in exponent form", "1".padEnd(23, "0")],
+	])("ignores %s inserted without a key press, then takes the next digit", (_what, inserted) => {
+		insert(inserted);
+		expect(field().value).toBe("4");
+		expect(levels).toBe(4);
+
+		press(["Backspace"]);
+		insert(inserted);
+		expect(field().value).toBe("");
+		expect(levels).toBeNull();
+		press(["2"]);
+		expect(field().value).toBe("2");
+		expect(levels).toBe(2);
 	});
 
 	it("keeps an emptied field empty, apart from a typed zero, across the desktop and phone forms", () => {

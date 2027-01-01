@@ -61,6 +61,8 @@ for (const width of [1440, 390]) {
 		await expect(range).toBeVisible();
 
 		await page.keyboard.press("Backspace");
+		await page.keyboard.insertText("-");
+		await expect(levels).toHaveValue("");
 		await page.keyboard.type("2");
 		await expect(levels).toHaveValue("2");
 		expect((await submitLong(page, width)).scaleLevelsNum).toBe(2);

@@ -33,6 +33,7 @@ import { getInputClassName, type InputSize } from "./input";
  *   \.?      - optional decimal point (only if allowDecimals)
  *   \d*      - zero or more digits after decimal
  *   $        - end of string
+ * An unfinished value ("", ".", and "-" or "-." with allowNegative) also passes.
  */
 function isValidNumberFormat(value: string, allowDecimals: boolean, allowNegative: boolean): boolean {
 	const pattern = allowDecimals
@@ -362,16 +363,6 @@ export function NumberInput({
 	const handleChange = useCallback(
 		(e: React.ChangeEvent<HTMLInputElement>) => {
 			const inputValue = normalizeDecimalInputEvent(e).target.value;
-
-			const isIntermediateState =
-				inputValue === "" ||
-				inputValue === "-" ||
-				(effectiveAllowDecimals && (inputValue === "." || inputValue === "-."));
-
-			if (isIntermediateState) {
-				onChange?.(e);
-				return;
-			}
 
 			if (!isValidNumberFormat(inputValue, effectiveAllowDecimals, allowNegative)) return;
 			if (exceedsDecimalLimit(inputValue, maxAllowedDecimals)) return;
