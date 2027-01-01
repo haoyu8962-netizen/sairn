@@ -128,6 +128,84 @@ describe("decimal input normalization", () => {
 		expect(pressKey(".")).toBe(true);
 	});
 
+	describe("typing a separator or a sign over a selection", () => {
+		interface TypingOptions {
+			allowNegative?: boolean;
+			selection?: [start: number, end: number];
+		}
+
+		function typeKeys(initial: string, keys: string, { allowNegative = false, selection }: TypingOptions = {}): string {
+			let current = initial;
+			function Field() {
+				const [value, setValue] = useState(initial);
+				current = value;
+				return (
+					<NumberInput allowNegative={allowNegative} value={value} onChange={(event) => setValue(event.target.value)} />
+				);
+			}
+			act(() => root.render(<Field />));
+			const input = container.querySelector<HTMLInputElement>("input");
+			if (!input) throw new Error("input not rendered");
+			input.setSelectionRange(selection?.[0] ?? 0, selection?.[1] ?? initial.length);
+			for (const key of keys) {
+				const accepted = input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
+				if (!accepted) continue;
+				const start = input.selectionStart ?? 0;
+				const edited = input.value.slice(0, start) + key + input.value.slice(input.selectionEnd ?? start);
+				const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+				act(() => {
+					setter?.call(input, edited);
+					input.setSelectionRange(start + 1, start + 1);
+					input.dispatchEvent(new Event("input", { bubbles: true }));
+				});
+			}
+			expect(input.value).toBe(current);
+			return current;
+		}
+
+		it.each([
+			["the whole value", "1.5", ".5", [0, 3], ".5"],
+			["the start, with the point", "1.55", ".", [0, 2], ".55"],
+			["the middle, with the point", "12.34", ".", [1, 4], "1.4"],
+			["the end, with the point", "1.5", ".2", [1, 3], "1.2"],
+			["only the point", "1.5", ".", [1, 2], "1.5"],
+		] as const)("replaces %s", (_part, initial, keys, [start, end], expected) => {
+			expect(typeKeys(initial, keys, { selection: [start, end] })).toBe(expected);
+		});
+
+		it.each([
+			["at the start", [0, 1]],
+			["at the end", [2, 3]],
+			["without a selection", [3, 3]],
+		] as const)("still refuses a second point %s when the first one stays", (_part, [start, end]) => {
+			expect(typeKeys("1.5", ".", { selection: [start, end] })).toBe("1.5");
+		});
+
+		it("replaces the whole value with a typed comma when the format displays a comma", () => {
+			formatSettings.numberFormatLocale = "de-DE";
+			expect(typeKeys("1.5", ",5")).toBe(".5");
+			expect(typeKeys("1.5", ",", { selection: [3, 3] })).toBe("1.5");
+		});
+
+		it("replaces a selected negative value with another one and keeps a single sign", () => {
+			expect(typeKeys("-1.5", "-.5", { allowNegative: true })).toBe("-.5");
+			expect(typeKeys("-1.5", "-", { allowNegative: true, selection: [0, 0] })).toBe("-1.5");
+			expect(typeKeys("1.5", "-", { selection: [0, 3] })).toBe("1.5");
+		});
+	});
+
+	it.each([
+		["the whole value", "0.5", "0.5"],
+		["the start, keeping the point", "3.5", "3.5"],
+		["the middle, replacing the point", "1.25", "1.25"],
+		["a second point", "1.5.2", null],
+	])("accepts a pasted value over %s only as one number", (_part, pasted, expected) => {
+		const accepted: string[] = [];
+		act(() => root.render(<NumberInput value="1.5" onChange={(event) => accepted.push(event.target.value)} />));
+		typeValue(pasted);
+		expect(accepted).toEqual(expected === null ? [] : [expected]);
+	});
+
 	it("keeps rejecting a comma in NumberInput under the default format", () => {
 		const onChange = vi.fn();
 		act(() => root.render(<NumberInput value="" onChange={onChange} />));

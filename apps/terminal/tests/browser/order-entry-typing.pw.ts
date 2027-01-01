@@ -1,0 +1,39 @@
+import { expect, type Page, test } from "@playwright/test";
+
+/**
+ * What the user types into the order form is what the form submits. Each case drives the real `TradePanel` (1440px)
+ * or `MobileTradeView` (390px) with protocol keyboard input, order confirmations skipped, and reads the order the
+ * fixture captured instead of sending. Chromium only; protocol input is not a person's keyboard.
+ */
+
+async function open(page: Page, width: number) {
+	await page.addInitScript(() =>
+		localStorage.setItem("global-settings-v2", JSON.stringify({ state: { skipOrderConfirmation: true }, version: 0 })),
+	);
+	await page.setViewportSize({ width, height: 900 });
+	await page.goto("/mobile-trade-all-orders.html?quiet-audit");
+	const form = page.locator("[data-fixture-form]");
+	await expect(form.getByRole("textbox", { name: "Size", exact: true })).toBeEnabled();
+	return form;
+}
+
+async function submitLong(page: Page, width: number) {
+	const name = width <= 1000 ? "Long" : "Place Long Order";
+	await page.locator("[data-fixture-form]").getByRole("button", { name, exact: true }).click();
+	const captured = page.getByRole("status", { name: "Captured orders", exact: true });
+	await expect(captured).not.toHaveText("[]");
+	return JSON.parse((await captured.textContent()) ?? "[]").at(-1);
+}
+
+for (const width of [1440, 390]) {
+	test(`a decimal typed over a selected decimal keeps its point at ${width}px`, async ({ page }) => {
+		const form = await open(page, width);
+		const size = form.getByRole("textbox", { name: "Size", exact: true });
+		await size.click();
+		await page.keyboard.type("1.5");
+		await page.keyboard.press("ControlOrMeta+a");
+		await page.keyboard.type(".5");
+		await expect(size).toHaveValue(".5");
+		expect(Number((await submitLong(page, width)).sizeForOrder)).toBe(0.5);
+	});
+}

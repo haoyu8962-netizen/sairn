@@ -340,15 +340,16 @@ export function NumberInput({
 				return;
 			}
 
-			const inputValue = e.currentTarget.value;
-			const selectionStart = e.currentTarget.selectionStart ?? 0;
+			const { value: inputValue, selectionStart: start, selectionEnd: end } = e.currentTarget;
+			const selectionStart = start ?? 0;
+			const remainingValue = inputValue.slice(0, selectionStart) + inputValue.slice(end ?? selectionStart);
 
-			if (isDecimal && inputValue.includes(".")) {
+			if (isDecimal && remainingValue.includes(".")) {
 				e.preventDefault();
 				return;
 			}
 
-			if (isMinus && (selectionStart !== 0 || inputValue.includes("-"))) {
+			if (isMinus && (selectionStart !== 0 || remainingValue.includes("-"))) {
 				e.preventDefault();
 				return;
 			}
