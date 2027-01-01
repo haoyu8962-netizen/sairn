@@ -631,7 +631,62 @@ describe("recovery of chart series", () => {
 		);
 	});
 
+	describe("a chart the library reloads after a long outage", () => {
+		const missFiveHundredBars = async () => {
+			await show("BTC", "1");
+			addWork();
+			exchange.isConnected = false;
+			for (let index = 0; index <= 510; index += 1) trade("BTC", "1", MIDNIGHT + index * barMs("1"), closedValues);
+			await advanceTo(MIDNIGHT + 510 * barMs("1") + 1_000);
+			exchange.requests = [];
+			exchange.failure = () => (exchange.requests.length > 1 ? offline() : undefined);
+			await reconnect();
+			await advance(20);
+		};
+		const newestBar = MIDNIGHT + 510 * barMs("1");
+
+		it("offers Retry when the reload keeps failing, and Retry loads the present", async () => {
+			await missFiveHundredBars();
+			expect(FakeLibrary.current.shownBars).toEqual([]);
+			expect(retryButton()).toBeNull();
+			await advance(18_000);
+			expect(retryButton()).not.toBeNull();
+			exchange.failure = undefined;
+
+			act(() => retryButton()?.click());
+			await advance(20);
+
+			expect(retryButton()).toBeNull();
+			expect(shownCandle(newestBar)).toEqual(closedValues);
+			await expectLive("BTC", "1", newestBar, [61_000, 61_600, 60_400, 60_500, 12]);
+			expectWorkKept();
+		});
+	});
+
 	describe("a market whose first load fails", () => {
+		it("loads up to the present when the browser comes back three hours later", async () => {
+			await show("BTC", "1");
+			addWork();
+			exchange.failure = failsFor("HYPE", "1m");
+			await show("HYPE", "1");
+			act(() => setOnline(false));
+			exchange.failure = undefined;
+			exchange.isConnected = false;
+			for (let index = 0; index <= 180; index += 1) trade("HYPE", "1", MIDNIGHT + index * barMs("1"), closedValues);
+			await advanceTo(MIDNIGHT + 180 * barMs("1") + 1_000);
+			exchange.isConnected = true;
+			exchange.requests = [];
+
+			act(() => setOnline(true));
+			await advance(20);
+
+			expect(FakeLibrary.current.shownBars.at(-1)?.time).toBe(MIDNIGHT + 180 * barMs("1"));
+			expectNoGaps("1");
+			expect(exchange.requests.filter((request) => request === "HYPE 1m")).toHaveLength(1);
+			expect(retryButton()).toBeNull();
+			expectWorkKept();
+		});
+
 		it.each([
 			["another market", "HYPE", "1"],
 			["another interval of the market", "BTC", "5"],

@@ -174,6 +174,7 @@ async function fetchBars(
 	toMs: number,
 	requestContext: HistoryRequestContext,
 	timeoutMs = CHART_HISTORY_REQUEST_TIMEOUT_MS,
+	canJoin = true,
 ): Promise<FetchBarsResult> {
 	if (requestContext.isDestroyed()) throw createDatafeedDestroyedError();
 	if (timeoutMs <= 0) throw createHistoryTimeoutError();
@@ -191,7 +192,7 @@ async function fetchBars(
 	}, timeoutMs);
 
 	try {
-		const request = requestCandleSnapshot({ coin, interval, startTime: fromMs, endTime: toMs });
+		const request = requestCandleSnapshot({ coin, interval, startTime: fromMs, endTime: toMs }, canJoin);
 		const candles = await Promise.race([request, cancellation]);
 		return {
 			bars: filterAndSortBars(candles.map(candleSnapshotToBar), fromMs, toMs),
@@ -365,7 +366,8 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 				fetchFrom: async (time) => {
 					const windowMs = HYPERLIQUID_MAX_CANDLES * barMs;
 					const windowCount = Math.max(1, Math.ceil((Date.now() - time) / windowMs));
-					return (await fetchBars(coin, interval, time, time + windowCount * windowMs, historyRequestContext)).bars;
+					const toMs = time + windowCount * windowMs;
+					return (await fetchBars(coin, interval, time, toMs, historyRequestContext, undefined, false)).bars;
 				},
 			});
 			seriesByKey.set(key, series);
@@ -552,6 +554,8 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			// empty series as complete, and older bars that arrive before a reload would be shown as the newest ones.
 			const isEmptied = () => !periodParams.firstDataRequest && seriesByKey.get(seriesKey) !== series;
 			const isReloaded = () => isEmptied() && seriesByKey.has(seriesKey);
+			const calledAt = Date.now();
+			let sentAt = calledAt;
 			nextHistoryRequestId += 1;
 			const requestId = nextHistoryRequestId;
 			const report = (callback: (identity: HistoryRequestIdentity) => void) => {
@@ -563,7 +567,9 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 
 			const load = async (): Promise<{ bars: Bar[]; noData: boolean }> => {
 				const fromMs = Math.max(0, Math.floor(periodParams.from * 1000));
-				const toMs = Math.max(0, Math.floor(periodParams.to * 1000));
+				// A first load ends at the present, which has moved on when a parked one is sent again.
+				const elapsedMs = periodParams.firstDataRequest ? Date.now() - calledAt : 0;
+				const toMs = Math.max(0, Math.floor(periodParams.to * 1000)) + elapsedMs;
 				if (toMs <= fromMs) return { bars: [], noData: false };
 				if (toMs <= (exhaustedHistoryByStream.get(historyStreamKey) ?? 0)) return { bars: [], noData: true };
 
@@ -576,6 +582,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 							rateLimitDeadline === null
 								? CHART_HISTORY_REQUEST_TIMEOUT_MS
 								: Math.min(CHART_HISTORY_REQUEST_TIMEOUT_MS, rateLimitDeadline - Date.now());
+						sentAt = Date.now();
 						try {
 							return await fetchBars(coin, interval, startTime, endTime, historyRequestContext, timeoutMs);
 						} catch (error) {
@@ -584,7 +591,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 							report((identity) => options.onHistoryRateLimit?.(error, historyStreamKey, identity));
 							if (error.retryAt >= rateLimitDeadline || !matchesHistoryTarget(coin, resolution)) throw error;
 							await waitForHistoryRetry(Math.min(error.retryAt, rateLimitDeadline) - Date.now(), historyRequestContext);
-							if (!matchesHistoryTarget(coin, resolution)) throw error;
+							if (!matchesHistoryTarget(coin, resolution) || !canRequest()) throw error;
 						}
 					}
 				};
@@ -606,7 +613,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 							if (isReloaded()) return;
 							report((identity) => options.onHistorySuccess?.(historyStreamKey, identity));
 							const lastBar = bars.at(-1);
-							if (lastBar) series.load({ ...lastBar });
+							if (lastBar) series.load({ ...lastBar }, sentAt);
 							onResult(cloneBars(bars), { noData: noData && !isEmptied() });
 						});
 					},
@@ -662,7 +669,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			});
 			series.open(onTick, () => {
 				resetSubscription(realtimeSubscription);
-				options.onRealtimeReset?.();
+				if (isTargetMarket(coin)) options.onRealtimeReset?.();
 			});
 		},
 

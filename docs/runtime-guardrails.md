@@ -779,23 +779,33 @@ mobile regressions.
     candle stream subscribes again, including one that waits out the store's
     five-second release, and every series the library is subscribed to is repaired
     with one such snapshot. The chart is not reset: loaded history, the visible
-    range, indicators and drawings stay.
-  - A subscription that starts more than five seconds after its history arrived
-    is repaired the same way, which covers an interval left while it was loading.
+    range, indicators and drawings stay. A repair never joins a request that is
+    already under way, and an interruption voids the one under way: an answer
+    from before the interruption says nothing about what was missed during it. A
+    repair ends only when its snapshot reaches the newest bar any frame has shown.
+  - A subscription that starts more than five seconds after its history was
+    requested is repaired the same way, which covers an interval left while it was
+    loading and a slow answer.
   - A failed snapshot is asked for again every five seconds. One that ends before
     the waiting frame is asked for again after one, two, four and then every five
     seconds, so a server that stays behind never costs one request a second. Until
     it succeeds the newest candle stands still without a notice.
   - When the snapshot has more than 500 bars or does not begin with the library's
     newest bar, the series is reloaded in full through
-    `onResetCacheNeededCallback` and `resetData`.
-  - A bar with the newest bar's time and a smaller volume is ignored as older.
-    This relies on the volume of a candle never falling, which the exchange does
-    not document.
+    `onResetCacheNeededCallback`, and the chart's data is reset when the series
+    belongs to the market on screen. An interrupted series without any bar is
+    reloaded too, because there is no bar to start the snapshot from.
+  - Until a frame confirms the newest bar, a bar with its time and a smaller
+    volume is ignored as older. This relies on the volume of a candle never
+    falling, which the exchange does not document: a bar whose volume was
+    corrected down and which closed before a frame confirmed it keeps the old
+    values until the series loads again. After the confirmation every frame
+    replaces the bar.
 - A `getBars` call whose candles do not arrive is left unanswered, never passed to
   `onError`: the library keeps that error with the series and hands it to later
   subscribers without asking again until it drops or resets the series. The
-  datafeed parks the request and sends the same one again:
+  datafeed parks the request and sends it again. A first load then ends at the
+  present, not at the moment of the first attempt, which can be hours old:
   - 2, 5 and 10 seconds after a failure of the chart's own request
     (`history-recovery.ts`).
   - Also when the page returns to the foreground or the network returns, when
@@ -807,7 +817,7 @@ mobile regressions.
   - After the third retry fails, `giveUpHistory` ends the older-history requests
     of the market on screen with "no data", so live bars continue, and the error
     with Retry appears only when that market's own first load is missing and
-    nothing is drawn. Retry sends the parked requests again in the same widget, so
+    nothing is drawn, also when it is the full reload of a chart that had bars. Retry sends the parked requests again in the same widget, so
     indicators and drawings stay. While the chart is ready, a parked request of
     another market neither hides that error nor is ended by it.
   - Limits: live bars stand still while an older-history request is being retried,
@@ -993,7 +1003,8 @@ mobile regressions.
   after 2, 5 and 10 seconds and on lifecycle and gate events, and the snapshot
   that repairs a live series every five seconds (both described above). None of
   them sends a request while the page is hidden or offline, the chart panel is
-  not shown or the gate is closed. Not built:
+  not shown or the gate is closed, and a request that waited inline for the gate
+  is parked when the wait ends in one of those states. Not built:
   a cooldown shared across tabs, scheduling for all info requests, and a
   backend proxy. `candle-gate.test.ts` and `chart-datafeed.test.ts` pin the
   behavior.

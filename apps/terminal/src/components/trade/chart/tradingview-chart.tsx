@@ -1109,7 +1109,7 @@ export function TradingViewChart({
 				!disposed && widgetEpochRef.current === widgetEpoch && widgetRef.current !== null && canRunRealtimeReset(),
 			onExhausted: () => {
 				historyRecoveryExhaustedRef.current = true;
-				if (datafeedRef.current?.giveUpHistory() && !hasLoadedHistoryRef.current) {
+				if (datafeedRef.current?.giveUpHistory()) {
 					handleFinalFailure(HISTORY_RECOVERY_EXHAUSTED);
 					return;
 				}

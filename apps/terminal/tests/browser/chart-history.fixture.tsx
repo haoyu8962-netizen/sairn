@@ -28,27 +28,33 @@ function getChart(): IChartWidgetApi {
 }
 
 // Nothing can be exported before the chart is ready or while it is empty, and the library waits while it loads.
-async function exportRows(includedStudies: "all" | []) {
+async function exportChart(includeSeries: boolean) {
 	const timeout = new Promise<null>((resolve) => setTimeout(resolve, EXPORT_TIMEOUT_MS, null));
 	try {
-		const options = { includeTime: true, includeSeries: includedStudies !== "all", includedStudies };
-		const exported = await Promise.race([getChart().exportData(options), timeout]);
-		return exported?.data.map((row) => Array.from(row)) ?? [];
+		const options = { includeTime: true, includeSeries, includedStudies: "all" as const };
+		return await Promise.race([getChart().exportData(options), timeout]);
 	} catch {
-		return [];
+		return null;
 	}
 }
 
 async function readBars(times: number[] = []) {
-	const rows = await exportRows([]);
+	const exported = await exportChart(true);
+	const volumeColumn = exported?.schema.findIndex((field) => "plotTitle" in field && field.plotTitle === "Volume") ?? -1;
+	const rows = exported?.data.filter((row) => Number.isFinite(row[1])) ?? [];
 	const opens = rows.map(([time]) => time * 1000);
 	const step = Math.min(...opens.slice(1).map((time, index) => time - opens[index]));
 	return {
 		market: rows.length > 0 ? getChart().symbol() : null,
 		resolution: rows.length > 0 ? getChart().resolution() : null,
 		size: rows.length,
+		newest: opens.at(-1) ?? null,
+		isCurrent: Date.now() - (opens.at(-1) ?? 0) < step,
 		gaps: opens.slice(1).filter((time, index) => time - opens[index] !== step).length,
-		candles: times.map((time) => rows[opens.indexOf(time)]?.slice(1, 5) ?? null),
+		candles: times.map((time) => {
+			const row = rows[opens.indexOf(time)];
+			return row ? [...Array.from(row.slice(1, 5)), row[volumeColumn] ?? null] : null;
+		}),
 	};
 }
 
@@ -65,7 +71,7 @@ const probe = {
 	countWidgets: () => frames.size,
 	countWork: () => [getChart().getAllStudies().length, getChart().getAllShapes().length],
 	readBars,
-	readStudies: async () => (await exportRows("all")).at(-1)?.slice(1) ?? [],
+	readStudies: async () => Array.from((await exportChart(false))?.data.at(-1)?.slice(1) ?? []),
 	scrollBack: (hours: number) => {
 		const to = Math.floor(Date.now() / 1000) - hours * 3_600;
 		const range = { from: to - 6 * 3_600, to } as Parameters<IChartWidgetApi["setVisibleRange"]>[0];

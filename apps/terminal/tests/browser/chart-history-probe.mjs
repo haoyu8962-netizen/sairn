@@ -17,6 +17,8 @@ const [engine = "chromium", only = ""] = process.argv.slice(2);
 const PAGE = `<!doctype html><html lang="en"><body><div id="root"></div>
 <script type="module" src="/chart-history.fixture.tsx"></script></body></html>`;
 const MINUTE = 60_000;
+const DAY = 1_440 * MINUTE;
+const QUIET = [60_000, 60_002, 59_998, 60_001, 5];
 const OPEN = [61_000, 61_010, 60_990, 61_005, 10];
 const CLOSED = [61_000, 61_500, 60_400, 60_450, 90];
 const SECOND_OPEN = [60_450, 60_460, 60_440, 60_455, 10];
@@ -110,8 +112,24 @@ async function openChart(outsideRequests) {
 				(bars) =>
 					bars.gaps === 0 &&
 					bars.size >= size &&
-					JSON.stringify(bars.candles) === JSON.stringify(candles.map((candle) => candle.slice(0, 4))),
+					bars.newest === times.at(-1) &&
+					JSON.stringify(bars.candles) === JSON.stringify(candles),
 			),
+		loadedToNow: (market, resolution) =>
+			until(
+				`${market} ${resolution} shows its history up to the present`,
+				() => call("readBars"),
+				(bars) => bars.market === market && bars.resolution === resolution && bars.gaps === 0 && bars.isCurrent,
+			),
+		sends: async (step, act) => {
+			const before = (await call("requests")).length;
+			await act();
+			await until(
+				step,
+				() => call("requests"),
+				(requests) => requests.length > before,
+			);
+		},
 		requested: (request) =>
 			until(
 				`${request} is requested`,
@@ -166,26 +184,66 @@ const scenarios = {
 		await shows("the closed bar has its final values", [bar, bar + 3 * MINUTE], [CLOSED, SECOND]);
 	},
 
-	"a bar closes while the chart recovers from a reconnect": async ({ call, closeBar, loaded, shows }) => {
+	"a bar closes while the chart recovers from a reconnect": async ({ call, closeBar, loaded, sends, shows }) => {
 		const { size } = await loaded("BTC", "1");
 		const bar = await call("openBar", "1m");
 		await call("trade", "BTC", "1m", bar, OPEN);
 		await shows("the open bar follows the stream", [bar], [OPEN]);
 		await call("setHeld", { interval: "1m" });
-		const before = (await call("requests")).length;
-		await call("reconnect");
-		await until(
-			"the reconnect asks for the missing bars",
-			() => call("requests"),
-			(requests) => requests.length > before,
-		);
+		await sends("the reconnect asks for the missing bars", () => call("reconnect"));
 		await call("trade", "BTC", "1m", bar, CLOSED);
 		await closeBar();
 		await call("trade", "BTC", "1m", bar + MINUTE, SECOND_OPEN);
 		await call("release");
-		await pause(1_000);
+		await shows("both bars are right without another trade", [bar, bar + MINUTE], [CLOSED, SECOND_OPEN], size);
 		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
-		await shows("both bars are right and no loaded bar is lost", [bar, bar + MINUTE], [CLOSED, SECOND], size);
+		await shows("the stream goes on and no loaded bar is lost", [bar, bar + MINUTE], [CLOSED, SECOND], size);
+	},
+
+	"a second reconnect follows while the chart still repairs the first": async (chart) => {
+		const { call, closeBar, loaded, sends, shows } = chart;
+		const { size } = await loaded("BTC", "1");
+		const bar = await call("openBar", "1m");
+		await call("trade", "BTC", "1m", bar, OPEN);
+		await shows("the open bar follows the stream", [bar], [OPEN]);
+		await call("setHeld", { interval: "1m" });
+		await sends("the first reconnect asks for the missing bars", () => call("reconnect"));
+		await call("setOffline", true);
+		await call("trade", "BTC", "1m", bar, CLOSED);
+		await closeBar();
+		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
+		await call("setOffline", false);
+		await sends("the second reconnect asks again", () => call("reconnect"));
+		await call("release");
+		await shows("both bars are right without another trade", [bar, bar + MINUTE], [CLOSED, SECOND], size);
+	},
+
+	"a month closes during an outage on a monthly chart": async ({ advance, call, page, sends }) => {
+		const months = await page.evaluate(() => {
+			const now = new Date();
+			return [0, 1].map((ahead) => Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + ahead, 1));
+		});
+		const today = await call("openBar", "1d");
+		await call("setResolution", "1M");
+		const shows = (step, times, candles) =>
+			until(
+				step,
+				() => call("readBars", times),
+				(bars) => bars.newest === times.at(-1) && JSON.stringify(bars.candles) === JSON.stringify(candles),
+			);
+		const daysSoFar = (today - months[0]) / DAY + 1;
+		await shows("the month is open", [months[0]], [[...QUIET.slice(0, 4), daysSoFar * 5]]);
+		await call("setOffline", true);
+		await call("trade", "BTC", "1d", today, CLOSED);
+		await advance(months[1] - today + 2 * DAY);
+		await call("setOffline", false);
+		await sends("the reconnect asks for the missing days", () => call("reconnect"));
+		const daysInMonth = (months[1] - months[0]) / DAY;
+		const opened = daysSoFar === 1 ? CLOSED[0] : QUIET[0];
+		const closed = daysSoFar === daysInMonth ? CLOSED[3] : QUIET[3];
+		const month = [opened, CLOSED[1], 59_998, closed, (daysInMonth - 1) * 5 + CLOSED[4]];
+		const nextMonth = [...QUIET.slice(0, 4), 3 * 5];
+		await shows("the closed month and the open one are right", months, [month, nextMonth]);
 	},
 
 	"bars close during an outage while another market is open for a few seconds": async (chart) => {
@@ -208,13 +266,14 @@ const scenarios = {
 		await call("setMarket", "BTC");
 		check(Date.now() - leftAt < 10_000, "the library still holds the market's series", Date.now() - leftAt);
 		await loaded("BTC", "1", 180);
-		await call("trade", "BTC", "1m", bar + 2 * MINUTE, THIRD);
 		const times = [bar, bar + MINUTE, bar + 2 * MINUTE];
-		await shows("the market returns with every bar", times, [CLOSED, SECOND, THIRD]);
+		await shows("the market returns with every bar without another trade", times, [CLOSED, SECOND, THIRD_OPEN]);
+		await call("trade", "BTC", "1m", bar + 2 * MINUTE, THIRD);
+		await shows("the stream goes on", times, [CLOSED, SECOND, THIRD]);
 	},
 
 	"the stream outlives the library's series and the connection is replaced during the reload": async (chart) => {
-		const { call, closeBar, loaded, shows } = chart;
+		const { call, closeBar, loaded, sends, shows } = chart;
 		const bar = await call("openBar", "1m");
 		await call("trade", "BTC", "1m", bar, OPEN);
 		await shows("the open bar follows the stream", [bar], [OPEN]);
@@ -222,13 +281,7 @@ const scenarios = {
 		// The library releases a series 10 s after it is left, and the store keeps its stream for 5 s more.
 		await pause(12_000);
 		await call("setHeld", { coin: "BTC" });
-		const before = (await call("requests")).length;
-		await call("setMarket", "BTC");
-		await until(
-			"the return loads the market again",
-			() => call("requests"),
-			(requests) => requests.length > before,
-		);
+		await sends("the return loads the market again", () => call("setMarket", "BTC"));
 		await call("setOffline", true);
 		await call("trade", "BTC", "1m", bar, CLOSED);
 		await closeBar();
@@ -236,9 +289,9 @@ const scenarios = {
 		await call("reconnect");
 		await call("release");
 		await loaded("BTC", "1");
-		await pause(500);
+		await shows("the closed bar is right without another trade", [bar, bar + MINUTE], [CLOSED, QUIET]);
 		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
-		await shows("the closed bar has its final values", [bar, bar + MINUTE], [CLOSED, SECOND]);
+		await shows("the stream goes on", [bar, bar + MINUTE], [CLOSED, SECOND]);
 	},
 
 	"an interval is left while it loads and opened again 3 hours later": async (chart) => {
@@ -255,8 +308,7 @@ const scenarios = {
 		await loaded("BTC", "15");
 		const bar = await call("openBar", "15m");
 		await call("trade", "BTC", "15m", bar, OPEN);
-		const previous = [60_000, 60_002, 59_998, 60_001];
-		await shows("the three hours are there", [bar - 15 * MINUTE, bar], [previous, OPEN]);
+		await shows("the three hours are there", [bar - 15 * MINUTE, bar], [QUIET, OPEN]);
 	},
 
 	"an indicator with daily data draws on a 1 hour chart": async ({ call, loaded, requested }) => {
@@ -284,6 +336,40 @@ const scenarios = {
 		await loaded("HYPE", "1");
 		await call("setMarket", "BTC");
 		await loaded("BTC", "1");
+		await keepsWork();
+	},
+
+	"a failed first load is sent again three hours later": async (chart) => {
+		const { addWork, advance, call, hasNoError, keepsWork, loadedToNow, page, retry } = chart;
+		await addWork();
+		await call("setFailing", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await page.getByRole("alert").waitFor({ timeout: ERROR_TIMEOUT_MS });
+		await advance(180 * MINUTE);
+		await call("setFailing");
+		await retry();
+		await loadedToNow("HYPE", "1");
+		await hasNoError("the error is gone");
+		await call("setMarket", "BTC");
+		await loadedToNow("BTC", "1");
+		await keepsWork();
+	},
+
+	"the reload after an outage of 510 bars fails for good": async (chart) => {
+		const { addWork, advance, call, hasNoError, keepsWork, loadedToNow, retry, sends } = chart;
+		await addWork();
+		await call("setOffline", true);
+		await advance(510 * MINUTE);
+		await call("setOffline", false);
+		await call("setHeld", { coin: "BTC" });
+		await sends("the reconnect asks for the missing bars", () => call("reconnect"));
+		await call("setFailing", { coin: "BTC" });
+		await call("release");
+		await chart.page.getByRole("alert").waitFor({ timeout: ERROR_TIMEOUT_MS });
+		await call("setFailing");
+		await retry();
+		await loadedToNow("BTC", "1");
+		await hasNoError("the error is gone");
 		await keepsWork();
 	},
 

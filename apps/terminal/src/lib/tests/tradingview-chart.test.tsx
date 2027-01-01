@@ -21,6 +21,7 @@ const testState = vi.hoisted(() => ({
 	datafeedResumes: [] as ReturnType<typeof vi.fn>[],
 	reconnectListener: undefined as ((generation: number) => void) | undefined,
 	gateRetryAt: null as number | null,
+	isFirstLoadMissing: true,
 	gateListeners: new Set<() => void>(),
 }));
 
@@ -105,7 +106,13 @@ vi.mock("@/components/trade/chart/datafeed", () => ({
 		const resume = vi.fn(() => false);
 		testState.datafeedConnectionLosses.push(handleConnectionLoss);
 		testState.datafeedResumes.push(resume);
-		return { destroy, giveUpHistory: () => true, handleConnectionLoss, resetRealtimeCache, resume };
+		return {
+			destroy,
+			giveUpHistory: () => testState.isFirstLoadMissing,
+			handleConnectionLoss,
+			resetRealtimeCache,
+			resume,
+		};
 	},
 }));
 
@@ -246,6 +253,7 @@ describe("TradingViewChart", () => {
 		testState.datafeedResumes = [];
 		testState.reconnectListener = undefined;
 		testState.gateRetryAt = null;
+		testState.isFirstLoadMissing = true;
 		testState.gateListeners.clear();
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -1168,6 +1176,7 @@ describe("TradingViewChart", () => {
 		const loadedIdentity = historyRequestIdentity(options, "HYPE:1h");
 		const limitedIdentity = historyRequestIdentity(options, "HYPE:1h", { requestId: 2 });
 
+		testState.isFirstLoadMissing = false;
 		act(() => options.onHistorySuccess?.("HYPE:1h", loadedIdentity));
 		act(() => {
 			options.onHistoryRateLimit?.({ retryAt: Date.now() + 10_000 }, "HYPE:1h", limitedIdentity);
