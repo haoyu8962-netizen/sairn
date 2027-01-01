@@ -16,7 +16,10 @@ const initial: { env: string; clientKey: string; held: boolean; connected?: stri
 };
 const Identity = createContext(initial);
 vi.mock("@sairn/hl-react/provider", () => ({ useHyperliquid: () => useContext(Identity) }));
-vi.mock("@/hooks/trade/use-funds-session-hold", () => ({ useFundsSessionHold: () => useContext(Identity).held }));
+vi.mock("@/hooks/trade/use-funds-session-hold", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/hooks/trade/use-funds-session-hold")>()),
+	useFundsSessionHold: () => useContext(Identity).held,
+}));
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
 	useWalletSession: () => {
 		const { connected } = useContext(Identity);

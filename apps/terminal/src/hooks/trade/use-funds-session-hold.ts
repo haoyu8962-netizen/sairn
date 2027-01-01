@@ -38,3 +38,29 @@ export function useFundsSessionHold(): boolean {
 		!isSameAddress(connectedWalletAddress, settledWalletAddress);
 	return isResolving && !anotherAccountObserved;
 }
+
+export interface AccountScope {
+	env: string;
+	owner: string | undefined;
+}
+
+let accountInFront: AccountScope | null = null;
+const accountListeners = new Set<() => void>();
+
+/**
+ * The account the page shows, or the one a held session keeps; `null` while `AccountOutcomeHost` is not mounted.
+ * It lives here because both are part of every start: in a module of its own it was one more startup file.
+ */
+export function getAccountInFront(): AccountScope | null {
+	return accountInFront;
+}
+
+export function setAccountInFront(account: AccountScope | null): void {
+	accountInFront = account;
+	if (account) for (const listener of accountListeners) listener();
+}
+
+export function subscribeAccountInFront(listener: () => void): () => void {
+	accountListeners.add(listener);
+	return () => accountListeners.delete(listener);
+}

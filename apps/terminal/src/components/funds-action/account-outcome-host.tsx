@@ -1,7 +1,6 @@
 import { useHyperliquid } from "@sairn/hl-react/provider";
 import { useLayoutEffect } from "react";
-import { getAccountInFront, setAccountInFront } from "@/components/funds-action/account-in-front";
-import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
+import { getAccountInFront, setAccountInFront, useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 
 /**
  * Tells `accountOutcomeToast` which account the page shows. A reconnect keeps the account it interrupted while the
@@ -12,8 +11,8 @@ export function AccountOutcomeHost() {
 	const { env, clientKey } = useHyperliquid();
 	const sessionHeld = useFundsSessionHold();
 	useLayoutEffect(() => {
-		if (clientKey !== "disconnected") setAccountInFront({ env, owner: clientKey });
-		else if (!sessionHeld || getAccountInFront()?.env !== env) setAccountInFront({ env, owner: undefined });
+		const keepsAccount = clientKey === "disconnected" && sessionHeld && getAccountInFront()?.env === env;
+		if (!keepsAccount) setAccountInFront({ env, owner: clientKey });
 	}, [env, clientKey, sessionHeld]);
 	useLayoutEffect(() => () => setAccountInFront(null), []);
 	return null;

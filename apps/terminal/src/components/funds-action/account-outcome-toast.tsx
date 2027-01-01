@@ -5,8 +5,8 @@ import {
 	type AccountScope,
 	getAccountInFront,
 	subscribeAccountInFront,
-} from "@/components/funds-action/account-in-front";
-import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
+	useFundsSessionHold,
+} from "@/hooks/trade/use-funds-session-hold";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 
 function isSameAccount(a: AccountScope, b: AccountScope): boolean {
