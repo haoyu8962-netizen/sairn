@@ -347,11 +347,11 @@ export function getEarnMaxAmount({ operation, row, summary, spotAvailable }: Ear
 		const available = toBig(spotAvailable);
 		return available ? floorToDecimals(available) : null;
 	}
-	// Big rounds a quotient to 20 decimals, which can lift one just below a boundary onto it.
-	const quotientDown = (value: Big, divisor: Big) => {
-		const quotient = value.div(divisor).round(decimals, Big.roundDown);
-		return quotient.times(divisor).gt(value) ? quotient.minus(Big(10).pow(-decimals)) : quotient;
-	};
+	// The shared Big rounds a quotient half up at 20 decimals, which can lift one just below a boundary onto it.
+	const DownBig = Big();
+	DownBig.DP = decimals;
+	DownBig.RM = Big.roundDown;
+	const quotientDown = (value: Big, divisor: Big) => Big(new DownBig(value).div(divisor));
 	const liquidity = Big(row.reserveBalance);
 	const withinLiquidity = (value: Big) => (value.lt(liquidity) ? value : liquidity);
 	if (operation === "withdraw") {
