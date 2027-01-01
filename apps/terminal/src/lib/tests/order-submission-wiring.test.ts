@@ -59,7 +59,9 @@ describe("order submission wiring", () => {
 		expect(source).toMatch(
 			/beginLeverageChange\(transactionIdentity, intent\);[\s\S]{0,120}await updateLeverage\(\{ asset, isCross: intent\.mode === "cross", leverage: intent\.leverage \}\);/,
 		);
-		expect(source).toContain("onRequestStart: () => leverageRequestRef.current?.change.markSent(),");
+		expect(source).toContain(
+			"onRequestSend: (_params, request) => leverageRequestRef.current?.change.markSent(request),",
+		);
 	});
 
 	it("resolves optional TWAP prices through the shared policy and requires a live mark on both surfaces", () => {

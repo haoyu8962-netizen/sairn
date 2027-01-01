@@ -599,7 +599,7 @@ describe("useExchange portfolio margin policy", () => {
 		await act(async () => {
 			for (const attempt of attempts) {
 				await expect(attempt()).rejects.toThrow(
-					"Pre-execution guards are supported only for user-signed methods and opted-in trading funds actions",
+					"Pre-execution guards are supported only for user-signed methods, opted-in trading funds actions and updateLeverage",
 				);
 			}
 		});

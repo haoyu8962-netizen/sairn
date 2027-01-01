@@ -64,7 +64,8 @@ const mocks = vi.hoisted(() => ({
 	beforeQueuedExecution: null as null | (() => Promise<void>),
 	executionGuard: undefined as ((params: UpdateLeverageParams) => void) | undefined,
 	preExecutionGuard: undefined as (() => Promise<void>) | undefined,
-	requestStart: undefined as (() => void) | undefined,
+	signatureGuard: undefined as ((params: UpdateLeverageParams) => void) | undefined,
+	requestSend: undefined as ((params: UpdateLeverageParams, request: { expires: boolean }) => void) | undefined,
 	readActiveAsset: vi.fn(),
 	/** What the exchange applied last, which the subscription may not show yet. */
 	appliedLeverage: null as { type: "cross" | "isolated"; value: number } | null,
@@ -96,12 +97,14 @@ vi.mock("@/lib/hyperliquid", () => ({
 		options?: {
 			executionGuard?: (params: UpdateLeverageParams) => void;
 			preExecutionGuard?: () => Promise<void>;
-			onRequestStart?: () => void;
+			signatureGuard?: (params: UpdateLeverageParams) => void;
+			onRequestSend?: (params: UpdateLeverageParams, request: { expires: boolean }) => void;
 		},
 	) => {
 		mocks.executionGuard = options?.executionGuard;
 		mocks.preExecutionGuard = options?.preExecutionGuard;
-		mocks.requestStart = options?.onRequestStart;
+		mocks.signatureGuard = options?.signatureGuard;
+		mocks.requestSend = options?.onRequestSend;
 		return {
 			mutateAsync: mocks.updateLeverage,
 			isPending: false,
@@ -211,7 +214,8 @@ describe("useAssetLeverage", () => {
 			await preExecutionGuard?.();
 			await mocks.afterResentSettingCheck?.();
 			mocks.executionGuard?.(params);
-			mocks.requestStart?.();
+			mocks.signatureGuard?.(params);
+			mocks.requestSend?.(params, { expires: true });
 			try {
 				const response = await mocks.executeLeverage(params);
 				mocks.appliedLeverage = { type: params.isCross ? "cross" : "isolated", value: params.leverage };

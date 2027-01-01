@@ -8800,6 +8800,10 @@ msgstr "无法验证请求的 30 天时间窗口，因此不显示部分历史�
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "无法验证响应，因此不显示部分委托历史。"
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "较早的一次杠杆或保证金模式修改结果未知。请刷新页面后重试。"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "保存的记录格式无效，或浏览器存储不可用。该记录可能对应已到达 Hyperliquid 的请求，因此应用不会覆盖它，也不会启用其他资金操作。"

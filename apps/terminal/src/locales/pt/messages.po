@@ -8800,6 +8800,10 @@ msgstr "Não foi possível verificar o período solicitado de 30 dias. Nenhum hi
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "Não foi possível verificar a resposta. Nenhum histórico parcial de ordens é exibido."
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "O resultado de uma alteração anterior de alavancagem ou modo de margem é desconhecido. Recarregue a página e tente novamente."
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "O registro salvo está corrompido ou o armazenamento do navegador está indisponível. Ele pode representar uma solicitação que chegou à Hyperliquid, portanto o aplicativo não o sobrescreverá nem ativará outra ação de fundos."

@@ -24,7 +24,7 @@ import {
 } from "@/lib/hyperliquid";
 import {
 	beginLeverageChange,
-	hasUnansweredLeverageChange,
+	getUnansweredLeverageChange,
 	type LeverageChangeHandle,
 } from "@/lib/trade/leverage-change-tracker";
 import { type MarginMode, readExactMarginSettings } from "@/lib/trade/margin-mode";
@@ -37,8 +37,8 @@ type OperationType = "leverage" | "mode" | null;
 interface LeverageRequest {
 	intent: LeverageChangeIntent;
 	change: LeverageChangeHandle;
-	/** When the exchange last confirmed the setting that is sent again unchanged. */
-	confirmedAt: number | null;
+	/** When the exchange last confirmed the setting that is sent again unchanged, on both clocks. */
+	confirmedAt: { wall: number; monotonic: number } | null;
 }
 type DisconnectedLeverageState = {
 	transactionIdentity: string;
@@ -209,10 +209,11 @@ function assertModeSwitchKeepsLeverage(accountLeverage: number, maxLeverage: num
 	if (accountLeverage > maxLeverage) throw new LocalizedActionError(msg`Invalid leverage`);
 }
 
-function assertResentSettingAge(confirmedAt: number | null): void {
+/** The system clock can be moved and the monotonic one stops while the device sleeps, so both must agree it is recent. */
+function assertResentSettingAge(confirmedAt: LeverageRequest["confirmedAt"]): void {
 	if (confirmedAt === null) return;
-	const age = Date.now() - confirmedAt;
-	if (age < 0 || age > RESENT_SETTING_MAX_AGE_MS) {
+	const wallAge = Date.now() - confirmedAt.wall;
+	if (wallAge < 0 || Math.max(wallAge, performance.now() - confirmedAt.monotonic) > RESENT_SETTING_MAX_AGE_MS) {
 		throw new LocalizedActionError(msg`Active asset data is unavailable`);
 	}
 }
@@ -369,9 +370,15 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		const request = leverageRequestRef.current;
 		if (!request || request.intent.kind === "modeAndLeverage" || isOnlyIsolated) return;
 		const { intent } = request;
-		if (hasUnansweredLeverageChange(transactionIdentity, (settings) => keepsResentSetting(intent, settings))) {
-			throw leverageUpdateInProgressError();
+		const unanswered = getUnansweredLeverageChange(transactionIdentity, (settings) =>
+			keepsResentSetting(intent, settings),
+		);
+		if (unanswered === "lost") {
+			throw new LocalizedActionError(
+				msg`The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again.`,
+			);
 		}
+		if (unanswered === "pending") throw leverageUpdateInProgressError();
 		const target = { accountAddress: accountAddress ?? "", coin: baseToken ?? "" };
 		const answer = await info
 			.activeAssetData(
@@ -380,7 +387,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			)
 			.catch(() => null);
 		assertResentSettingCurrent(intent, answer, target);
-		request.confirmedAt = Date.now();
+		request.confirmedAt = { wall: Date.now(), monotonic: performance.now() };
 	}
 
 	const {
@@ -397,7 +404,8 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			assertResentSettingAge(leverageRequestRef.current?.confirmedAt ?? null);
 		},
 		preExecutionGuard: confirmResentSetting,
-		onRequestStart: () => leverageRequestRef.current?.change.markSent(),
+		signatureGuard: () => assertResentSettingAge(leverageRequestRef.current?.confirmedAt ?? null),
+		onRequestSend: (_params, request) => leverageRequestRef.current?.change.markSent(request),
 	});
 
 	const sendLeverageUpdate = useCallback(

@@ -8800,6 +8800,10 @@ msgstr "تعذر التحقق من نافذة الثلاثين يومًا الم
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "تعذر التحقق من الاستجابة. لا يُعرض سجل أوامر جزئي."
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "نتيجة تغيير سابق للرافعة المالية أو وضع الهامش غير معروفة. أعد تحميل الصفحة ثم حاول مرة أخرى."
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "السجل المحفوظ مشوه أو مساحة تخزين المتصفح غير متاحة. قد يمثل طلبًا وصل إلى Hyperliquid، لذلك لن يستبدله التطبيق ولن يتيح إجراء أموال آخر."

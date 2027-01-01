@@ -8800,6 +8800,10 @@ msgstr "無法驗證所請求的 30 天期間，因此不顯示不完整的紀�
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "無法驗證回應，因此不顯示不完整的委託紀錄。"
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "先前一次槓桿或保證金模式變更的結果不明。請重新載入頁面後再試。"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "已儲存的紀錄格式無效，或瀏覽器儲存空間無法使用。該紀錄可能代表已送達 Hyperliquid 的請求，因此應用程式不會覆寫它，也不會啟用其他資金操作。"

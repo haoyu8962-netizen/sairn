@@ -8800,6 +8800,10 @@ msgstr "リクエストした30日間を確認できませんでした。不完�
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "応答を確認できませんでした。不完全な注文履歴は表示しません。"
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "前回のレバレッジまたは証拠金モードの変更結果が不明です。ページを再読み込みしてから再試行してください。"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "保存された記録が不正か、ブラウザーストレージを利用できません。Hyperliquid に届いたリクエストを示している可能性があるため、アプリは記録を上書きせず、別の資金操作も有効にしません。"

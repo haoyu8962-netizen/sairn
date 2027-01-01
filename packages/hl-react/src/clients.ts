@@ -14,14 +14,16 @@ import type { AbstractWallet } from "@nktkas/hyperliquid/signing";
 import type { PrivateKeyAccount } from "viem/accounts";
 import { createCrossTabNonceManager } from "./internal/exchange/cross-tab-nonce-manager";
 import {
+	assertExchangeSignatureAllowed,
 	assertExchangeSigningDeadline,
 	assertExchangeSlotReadyToSend,
 	assertExchangeSlotReadyToSign,
 	type ExchangeSigningDeadlineSlot,
 	invalidateExchangeClientRequests,
+	notifyExchangeSend,
 	registerExchangeSigningDeadline,
 } from "./internal/exchange/request-scheduler";
-import { createServerClock, type ServerClock } from "./internal/exchange/server-clock";
+import { createServerClock, EXCHANGE_ACTION_EXPIRY_MS, type ServerClock } from "./internal/exchange/server-clock";
 import { createBudgetedWsUrl, createConnectionOpenBudget } from "./internal/websocket/connection-open-budget";
 import { getSdkReconnectionDelayMs } from "./internal/websocket/reliability";
 import { createWsTransportMonitor, type WsTransportMonitor } from "./internal/websocket/transport-monitor";
@@ -163,11 +165,26 @@ function getActionExpiry(isTestnet: boolean): () => Promise<number> {
 }
 
 /**
+ * Whether the exchange must refuse this signed request at most 15 seconds from now. It carries no expiry while
+ * Transaction Delay Protection was off when it was signed, and an expiry counted from a device clock that no
+ * exchange time was available for, or that runs ahead of it, says nothing about when that is.
+ */
+function isBoundedByExpiry(payload: unknown, isTestnet: boolean): boolean {
+	const { expiresAfter } = (payload ?? {}) as { expiresAfter?: unknown };
+	const exchangeNow = getServerClock(isTestnet).estimateNow();
+	return (
+		typeof expiresAfter === "number" &&
+		exchangeNow !== undefined &&
+		expiresAfter - exchangeNow <= EXCHANGE_ACTION_EXPIRY_MS
+	);
+}
+
+/**
  * Checks the scheduled action right before the wallet is asked to sign, the last asynchronous point before
- * a signature exists: its session generation must still be current (ADR 0058) and its deadline must not have
- * passed (ADR 0053). Both checks are synchronous and run in the same task as the wallet call. A wallet's own
- * confirmation prompt happens inside the call and is not limited. With no scheduled action in the slot, the
- * wallet behaves exactly as before.
+ * a signature exists: its session generation must still be current (ADR 0058), its deadline must not have
+ * passed (ADR 0053) and its own last check must pass. All are synchronous and run in the same task as the
+ * wallet call. A wallet's own confirmation prompt happens inside the call and is not limited. With no scheduled
+ * action in the slot, the wallet behaves exactly as before.
  */
 function guardSigning<W extends object>(wallet: W, slot: ExchangeSigningDeadlineSlot): W {
 	return new Proxy(wallet, {
@@ -177,6 +194,7 @@ function guardSigning<W extends object>(wallet: W, slot: ExchangeSigningDeadline
 			const guarded = (...args: unknown[]) => {
 				assertExchangeSlotReadyToSign(slot);
 				assertExchangeSigningDeadline(slot);
+				assertExchangeSignatureAllowed(slot);
 				return value.apply(target, args);
 			};
 			return Object.defineProperty(guarded, "length", { value: value.length });
@@ -186,15 +204,23 @@ function guardSigning<W extends object>(wallet: W, slot: ExchangeSigningDeadline
 
 /**
  * Checks, right before a signed action is sent to the exchange, that its session was not replaced by another
- * identity (ADR 0058). Identity only: ADR 0053 keeps time limits off the transport.
+ * identity (ADR 0058). Identity only: ADR 0053 keeps time limits off the transport. From then on the exchange may
+ * apply it, which is what the request's own listener is told.
  */
-function guardSending(transport: IRequestTransport, slot: ExchangeSigningDeadlineSlot): IRequestTransport {
+function guardSending(
+	transport: IRequestTransport,
+	isTestnet: boolean,
+	slot: ExchangeSigningDeadlineSlot,
+): IRequestTransport {
 	return new Proxy(transport, {
 		get(target, key) {
 			const value = Reflect.get(target, key);
 			if (key !== "request" || typeof value !== "function") return value;
 			return (endpoint: string, ...rest: unknown[]) => {
-				if (endpoint === "exchange") assertExchangeSlotReadyToSend(slot);
+				if (endpoint === "exchange") {
+					assertExchangeSlotReadyToSend(slot);
+					if (slot.current?.boundary?.onSend) notifyExchangeSend(slot, isBoundedByExpiry(rest[0], isTestnet));
+				}
 				return value.apply(target, [endpoint, ...rest]);
 			};
 		},
@@ -209,7 +235,7 @@ function newExchangeClient(
 ): ExchangeClient {
 	const expiry = getActionExpiry(isTestnet);
 	const client = new ExchangeClient({
-		transport: guardSending(transport, slot),
+		transport: guardSending(transport, isTestnet, slot),
 		wallet: guardSigning(wallet, slot),
 		nonceManager: createCrossTabNonceManager(isTestnet ? "Testnet" : "Mainnet", {
 			readExchangeNow: () => getServerClock(isTestnet).estimateNow(),

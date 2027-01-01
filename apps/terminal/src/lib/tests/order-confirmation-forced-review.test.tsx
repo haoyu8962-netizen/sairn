@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
+import type { IRequestTransport } from "@nktkas/hyperliquid";
+import { createExchangeClient, setTransactionDelayProtectionReader } from "@sairn/hl-react/clients";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Big from "big.js";
 import { IDBFactory } from "fake-indexeddb";
@@ -52,6 +54,8 @@ const mocks = vi.hoisted(() => ({
 	order: vi.fn(),
 	twapOrder: vi.fn(),
 	updateLeverage: vi.fn(),
+	/** The installed SDK client, whose transport answers with `updateLeverage`; `null` leaves the plain double. */
+	sdkClient: null as unknown,
 	readActiveAsset: vi.fn(),
 	readOrderStatus: vi.fn(),
 	activeAssetData: undefined as unknown,
@@ -72,11 +76,23 @@ vi.mock("sonner", async (importOriginal) => {
 });
 vi.mock("@sairn/hl-react/hooks/useClients", () => ({
 	useHyperliquidClients: () => ({
-		trading: { order: mocks.order, twapOrder: mocks.twapOrder, updateLeverage: mocks.updateLeverage },
+		trading: mocks.sdkClient ?? {
+			order: mocks.order,
+			twapOrder: mocks.twapOrder,
+			updateLeverage: mocks.updateLeverage,
+		},
 		user: {},
 		info: {},
 		subscription: {},
 		userWalletMismatch: false,
+	}),
+}));
+vi.mock("../../../../../packages/hl-react/src/internal/exchange/server-clock", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	createServerClock: () => ({
+		sync: async () => {},
+		getExpiresAfter: async () => Date.now() + 15_000,
+		estimateNow: () => Date.now(),
 	}),
 }));
 const ownerSigner = { assertCurrent: () => {} };
@@ -833,7 +849,7 @@ describe("forced order review through the real dialog and submit path", () => {
 					"a leverage change starts and succeeds",
 					() => {
 						const change = beginLeverageChange(liveMargin.changeKey);
-						change.markSent();
+						change.markSent({ expires: true });
 						change.succeed();
 					},
 				],
@@ -863,7 +879,7 @@ describe("forced order review through the real dialog and submit path", () => {
 			await openForced({}, onSettled);
 			lockHook = () => {
 				const change = beginLeverageChange(liveMargin.changeKey);
-				change.markSent();
+				change.markSent({ expires: true });
 				change.succeed();
 			};
 			await pressAfterLock();
@@ -894,6 +910,20 @@ describe("forced order review through the real dialog and submit path", () => {
 
 			beforeEach(() => {
 				usesLeverageHook = true;
+				const request = async (_endpoint: string, { action }: { action: unknown }) => mocks.updateLeverage(action);
+				const client = createExchangeClient(
+					{ address: OWNER, signTypedData: async (_typedData: unknown) => `0x${"1".repeat(128)}1b` } as never,
+					false,
+					undefined,
+					{ isTestnet: false, request } as unknown as IRequestTransport,
+				);
+				mocks.sdkClient = Object.assign(client, { order: mocks.order, twapOrder: mocks.twapOrder });
+				rerender();
+			});
+
+			afterEach(() => {
+				mocks.sdkClient = null;
+				setTransactionDelayProtectionReader(() => true);
 			});
 
 			it("asks the exchange after an accepted change instead of trusting an old snapshot", async () => {
@@ -958,6 +988,23 @@ describe("forced order review through the real dialog and submit path", () => {
 				});
 			});
 
+			it("does not wait out an expiry the unanswered request does not carry", async () => {
+				setTransactionDelayProtectionReader(() => false);
+				mocks.updateLeverage.mockRejectedValue(new Error("connection lost"));
+				await changeLeverage(20);
+				expect(mocks.updateLeverage).toHaveBeenCalledTimes(1);
+				const monotonicNow = performance.now();
+				const monotonic = vi
+					.spyOn(performance, "now")
+					.mockImplementation(() => monotonicNow + LEVERAGE_CHANGE_SETTLE_MS * 1_000);
+				receive({ type: "cross", value: 5 });
+				state = { ...state, ...freshReceipts() };
+				await openForced();
+				await pressAfterLock();
+				expect(mocks.order).not.toHaveBeenCalled();
+				monotonic.mockRestore();
+			});
+
 			it("waits out the action expiry after a change whose outcome is unknown", async () => {
 				mocks.updateLeverage.mockRejectedValue(new Error("connection lost"));
 				await changeLeverage(20);
@@ -984,6 +1031,7 @@ describe("forced order review through the real dialog and submit path", () => {
 					Object.assign(new Error("rejected"), { name: "ApiRequestError", response: {} }),
 				);
 				await changeLeverage(20);
+				expect(mocks.updateLeverage).toHaveBeenCalledTimes(1);
 				await openForced();
 				await pressAfterLock();
 				expect(mocks.order).toHaveBeenCalledTimes(1);

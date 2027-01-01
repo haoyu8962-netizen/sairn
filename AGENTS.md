@@ -246,6 +246,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/exchange-start-deadline.test.tsx \
   src/lib/tests/exchange-signing-deadline.test.tsx \
   src/lib/tests/use-exchange-leverage-guard.test.tsx \
+  src/lib/tests/leverage-signing-boundary.test.tsx \
   src/lib/tests/exchange-signer-guard-unwrap.test.ts \
   src/lib/tests/exchange-signer-failure-before-sending.test.ts \
   src/lib/tests/builder-fee-approval.test.tsx \

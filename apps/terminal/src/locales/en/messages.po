@@ -8800,6 +8800,10 @@ msgstr "The requested 30-day window could not be verified. No partial history is
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "The response could not be verified. No partial order history is shown."
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."

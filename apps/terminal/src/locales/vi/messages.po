@@ -8800,6 +8800,10 @@ msgstr "Không thể xác minh khung 30 ngày đã yêu cầu. Lịch sử khôn
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "Không thể xác minh phản hồi. Lịch sử lệnh không đầy đủ sẽ không được hiển thị."
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "Không rõ kết quả của lần thay đổi đòn bẩy hoặc chế độ ký quỹ trước đó. Hãy tải lại trang rồi thử lại."
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "Bản ghi đã lưu bị sai định dạng hoặc bộ nhớ trình duyệt không khả dụng. Bản ghi này có thể đại diện cho một yêu cầu đã đến Hyperliquid, nên ứng dụng sẽ không ghi đè hoặc cho phép thực hiện thao tác tiền khác."

@@ -99,6 +99,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Before it signs a change of only the margin mode or only the leverage, Sairn now asks Hyperliquid for the other setting
   and sends nothing if it is not the one you saw, or if there is no answer. Hyperliquid always sets both together, so a
   setting you had just changed here or on another device could be put back.
+  With Transaction Delay Protection off, a change that got no answer can still be applied later, so Sairn then asks you to
+  reload the page before it sends one that would conflict with it.
 - A liquidation in Deposits & Withdrawals and its CSV no longer shows your account's value at that moment as the amount
   you lost. Hyperliquid reports no such amount, so it is blank. Liquidations with a negative account value were missing
   from the list and are now shown.

@@ -47,10 +47,19 @@ export type ExchangeRequestStartGate = (
 	signal: AbortSignal,
 ) => Promise<ExchangeRequestStartResult>;
 
+/** What one request adds at the points where its client signs and sends, after every wait inside the SDK. */
+export interface ExchangeRequestBoundary {
+	/** Runs in the same task as the wallet call; throwing stops the request before a signature exists. */
+	beforeSignature?: () => void;
+	/** Runs right before the signed request reaches the transport; `expires` is what `isBoundedByExpiry` says of it. */
+	onSend?: (request: { expires: boolean }) => void;
+}
+
 interface ExchangeSigningSlotEntry {
 	queuedAt: number;
 	queuedAtMonotonic: number;
 	deadlineMs?: number;
+	boundary?: ExchangeRequestBoundary;
 	readonly generation?: ExchangeRequestGeneration;
 }
 
@@ -75,6 +84,7 @@ type QueueEntry<T> = {
 	queuedAt: number;
 	queuedAtMonotonic: number;
 	deadlineMs?: number;
+	boundary?: ExchangeRequestBoundary;
 	deadlineTimer?: ReturnType<typeof setTimeout>;
 	controller: AbortController;
 };
@@ -245,17 +255,42 @@ export function assertExchangeSlotReadyToSend(slot: ExchangeSigningDeadlineSlot)
 	if (isGenerationSuperseded(slot.current?.generation)) throw new ExchangeRequestInvalidatedError("after-signature");
 }
 
+class ExchangeSignatureRefusedError extends Error {
+	constructor(readonly reason: unknown) {
+		super("Exchange request was refused before signing.");
+		this.name = "ExchangeSignatureRefusedError";
+	}
+}
+
+/** The request's own last check, whatever time passed since the guards that run before the SDK is called. */
+export function assertExchangeSignatureAllowed(slot: ExchangeSigningDeadlineSlot): void {
+	try {
+		slot.current?.boundary?.beforeSignature?.();
+	} catch (error) {
+		throw new ExchangeSignatureRefusedError(error);
+	}
+}
+
+export function notifyExchangeSend(slot: ExchangeSigningDeadlineSlot, expires: boolean): void {
+	try {
+		slot.current?.boundary?.onSend?.({ expires });
+	} catch {
+		// A listener must never stop or alter a request that is already signed.
+	}
+}
+
 /**
  * The SDK wraps a failure of the signer, the address read or the chain-id read in `AbstractWalletError`, all
- * before the transport is called; a signer guard error is surfaced from that one wrapper. Any other outer error
- * is thrown as it is, including a transport error whose cause is an abort reason (the request may have been sent)
- * and an `ExchangeRequestInvalidatedError` whose cause is another one (ADR 0058 decision 4). The wrapper is matched
- * by name because the terminal and hl-react resolve separate copies of the SDK.
+ * before the transport is called; a signer guard error is surfaced from that one wrapper, and a request's own
+ * refusal as the error its guard threw. Any other outer error is thrown as it is, including a transport error
+ * whose cause is an abort reason (the request may have been sent) and an `ExchangeRequestInvalidatedError` whose
+ * cause is another one (ADR 0058 decision 4). The wrapper is matched by name because the terminal and hl-react
+ * resolve separate copies of the SDK.
  */
 export function unwrapExchangeSignerGuardError(error: unknown): never {
-	throw error instanceof Error &&
-		error.name === "AbstractWalletError" &&
-		(error.cause instanceof ExchangeActionDeadlineError || error.cause instanceof ExchangeRequestInvalidatedError)
+	if (!(error instanceof Error) || error.name !== "AbstractWalletError") throw error;
+	if (error.cause instanceof ExchangeSignatureRefusedError) throw error.cause.reason;
+	throw error.cause instanceof ExchangeActionDeadlineError || error.cause instanceof ExchangeRequestInvalidatedError
 		? error.cause
 		: error;
 }
@@ -280,6 +315,7 @@ export class ExchangeRequestScheduler {
 		generation?: ExchangeRequestGeneration,
 		startGate?: ExchangeRequestStartGate,
 		deadlineMs?: number,
+		boundary?: ExchangeRequestBoundary,
 	): Promise<T> {
 		return new Promise<T>((resolve, reject) => {
 			const entry = {
@@ -293,6 +329,7 @@ export class ExchangeRequestScheduler {
 				queuedAt: Date.now(),
 				queuedAtMonotonic: performance.now(),
 				deadlineMs,
+				boundary,
 				controller: new AbortController(),
 			} as QueueEntry<unknown>;
 			if (!isGenerationCurrent(generation)) {
@@ -564,11 +601,12 @@ export function scheduleExchangeRequest<T>(
 	generation?: ExchangeRequestGeneration,
 	startGate?: ExchangeRequestStartGate,
 	deadlineMs?: number,
+	boundary?: ExchangeRequestBoundary,
 ): Promise<T> {
 	let scheduler = schedulers.get(client);
 	if (!scheduler) {
 		scheduler = new ExchangeRequestScheduler(signingDeadlineSlots.get(client));
 		schedulers.set(client, scheduler);
 	}
-	return scheduler.schedule(priority, run, generation, startGate, deadlineMs);
+	return scheduler.schedule(priority, run, generation, startGate, deadlineMs, boundary);
 }

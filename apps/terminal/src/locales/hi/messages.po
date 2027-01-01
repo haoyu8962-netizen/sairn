@@ -8800,6 +8800,10 @@ msgstr "अनुरोधित 30-दिन की अवधि सत्य�
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "प्रतिक्रिया सत्यापित नहीं की जा सकी। कोई आंशिक ऑर्डर इतिहास नहीं दिखाया जाता।"
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "लीवरेज या मार्जिन मोड के पिछले बदलाव का परिणाम अज्ञात है। पेज रीलोड करें, फिर दोबारा कोशिश करें।"
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "सहेजा गया रिकॉर्ड विकृत है या ब्राउज़र स्टोरेज उपलब्ध नहीं है। यह Hyperliquid तक पहुँचे अनुरोध को दर्शा सकता है, इसलिए एप्लिकेशन इसे ओवरराइट नहीं करेगा और दूसरी फंड कार्रवाई सक्षम नहीं करेगा।"

@@ -8800,6 +8800,10 @@ msgstr "Не удалось проверить запрошенный 30-дне�
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "Не удалось проверить ответ. Частичная история ордеров не отображается."
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "Результат предыдущего изменения плеча или режима маржи неизвестен. Обновите страницу и повторите попытку."
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "Сохраненная запись повреждена или хранилище браузера недоступно. Она может соответствовать запросу, который дошел до Hyperliquid, поэтому приложение не будет перезаписывать ее и не разрешит другие операции со средствами."

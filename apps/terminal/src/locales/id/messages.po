@@ -8800,6 +8800,10 @@ msgstr "Rentang 30 hari yang diminta tidak dapat diverifikasi. Riwayat sebagian 
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "Respons tidak dapat diverifikasi. Riwayat order sebagian tidak ditampilkan."
 
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "Hasil perubahan leverage atau mode margin sebelumnya tidak diketahui. Muat ulang halaman, lalu coba lagi."
+
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
 msgstr "Catatan yang disimpan tidak valid atau penyimpanan browser tidak tersedia. Catatan ini mungkin mewakili permintaan yang telah mencapai Hyperliquid, sehingga aplikasi tidak akan menimpanya atau mengaktifkan tindakan dana lainnya."
