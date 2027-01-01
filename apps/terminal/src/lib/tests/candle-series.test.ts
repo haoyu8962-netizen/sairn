@@ -41,7 +41,7 @@ function setup() {
 			});
 		});
 	});
-	const series = createCandleSeries({ barMs: MINUTE_MS, canRequest: () => state.canRequest, fetchFrom });
+	const series = createCandleSeries({ canRequest: () => state.canRequest, fetchFrom });
 	return {
 		exchange: (...bars: Bar[]) => {
 			for (const item of bars) exchange.set(item.time, item);
@@ -51,7 +51,7 @@ function setup() {
 		load: (...bars: Bar[]) => {
 			library.push(...bars.map((item) => ({ ...item })));
 			const newest = bars.at(-1);
-			if (newest) series.load({ ...newest }, Date.now());
+			series.load(newest && { ...newest }, Date.now());
 		},
 		onBar,
 		onReload,
@@ -483,7 +483,7 @@ describe("candle series", () => {
 		expect(chart.requests.map((request) => request.from)).toEqual([START + 5 * MINUTE_MS]);
 	});
 
-	it("shows the stream at once when no history exists", () => {
+	it("shows the stream at once before the first load has come back", () => {
 		const chart = setup();
 		chart.open();
 		chart.series.push(bar(0, 101, 1));
@@ -493,65 +493,139 @@ describe("candle series", () => {
 		expect(chart.fetchFrom).not.toHaveBeenCalled();
 	});
 
-	it("reloads a series without history once after an interruption", () => {
+	it("asks for a series without history from the start once after an interruption", async () => {
 		const chart = setup();
+		chart.load();
 		chart.open();
 		chart.state.canRequest = false;
 		chart.series.interrupt();
-		expect(chart.onReload).not.toHaveBeenCalled();
-
+		chart.exchange(bar(1, 101, 1), bar(3, 103, 1));
 		chart.state.canRequest = true;
 		chart.series.resume();
 		chart.series.resume();
+		await chart.requests[0]?.answer();
+		chart.series.push(bar(4, 104, 1));
 
-		expect(chart.onReload).toHaveBeenCalledOnce();
-		expect(chart.fetchFrom).not.toHaveBeenCalled();
-	});
-
-	it("shows the first trade at once while the candle under way at an empty load is open", () => {
-		const chart = setup();
-		chart.series.load(undefined, START + 59_000);
-		chart.open();
-		chart.series.push(bar(0, 101, 1));
-		chart.series.push(bar(1, 102, 1));
-
-		expect(chart.library).toEqual([bar(0, 101, 1), bar(1, 102, 1)]);
+		expect(chart.requests.map((request) => request.from)).toEqual([0, START + 3 * MINUTE_MS]);
+		expect(chart.library).toEqual([bar(1, 101, 1), bar(3, 103, 1)]);
 		expect(chart.onReload).not.toHaveBeenCalled();
 	});
 
-	it("reloads once requests are allowed when the first trade it hears of is later than that candle", () => {
+	it("shows a market without history from its first candle, whichever frame it hears first", async () => {
 		const chart = setup();
-		chart.series.load(undefined, START + 59_000);
-		chart.onReload.mockImplementation(chart.series.close);
+		chart.load();
 		chart.open();
-		chart.state.canRequest = false;
-		chart.series.push(bar(1, 102, 1));
-		chart.series.push(bar(1, 103, 2));
+		chart.exchange(bar(1, 101, 1), bar(2, 102, 1));
+		chart.series.push(bar(2, 102, 1));
+		chart.series.push(bar(2, 104, 3));
 		expect(chart.library).toEqual([]);
+
+		await chart.requests[0]?.answer();
+		chart.series.push(bar(3, 110, 1));
+
+		expect(chart.requests.map((request) => request.from)).toEqual([0]);
+		expect(chart.library).toEqual([bar(1, 101, 1), bar(2, 104, 3), bar(3, 110, 1)]);
 		expect(chart.onReload).not.toHaveBeenCalled();
-
-		chart.state.canRequest = true;
-		chart.series.resume();
-		chart.series.resume();
-
-		expect(chart.onReload).toHaveBeenCalledOnce();
-		expect(chart.library).toEqual([]);
-		expect(chart.fetchFrom).not.toHaveBeenCalled();
 	});
 
-	it("keeps the reload of an interrupted empty series when a later candle arrives first", () => {
+	it("keeps the candles of an interrupted empty series when a later candle arrives first", async () => {
 		const chart = setup();
-		chart.series.load(undefined, START + 59_000);
-		chart.onReload.mockImplementation(chart.series.close);
+		chart.load();
 		chart.open();
 		chart.state.canRequest = false;
 		chart.series.interrupt();
 		chart.series.push(bar(2, 102, 1));
+		chart.exchange(bar(1, 101, 1), bar(2, 102, 1));
 		chart.state.canRequest = true;
 		chart.series.resume();
+		await chart.requests[0]?.answer();
+
+		expect(chart.requests.map((request) => request.from)).toEqual([0]);
+		expect(chart.library).toEqual([bar(1, 101, 1), bar(2, 102, 1)]);
+	});
+
+	it("waits longer each time while a market that trades still has an empty snapshot", async () => {
+		const chart = setup();
+		chart.load();
+		chart.open();
+		const askedAt: number[] = [];
+		chart.fetchFrom.mockImplementation(() => {
+			askedAt.push((Date.now() - START) / 1_000);
+			return Promise.resolve(askedAt.length === 6 ? [bar(0, 101, 1)] : []);
+		});
+		for (let second = 0; second < 30; second += 1) {
+			chart.series.push(bar(0, 101, 1));
+			await vi.advanceTimersByTimeAsync(1_000);
+		}
+
+		expect(askedAt).toEqual([0, 1, 3, 7, 12, 17]);
+		expect(chart.library).toEqual([bar(0, 101, 1)]);
+		expect(chart.onReload).not.toHaveBeenCalled();
+	});
+
+	it("asks once when a market without history took long to load and still has no trade", async () => {
+		const chart = setup();
+		chart.series.load(undefined, START - 14_000);
+		chart.open();
+		await chart.requests[0]?.answer();
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+		chart.series.resume();
+
+		expect(chart.requests.map((request) => request.from)).toEqual([0]);
+		expect(chart.library).toEqual([]);
+		expect(chart.onReload).not.toHaveBeenCalled();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("asks at once when an empty history was remembered instead of requested", async () => {
+		const chart = setup();
+		chart.series.load(undefined, 0);
+		chart.exchange(bar(0, 101, 1), bar(1, 102, 1));
+		chart.open();
+		chart.series.push(bar(1, 102, 1));
+		await chart.requests[0]?.answer();
+
+		expect(chart.requests.map((request) => request.from)).toEqual([0]);
+		expect(chart.library).toEqual([bar(0, 101, 1), bar(1, 102, 1)]);
+	});
+
+	it("drops the late answer of an empty market's request after a newer interruption or a close", async () => {
+		const chart = setup();
+		chart.load();
+		chart.open();
+		chart.series.push(bar(1, 101, 1));
+		chart.exchange(bar(0, 100, 1), bar(1, 101, 1));
+		chart.series.interrupt();
+		await chart.requests[0]?.answer();
+		expect(chart.library).toEqual([]);
+
+		await chart.requests[1]?.answer();
+		expect(chart.library).toEqual([bar(0, 100, 1), bar(1, 101, 1)]);
+		expect(vi.getTimerCount()).toBe(0);
+
+		const closed = setup();
+		closed.load();
+		closed.open();
+		closed.exchange(bar(0, 100, 1));
+		closed.series.push(bar(0, 100, 1));
+		closed.series.close();
+		await closed.requests[0]?.answer();
+		expect(closed.library).toEqual([]);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("reloads once when a market without history has gained more candles than a repair may add", async () => {
+		const chart = setup();
+		chart.load();
+		chart.onReload.mockImplementation(chart.series.close);
+		chart.open();
+		chart.exchange(...Array.from({ length: 501 }, (_, index) => bar(index, 101, 1)));
+		chart.series.push(bar(500, 101, 1));
+		await chart.requests[0]?.answer();
 
 		expect(chart.onReload).toHaveBeenCalledOnce();
 		expect(chart.library).toEqual([]);
+		expect(chart.requests).toHaveLength(1);
 	});
 
 	it("takes every frame after the confirmation, also one that corrects the volume down", () => {

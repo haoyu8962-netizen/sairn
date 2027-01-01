@@ -790,13 +790,13 @@ mobile regressions.
     ones. A chart that joins another chart's request takes the time that request was
     sent, not the time it joined: a daily chart built again for a new language asks
     for the same range and would take candles from before for current ones.
-  - A market without any candle has no bar to start a snapshot from and is known to
-    be empty only up to the bar that was open when its history was requested. A
-    first frame in that bar is shown at once, because a frame carries the whole bar.
-    A first frame in a later bar reloads the series once, because a bar may have
-    closed in between. So does a subscription more than five seconds after the empty
-    answer arrived; counted from the request instead, it would reload without end on
-    a slow network.
+  - A market without any candle has no bar a frame could confirm, so its first frame
+    waits too: one snapshot from the beginning brings every candle since the first
+    trade in order, and the library appends them to its empty series. A reconnect
+    and a subscription more than five seconds after the history was requested ask
+    once the same way, and a market that is still empty is left alone. The rule
+    compares only the times candles carry, never the device clock: a device a few
+    seconds fast would otherwise take the candle after the first one for the first.
   - A failed snapshot is asked for again every five seconds. One that ends before
     the waiting frame is asked for again after one, two, four and then every five
     seconds, so a server that stays behind never costs one request a second. Until
@@ -804,10 +804,9 @@ mobile regressions.
   - When the snapshot has more than 500 bars or does not begin with the library's
     newest bar, the series is reloaded in full through
     `onResetCacheNeededCallback`, and the chart's data is reset when the series
-    belongs to the market on screen. An interrupted series without any bar is
-    reloaded too, because there is no bar to start the snapshot from. An empty
-    answer is remembered only up to the candle that was open when it was asked for,
-    so this reload asks once more, and a first trade later in that candle is found.
+    belongs to the market on screen. An empty answer is remembered only up to the
+    candle that was open when it was asked for, so loading the series again asks
+    once more, and a first trade later in that candle is found.
   - Until a frame confirms the newest bar, a bar with its time and a smaller
     volume is ignored as older. This relies on the volume of a candle never
     falling, which the exchange does not document: a bar whose volume was
@@ -843,11 +842,9 @@ mobile regressions.
     is given up, scrolling left loads nothing more until the series is dropped
     (about ten seconds after leaving it) or the page reloads. An indicator's failed
     daily request has no timer of its own and waits for one of the events above.
-    When a market without any candle gets its first trade during its own first
-    load, that candle appears with the next trade in it, or, when it closes before
-    one, only once the series loads again. A trade between the snapshot and the
-    start of the stream, when they are less than five seconds apart, appears with
-    the market's next trade.
+    A trade between the snapshot and the start of the stream, when they are less
+    than five seconds apart, appears with the market's next trade, also the first
+    trade of a market. That first trade is shown after one round trip, not at once.
 - These two rules rely on library behavior that TradingView does not document;
   ADR 0087 lists it for 28.3.0. After every library upgrade, or a change to
   `candle-series.ts`, `datafeed.ts` or the recovery in `tradingview-chart.tsx`, run

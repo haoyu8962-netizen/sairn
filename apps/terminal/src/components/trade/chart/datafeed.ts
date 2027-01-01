@@ -364,7 +364,6 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		let series = seriesByKey.get(key);
 		if (!series) {
 			series = createCandleSeries({
-				barMs,
 				canRequest,
 				fetchFrom: async (time) => {
 					const windowMs = HYPERLIQUID_MAX_CANDLES * barMs;

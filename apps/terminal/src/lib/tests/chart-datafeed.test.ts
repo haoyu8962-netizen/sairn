@@ -2277,6 +2277,17 @@ describe("TradingView datafeed recovery", () => {
 		return { bars, onReset };
 	}
 
+	async function openEmptyMarket(datafeed: ReturnType<typeof createDatafeed>, coin: string, resolution = "1") {
+		const symbol = await resolveMarket(datafeed, coin);
+		const barSeconds = resolution === "1" ? 60 : 86_400;
+		const from = Math.floor(start / 1_000 / barSeconds) * barSeconds;
+		load(datafeed, symbol, { ...firstLoad, from, to: from + barSeconds }, resolution);
+		for (const request of [0, 1]) await requests[request]?.answer();
+		const view = subscribe(datafeed, symbol, "main", resolution);
+		await settle();
+		return view;
+	}
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		resetCandleGates();
@@ -2394,21 +2405,21 @@ describe("TradingView datafeed recovery", () => {
 		},
 	);
 
-	it("reloads a market without history after a reconnect, because its first trades may be missing", async () => {
+	it("fills a market without history in place after a reconnect, because its first trades may be missing", async () => {
 		const coin = nextMarket();
 		const { datafeed, onRealtimeReset } = createChart();
-		const symbol = await resolveMarket(datafeed, coin);
-		load(datafeed, symbol);
-		await requests[0]?.answer();
-		await requests[1]?.answer();
-		const { onReset } = subscribe(datafeed, symbol);
-		await settle();
+		const { bars, onReset } = await openEmptyMarket(datafeed, coin);
 
 		datafeed.handleConnectionLoss();
+		expect(requests).toHaveLength(3);
+		expect(requests[2]?.startTime).toBe(0);
+		await requests[2]?.answer(minute(0, 101, 1), minute(1, 110, 1));
 
-		expect(onReset).toHaveBeenCalledOnce();
-		expect(onRealtimeReset).toHaveBeenCalledOnce();
-		expect(requests).toHaveLength(2);
+		expect(bars).toEqual([minuteBar(0, 101, 1), minuteBar(1, 110, 1)]);
+		expect(onReset).not.toHaveBeenCalled();
+		expect(onRealtimeReset).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(minuteMs);
+		expect(requests).toHaveLength(3);
 	});
 
 	it.each(["had its first trade", "still has no trade"])(
@@ -2440,7 +2451,7 @@ describe("TradingView datafeed recovery", () => {
 		},
 	);
 
-	it("reloads a market without any candle when it is opened ten minutes after its load", async () => {
+	it("asks once, without a reload, when a market without any candle is opened ten minutes after its load", async () => {
 		const coin = nextMarket();
 		const { datafeed } = createChart();
 		const symbol = await resolveMarket(datafeed, coin);
@@ -2451,14 +2462,15 @@ describe("TradingView datafeed recovery", () => {
 
 		await vi.advanceTimersByTimeAsync(10 * minuteMs);
 		const { onReset } = subscribe(datafeed, symbol);
+		expect(requests).toHaveLength(3);
+		await requests[2]?.answer();
+		await vi.advanceTimersByTimeAsync(10 * minuteMs);
 
-		expect(onReset).toHaveBeenCalledOnce();
-		await vi.advanceTimersByTimeAsync(minuteMs);
-		expect(onReset).toHaveBeenCalledOnce();
-		expect(requests).toHaveLength(2);
+		expect(onReset).not.toHaveBeenCalled();
+		expect(requests).toHaveLength(3);
 	});
 
-	it("does not reload a market without any candle that took fourteen seconds to load", async () => {
+	it("settles a market without any candle that took fourteen seconds to load, and shows its first trades", async () => {
 		const coin = nextMarket();
 		const { datafeed } = createChart();
 		const symbol = await resolveMarket(datafeed, coin);
@@ -2469,54 +2481,113 @@ describe("TradingView datafeed recovery", () => {
 		await requests[1]?.answer();
 		const { bars, onReset } = subscribe(datafeed, symbol);
 		await settle();
+		await requests[2]?.answer();
+		await vi.advanceTimersByTimeAsync(minuteMs);
+		expect(requests).toHaveLength(3);
 
 		streams.get(`${coin}:1m`)?.push(minute(0, 101, 1));
+		await requests[3]?.answer(minute(0, 101, 1));
 		streams.get(`${coin}:1m`)?.push(minute(1, 110, 1));
 		await vi.advanceTimersByTimeAsync(minuteMs);
 
 		expect(bars).toEqual([minuteBar(0, 101, 1), minuteBar(1, 110, 1)]);
 		expect(onReset).not.toHaveBeenCalled();
-		expect(requests).toHaveLength(2);
+		expect(requests).toHaveLength(4);
 	});
 
-	it.each([
-		["1m", "1", minuteMs],
-		["1d", "1D", 86_400_000],
-	])(
-		"finds the first %s candle of a market that traded between its empty load and its return",
-		async (interval, resolution, barMs) => {
+	it.each(
+		(["1m", "1d"] as const).flatMap((interval) => [-4_000, 0, 4_000].map((aheadMs) => [interval, aheadMs] as const)),
+	)(
+		"finds the first %s candle that traded before the stream was live, on a device %i ms ahead of the exchange",
+		async (interval, aheadMs) => {
 			const coin = nextMarket();
 			const { datafeed } = createChart();
-			const symbol = await resolveMarket(datafeed, coin);
+			const [resolution, barMs] = interval === "1m" ? ["1", minuteMs] : ["1D", 86_400_000];
 			const first = Math.floor(start / barMs) * barMs;
-			const range = { ...firstLoad, from: first / 1_000, to: (first + barMs) / 1_000 };
-			vi.setSystemTime(first + barMs - 3_000);
-			load(datafeed, symbol, range, resolution);
-			await requests[0]?.answer();
-			await requests[1]?.answer();
-			await vi.advanceTimersByTimeAsync(2_500);
-			const { bars, onReset } = subscribe(datafeed, symbol, "main", resolution);
-			onReset.mockImplementation(() => datafeed.unsubscribeBars("main"));
-			expect(onReset).not.toHaveBeenCalled();
-			await vi.advanceTimersByTimeAsync(2_000);
+			const candles = [101, 110, 120].map((close, index) => snapshotCandle(first + index * barMs, close, 1));
+			const shown = [101, 110, 120].map((close, index) => chartBar(first + index * barMs, close, 1));
+			const push = (index: number) => streams.get(`${coin}:${interval}`)?.push(candles[index] as CandleWsEvent);
 
-			const candles = [snapshotCandle(first, 101, 1), snapshotCandle(first + barMs, 110, 2)];
-			streams.get(`${coin}:${interval}`)?.push(candles[1] as CandleWsEvent);
-			expect(onReset).toHaveBeenCalledOnce();
-			expect(bars).toEqual([]);
-			const reloaded = load(datafeed, symbol, { ...range, countBack: 2, to: range.to + barMs / 1_000 }, resolution);
-			await requests[2]?.answer(...candles);
-			const again = subscribe(datafeed, symbol, "main", resolution);
+			vi.setSystemTime(first + barMs - 3_000 + aheadMs);
+			const { bars, onReset } = await openEmptyMarket(datafeed, coin, resolution);
+			await vi.advanceTimersByTimeAsync(4_000);
+			push(1);
+			await requests[2]?.answer(...candles.slice(0, 2));
+			expect(bars).toEqual(shown.slice(0, 2));
+			push(2);
 			await vi.advanceTimersByTimeAsync(minuteMs / 2);
 
-			expect(reloaded.onResult).toHaveBeenCalledExactlyOnceWith(
-				[chartBar(first, 101, 1), chartBar(first + barMs, 110, 2)],
-				{ noData: false },
-			);
-			expect(again.onReset).not.toHaveBeenCalled();
+			expect(bars).toEqual(shown);
+			expect(onReset).not.toHaveBeenCalled();
 			expect(requests).toHaveLength(3);
 		},
 	);
+
+	it.each(["1m", "1d"])(
+		"keeps the chart and slows its requests while the snapshot of a first %s candle lags behind the stream",
+		async (interval) => {
+			const coin = nextMarket();
+			const { datafeed } = createChart();
+			const [resolution, barMs] = interval === "1m" ? ["1", minuteMs] : ["1D", 86_400_000];
+			const first = Math.floor(start / barMs) * barMs;
+			vi.setSystemTime(first - 4_000 + 500);
+			const { bars, onReset } = await openEmptyMarket(datafeed, coin, resolution);
+			const answers = [4, 7, 12, 20].map((volume) => snapshotCandle(first, 101, volume));
+			for (const [index, candle] of answers.entries()) {
+				for (let frame = 0; frame < 5; frame += 1) streams.get(`${coin}:${interval}`)?.push(candle);
+				await requests[2 + index]?.answer(...(index === 3 ? [candle] : []));
+				await vi.advanceTimersByTimeAsync(1_000 * 2 ** index);
+				expect(onReset).not.toHaveBeenCalled();
+				expect(requests).toHaveLength(Math.min(3 + index + 1, 6));
+			}
+
+			expect(bars).toEqual([chartBar(first, 101, 20)]);
+		},
+	);
+
+	it("fills two charts of markets without history that hear of a later candle at the same time", async () => {
+		const coin = nextMarket();
+		const charts = [];
+		for (const { datafeed } of [createChart(), createChart()]) {
+			const symbol = await resolveMarket(datafeed, coin);
+			load(datafeed, symbol);
+			await settle();
+			charts.push({ datafeed, symbol });
+		}
+		for (const request of requests) await request.answer();
+		const views = charts.map(({ datafeed, symbol }) => subscribe(datafeed, symbol));
+		await settle();
+		const loads = requests.length;
+
+		streams.get(`${coin}:1m`)?.push(minute(1, 110, 1));
+		streams.get(`${coin}:1m`)?.push(minute(1, 111, 2));
+		for (const request of requests.slice(loads)) await request.answer(minute(0, 101, 1), minute(1, 110, 1));
+		await vi.advanceTimersByTimeAsync(minuteMs);
+
+		expect(requests.slice(loads).map((request) => request.startTime)).toEqual([0, 0]);
+		for (const { bars, onReset } of views) {
+			expect(bars).toEqual([minuteBar(0, 101, 1), minuteBar(1, 111, 2)]);
+			expect(onReset).not.toHaveBeenCalled();
+		}
+	});
+
+	it("sends and shows nothing for a market without history after its chart is destroyed mid-request", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const { bars, onReset } = await openEmptyMarket(datafeed, coin);
+		const stream = streams.get(`${coin}:1m`);
+		stream?.push(minute(1, 110, 1));
+		expect(requests).toHaveLength(3);
+
+		datafeed.destroy();
+		await requests[2]?.answer(minute(0, 101, 1), minute(1, 110, 1));
+		stream?.push(minute(2, 120, 1));
+		await vi.advanceTimersByTimeAsync(minuteMs);
+
+		expect(bars).toEqual([]);
+		expect(onReset).not.toHaveBeenCalled();
+		expect(requests).toHaveLength(3);
+	});
 
 	it("repairs a chart whose recent candles loaded slowly and came back empty before the older ones", async () => {
 		const coin = nextMarket();
@@ -2690,12 +2761,13 @@ describe("TradingView datafeed recovery", () => {
 		await settle();
 
 		streams.get(`${coin}:1m`)?.push(minute(0, 101, 1));
+		await requests[2]?.answer(minute(0, 101, 1));
 		expect(bars).toEqual([minuteBar(0, 101, 1)]);
 		datafeed.handleConnectionLoss();
-		await requests[2]?.answer(minute(0, 109, 8), minute(1, 110, 1));
+		await requests[3]?.answer(minute(0, 109, 8), minute(1, 110, 1));
 
 		expect(bars).toEqual([minuteBar(0, 109, 8), minuteBar(1, 110, 1)]);
-		expect(requests).toHaveLength(3);
+		expect(requests).toHaveLength(4);
 	});
 
 	it("does not confirm a returning chart with a frame from before a reconnect", async () => {
