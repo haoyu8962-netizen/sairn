@@ -177,9 +177,10 @@ Do not collapse these states into one boolean.
 - When an external-wallet session has to connect its wallet again,
   `useReconnectWallet` passes Privy a `description` that names the expected
   address in its checksummed short form. The address comes from
-  `getExternalWalletIntentAddress`, never from `user.wallet`, which can be the
-  embedded wallet; without one, no description is passed and Privy shows its
-  own text. This is a hint only. Privy shows it on the first wallet list and not
+  `getExternalWalletIntentAddress`, which leaves embedded wallets out, never
+  straight from `user.wallet`, which can be one. A session whose expected
+  address cannot be determined fails closed: no Privy window opens, and the
+  user is told that the connection failed. This is a hint only. Privy shows it on the first wallet list and not
   on later screens, it neither selects nor restricts a wallet, and the
   exact-owner check stays the guard. The text is translated when the user
   presses Reconnect. Privy 3 ignores `suggestedAddress`. This was read from the

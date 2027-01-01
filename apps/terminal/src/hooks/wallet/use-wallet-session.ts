@@ -245,10 +245,14 @@ export function useReconnectWallet() {
 			}
 
 			const expectedAddress = getExternalWalletIntentAddress(user, loginIntent);
-			const walletAddress = expectedAddress ? shortenAddress(getAddress(expectedAddress)) : undefined;
+			if (!expectedAddress) {
+				notifyWalletConnectionFailure();
+				return;
+			}
+			const walletAddress = shortenAddress(getAddress(expectedAddress));
 			connectWallet({
 				walletChainType: "ethereum-only",
-				description: walletAddress ? t`Connect the wallet with address ${walletAddress}` : undefined,
+				description: t`Connect the wallet with address ${walletAddress}`,
 			});
 		} catch {
 			if (walletIntent === "embedded" || (walletIntent === "ambiguous" && !!getPrivyEmailAddress(user))) {
