@@ -11,7 +11,7 @@ import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
 import { getSpotBalance, getSpotTransferable, getSpotTransferableValue } from "@/domain/trade/balances";
 import { getCloseOrderFeedbackChildren } from "@/domain/trade/close-order-feedback";
-import type { SubmittedOrder } from "@/domain/trade/order-reply";
+import type { TrackedOrderParams } from "@/domain/trade/order-tracking";
 import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import {
 	assertSpotSwapExecutionAllowed,
@@ -365,7 +365,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		setSubmittedBook(quotedBook);
 
 		try {
-			let submittedOrders: readonly SubmittedOrder[] = [expectedOrder];
+			let submittedOrders: TrackedOrderParams["orders"] = [expectedOrder];
 			const submission = await submitOrder(
 				{ orders: [expectedOrder], grouping: "na" },
 				{
