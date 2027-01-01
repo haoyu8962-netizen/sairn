@@ -8,6 +8,15 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- A candle that closes while the chart loads, reconnects or shows another market now gets its final open, high, low, close
+  and volume. It used to keep the prices it had at that moment until the chart was loaded again.
+- After a reconnect the chart fills in only the candles it missed and keeps the older ones you had scrolled to. When more
+  than 500 were missed, all candles load again.
+- Switching market or interval while the chart is loading no longer leaves missing hours or a blank chart when you come
+  back.
+- A market whose candles failed to load no longer stays blank when you come back to it, and Retry keeps your indicators
+  and drawings. When older candles fail to load, the ones already shown stay.
+- Indicators that use daily prices, such as 52 Week High/Low, now draw on shorter intervals, where they stayed empty.
 - Token balances and available amounts are never shown higher than what you hold. Small differences used to round up, so
   9.993 could read 10 and an order for 10 was rejected. This covers the order form, Balances, swaps, deposits, withdrawals,
   vault deposits and your supplied and withdrawable amounts on Earn. What you owe on Earn is never shown lower than it is.

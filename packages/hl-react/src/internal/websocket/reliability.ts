@@ -30,9 +30,6 @@ export const WS_RELIABILITY_LIMITS = {
 			trades: 384 * 1024,
 		},
 	},
-	cache: {
-		maxChartLastBarEntries: 256,
-	},
 	transport: {
 		// The official terminal reconnects after 15s without any frame. A socket that quiet is sent a
 		// heartbeat instead, since a page with only low-frequency user streams can be that quiet and

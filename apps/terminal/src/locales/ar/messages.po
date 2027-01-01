@@ -1492,17 +1492,8 @@ msgid "Chart"
 msgstr "الرسم البياني"
 
 #: src/components/trade/chart/datafeed.ts
-#: src/components/trade/chart/datafeed.ts
 msgid "Chart data could not be loaded"
 msgstr "تعذّر تحميل بيانات الرسم البياني"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart data is temporarily rate limited"
-msgstr "بيانات الرسم البياني مقيّدة المعدل مؤقتًا"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart history request timed out"
-msgstr "انتهت مهلة طلب سجل الرسم البياني"
 
 #: src/components/trade/chart/chart-panel.tsx
 msgid "Chart views"

@@ -7,7 +7,6 @@ import {
 } from "@sairn/hl-react/internal/websocket/reliability";
 import { createHyperliquidStore } from "@sairn/hl-react/store";
 import { afterEach, describe, expect, it } from "vitest";
-import { createCandleStore } from "@/lib/chart/store";
 import type { HyperliquidConfig } from "@/lib/hyperliquid";
 
 type SoakSample = {
@@ -19,7 +18,6 @@ type SoakSample = {
 	subscriptionsActive: number;
 	subscriptionsConnecting: number;
 	subscriptionsError: number;
-	chartCacheSize: number;
 	droppedPayloads: number;
 	abortCount: number;
 	recoveryTransitions: number;
@@ -34,7 +32,6 @@ type SoakSummary = {
 	droppedPayloads: number;
 	recoveryTransitions: number;
 	maxSubscriptionsTotal: number;
-	maxChartCacheSize: number;
 	startHeapBytes: number;
 	endHeapBytes: number;
 	maxHeapBytes: number;
@@ -184,7 +181,6 @@ describe("websocket soak", () => {
 			const outputDir = process.env.WS_SOAK_OUTPUT_DIR ?? ".output";
 
 			const subscriptionsStore = createHyperliquidStore(EMPTY_CONFIG);
-			const chartStore = createCandleStore();
 			const keyPool = createSubscriptionKeys(keyPoolSize);
 			const refs = new Map<string, number>();
 			const failureCallbacks = new Map<string, (error: unknown) => void>();
@@ -202,7 +198,6 @@ describe("websocket soak", () => {
 			let recoveryTransitions = 0;
 			let iteration = 0;
 			let maxSubscriptionsTotal = 0;
-			let maxChartCacheSize = 0;
 			let maxHeapBytes = 0;
 			let unhandledRejections = 0;
 
@@ -266,30 +261,13 @@ describe("websocket soak", () => {
 				abortCount += 1;
 			};
 
-			const touchChartCache = () => {
-				const keyA = `chart:${iteration % 500}:1m`;
-				const keyB = `chart:${(iteration + 13) % 500}:5m`;
-
-				chartStore.getState().setLastBar(keyA, {
-					time: iteration * 60_000,
-					open: iteration,
-					high: iteration + 1,
-					low: iteration - 1,
-					close: iteration + 0.5,
-					volume: iteration % 100,
-				});
-				void chartStore.getState().getLastBar(keyB);
-			};
-
 			const collectSample = (elapsedMs: number) => {
 				const memory = process.memoryUsage();
 				const subscriptions = subscriptionsStore.getState().subscriptions;
-				const chartCacheSize = Object.keys(chartStore.getState().lastBarCache).length;
 				const { active, connecting, error } = countStatuses(subscriptions);
 
 				maxHeapBytes = Math.max(maxHeapBytes, memory.heapUsed);
 				maxSubscriptionsTotal = Math.max(maxSubscriptionsTotal, Object.keys(subscriptions).length);
-				maxChartCacheSize = Math.max(maxChartCacheSize, chartCacheSize);
 
 				for (const [key, entry] of Object.entries(subscriptions)) {
 					const previous = statusSnapshot.get(key);
@@ -311,7 +289,6 @@ describe("websocket soak", () => {
 					subscriptionsActive: active,
 					subscriptionsConnecting: connecting,
 					subscriptionsError: error,
-					chartCacheSize,
 					droppedPayloads,
 					abortCount,
 					recoveryTransitions,
@@ -344,8 +321,6 @@ describe("websocket soak", () => {
 					} else {
 						abortOne();
 					}
-
-					touchChartCache();
 
 					const now = nowMs();
 					if (now >= nextSampleAt) {
@@ -383,7 +358,6 @@ describe("websocket soak", () => {
 				droppedPayloads,
 				recoveryTransitions,
 				maxSubscriptionsTotal,
-				maxChartCacheSize,
 				startHeapBytes,
 				endHeapBytes,
 				maxHeapBytes,
@@ -409,11 +383,10 @@ describe("websocket soak", () => {
 			await writeFile(reportPath, JSON.stringify(report, null, 2), "utf8");
 
 			console.log(
-				`[Soak] duration=${durationMs}ms heapDelta=${(summary.heapDeltaBytes / (1024 * 1024)).toFixed(2)}MB maxSubs=${summary.maxSubscriptionsTotal} maxChartCache=${summary.maxChartCacheSize} droppedPayloads=${summary.droppedPayloads} report=${reportPath}`,
+				`[Soak] duration=${durationMs}ms heapDelta=${(summary.heapDeltaBytes / (1024 * 1024)).toFixed(2)}MB maxSubs=${summary.maxSubscriptionsTotal} droppedPayloads=${summary.droppedPayloads} report=${reportPath}`,
 			);
 
 			expect(summary.maxSubscriptionsTotal).toBeLessThanOrEqual(WS_RELIABILITY_LIMITS.subscriptions.maxTrackedKeys);
-			expect(summary.maxChartCacheSize).toBeLessThanOrEqual(WS_RELIABILITY_LIMITS.cache.maxChartLastBarEntries);
 			expect(summary.recoveryTransitions).toBeGreaterThan(0);
 			expect(summary.unhandledRejections).toBe(0);
 		},

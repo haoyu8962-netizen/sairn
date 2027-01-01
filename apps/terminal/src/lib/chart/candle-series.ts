@@ -1,0 +1,115 @@
+import type { Bar } from "@/types/charting_library";
+
+const RETRY_MS = 5_000;
+const BEHIND_RETRY_MS = 1_000;
+const LOAD_FRESH_MS = 5_000;
+const MAX_CATCH_UP_BARS = 500;
+
+interface Options {
+	canRequest: () => boolean;
+	fetchFrom: (time: number) => Promise<Bar[]>;
+}
+
+export type CandleSeries = ReturnType<typeof createCandleSeries>;
+
+// The library can replace its newest bar and append newer ones, nothing else. A stream may therefore open a new
+// bar only after one of its frames has confirmed the newest bar the library holds; until then the bars in between
+// come from a snapshot that starts at that bar.
+export function createCandleSeries({ canRequest, fetchFrom }: Options) {
+	let last: Bar | undefined;
+	let loadedAt = 0;
+	let ahead: Bar | undefined;
+	let confirmed = false;
+	let stale = false;
+	let attempt = 0;
+	let behindDelayMs = BEHIND_RETRY_MS;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let sink: { onBar: (bar: Bar) => void; onReload: () => void } | undefined;
+
+	const settle = () => {
+		clearTimeout(timer);
+		timer = undefined;
+		attempt += 1;
+		stale = false;
+		ahead = undefined;
+		behindDelayMs = BEHIND_RETRY_MS;
+	};
+	const deliver = (bar: Bar) => {
+		if (last?.time === bar.time && (bar.volume ?? 0) < (last.volume ?? 0)) return;
+		last = bar;
+		sink?.onBar({ ...bar });
+	};
+	const retry = (delayMs: number) => {
+		timer = setTimeout(catchUp, delayMs);
+	};
+
+	function catchUp() {
+		clearTimeout(timer);
+		timer = undefined;
+		stale = true;
+		if (!sink || !last || !canRequest()) return;
+		const from = last.time;
+		attempt += 1;
+		const current = attempt;
+		fetchFrom(from).then(
+			(bars) => {
+				if (attempt !== current) return;
+				const newest = bars.at(-1);
+				if (newest && (bars[0].time !== from || bars.length > MAX_CATCH_UP_BARS)) {
+					settle();
+					sink?.onReload();
+					return;
+				}
+				for (const bar of bars) deliver(bar);
+				if (!newest || (ahead && ahead.time > newest.time)) {
+					retry(behindDelayMs);
+					behindDelayMs = Math.min(behindDelayMs * 2, RETRY_MS);
+					return;
+				}
+				const waiting = ahead;
+				settle();
+				if (waiting) push(waiting);
+			},
+			() => {
+				if (attempt === current) retry(RETRY_MS);
+			},
+		);
+	}
+
+	function push(bar: Bar) {
+		if (last && bar.time < last.time) return;
+		if (!confirmed && last && bar.time > last.time) {
+			ahead = bar;
+			if (!stale) catchUp();
+			return;
+		}
+		if (!confirmed) settle();
+		confirmed = true;
+		deliver(bar);
+	}
+
+	return {
+		close: () => {
+			settle();
+			sink = undefined;
+		},
+		interrupt: () => {
+			confirmed = false;
+			ahead = undefined;
+			catchUp();
+		},
+		load: (bar: Bar) => {
+			if (last) return;
+			last = bar;
+			loadedAt = Date.now();
+		},
+		open: (onBar: (bar: Bar) => void, onReload: () => void) => {
+			sink = { onBar, onReload };
+			if (stale || (last && Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
+		},
+		push,
+		resume: () => {
+			if (stale && timer === undefined) catchUp();
+		},
+	};
+}

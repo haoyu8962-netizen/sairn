@@ -82,3 +82,4 @@ ADR 记录采用某个方案的理由、备选方案和后果，完整实现契�
 | [0076](0076-personal-session-limits.md) | 已实现，随个人执行器源码提供 | 个人执行器由本人按本次运行重新确认三项金额上限，保留 API 钱包、绑定和滚动用量 |
 | [0077](0077-personal-agent-proposals.md) | 已实现，见[主网 SOL 逐笔验收](../work-memory/sessions/2026-12-27-personal-sol-mainnet-acceptance.md) | 本人可委托智能体拟定参数，报价可计算附止损的最小永续开仓量，每笔仍在本机确认 |
 | [0078](0078-personal-client-launch-and-review.md) | 已实现，客户端登录和实际使用另验 | Mac 客户端快捷连接、个人执行器独立打包、私有草稿本机核对和单个永续市场全平预览 |
+| [0087](0087-chart-series-repair-in-place.md) | 已接受并实施（2027-01-01），未合入、未发布 | 图表序列就地补齐：推送流先确认最新一根再追加，重连与切换用一次快照补上错过的 K 线，不再整张重载；失败的历史请求搁置后原样重发，Retry 不重建图表 |

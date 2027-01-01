@@ -1492,17 +1492,8 @@ msgid "Chart"
 msgstr "Graphique"
 
 #: src/components/trade/chart/datafeed.ts
-#: src/components/trade/chart/datafeed.ts
 msgid "Chart data could not be loaded"
 msgstr "Impossible de charger les données du graphique"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart data is temporarily rate limited"
-msgstr "Les données du graphique sont temporairement limitées"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart history request timed out"
-msgstr "La requête d’historique du graphique a expiré"
 
 #: src/components/trade/chart/chart-panel.tsx
 msgid "Chart views"

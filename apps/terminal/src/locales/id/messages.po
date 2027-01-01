@@ -1492,17 +1492,8 @@ msgid "Chart"
 msgstr "Grafik"
 
 #: src/components/trade/chart/datafeed.ts
-#: src/components/trade/chart/datafeed.ts
 msgid "Chart data could not be loaded"
 msgstr "Data grafik tidak dapat dimuat"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart data is temporarily rate limited"
-msgstr "Data grafik dibatasi sementara oleh batas permintaan"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart history request timed out"
-msgstr "Waktu permintaan riwayat grafik habis"
 
 #: src/components/trade/chart/chart-panel.tsx
 msgid "Chart views"
