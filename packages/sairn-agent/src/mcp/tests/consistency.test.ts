@@ -707,6 +707,14 @@ describe("conditional orders", () => {
 		expect((await read(stop({ ...trailing, triggerPx: "99000" }))).one).toMatchObject({ triggerPrice: "99000" });
 	});
 
+	test("an unknown kind without a trigger price is listed as unsupported, not as a stop", async () => {
+		const { one, past, open } = await read(stop({ orderType: "New Unknown", triggerPx: "0.0" }));
+		expect(one).toMatchObject({ status: "waiting_for_trigger", orderType: null, triggerPrice: null });
+		expect(past).toMatchObject({ orderType: null, triggerPrice: null });
+		expect(open).toMatchObject({ orderType: null, waitingForTrigger: true, triggerPrice: null });
+		expect(open.untrustedText).toContain("New Unknown");
+	});
+
 	test.each([
 		["a known kind without a trigger price", { triggerPx: "0.0" }],
 		["a trailing stop with a negative trigger price", { orderType: "Trailing Stop Market", triggerPx: "-1" }],

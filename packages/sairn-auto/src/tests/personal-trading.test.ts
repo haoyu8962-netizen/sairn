@@ -555,6 +555,17 @@ describe("a trailing stop that waits for its activation", () => {
 		expect((await f.send("preview_order", { ...CANCEL, oid: 777 })).data.code).toBe("ORDER_MISMATCH");
 		expect(f.submitted).toHaveLength(1);
 	});
+	it("keeps an order of an unknown type without a trigger price as unsupported, never as a stop", async () => {
+		const f = new Fixture();
+		await f.place(LONG);
+		f.orders = [trailing(f, { coin: "BTC", orderType: "New Unknown" })];
+		const [order] = (await f.send("get_account")).data.orders as Record<string, unknown>[];
+		expect(order).toMatchObject({ market: "perp:BTC", oid: 777, kind: "other" });
+		expect(order).not.toHaveProperty("triggerPrice");
+		expect((await f.send("get_order", { requestId: LONG.requestId })).data.protection).toBe("unverified");
+		expect((await f.send("preview_order", { ...CANCEL, oid: 777 })).data.code).toBe("ORDER_MISMATCH");
+		expect(f.submitted).toHaveLength(1);
+	});
 	it("still blocks an entry beside it", async () => {
 		const f = new Fixture();
 		f.infoOverride = (q) =>
