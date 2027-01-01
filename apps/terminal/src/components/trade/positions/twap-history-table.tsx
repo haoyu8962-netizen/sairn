@@ -9,7 +9,12 @@ import { cn } from "@/lib/cn";
 import { formatClockDuration, formatDateTime, useNumberFormat } from "@/lib/format";
 import { useMarkets } from "@/lib/hyperliquid";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
-import { getTwapAverageFillPrice, getTwapHistoryDurationMs, getTwapHistoryTimeMs } from "@/lib/trade/order-history";
+import {
+	getTwapAverageFillPrice,
+	getTwapHistoryDurationMs,
+	getTwapHistoryTimeMs,
+	isFilledTwap,
+} from "@/lib/trade/order-history";
 import { HistoricalOrderStatusBadge } from "./historical-order-status-badge";
 import { PassiveDataPlaceholder } from "./passive-data-placeholder";
 import { ConnectPlaceholder, Placeholder } from "./placeholder";
@@ -71,7 +76,8 @@ export function TwapHistoryTable() {
 								const szDecimals = markets.getSzDecimals(entry.state.coin);
 								const priceOptions = getMarketPriceFormatOptions(market);
 								const averageFillPrice = getTwapAverageFillPrice(entry);
-								const statusLabel = getTwapHistoryStatusLabel(entry.status.status);
+								const statusLabel = getTwapHistoryStatusLabel(entry);
+								const isFilled = isFilledTwap(entry);
 								const statusDescription = entry.status.status === "error" ? entry.status.description : undefined;
 								const eventKey = `${entry.twapId ?? entry.state.timestamp}:${entry.time}:${entry.status.status}`;
 
@@ -127,11 +133,9 @@ export function TwapHistoryTable() {
 												status={{ label: statusLabel, reason: statusDescription ?? null }}
 												className={cn(
 													"font-semibold",
-													entry.status.status === "finished" && "text-market-close-success",
+													isFilled && "text-market-close-success",
 													entry.status.status === "error" && "text-market-close-danger",
-													entry.status.status !== "finished" &&
-														entry.status.status !== "error" &&
-														"text-market-close-muted",
+													!isFilled && entry.status.status !== "error" && "text-market-close-muted",
 												)}
 											/>
 										</td>

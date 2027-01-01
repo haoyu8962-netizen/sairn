@@ -3539,6 +3539,10 @@ msgstr "वैलिडेटर फ़िल्टर करें"
 msgid "Finish"
 msgstr "समाप्त करें"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "समाप्त"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "ट्रांसफर दिशा पलटें"
@@ -5840,6 +5844,7 @@ msgid "Partially completed"
 msgstr "आंशिक रूप से पूरा हुआ"
 
 #: src/components/trade/tradebox/order-toast.tsx
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"

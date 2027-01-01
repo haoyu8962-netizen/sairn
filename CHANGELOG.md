@@ -8,6 +8,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- TWAP history no longer calls a TWAP "Filled" when it ended before buying or selling its whole size. It now reads
+  "Partially filled", or "Finished" when nothing was executed, and only a complete one is green.
 - A vault withdrawal in Deposits & Withdrawals and its CSV now shows the amount you received, with the leader commission
   as the fee. Before, the two were added together and the fee was blank.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now

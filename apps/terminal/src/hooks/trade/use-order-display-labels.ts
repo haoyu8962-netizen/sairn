@@ -9,7 +9,7 @@ import {
 	TRAILING_STOP_ORDER_TYPE,
 } from "@/lib/trade/open-orders";
 import { getOrderDirection } from "@/lib/trade/order-direction";
-import { isPartiallyFilledHistoricalOrder, type TwapHistoryStatus } from "@/lib/trade/order-history";
+import { getTwapExecution, isPartiallyFilledHistoricalOrder, type TwapHistoryEntry } from "@/lib/trade/order-history";
 import { describeOrderStatusReason } from "@/lib/trade/order-status-reasons";
 
 type HistoricalOrderStatus = HistoricalOrdersResponse[number]["status"];
@@ -180,14 +180,25 @@ export function useOrderDisplayLabels() {
 		return { label: getHistoricalOrderStatusLabel(order.status), reason };
 	}
 
-	function getTwapHistoryStatusLabel(status: TwapHistoryStatus): string {
-		switch (status) {
+	function getFinishedTwapLabel(entry: TwapHistoryEntry): string {
+		switch (getTwapExecution(entry)) {
+			case "full":
+				return t`Filled`;
+			case "partial":
+				return t`Partially filled`;
+			case "none":
+				return t`Finished`;
+		}
+	}
+
+	function getTwapHistoryStatusLabel(entry: TwapHistoryEntry): string {
+		switch (entry.status.status) {
 			case "activated":
 				return t`Running`;
 			case "waitingForTrigger":
 				return t`Open`;
 			case "finished":
-				return t`Filled`;
+				return getFinishedTwapLabel(entry);
 			case "terminated":
 			case "stopped":
 				return t`Canceled`;

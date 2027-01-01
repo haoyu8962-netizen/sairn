@@ -3539,6 +3539,10 @@ msgstr "Filtrar validadores"
 msgid "Finish"
 msgstr "Finalizar"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "Finalizado"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "Invertir la dirección de la transferencia"
@@ -5840,6 +5844,7 @@ msgid "Partially completed"
 msgstr "Completado parcialmente"
 
 #: src/components/trade/tradebox/order-toast.tsx
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"

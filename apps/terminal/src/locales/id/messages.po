@@ -3539,6 +3539,10 @@ msgstr "Filter validator"
 msgid "Finish"
 msgstr "Selesai"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "Selesai"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "Balikkan arah transfer"
@@ -5840,6 +5844,7 @@ msgid "Partially completed"
 msgstr "Selesai sebagian"
 
 #: src/components/trade/tradebox/order-toast.tsx
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
