@@ -179,6 +179,21 @@ describe.each([
 			expect(terminateButton()).toBeNull();
 		});
 
+		it.each([
+			["an empty", []],
+			["another", [[7, state]]],
+		])("keeps what the history gave while %s list from before the disconnect is still shown", async (_list, states) => {
+			await mount();
+			receive("twapStates", { dex: "ALL_DEXS", states });
+			disconnect();
+			receiveHistory(event("terminated", 10), event("activated", 10));
+			disconnect();
+			receiveHistory(event("activated", 10));
+
+			expectUnknown(receiveStates());
+			expect(terminateButton()).toBeNull();
+		});
+
 		it("keeps an activation the history gave before the first active list", async () => {
 			await mount();
 			receiveHistory(event("activated", 10));
