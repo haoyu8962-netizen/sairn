@@ -460,12 +460,18 @@ describe("account ledger", () => {
 		});
 	});
 
-	it.each(["0.5", "-0.5"])("shows reserved request weight of %s USDC as a cost paid from the perps balance", (usdc) => {
+	it.each([
+		["0.5", "-0.5"],
+		["-0.5", "-0.5"],
+		["-1e-7", "-0.0000001"],
+		["0", "0"],
+		["-0", "0"],
+	])("shows reserved request weight of %s USDC as %s paid from the perps balance", (usdc, amount) => {
 		const row = buildAccountLedgerRow(createUpdate({ type: "reserveRequestWeight", weight: 1000, usdc }), USER, BRIDGE);
 
 		expect(row).toMatchObject({
 			action: "other",
-			amount: "-0.5",
+			amount,
 			destination: { kind: "perps" },
 			fee: null,
 			rawType: "reserveRequestWeight",
@@ -480,16 +486,10 @@ describe("account ledger", () => {
 		expect(row).toMatchObject({ action: "other", amount: "4.2", rawType: "futureLedgerDelta" });
 	});
 
-	it("keeps the sign of an unknown delta and shows free request weight as zero", () => {
+	it("keeps the sign of an unknown delta", () => {
 		const unknown = buildAccountLedgerRow(createUpdate({ type: "futureLedgerDelta", usdc: "-4.2" }), USER, BRIDGE);
-		const free = buildAccountLedgerRow(
-			createUpdate({ type: "reserveRequestWeight", weight: 1000, usdc: "0" }),
-			USER,
-			BRIDGE,
-		);
 
 		expect(unknown).toMatchObject({ action: "other", amount: "-4.2" });
-		expect(Number(free?.amount)).toBeCloseTo(0);
 	});
 
 	it("degrades malformed known deltas instead of throwing during toolbar render", () => {

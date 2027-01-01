@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { type Address, getAddress, isAddress, zeroAddress } from "viem";
 import { useConnection } from "wagmi";
 import { useEmailEmbeddedWallet } from "@/hooks/wallet/use-email-embedded-wallet";
-import { shortenAddress } from "@/lib/format";
 import {
 	closeAgentRegistrationSessionAndRemove,
 	getActiveAgentOwner,
@@ -249,7 +248,9 @@ export function useReconnectWallet() {
 				notifyWalletConnectionFailure();
 				return;
 			}
-			const walletAddress = shortenAddress(getAddress(expectedAddress));
+			// Not shortenAddress: lib/format would join every startup chunk that uses the wallet session.
+			const checksumAddress = getAddress(expectedAddress);
+			const walletAddress = `${checksumAddress.slice(0, 6)}...${checksumAddress.slice(-4)}`;
 			connectWallet({
 				walletChainType: "ethereum-only",
 				description: t`Connect the wallet with address ${walletAddress}`,

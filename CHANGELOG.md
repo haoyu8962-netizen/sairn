@@ -112,7 +112,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   you lost. Hyperliquid reports no such amount, so it is blank. Liquidations with a negative account value were missing
   from the list and are now shown.
 - Paying for extra API requests (`reserveRequestWeight`) now shows in Deposits & Withdrawals and its CSV as a cost on
-  Perps, where Hyperliquid takes it from. It used to look like an amount received on Spot.
+  Perps, where Hyperliquid takes it from. It used to be listed on Spot with the sign Hyperliquid sent, so a positive
+  amount looked like money received.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.
