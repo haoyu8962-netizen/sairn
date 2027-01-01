@@ -412,7 +412,8 @@ describe("MobileTwapTab card", () => {
 		expect(container.textContent).toContain("Total Size");
 		expect(container.textContent).toContain("15.330 GOOGL");
 		expect(container.textContent).toContain("00:30:00");
-		expect(container.textContent).toContain("Filled");
+		expect(container.textContent).toContain("Partially filled");
+		expect(container.textContent).not.toContain("Filled");
 
 		const fillHistoryTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
 			(tab) => tab.textContent === "Fill History",

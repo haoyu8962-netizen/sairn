@@ -370,7 +370,8 @@ describe("desktop TWAP toolbar", () => {
 		expect(container.textContent).toContain("6.13 GOOGL");
 		expect(container.textContent).toContain("$374.88");
 		expect(container.textContent).toContain("00:10:00");
-		expect(container.textContent).toContain("Filled");
+		expect(container.textContent).toContain("Partially filled");
+		expect(container.textContent).not.toContain("Filled");
 		expect(container.textContent).toContain(
 			formatDateTime(Date.UTC(2026, 0, 1, 0, 10, 0), { dateStyle: "short", timeStyle: "short" }),
 		);

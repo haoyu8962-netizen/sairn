@@ -14,6 +14,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Disconnect in the "Reconnect wallet" dialog now works after you reload the page while your wallet is locked, removed or
   switched to another account. It used to fail every time, so you could neither leave the dialog nor log in with the
   other account.
+- TWAP sizes on a market that is no longer listed keep every decimal, where a small one used to show as 0.0000, and
+  the trade value of its fills no longer claims to be in USDC. Trade values in USDT0 now read USDT, like the fee.
+- TWAP history no longer calls a TWAP "Filled" when it ended before buying or selling its whole size. It now reads
+  "Partially filled", or "Finished" when nothing was executed, and only a complete one is green.
+- A vault withdrawal in Deposits & Withdrawals and its CSV now shows the amount you received, with the leader commission
+  as the fee. Before, the two were added together and the fee was blank.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.

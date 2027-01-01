@@ -9,7 +9,12 @@ import { cn } from "@/lib/cn";
 import { formatClockDuration, formatDateTime, useNumberFormat } from "@/lib/format";
 import { useMarkets } from "@/lib/hyperliquid";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
-import { getTwapAverageFillPrice, getTwapHistoryDurationMs, getTwapHistoryTimeMs } from "@/lib/trade/order-history";
+import {
+	getTwapAverageFillPrice,
+	getTwapHistoryDurationMs,
+	getTwapHistoryTimeMs,
+	isFilledTwap,
+} from "@/lib/trade/order-history";
 import { HistoricalOrderStatusBadge } from "./historical-order-status-badge";
 import { PassiveDataPlaceholder } from "./passive-data-placeholder";
 import { ConnectPlaceholder, Placeholder } from "./placeholder";
@@ -19,7 +24,7 @@ const twapHistoryGridClass =
 	"grid min-w-[1570px] grid-cols-[150px_120px_140px_140px_130px_120px_130px_150px_90px_90px_110px] gap-x-4 px-5";
 
 export function TwapHistoryTable() {
-	const { formatNumber, formatPrice } = useNumberFormat();
+	const { formatDecimalString, formatNumber, formatPrice } = useNumberFormat();
 	const { i18n, t } = useLingui();
 	const locale = i18n.locale;
 	const { canConfirmEmpty, hasMore, history, isConnected, isRealtimeDegraded, loadMore, retryRealtime, status } =
@@ -68,10 +73,13 @@ export function TwapHistoryTable() {
 							{history.map((entry) => {
 								const market = markets.getMarket(entry.state.coin);
 								const marketLabel = market?.shortName ?? entry.state.coin;
-								const szDecimals = markets.getSzDecimals(entry.state.coin);
+								function formatSize(size: string) {
+									return market ? formatNumber(size, market.szDecimals) : formatDecimalString(size);
+								}
 								const priceOptions = getMarketPriceFormatOptions(market);
 								const averageFillPrice = getTwapAverageFillPrice(entry);
-								const statusLabel = getTwapHistoryStatusLabel(entry.status.status);
+								const statusLabel = getTwapHistoryStatusLabel(entry);
+								const isFilled = isFilledTwap(entry);
 								const statusDescription = entry.status.status === "error" ? entry.status.description : undefined;
 								const eventKey = `${entry.twapId ?? entry.state.timestamp}:${entry.time}:${entry.status.status}`;
 
@@ -97,12 +105,12 @@ export function TwapHistoryTable() {
 											</button>
 										</td>
 										<td className="p-0 text-right text-market-close-fg tabular-nums">
-											{formatNumber(entry.state.sz, szDecimals)} {marketLabel}
+											{formatSize(entry.state.sz)} {marketLabel}
 										</td>
 										<td className="p-0 text-right text-market-close-fg tabular-nums">
 											{averageFillPrice === null
 												? FALLBACK_VALUE_PLACEHOLDER
-												: `${formatNumber(entry.state.executedSz, szDecimals)} ${marketLabel}`}
+												: `${formatSize(entry.state.executedSz)} ${marketLabel}`}
 										</td>
 										<td className="p-0 text-right text-market-close-fg tabular-nums">
 											{formatPrice(averageFillPrice, priceOptions)}
@@ -127,11 +135,9 @@ export function TwapHistoryTable() {
 												status={{ label: statusLabel, reason: statusDescription ?? null }}
 												className={cn(
 													"font-semibold",
-													entry.status.status === "finished" && "text-market-close-success",
+													isFilled && "text-market-close-success",
 													entry.status.status === "error" && "text-market-close-danger",
-													entry.status.status !== "finished" &&
-														entry.status.status !== "error" &&
-														"text-market-close-muted",
+													!isFilled && entry.status.status !== "error" && "text-market-close-muted",
 												)}
 											/>
 										</td>

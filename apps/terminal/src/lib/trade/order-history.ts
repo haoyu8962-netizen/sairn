@@ -170,6 +170,24 @@ export function getTwapAverageFillPrice(entry: TwapHistoryEntry): string | null 
 	}
 }
 
+/**
+ * How much of its size an ended TWAP executed. `finished` only says the running time is over, and the order may not have
+ * caught up with its total size by then, so the status alone never means it was filled.
+ */
+export function getTwapExecution(entry: TwapHistoryEntry): "full" | "partial" | "none" {
+	try {
+		const executedSize = new Big(entry.state.executedSz);
+		if (executedSize.lte(0)) return "none";
+		return executedSize.gte(entry.state.sz) ? "full" : "partial";
+	} catch {
+		return "none";
+	}
+}
+
+export function isFilledTwap(entry: TwapHistoryEntry): boolean {
+	return entry.status.status === "finished" && getTwapExecution(entry) === "full";
+}
+
 export function getTwapHistoryDurationMs(entry: TwapHistoryEntry): number {
 	if (entry.status.status === "activated" || entry.status.status === "waitingForTrigger") {
 		return entry.state.minutes * 60_000;

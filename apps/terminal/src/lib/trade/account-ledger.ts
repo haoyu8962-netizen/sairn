@@ -88,10 +88,6 @@ const PERPS_LOCATION: AccountLedgerLocation = { kind: "perps" };
 const SPOT_LOCATION: AccountLedgerLocation = { kind: "spot" };
 const STAKING_LOCATION: AccountLedgerLocation = { kind: "staking" };
 
-function add(left: string, right: string): string {
-	return Big(left).plus(right).toFixed();
-}
-
 function subtract(left: string, right: string): string {
 	return Big(left).minus(right).toFixed();
 }
@@ -499,10 +495,10 @@ function buildAccountLedgerRowUnchecked(
 			return {
 				...base,
 				action: "vaultWithdrawal",
-				amount: add(delta.netWithdrawnUsd, delta.commission),
+				amount: delta.netWithdrawnUsd,
 				destination: PERPS_LOCATION,
 				explorer: "hyperliquid",
-				fee: null,
+				fee: createFee(delta.commission, "USDC"),
 				source: PERPS_LOCATION,
 				token: "USDC",
 			};
