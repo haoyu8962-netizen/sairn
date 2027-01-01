@@ -1,3 +1,4 @@
+import { TWAP_MINUTES_MAX } from "@/config/trade";
 import {
 	TWAP_ACTIVE_RESERVATION_MAX_AGE_MS,
 	TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS,
@@ -54,7 +55,12 @@ export function promoteTwapReservationToActive(
 		...getTwapOrderAssetReservationIntent(input.intent),
 		submissionId: activeSubmissionId,
 		createdAt: normalizeStartedAt(input.startedAt, now),
-		expiresAt: getActiveTwapReservationExpiry(input.startedAt, input.intent.minutes, now),
+		// A TWAP with a trigger may not have started yet, so its planned end is unknown.
+		expiresAt: getActiveTwapReservationExpiry(
+			input.startedAt,
+			input.intent.trigger ? TWAP_MINUTES_MAX : input.intent.minutes,
+			now,
+		),
 	});
 	if (!reserved) return false;
 	clearOrderAssetReservations(lease, input.pendingSubmissionId);
