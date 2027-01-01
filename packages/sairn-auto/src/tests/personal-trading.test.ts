@@ -466,3 +466,83 @@ describe("single-market full exit and private draft controls", () => {
 		expect(f.submitted).toHaveLength(0);
 	});
 });
+
+describe("a trailing stop that waits for its activation", () => {
+	const close = { action: "close_long", market: LONG.market, requestId: "exit", size: LONG.size };
+	const trailing = (f: Fixture, props: Record<string, unknown> = {}) =>
+		f.order({
+			oid: 777,
+			coin: "ETH",
+			orderType: "Trailing Stop Market",
+			isTrigger: true,
+			reduceOnly: true,
+			triggerPx: "0.0",
+			triggerCondition: "retracement 1%, activation above 110000, best waiting",
+			...props,
+		});
+	it("reports it as an unsupported order with no trigger price, and with one after activation", async () => {
+		const f = new Fixture();
+		f.orders = [trailing(f, { coin: "BTC" }), trailing(f, { oid: 778 })];
+		const account = await f.send("get_account");
+		expect(account).toMatchObject({ isError: false, data: { otherOrders: 1 } });
+		const [order] = account.data.orders as Record<string, unknown>[];
+		expect(order).toMatchObject({ market: "perp:BTC", oid: 777, kind: "other", reduceOnly: true });
+		expect(order).not.toHaveProperty("triggerPrice");
+		f.orders = [trailing(f, { coin: "BTC", triggerPx: "99000" })];
+		expect((await f.send("get_account")).data.orders).toMatchObject([{ kind: "other", triggerPrice: "99000" }]);
+	});
+	it.each([
+		[close, "filled"],
+		[{ ...close, action: "stop_loss", size: undefined, triggerPrice: "97000" }, "open"],
+		[{ ...close, action: "take_profit", size: undefined, triggerPrice: "110000" }, "open"],
+		[CANCEL, "canceled"],
+		[SPOT, "filled"],
+	])("does not block $action", async ({ ...intent }, state) => {
+		const f = new Fixture();
+		if ("size" in intent && intent.size === undefined) delete intent.size;
+		f.position = LONG.size;
+		f.orders = [trailing(f), trailing(f, { oid: 778, coin: "BTC" })];
+		if (intent.action === "cancel") f.orders.push(f.order());
+		expect((await f.place(intent)).data.state).toBe(state);
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("neither hides an attached stop nor counts as one, and cannot be canceled here", async () => {
+		const f = new Fixture();
+		expect((await f.place(LONG)).data.protection).toBe("verified");
+		const { requestId } = LONG;
+		f.orders.push(trailing(f, { coin: "BTC" }));
+		expect((await f.send("get_order", { requestId })).data.protection).toBe("verified");
+		f.orders = [trailing(f, { coin: "BTC" })];
+		expect((await f.send("get_order", { requestId })).data.protection).toBe("unverified");
+		expect((await f.send("preview_order", { ...CANCEL, oid: 777 })).data.code).toBe("ORDER_MISMATCH");
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("still blocks an entry beside it", async () => {
+		const f = new Fixture();
+		f.infoOverride = (q) =>
+			q.type === "meta"
+				? { collateralToken: 0, universe: ["BTC", "ETH"].map((name) => ({ name, maxLeverage: 40, szDecimals: 5 })) }
+				: undefined;
+		const refusal = async (market: string) => (await f.send("preview_order", { ...LONG, market })).data.code;
+		f.orders = [trailing(f, { coin: "BTC" })];
+		expect(await refusal("perp:BTC")).toBe("NO_REVERSAL");
+		f.orders = [trailing(f, { coin: "BTC", reduceOnly: false })];
+		expect(await refusal("perp:ETH")).toBe("PENDING_EXPOSURE");
+		f.position = LONG.size;
+		f.orders = [trailing(f, { coin: "BTC" })];
+		expect(await refusal("perp:ETH")).toBe("UNPROTECTED");
+	});
+	it.each([
+		{ orderType: "Stop Market" },
+		{ orderType: "Stop Limit" },
+		{ orderType: "Take Profit Market" },
+		{ orderType: "Limit" },
+		{ triggerPx: "-1" },
+		{ triggerPx: undefined },
+	])("still refuses an account it cannot read (%#)", async (props) => {
+		const f = new Fixture();
+		f.position = LONG.size;
+		f.orders = [trailing(f, props)];
+		expect((await f.send("preview_order", close)).data.code).toBe("UNAVAILABLE");
+	});
+});
