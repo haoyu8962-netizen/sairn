@@ -392,7 +392,9 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/chart-library-loader-handshake.test.ts \
   src/lib/tests/chart-build-assets.test.ts \
   src/lib/tests/tradingview-chart.test.tsx \
+  src/lib/tests/tradingview-chart-recovery-scope.test.tsx \
   src/lib/tests/chart-price-format.test.ts \
+  src/lib/tests/candle-series.test.ts \
   src/lib/tests/chart-datafeed.test.ts \
   src/lib/tests/tradingview-overlays.test.ts \
   src/lib/tests/modal-surface-contract.test.ts \

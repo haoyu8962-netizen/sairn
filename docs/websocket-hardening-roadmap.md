@@ -14,7 +14,7 @@
 ## Current Status
 - [x] Hyperliquid subscription store reconnect + cleanup hardening
 - [x] Chart store reconnect + cleanup hardening
-- [x] Bounded chart cache (`lastBarCache` LRU cap)
+- [x] Bounded chart cache (`lastBarCache` LRU cap; removed 2027-01-01 with its last reader and its benchmark, [ADR 0087](adr/0087-chart-series-repair-in-place.md))
 - [x] Orderbook row render stability improvements
 - [x] Baseline + recovery benchmark harness
 - [x] Item 1: Centralized websocket reliability limits + reconnect circuit breaker
@@ -27,7 +27,7 @@
 - `websocket-store-benchmark`
   - `recovery`: `successfulRecoveries 200`, `subscribeCalls 201`
   - `data-overwrite`: stable overwrite behavior (`+0.02 MB` in test run)
-- `chart-store-benchmark`
+- `chart-store-benchmark` (removed 2027-01-01 with the cache it measured)
   - `cache-cap`: cache bounded at `256`
   - `cache-reuse`: repeated updates retain only `1` cache key
 
