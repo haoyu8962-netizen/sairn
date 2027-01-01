@@ -2585,3 +2585,104 @@ for (const viewport of LONG_POSITION_VIEWPORTS) {
 		await context.close();
 	});
 }
+
+/** The fee of a small maker rebate prints every digit, so it is the widest text of its column. */
+const SMALL_REBATE_TEXTS = ["-0,0009999999 BTC", "-0,00100 BTC", "-0,0000035000 BTC", "-0,00099999 BTC"];
+
+function smallRebateProblems(expected: readonly string[]): string[] {
+	const problems: string[] = [];
+	const plain = (text: string | null) => (text ?? "").replace(/[\u200e\u200f\u2066-\u2069]/g, "").replace(/\s/g, " ");
+	for (const text of expected) {
+		const holders = Array.from(document.querySelectorAll<HTMLElement>("bdi, span, td, dd, div")).filter(
+			(element) =>
+				plain(element.textContent) === text &&
+				element.getClientRects().length > 0 &&
+				!Array.from(element.children).some((child) => plain(child.textContent) === text),
+		);
+		if (holders.length !== 1) {
+			problems.push(`${text}: drawn ${holders.length} times`);
+			continue;
+		}
+		const holder = holders[0];
+		const box = (holder.closest("td") ?? holder.closest(":is(article, [data-account-card])"))?.getBoundingClientRect();
+		if (!box) {
+			problems.push(`${text}: no cell or card`);
+			continue;
+		}
+		const characters: Array<{ character: string; rect: DOMRect }> = [];
+		const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			for (let index = 0; index < (node.textContent ?? "").length; index++) {
+				const range = document.createRange();
+				range.setStart(node, index);
+				range.setEnd(node, index + 1);
+				const character = (node.textContent ?? "")[index];
+				const rect = range.getBoundingClientRect();
+				if (rect.width > 0 && /\S/.test(character)) characters.push({ character, rect });
+			}
+		}
+		for (const { character, rect } of characters) {
+			if (rect.left < box.left || rect.right > box.right || rect.top < box.top || rect.bottom > box.bottom) {
+				problems.push(`${text}: ${character} leaves its cell`);
+			}
+			const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+			if (!top || !(holder.contains(top) || top.contains(holder))) problems.push(`${text}: ${character} is covered`);
+		}
+		const sign = characters.find(({ character }) => character === "-" || character === "\u2212");
+		const digits = characters.filter(({ character }) => /\d/.test(character));
+		if (!sign || digits.some(({ rect }) => rect.left < sign.rect.left)) problems.push(`${text}: the sign is not first`);
+		for (let index = 1; index < digits.length; index++) {
+			if (digits[index].rect.left <= digits[index - 1].rect.left) problems.push(`${text}: digits out of order`);
+		}
+		const neighbours = Array.from((holder.closest("tr") ?? holder.closest("article, [data-account-card]"))?.querySelectorAll("*") ?? []);
+		const left = Math.min(...characters.map(({ rect }) => rect.left));
+		const right = Math.max(...characters.map(({ rect }) => rect.right));
+		const middle = characters[0].rect.top + characters[0].rect.height / 2;
+		for (const element of neighbours) {
+			if (element.contains(holder) || holder.contains(element) || element.children.length > 0 || !plain(element.textContent)) continue;
+			const range = document.createRange();
+			range.selectNodeContents(element);
+			for (const rect of range.getClientRects()) {
+				if (rect.width > 0 && rect.top < middle && rect.bottom > middle && rect.left < right && rect.right > left) {
+					problems.push(`${text}: overlaps «${plain(element.textContent)}»`);
+				}
+			}
+		}
+	}
+	return problems;
+}
+
+for (const width of [1440, 1100, 390, 320]) {
+	test(`draws the fee of a small rebate whole at ${width}px`, async ({ page }) => {
+		const outside: string[] = [];
+		await guardNetwork(page, outside);
+		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
+		await page.setViewportSize({ width, height: 900 });
+		await page.addInitScript(() => {
+			localStorage.setItem("global-settings-v2", JSON.stringify({ version: 4, state: { numberFormatLocale: "de-DE" } }));
+		});
+		const desktop = width > 1000;
+		for (const locale of ["en", "ar"] as const) {
+			await page.goto(`/account-tables.html?locale=${locale}&fills=rebates`);
+			await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+			for (const view of ["history", "twap-fills"] as const) {
+				const tab = view === "history" ? "history" : "twap";
+				await page.locator(desktop ? `[data-positions-tab="${tab}"]` : `[data-mobile-account-tab="${tab}"]`).click();
+				const root = desktop ? '[data-panel="accountTable"]' : '[data-panel="mobileAccount"]';
+				const panel = page.locator(`${root} [role="tabpanel"]:visible`).first();
+				if (view === "twap-fills") await panel.getByRole("tablist").getByRole("tab").nth(2).click();
+				await expect(panel.locator(desktop ? "tbody tr" : PHONE_CARD)).toHaveCount(SMALL_REBATE_TEXTS.length);
+				const collapsed = panel.locator(`${PHONE_CARD} button[aria-expanded="false"]`);
+				while (!desktop && (await collapsed.count()) > 0) await collapsed.first().click({ position: { x: 8, y: 8 } });
+				const problems: string[] = [];
+				for (const text of SMALL_REBATE_TEXTS) {
+					const amount = panel.getByText(text.split(" ")[0]).last();
+					await amount.scrollIntoViewIfNeeded();
+					problems.push(...(await page.evaluate(smallRebateProblems, [text])));
+				}
+				expect.soft(problems, `${locale} ${view}`).toEqual([]);
+			}
+		}
+		expect(outside).toEqual([]);
+	});
+}

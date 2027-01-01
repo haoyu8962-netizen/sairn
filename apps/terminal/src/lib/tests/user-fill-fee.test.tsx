@@ -102,16 +102,16 @@ function TradeHistory() {
 	return <TradeHistoryPage address={OWNER} />;
 }
 
-const SURFACES: ReadonlyArray<[string, ComponentType, boolean]> = [
-	["the trade history page's table", TradeHistory, false],
-	["the trade history page's phone cards", TradeHistory, true],
-	["the desktop trade history tab", HistoryTab, false],
-	["the phone trade history tab", MobileHistoryTab, true],
-	["the desktop TWAP fills", TwapFillHistoryTable, false],
-	["the phone TWAP fills", MobileTwapFillHistoryList, true],
+const SURFACES: ReadonlyArray<[string, ComponentType, boolean, boolean]> = [
+	["the trade history page's table", TradeHistory, false, false],
+	["the trade history page's phone cards", TradeHistory, true, false],
+	["the desktop trade history tab", HistoryTab, false, false],
+	["the phone trade history tab", MobileHistoryTab, true, false],
+	["the desktop TWAP fills", TwapFillHistoryTable, false, true],
+	["the phone TWAP fills", MobileTwapFillHistoryList, true, true],
 ];
 
-function createFill(fee: string, feeToken: string): UserFillsResponse[number] {
+function createFill(fee: string, feeToken: string, twapId: number | null): UserFillsResponse[number] {
 	return {
 		closedPnl: "0",
 		coin: "@142",
@@ -127,11 +127,11 @@ function createFill(fee: string, feeToken: string): UserFillsResponse[number] {
 		sz: "0.005",
 		tid: 1,
 		time: 1_800_000_000_000,
-		twapId: 7,
+		twapId,
 	};
 }
 
-describe.each(SURFACES)("the fee of a fill in %s", (_name, Surface, isMobile) => {
+describe.each(SURFACES)("the fee of a fill in %s", (_name, Surface, isMobile, isTwap) => {
 	let container: HTMLDivElement;
 	let root: Root;
 
@@ -149,7 +149,7 @@ describe.each(SURFACES)("the fee of a fill in %s", (_name, Surface, isMobile) =>
 	});
 
 	function renderFee(fee: string, feeToken: string): string | null | undefined {
-		mocks.fills = [createFill(fee, feeToken)];
+		mocks.fills = [createFill(fee, feeToken, isTwap ? 7 : null)];
 		act(() => root.render(<Surface />));
 		for (const toggle of container.querySelectorAll<HTMLButtonElement>('article button[aria-expanded="false"]')) {
 			act(() => toggle.click());
