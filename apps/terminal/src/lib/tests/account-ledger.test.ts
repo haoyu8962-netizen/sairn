@@ -417,7 +417,8 @@ describe("account ledger", () => {
 			BRIDGE,
 		);
 
-		expect(row?.amount).toBe("1.00000000000000001");
+		expect(row?.amount).toBe("1.000000000000000007");
+		expect(row?.fee).toEqual({ amount: "0.000000000000000003", token: "USDC" });
 		expect(row?.action).toBe("vaultWithdrawal");
 	});
 

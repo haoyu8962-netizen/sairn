@@ -506,7 +506,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-history-cards.test.tsx \
   src/lib/tests/account-ledger-number-format.test.tsx \
   src/lib/tests/mobile-market-bar.test.tsx \
-  src/lib/tests/account-ledger.test.ts
+  src/lib/tests/account-ledger.test.ts \
+  src/lib/tests/account-ledger-vault-withdrawal.test.tsx
 
 # Desktop trading layout and order entry
 pnpm --dir apps/terminal exec vitest run \
