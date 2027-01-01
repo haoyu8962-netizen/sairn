@@ -303,10 +303,6 @@ msgstr "Một liên kết lệnh mới hơn đã được mở nên bản nháp 
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "Vị thế có thể bị thanh lý khi giá đánh dấu chạm giá thanh lý."
 
-#: src/lib/errors/exchange-error-text.ts
-msgid "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-msgstr "Lệnh Post Only bị từ chối vì sẽ khớp ngay nếu được chấp nhận. Giá mua và giá bán tốt nhất: {bbo}."
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
 msgstr "Giao dịch nạp CCTP trước đó vẫn đang được theo dõi. Không gửi lại cùng một giao dịch."
@@ -2087,6 +2083,10 @@ msgstr "Kết nối ví chính đã chọn trước khi liên kết thiết bị
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "Kết nối ví chủ sở hữu đã xác minh để rút tài sản ròng khỏi Vault."
 
+#: src/hooks/wallet/use-wallet-session.ts
+msgid "Connect the wallet with address {walletAddress}"
+msgstr "Kết nối ví có địa chỉ {walletAddress}"
+
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Connect to view authorized API wallets"
 msgstr "Kết nối để xem các ví API đã ủy quyền"
@@ -3186,10 +3186,6 @@ msgstr "Thời gian ước tính"
 msgid "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 msgstr "Ethereum là một blockchain có thể lập trình dành cho hợp đồng thông minh và ứng dụng phi tập trung."
 
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-msgstr "Mỗi {TWAP_SUBORDER_INTERVAL_SECONDS} giây"
-
 #: src/lib/errors/definitions/order-input.ts
 msgid "Exceeds max size"
 msgstr "Vượt quá số lượng tối đa"
@@ -3204,10 +3200,6 @@ msgstr "Số lượng đã thực thi"
 #: src/components/trade/components/historical-order-price.tsx
 msgid "Execution"
 msgstr "Thực thi"
-
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Execution Interval"
-msgstr "Chu kỳ thực thi"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Execution is not guaranteed due to order book slippage. If slippage exceeds {DEFAULT_SWAP_SLIPPAGE_PERCENT}%, the swap may be partially filled."
@@ -6178,6 +6170,10 @@ msgstr "PNL dương"
 #: src/domain/trade/order-confirmation.ts
 msgid "Post Only"
 msgstr "Post Only"
+
+#: src/lib/errors/exchange-error-text.ts
+msgid "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
+msgstr "Lệnh Post Only và lệnh giới hạn đã chỉnh sửa chỉ có thể nằm chờ trên sổ lệnh. Với giá này, lệnh sẽ khớp ngay. Giá mua và giá bán tốt nhất: {bbo}."
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Powered by <0/>"

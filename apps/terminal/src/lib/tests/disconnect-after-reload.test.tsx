@@ -162,16 +162,14 @@ describe("Disconnect after a page load that never saw the login wallet", () => {
 		await act(async () => root.render(createElement(component as never)));
 	}
 
-	function disconnectButton() {
-		const buttons = [...document.querySelectorAll("button")].filter(
-			(button) => button.textContent?.trim() === "Disconnect",
-		);
+	function buttonNamed(name: string) {
+		const buttons = [...document.querySelectorAll("button")].filter((button) => button.textContent?.trim() === name);
 		expect(buttons).toHaveLength(1);
 		return buttons[0] as HTMLButtonElement;
 	}
 
 	async function pressDisconnect() {
-		await act(async () => disconnectButton().click());
+		await act(async () => buttonNamed("Disconnect").click());
 	}
 
 	function expectDisconnected(owner: string) {
@@ -219,6 +217,25 @@ describe("Disconnect after a page load that never saw the login wallet", () => {
 		await pressDisconnect();
 
 		expectDisconnected(LOGIN_WALLET);
+	});
+
+	it("names the login wallet, not the connected or the embedded one, when the policy dialog reconnects", async () => {
+		state.linkedAccounts = [
+			walletAccount(EMBEDDED_WALLET, true),
+			walletAccount(OTHER_WALLET),
+			walletAccount(LOGIN_WALLET),
+		];
+		state.connected = OTHER_WALLET;
+		recordPrivyLoginMethod(USER_ID, "siwe", LOGIN_WALLET);
+
+		await render(PolicyGate);
+		await act(async () => buttonNamed("Reconnect wallet").click());
+
+		expect(state.connectWallet.mock.calls).toStrictEqual([
+			[{ walletChainType: "ethereum-only", description: "Connect the wallet with address 0x1111...1111" }],
+		]);
+		expect(state.setActiveWallet).not.toHaveBeenCalled();
+		expect(state.toastError).not.toHaveBeenCalled();
 	});
 
 	it.each([

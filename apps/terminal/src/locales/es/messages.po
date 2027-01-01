@@ -303,10 +303,6 @@ msgstr "Se abrió un enlace de orden más reciente, así que este borrador de IA
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "Una posición puede liquidarse cuando el precio de marca alcanza su precio de liquidación."
 
-#: src/lib/errors/exchange-error-text.ts
-msgid "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-msgstr "Una orden Post Only se habría ejecutado de inmediato. Mejor compra y venta: {bbo}."
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
 msgstr "Se sigue realizando el seguimiento de un depósito CCTP anterior. No vuelvas a enviar la misma transferencia."
@@ -2087,6 +2083,10 @@ msgstr "Conecta el monedero maestro seleccionado antes de vincular un dispositiv
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "Conecta el monedero verificado del propietario para retirar la participación de la bóveda."
 
+#: src/hooks/wallet/use-wallet-session.ts
+msgid "Connect the wallet with address {walletAddress}"
+msgstr "Conecta la billetera con la dirección {walletAddress}"
+
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Connect to view authorized API wallets"
 msgstr "Conecta para ver los monederos API autorizados"
@@ -3186,10 +3186,6 @@ msgstr "Tiempo estimado"
 msgid "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 msgstr "Ethereum es una cadena de bloques programable para contratos inteligentes y aplicaciones descentralizadas."
 
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-msgstr "Cada {TWAP_SUBORDER_INTERVAL_SECONDS} segundos"
-
 #: src/lib/errors/definitions/order-input.ts
 msgid "Exceeds max size"
 msgstr "Excede tamaño máximo"
@@ -3204,10 +3200,6 @@ msgstr "Tamaño ejecutado"
 #: src/components/trade/components/historical-order-price.tsx
 msgid "Execution"
 msgstr "Ejecución"
-
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Execution Interval"
-msgstr "Intervalo de ejecución"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Execution is not guaranteed due to order book slippage. If slippage exceeds {DEFAULT_SWAP_SLIPPAGE_PERCENT}%, the swap may be partially filled."
@@ -6178,6 +6170,10 @@ msgstr "PNL positivo"
 #: src/domain/trade/order-confirmation.ts
 msgid "Post Only"
 msgstr "Post Only"
+
+#: src/lib/errors/exchange-error-text.ts
+msgid "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
+msgstr "Las órdenes Post Only y las órdenes límite modificadas solo pueden quedar en el libro de órdenes. A este precio, la orden se habría ejecutado de inmediato. Mejor compra y venta: {bbo}."
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Powered by <0/>"

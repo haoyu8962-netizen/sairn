@@ -303,10 +303,6 @@ msgstr "Открыта более новая ссылка на ордер, по�
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "Позиция может быть ликвидирована, когда цена маркировки достигнет цены ликвидации."
 
-#: src/lib/errors/exchange-error-text.ts
-msgid "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-msgstr "Ордер «Только мейкер» отклонен: он исполнился бы немедленно. Лучшие бид и аск: {bbo}."
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
 msgstr "Предыдущее пополнение через CCTP все еще отслеживается. Не отправляйте этот перевод повторно."
@@ -2087,6 +2083,10 @@ msgstr "Подключите выбранный основной кошелек 
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "Подключите подтвержденный кошелек владельца, чтобы вывести капитал из хранилища."
 
+#: src/hooks/wallet/use-wallet-session.ts
+msgid "Connect the wallet with address {walletAddress}"
+msgstr "Подключите кошелек с адресом {walletAddress}"
+
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Connect to view authorized API wallets"
 msgstr "Подключите кошелек, чтобы посмотреть авторизованные API-кошельки"
@@ -3186,10 +3186,6 @@ msgstr "Ориент. время"
 msgid "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 msgstr "Ethereum — это программируемый блокчейн для смарт-контрактов и децентрализованных приложений."
 
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-msgstr "Каждые {TWAP_SUBORDER_INTERVAL_SECONDS} сек."
-
 #: src/lib/errors/definitions/order-input.ts
 msgid "Exceeds max size"
 msgstr "Превышает макс. размер"
@@ -3204,10 +3200,6 @@ msgstr "Исполненный размер"
 #: src/components/trade/components/historical-order-price.tsx
 msgid "Execution"
 msgstr "Исполнение"
-
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Execution Interval"
-msgstr "Интервал исполнения"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Execution is not guaranteed due to order book slippage. If slippage exceeds {DEFAULT_SWAP_SLIPPAGE_PERCENT}%, the swap may be partially filled."
@@ -6178,6 +6170,10 @@ msgstr "Положительный PnL"
 #: src/domain/trade/order-confirmation.ts
 msgid "Post Only"
 msgstr "Только мейкер"
+
+#: src/lib/errors/exchange-error-text.ts
+msgid "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
+msgstr "Ордера «Только мейкер» и измененные лимитные ордера могут только стоять в книге ордеров. По этой цене ордер исполнился бы немедленно. Лучшие бид и аск: {bbo}."
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Powered by <0/>"

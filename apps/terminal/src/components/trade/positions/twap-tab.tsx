@@ -4,7 +4,6 @@ import { type TwapSubview, TwapSubviewPanel, TwapSubviewTabs } from "@/component
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TimeTicker } from "@/components/ui/time-ticker";
 import { HL_ALL_DEXS } from "@/config/app";
-import { TWAP_SUBORDER_INTERVAL_SECONDS } from "@/config/trade";
 import { getToolbarTwapMetrics } from "@/domain/trade/trading-toolbar-metrics";
 import { getTwapActivation, getTwapViewState } from "@/domain/trade/twap";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
@@ -22,8 +21,7 @@ import { positionsPanelTableShellClass, positionsPanelTabRootClass } from "./pos
 import { TwapFillHistoryTable } from "./twap-fill-history-table";
 import { TwapHistoryTable } from "./twap-history-table";
 
-const twapGridClass =
-	"grid min-w-[1280px] grid-cols-[110px_90px_minmax(18rem,1fr)_130px_130px_150px_150px] gap-x-4 px-5";
+const twapGridClass = "grid min-w-[1280px] grid-cols-[110px_90px_minmax(18rem,1fr)_130px_150px_150px] gap-x-4 px-5";
 
 export function TwapTab() {
 	const { formatDecimalString, formatNumber, formatPercent, formatPrice } = useNumberFormat();
@@ -125,9 +123,6 @@ export function TwapTab() {
 										</th>
 										<th scope="col" className="p-0 text-right font-semibold">
 											{t`Average Fill Price`}
-										</th>
-										<th scope="col" className="p-0 text-right font-semibold">
-											{t`Execution Interval`}
 										</th>
 										<th scope="col" className="p-0 text-right font-semibold">
 											{t`Remaining Time`}
@@ -241,9 +236,6 @@ export function TwapTab() {
 												</td>
 												<td className="p-0 text-right text-[13px] font-semibold text-market-close-fg tabular-nums">
 													{formatPrice(metrics.executedAvgPx, priceOptions)}
-												</td>
-												<td className="p-0 text-right text-xs leading-tight text-market-close-muted tabular-nums">
-													{t`Every ${TWAP_SUBORDER_INTERVAL_SECONDS} seconds`}
 												</td>
 												<td className="p-0 whitespace-nowrap text-right text-[13px] text-market-close-fg tabular-nums">
 													{renderRemainingTime()}

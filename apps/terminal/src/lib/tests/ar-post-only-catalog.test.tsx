@@ -125,7 +125,7 @@ describe("Arabic Post Only catalog consistency", () => {
 		const postOnly = arEntries.get("Post Only\x1f");
 		const aloTooltipTerm = arEntries.get("ALO (Add Liquidity Only)\x1f");
 		const exchangeRejection = arEntries.get(
-			"A Post Only order would have matched immediately. Best bid and offer: {bbo}.\x1f",
+			"Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}.\x1f",
 		);
 		const statusRejection = arEntries.get("Rejected because the Post Only order would have matched immediately\x1f");
 

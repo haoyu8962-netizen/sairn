@@ -1,9 +1,10 @@
-import type { TwapHistoryResponse } from "@nktkas/hyperliquid";
+import type { TwapHistoryResponse, UserTwapSliceFillsResponse } from "@nktkas/hyperliquid";
 import { RingBuffer } from "@sairn/hl-react/internal/circular-buffer/ring-buffer";
 import { getAccumulateConfig } from "@sairn/hl-react/registries/subscription";
 import { describe, expect, it } from "vitest";
 
 type TwapHistoryItem = TwapHistoryResponse[number];
+type TwapSliceFill = UserTwapSliceFillsResponse[number];
 
 function createTwapHistoryItem(overrides: Partial<TwapHistoryItem> = {}): TwapHistoryItem {
 	return {
@@ -33,6 +34,30 @@ function createTwapHistoryBuffer() {
 	if (!config) throw new Error("Missing userTwapHistory accumulator");
 	expect(config.buffer.maxSize).toBe(2000);
 	return new RingBuffer(config.buffer);
+}
+
+function createTwapSliceFill(overrides: Partial<TwapSliceFill["fill"]> = {}): TwapSliceFill {
+	return {
+		fill: {
+			closedPnl: "0",
+			coin: "BTC",
+			crossed: true,
+			dir: "Open Long",
+			fee: "0.01",
+			feeToken: "USDC",
+			hash: `0x${"0".repeat(64)}`,
+			oid: 1,
+			px: "90000",
+			side: "B",
+			startPosition: "0",
+			sz: "0.001",
+			tid: 7,
+			time: 1000,
+			twapId: 42,
+			...overrides,
+		},
+		twapId: 42,
+	};
 }
 
 describe("ring buffer", () => {
@@ -72,5 +97,20 @@ describe("ring buffer", () => {
 
 	it("retains the documented TWAP slice-fill response window", () => {
 		expect(getAccumulateConfig("userTwapSliceFills")?.buffer.maxSize).toBe(2000);
+	});
+
+	it("identifies a TWAP slice fill by time, coin and trade id", () => {
+		const config = getAccumulateConfig("userTwapSliceFills");
+		if (!config) throw new Error("Missing userTwapSliceFills accumulator");
+		const buffer = new RingBuffer(config.buffer);
+		const first = createTwapSliceFill();
+		const otherCoin = createTwapSliceFill({ coin: "ETH" });
+		const otherTime = createTwapSliceFill({ time: 2000 });
+
+		expect(buffer.add([first, otherCoin, otherTime])).toBe(true);
+		expect(buffer.getItems()).toEqual([otherTime, first, otherCoin]);
+
+		expect(buffer.add([createTwapSliceFill()])).toBe(false);
+		expect(buffer.getItems()).toEqual([otherTime, first, otherCoin]);
 	});
 });

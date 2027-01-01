@@ -57,6 +57,7 @@
 - **更正（2026-12-01）。** 上一条中“也直接用维持保证金后可用额”按 2026-12-01 的官方包不成立：`BorrowLendPage-JSAD-uZF.js` 与 `config-_mD74-kR.js` 里存入与偿还的 Max 用 `Y8`，即现货 total − hold；`tokenToAvailableAfterMaintenance` 只用于组合保证金的清算价。2026-09-27 取证时的旧包已不在手边，无法核对当时的官方是否不同，所以原句保留、由本条取代。这里的 min(总额 − 冻结, 维持保证金后可用额) 仍不大于官方值，公式不变；ADR 0021 D11“官方前端这几处都更宽松”仍然成立，不改。
 - **更正（2026-12-27）。** 上面“与官方的差异”一条把“维持保证金后可用额”称为“交易购买力”，不成立：`tokenToAvailableAfterMaintenance` 是离清算还有多远，不是可用余额。现货下单、现货兑换与余额列表的现货代币行从本日起都用 total − hold（[下单区双端一致性](order-entry-surface-parity.md)“现货可用数量”一节）。Earn 的公式 min(总额 − 冻结, 维持保证金后可用额) 不变，由 `getEarnSpotAvailable` 自己读取该字段。
 - **借款上限（2026-12-01）。** 手动借款受账户上限和全局上限约束（[Manual borrows FAQ](https://hyperliquid.gitbook.io/hyperliquid-docs/support/faq/manual-borrows)），但 `allBorrowLendReserveStates`、`borrowLendReserveState` 与 SDK 0.33.3 都没有上限字段，上限数值只写在文档的散文表格里，会调整。官方 Max 同样不考虑上限。所以 `getEarnMaxAmount` 不读、也不写死任何上限：写死的数值会过期，并且会与交易所的实际值不一致。存入与借入继续发精确数量（见“与官方的偏差”）。按运营方 2026-12-01 的口径（SDK 拿不到权威上限时禁止硬编码，界面标注为估算值），借入弹窗把 Max 标为 `Estimated max`，并在有估算值时在金额下方用一行灰字说明：按抵押品和资金池可用流动性估算，Hyperliquid 还执行本终端读不到的账户与全局借款上限，所以此金额以内的借入仍可能被拒绝。存入、提取和偿还的 Max 不加标注；官方前端不标注，这是有意的偏差。官方包里唯一写死的借贷限制是 USDH（不能新存入，只在持有时显示），本页已经对齐（见上文 USDH）。
+- **存入上限（2027-01-01）。** [官方组合保证金页](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/portfolio-margin)也列出了存入的全局上限和账户上限，同样只写在散文里；储备池与借贷账户的接口都没有上限字段，`spotClearinghouseState` 里的占用比例只对组合保证金账户返回。2027-01-01 的公开读数里只有 BTC 接近上限：已存入约 4,604.5 BTC，是文档所写全局上限 5,000 BTC 的 92.1%。官方没有说明达到上限时存入会被拒绝、截断还是排队，也没有公布拒绝原文，本项目没有见过这种情况。所以存入仍用不带标注的 `Max`，不提前提示；交易所若拒绝，失败通知原样显示它的原文。拿到真实的存入上限拒绝原文后再处理：在 `lib/errors/exchange-error-text.ts` 加一条精确匹配和各语言译文，并在 `action-error.test.ts` 补用例。
 
 ## 页面
 
@@ -122,7 +123,7 @@
 - 导航：`desktop-nav-layout`、`top-nav`、`mobile-nav-drawer`、`earn-page-surface-contract`；资金锁：`funds-action-lock`、`use-exchange-funds-action-lock`（用真实 `useExchange` 和受控的锁与法律请求逐段验证：交易签名守卫在另一个标签页释放资金锁、强制刷新的法律校验完成、会话锁释放之后才运行，运行时两把锁都持有）、`use-exchange-portfolio-margin-policy`（白名单放行 `borrowLend`，其他交易签名方法仍拒绝）。
 - 浏览器（本地开发服务器，未连接钱包）：1440px 桌面表格、窄面板卡片、法语全文；导航余量见 [Runtime guardrails §11](runtime-guardrails.md#11-desktop-top-navigation)。
 - 审查：Codex（`gpt-6-astra`，只读）五轮对抗审查。第一轮对 `2f5b60b6`，3 项 P1、6 项 P2；第二轮对 `e3b5dd82..9798262b`，4 项 P1、6 项 P2、1 项 P3，并附 SDK 字段核对表；第三轮对 PR（`ae2e72ad`），3 项 P1、4 项 P2；第四轮对 `9a6260ac`，3 项 P1、3 项 P2；第五轮对 `af1910e8`，1 项 P1、2 项 P2、1 项 P3。逐条核对后修复，见任务记录。
-- 仍有来源分歧、未改代码的地方：LTV < 0.5 的清算阈值，官方前端用 2·LTV/(1+LTV)，官方组合保证金文档写 0.5 + 0.5·LTV；现有抵押资产（HYPE 0.65、BTC 0.5）都在 ≥ 0.5 的分支，两者一致。`borrowLendUserState.health` 字段目前没有使用。`value − basis` 作为已赚/应付利息，在部分取出或偿还后的含义没有用真实账户样本核对。
+- 仍有来源分歧、未改代码的地方：LTV < 0.5 的清算阈值，官方前端用 2·LTV/(1+LTV)，官方组合保证金文档写 0.5 + 0.5·LTV；现有抵押资产（HYPE 0.65、BTC 0.5）都在 ≥ 0.5 的分支，两者一致。2027-01-01 复核：0.5 以下这个分支只有官方前端一处依据，官方文档没有为手动借款写明（[Manual borrows FAQ](https://hyperliquid.gitbook.io/hyperliquid-docs/support/faq/manual-borrows#liquidations) 只对 HYPE 和 BTC 写了 (1 + LTV) / 2），当天主网和测试网都没有 LTV 在 0 与 0.5 之间的储备池，所以代码不变；出现这样的储备池，或文档写明手动借款的规则时再核对。`borrowLendUserState.health` 字段目前没有使用。`value − basis` 作为已赚/应付利息，在部分取出或偿还后的含义没有用真实账户样本核对。
 
 真实账户（2026-09-27，用户自己的主网统一账户，操作由用户确认）：存入 29.9410999 USDC；Max 全部取出最初因精确数量留下不足 $1 的零头被拒，修复后全部取出 29.94118059 USDC（含利息 0.00008069），仓位归零；页面与 `borrowLendUserState`、账本、利息记录一致。
 

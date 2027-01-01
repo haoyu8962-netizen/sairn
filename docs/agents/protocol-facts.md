@@ -81,6 +81,8 @@
 | Standard（手动）模式下，永续和现货余额分开，各 DEX 也分开 | [官方](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes) 2026-12-31 |
 | 统一账户和组合保证金每天最多 50,000 次动作，Standard 没有这个限制 | 同上 |
 | 统一账户下，余额看现货状态；各永续 DEX 的用户状态「没有意义」 | 同上 |
+| `userAbstraction` 可能返回 `unifiedAccount`、`portfolioMargin`、`disabled`、`default` 或 `dexAbstraction`；SDK 0.33.3 的类型没有最后一个 | [官方](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-abstraction-state) 2027-01-01 |
+| `dexAbstraction` 已经停用，官方没有写它的总额怎么算，`get_account` 只报告模式，不给总额 | [官方](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes) 2027-01-01 |
 | 协议里的 `disabled` 就是 Standard | 推断，等 AT25 |
 
 ## 成交和现货市场

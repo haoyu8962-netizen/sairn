@@ -101,12 +101,21 @@ function event(status: string, minutesAgo: number, twapId = 42) {
 	return { status: { status }, state: state(), time: (NOW - minutesAgo * MINUTE) / 1000, twapId };
 }
 
+function readDesktopRemainingTime(container: HTMLElement) {
+	const column = [...container.querySelectorAll("th")].findIndex((cell) => cell.textContent === "Remaining Time");
+	return container.querySelectorAll("tbody td")[column]?.textContent ?? "";
+}
+
+function readText(container: HTMLElement) {
+	return container.textContent ?? "";
+}
+
 describe.each([
-	["desktop", TwapTab, "Every 30 seconds—"],
-	["phone", MobileTwapTab, "Remaining -"],
-] as [string, ComponentType, string][])(
+	["desktop", TwapTab, readDesktopRemainingTime, "—"],
+	["phone", MobileTwapTab, readText, "Remaining -"],
+] as [string, ComponentType, (container: HTMLElement) => string, string][])(
 	"trigger TWAP in the %s list of running TWAPs",
-	(_surface, Tab, unknownTime) => {
+	(_surface, Tab, readRemainingTime, unknownTime) => {
 		let container: HTMLDivElement;
 		let root: Root;
 
@@ -145,6 +154,7 @@ describe.each([
 
 			expect(text).toContain("Activates when mark ≤ $60,000");
 			expect(text).not.toMatch(COUNTDOWN);
+			expect(text).not.toMatch(/Every \d+ seconds/);
 			act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Terminate TWAP order"]')?.click());
 			expect(mocks.cancelTwap).toHaveBeenCalledWith("BTC", 42);
 		});
@@ -163,7 +173,7 @@ describe.each([
 
 			expect(text).not.toContain("Activates when");
 			expect(text).not.toMatch(COUNTDOWN);
-			expect(text).toContain(unknownTime);
+			expect(readRemainingTime(container)).toContain(unknownTime);
 			act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Terminate TWAP order"]')?.click());
 			expect(mocks.cancelTwap).toHaveBeenCalledWith("BTC", 42);
 		});
@@ -194,7 +204,7 @@ describe.each([
 
 			expect(text).not.toMatch(COUNTDOWN);
 			expect(text).not.toContain("Activates when");
-			expect(text).toContain(unknownTime);
+			expect(readRemainingTime(container)).toContain(unknownTime);
 		});
 
 		it("keeps the countdown of a TWAP without a trigger on its creation time", () => {
@@ -248,7 +258,7 @@ describe.each([
 			mocks.states = [[42, state()]];
 			const text = render();
 			expect(text).not.toMatch(COUNTDOWN);
-			expect(text).toContain(unknownTime);
+			expect(readRemainingTime(container)).toContain(unknownTime);
 		});
 
 		it.each([
@@ -264,7 +274,7 @@ describe.each([
 
 			expect(text).not.toContain("Activates when");
 			expect(text).not.toMatch(COUNTDOWN);
-			expect(text).toContain(unknownTime);
+			expect(readRemainingTime(container)).toContain(unknownTime);
 		});
 
 		it("still waits while a full history reaches back past the waiting event", () => {
@@ -276,7 +286,7 @@ describe.each([
 			function expectEnded(text: string) {
 				expect(text).not.toMatch(COUNTDOWN);
 				expect(text).not.toContain("Activates when");
-				expect(text).toContain(unknownTime);
+				expect(readRemainingTime(container)).toContain(unknownTime);
 				expect(text).not.toContain("Terminate");
 				expect(container.querySelector('button[aria-label="Terminate TWAP order"]')).toBeNull();
 			}

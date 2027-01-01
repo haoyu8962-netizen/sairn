@@ -174,6 +174,17 @@ Do not collapse these states into one boolean.
   the application drawer first and must close it before launching Privy.
   Existing reconnect and funding controls may call the shared reconnect hook
   directly.
+- When an external-wallet session has to connect its wallet again,
+  `useReconnectWallet` passes Privy a `description` that names the expected
+  address in its checksummed short form. The address comes from
+  `getExternalWalletIntentAddress`, never from `user.wallet`, which can be the
+  embedded wallet; without one, no description is passed and Privy shows its
+  own text. This is a hint only. Privy shows it on the first wallet list and not
+  on later screens, it neither selects nor restricts a wallet, and the
+  exact-owner check stays the guard. The text is translated when the user
+  presses Reconnect. Privy 3 ignores `suggestedAddress`. This was read from the
+  installed 3.46.0 code, not seen in a real Privy window; read it again on every
+  Privy upgrade.
 - Privy owns the managed external-wallet directory. Do not add a second
   Reown/AppKit chooser or reimplement the catalog in application components.
 - Card funding ([ADR 0034](adr/0034-privy-card-funding.md)) calls Privy's

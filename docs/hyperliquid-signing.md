@@ -85,8 +85,8 @@ The signer entry also checks the wallet session ([ADR 0058](adr/0058-signer-sess
 | `order` | Place order(s) | `orders`, `grouping`, `builder?` |
 | `cancel` | Cancel by order ID | `cancels: [{a, o}]` |
 | `cancelByCloid` | Cancel by client order ID | `cancels: [{asset, cloid}]` |
-| `modify` | Modify single order | `oid`, `order` |
-| `batchModify` | Modify multiple orders | `modifies` |
+| `modify` | Modify single order | `oid`, `order`, `a?` (omit it when false: an action hashed with `a: false` is rejected) |
+| `batchModify` | Modify multiple orders | `modifies`, `a?` (as for `modify`) |
 | `updateLeverage` | Set leverage for asset | `asset`, `isCross`, `leverage` |
 | `updateIsolatedMargin` | Add/remove isolated margin | `asset`, `isBuy`, `ntli` |
 | `twapOrder` | Place TWAP order | `a`, `b`, `s`, `r`, `m`, `t` |
