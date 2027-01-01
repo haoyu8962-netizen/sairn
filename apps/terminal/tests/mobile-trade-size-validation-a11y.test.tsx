@@ -1213,7 +1213,7 @@ async function renderView(root: Root) {
 	await act(async () => {
 		root.render(
 			<I18nProvider i18n={i18n}>
-				<MobileTradeView sizeMode="base" onSizeModeChange={vi.fn()} />
+				<MobileTradeView sizeMode="base" />
 			</I18nProvider>,
 		);
 	});

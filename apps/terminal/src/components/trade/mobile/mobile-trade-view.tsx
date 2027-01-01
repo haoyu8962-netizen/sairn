@@ -175,14 +175,13 @@ interface Props {
 	className?: string;
 	embedded?: boolean;
 	sizeMode: SizeMode;
-	onSizeModeChange: (sizeMode: SizeMode) => void;
 }
 
 function warmMobileTradeSettingsModals() {
 	warmTradeSettingsModals("mobile");
 }
 
-export function MobileTradeView({ active = true, className, embedded, sizeMode, onSizeModeChange }: Props) {
+export function MobileTradeView({ active = true, className, embedded, sizeMode }: Props) {
 	const numberFormat = useNumberFormat();
 	const { formatPrice, formatSlippageBps, formatToken } = numberFormat;
 	const { t } = useLingui();
@@ -687,7 +686,6 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 
 	function handleSizeModeToggle() {
 		toggleSizeDenomination();
-		onSizeModeChange(sizeMode === "base" ? "quote" : "base");
 	}
 
 	function handleSizeInputChange(event: ChangeEvent<HTMLInputElement>) {

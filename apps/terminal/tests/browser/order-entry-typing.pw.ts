@@ -65,4 +65,33 @@ for (const width of [1440, 390]) {
 		await expect(levels).toHaveValue("2");
 		expect((await submitLong(page, width)).scaleLevelsNum).toBe(2);
 	});
+
+	for (const { mark, typed, unit, size } of [
+		{ mark: "100000", typed: "0.5", unit: "BTC", size: "" },
+		{ mark: "100000", typed: "150", unit: "BTC", size: "0.001" },
+		{ mark: "0", typed: "500", unit: "USDC", size: "500" },
+	]) {
+		test(`${typed} USDC never becomes ${typed} BTC at a mark price of ${mark} at ${width}px`, async ({ page }) => {
+			const form = await open(page, width);
+			const setMark = (px: string) =>
+				page.evaluate(
+					(value) =>
+						(window as Window & { __orderEntryFixture?: { setMarkPx(px: string): void } }).__orderEntryFixture?.setMarkPx(
+							value,
+						),
+					px,
+				);
+			const input = form.getByRole("textbox", { name: "Size", exact: true });
+			const unitButton = (label: string) => form.getByRole("button").filter({ hasText: new RegExp(`^${label}$`) });
+			await setMark("100000");
+			await unitButton("BTC").click();
+			await input.fill(typed);
+			await setMark(mark);
+			await unitButton("USDC").click();
+			await expect(unitButton(unit)).toBeVisible();
+			await expect(input).toHaveValue(size);
+			if (size !== "0.001") return;
+			expect(Number((await submitLong(page, width)).sizeForOrder)).toBe(0.001);
+		});
+	}
 }
