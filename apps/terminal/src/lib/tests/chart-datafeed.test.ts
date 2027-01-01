@@ -1094,7 +1094,7 @@ describe("TradingView datafeed", () => {
 		streamListeners[1]?.(snapshotCandle(hourMs, 112, 2));
 		expect(ticksA).toHaveBeenLastCalledWith(chartBar(hourMs, 112, 2));
 		expect(ticksB).toHaveBeenLastCalledWith(chartBar(hourMs, 112, 2));
-		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(1);
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
 
 		datafeedA.destroy();
 		infoClient.candleSnapshot.mockResolvedValue([snapshotCandle(hourMs, 119, 9), snapshotCandle(2 * hourMs, 120, 1)]);
@@ -1104,7 +1104,7 @@ describe("TradingView datafeed", () => {
 		await Promise.resolve();
 
 		expect(subscriptionClient.candle).toHaveBeenCalledTimes(3);
-		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(2);
+		expect(infoClient.candleSnapshot).toHaveBeenCalledTimes(3);
 
 		streamListeners[2]?.(snapshotCandle(2 * hourMs, 121, 2));
 		expect(ticksA).toHaveBeenCalledTimes(3);
@@ -1173,6 +1173,15 @@ describe("TradingView datafeed", () => {
 		const newSymbol = await resolveDatafeedSymbol(datafeed, "NEW");
 		vi.useFakeTimers();
 
+		infoClient.candleSnapshot.mockResolvedValue([snapshotCandle(0, 100, 1)]);
+		datafeed.getBars(
+			oldSymbol,
+			"60" as ResolutionString,
+			{ countBack: 1, firstDataRequest: true, from: 0, to: 3_600 },
+			vi.fn(),
+			vi.fn(),
+		);
+		await vi.advanceTimersByTimeAsync(0);
 		datafeed.subscribeBars(oldSymbol, "60" as ResolutionString, vi.fn(), "old-listener", oldReset);
 		await Promise.resolve();
 		await Promise.resolve();
@@ -2356,6 +2365,94 @@ describe("TradingView datafeed recovery", () => {
 		expect(onRealtimeReset).not.toHaveBeenCalled();
 	});
 
+	it.each(["stays in the foreground", "goes to the background before the second one"])(
+		"repairs with a fresh request when a reconnect follows another during its repair and the page %s",
+		async (page) => {
+			const coin = nextMarket();
+			let canRequest = true;
+			const { datafeed } = createChart({ canRequest: () => canRequest });
+			const symbol = await resolveMarket(datafeed, coin);
+			load(datafeed, symbol);
+			await requests[0]?.answer(minute(0, 101, 1));
+			const { bars } = subscribe(datafeed, symbol);
+			await settle();
+			datafeed.handleConnectionLoss();
+			expect(requests).toHaveLength(2);
+			streams.get(`${coin}:1m`)?.push(minute(1, 110, 1));
+
+			canRequest = page === "stays in the foreground";
+			datafeed.handleConnectionLoss();
+			if (!canRequest) await requests[1]?.answer(minute(0, 105, 4));
+			canRequest = true;
+			datafeed.resume();
+			expect(requests).toHaveLength(3);
+			if (page === "stays in the foreground") await requests[1]?.answer(minute(0, 105, 4));
+			await requests[2]?.answer(minute(0, 109, 8), minute(1, 110, 1));
+
+			expect(bars).toEqual([minuteBar(0, 109, 8), minuteBar(1, 110, 1)]);
+			expect(requests).toHaveLength(3);
+		},
+	);
+
+	it("reloads a market without history after a reconnect, because its first trades may be missing", async () => {
+		const coin = nextMarket();
+		const { datafeed, onRealtimeReset } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		load(datafeed, symbol);
+		await requests[0]?.answer();
+		await requests[1]?.answer();
+		const { onReset } = subscribe(datafeed, symbol);
+		await settle();
+
+		datafeed.handleConnectionLoss();
+
+		expect(onReset).toHaveBeenCalledOnce();
+		expect(onRealtimeReset).toHaveBeenCalledOnce();
+		expect(requests).toHaveLength(2);
+	});
+
+	it("reloads a series of another market without resetting the chart on screen", async () => {
+		const [coin, otherCoin] = [nextMarket(), nextMarket()];
+		const { datafeed, onRealtimeReset } = createChart({
+			getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }),
+		});
+		const otherSymbol = await resolveMarket(datafeed, otherCoin);
+		load(datafeed, otherSymbol);
+		await requests[0]?.answer(minute(0, 101, 1));
+		const other = subscribe(datafeed, otherSymbol);
+		await settle();
+
+		datafeed.handleConnectionLoss();
+		await requests[1]?.answer(...Array.from({ length: 501 }, (_, index) => minute(index, 101, 9)));
+
+		expect(other.onReset).toHaveBeenCalledOnce();
+		expect(onRealtimeReset).not.toHaveBeenCalled();
+	});
+
+	it("parks a rate-limited load instead of sending it once the page no longer allows requests", async () => {
+		const coin = nextMarket();
+		let canRequest = true;
+		const { datafeed, onHistoryError } = createChart({ canRequest: () => canRequest });
+		const symbol = await resolveMarket(datafeed, coin);
+		infoClient.candleSnapshot.mockRejectedValueOnce(
+			Object.assign(new Error("429 Too Many Requests"), { response: { status: 429, headers: { get: () => "10" } } }),
+		);
+		const history = load(datafeed, symbol);
+		await settle();
+		canRequest = false;
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(requests).toHaveLength(0);
+		expect(onHistoryError).toHaveBeenCalledOnce();
+
+		canRequest = true;
+		expect(datafeed.resume()).toBe(true);
+		await requests[0]?.answer(minute(0, 101, 1));
+
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 101, 1)], { noData: false });
+		expect(history.onError).not.toHaveBeenCalled();
+		expect(requests).toHaveLength(1);
+	});
+
 	it("sends no repair request while requests are not allowed and exactly one afterwards", async () => {
 		const coin = nextMarket();
 		let canRequest = true;
@@ -2538,14 +2635,22 @@ describe("TradingView datafeed recovery", () => {
 		expect(datafeed.resume()).toBe(false);
 		expect(requests).toHaveLength(1);
 
+		await vi.advanceTimersByTimeAsync(179 * minuteMs);
 		canRequest = true;
 		expect(datafeed.resume()).toBe(true);
 		expect(datafeed.resume()).toBe(false);
 		expect(requests).toHaveLength(2);
-		expect(requests[1]).toMatchObject({ startTime: requests[0]?.startTime, endTime: requests[0]?.endTime });
-		await requests[1]?.answer(minute(0, 101, 1));
+		const sentLaterMs = (requests[1]?.endTime ?? 0) - (requests[0]?.endTime ?? 0);
+		expect(sentLaterMs).toBeGreaterThanOrEqual(180 * minuteMs);
+		expect(sentLaterMs).toBeLessThan(181 * minuteMs);
+		await requests[1]?.answer(minute(0, 101, 1), minute(180, 120, 1));
 
-		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 101, 1)], { noData: false });
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 101, 1), minuteBar(180, 120, 1)], {
+			noData: false,
+		});
+		subscribe(datafeed, symbol);
+		await settle();
+		expect(requests).toHaveLength(2);
 		expect(history.onError).not.toHaveBeenCalled();
 		expect(onHistorySuccess).toHaveBeenCalledOnce();
 	});

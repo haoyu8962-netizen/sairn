@@ -19,9 +19,11 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 	let last: Bar | undefined;
 	let loadedAt = 0;
 	let ahead: Bar | undefined;
+	let seenTime = 0;
 	let confirmed = false;
 	let stale = false;
 	let attempt = 0;
+	let requested = 0;
 	let behindDelayMs = BEHIND_RETRY_MS;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let sink: { onBar: (bar: Bar) => void; onReload: () => void } | undefined;
@@ -35,7 +37,7 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 		behindDelayMs = BEHIND_RETRY_MS;
 	};
 	const deliver = (bar: Bar) => {
-		if (last?.time === bar.time && (bar.volume ?? 0) < (last.volume ?? 0)) return;
+		if (!confirmed && last?.time === bar.time && (bar.volume ?? 0) < (last.volume ?? 0)) return;
 		last = bar;
 		sink?.onBar({ ...bar });
 	};
@@ -47,10 +49,16 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 		clearTimeout(timer);
 		timer = undefined;
 		stale = true;
-		if (!sink || !last || !canRequest()) return;
-		const from = last.time;
 		attempt += 1;
+		if (!sink || !canRequest()) return;
+		if (!last) {
+			settle();
+			sink.onReload();
+			return;
+		}
+		const from = last.time;
 		const current = attempt;
+		requested = current;
 		fetchFrom(from).then(
 			(bars) => {
 				if (attempt !== current) return;
@@ -61,7 +69,7 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 					return;
 				}
 				for (const bar of bars) deliver(bar);
-				if (!newest || (ahead && ahead.time > newest.time)) {
+				if (!newest || seenTime > newest.time) {
 					retry(behindDelayMs);
 					behindDelayMs = Math.min(behindDelayMs * 2, RETRY_MS);
 					return;
@@ -77,6 +85,7 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 	}
 
 	function push(bar: Bar) {
+		seenTime = Math.max(seenTime, bar.time);
 		if (last && bar.time < last.time) return;
 		if (!confirmed && last && bar.time > last.time) {
 			ahead = bar;
@@ -84,8 +93,8 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 			return;
 		}
 		if (!confirmed) settle();
-		confirmed = true;
 		deliver(bar);
+		confirmed = true;
 	}
 
 	return {
@@ -98,18 +107,18 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 			ahead = undefined;
 			catchUp();
 		},
-		load: (bar: Bar) => {
+		load: (bar: Bar, sentAt: number) => {
 			if (last) return;
 			last = bar;
-			loadedAt = Date.now();
+			loadedAt = sentAt;
 		},
 		open: (onBar: (bar: Bar) => void, onReload: () => void) => {
 			sink = { onBar, onReload };
-			if (stale || (last && Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
+			if (last && (stale || Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
 		},
 		push,
 		resume: () => {
-			if (stale && timer === undefined) catchUp();
+			if (stale && timer === undefined && requested !== attempt) catchUp();
 		},
 	};
 }

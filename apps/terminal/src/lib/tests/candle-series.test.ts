@@ -15,8 +15,7 @@ function setup() {
 	const exchange = new Map<number, Bar>();
 	const library: Bar[] = [];
 	const requests: Array<{ from: number; answer: () => Promise<void>; fail: () => Promise<void> }> = [];
-	const state = { canRequest: true, joinsRequests: false };
-	const joined = new Map<number, Promise<Bar[]>>();
+	const state = { canRequest: true };
 	const onReload = vi.fn();
 	const onBar = vi.fn((next: Bar) => {
 		const newest = library.at(-1);
@@ -26,15 +25,12 @@ function setup() {
 		Object.assign(next, { time: 0, close: -1, volume: Number.MAX_VALUE });
 	});
 	const fetchFrom = vi.fn((from: number) => {
-		const inFlight = joined.get(from);
-		if (state.joinsRequests && inFlight) return inFlight;
 		const snapshot = [...exchange.values()]
 			.filter((item) => item.time >= from)
 			.sort((a, b) => a.time - b.time)
 			.map((item) => ({ ...item }));
-		const request = new Promise<Bar[]>((resolve, reject) => {
+		return new Promise<Bar[]>((resolve, reject) => {
 			const settle = async (finish: () => void) => {
-				joined.delete(from);
 				finish();
 				await vi.advanceTimersByTimeAsync(0);
 			};
@@ -44,8 +40,6 @@ function setup() {
 				fail: () => settle(() => reject(new Error("network down"))),
 			});
 		});
-		joined.set(from, request);
-		return request;
 	});
 	const series = createCandleSeries({ canRequest: () => state.canRequest, fetchFrom });
 	return {
@@ -57,7 +51,7 @@ function setup() {
 		load: (...bars: Bar[]) => {
 			library.push(...bars.map((item) => ({ ...item })));
 			const newest = bars.at(-1);
-			if (newest) series.load({ ...newest });
+			if (newest) series.load({ ...newest }, Date.now());
 		},
 		onBar,
 		onReload,
@@ -323,47 +317,75 @@ describe("candle series", () => {
 
 	it("does not take a frame from before the interruption as a confirmation", async () => {
 		const chart = setup();
-		chart.state.joinsRequests = true;
 		chart.load(bar(0, 101, 1));
 		chart.open();
 		chart.exchange(bar(0, 109, 8), bar(1, 110, 1));
 		chart.series.push(bar(1, 110, 1));
+		chart.series.interrupt();
+		await chart.requests[1]?.answer();
+		expect(chart.library).toEqual([bar(0, 109, 8), bar(1, 110, 1)]);
 
 		chart.exchange(bar(1, 119, 9), bar(2, 120, 1));
-		chart.series.interrupt();
-		await chart.requests[0]?.answer();
-		expect(chart.library).toEqual([bar(0, 109, 8), bar(1, 110, 1)]);
-
 		chart.series.push(bar(2, 120, 1));
 		expect(chart.library).toEqual([bar(0, 109, 8), bar(1, 110, 1)]);
-		await chart.requests[1]?.answer();
+		await chart.requests[2]?.answer();
 
 		expect(chart.library).toEqual([bar(0, 109, 8), bar(1, 119, 9), bar(2, 120, 1)]);
-		expect(chart.requests).toHaveLength(2);
+		expect(chart.requests).toHaveLength(3);
 	});
 
-	it("repairs a bar that closed during a second interruption whose request joined the first one", async () => {
+	it("waits for the newest bar the stream ever showed when a second interruption finds the server behind", async () => {
 		const chart = setup();
-		chart.state.joinsRequests = true;
 		chart.load(bar(0, 101, 1));
 		chart.open();
 		chart.exchange(bar(0, 105, 4));
 		chart.series.interrupt();
+		chart.series.push(bar(1, 110, 1));
+		chart.series.interrupt();
+		await chart.requests[1]?.answer();
+		expect(chart.library).toEqual([bar(0, 105, 4)]);
 
 		chart.exchange(bar(0, 109, 8), bar(1, 110, 1));
-		chart.series.interrupt();
-		expect(chart.fetchFrom).toHaveBeenCalledTimes(2);
-		expect(chart.requests).toHaveLength(1);
-		await chart.requests[0]?.answer();
-		expect(chart.library).toEqual([bar(0, 105, 4)]);
+		await vi.advanceTimersByTimeAsync(1_000);
+		await chart.requests[2]?.answer();
 
-		chart.series.push(bar(1, 110, 1));
-		expect(chart.library).toEqual([bar(0, 105, 4)]);
+		expect(chart.library).toEqual([bar(0, 109, 8), bar(1, 110, 1)]);
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+		expect(chart.fetchFrom).toHaveBeenCalledTimes(3);
+	});
+
+	it("drops an answer from before an interruption that came while requests were not allowed", async () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.exchange(bar(0, 105, 4));
+		chart.series.interrupt();
+		chart.state.canRequest = false;
+		chart.exchange(bar(0, 109, 8), bar(1, 110, 1));
+		chart.series.interrupt();
+		await chart.requests[0]?.answer();
+		expect(chart.library).toEqual([bar(0, 101, 1)]);
+
+		chart.state.canRequest = true;
+		chart.series.resume();
 		await chart.requests[1]?.answer();
 
 		expect(chart.library).toEqual([bar(0, 109, 8), bar(1, 110, 1)]);
-		expect(chart.requests).toHaveLength(2);
-		expect(chart.onReload).not.toHaveBeenCalled();
+		expect(chart.fetchFrom).toHaveBeenCalledTimes(2);
+	});
+
+	it("sends no second request when it is resumed while one is under way", async () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.exchange(bar(0, 109, 8));
+		chart.series.interrupt();
+		chart.series.resume();
+		chart.series.resume();
+		expect(chart.fetchFrom).toHaveBeenCalledTimes(1);
+		await chart.requests[0]?.answer();
+
+		expect(chart.library).toEqual([bar(0, 109, 8)]);
 	});
 
 	it("drops the answer of a request that a second interruption replaced", async () => {
@@ -439,7 +461,7 @@ describe("candle series", () => {
 	it.each([
 		[5_000, 0],
 		[5_001, 1],
-	])("opened %i ms after the history answer, sends %i requests", async (elapsedMs, requestCount) => {
+	])("opened %i ms after its history was requested, sends %i requests", async (elapsedMs, requestCount) => {
 		const chart = setup();
 		chart.load(bar(0, 101, 1));
 		chart.exchange(bar(0, 109, 8), bar(1, 110, 1));
@@ -453,8 +475,8 @@ describe("candle series", () => {
 
 	it("repairs from the newest loaded bar after older history was added", () => {
 		const chart = setup();
-		chart.series.load(bar(5, 101, 1));
-		chart.series.load(bar(0, 90, 50));
+		chart.series.load(bar(5, 101, 1), Date.now());
+		chart.series.load(bar(0, 90, 50), Date.now());
 		chart.open();
 		chart.series.interrupt();
 
@@ -464,12 +486,36 @@ describe("candle series", () => {
 	it("shows the stream at once when no history exists", () => {
 		const chart = setup();
 		chart.open();
-		chart.series.interrupt();
 		chart.series.push(bar(0, 101, 1));
 		chart.series.push(bar(1, 102, 1));
 
 		expect(chart.library).toEqual([bar(0, 101, 1), bar(1, 102, 1)]);
 		expect(chart.fetchFrom).not.toHaveBeenCalled();
+	});
+
+	it("reloads a series without history once after an interruption", () => {
+		const chart = setup();
+		chart.open();
+		chart.state.canRequest = false;
+		chart.series.interrupt();
+		expect(chart.onReload).not.toHaveBeenCalled();
+
+		chart.state.canRequest = true;
+		chart.series.resume();
+		chart.series.resume();
+
+		expect(chart.onReload).toHaveBeenCalledOnce();
+		expect(chart.fetchFrom).not.toHaveBeenCalled();
+	});
+
+	it("takes every frame after the confirmation, also one that corrects the volume down", () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 5));
+		chart.open();
+		chart.series.push(bar(0, 102, 9));
+		chart.series.push(bar(0, 100, 7));
+
+		expect(chart.library).toEqual([bar(0, 100, 7)]);
 	});
 
 	it("drops a late answer after close and leaves no timer", async () => {
