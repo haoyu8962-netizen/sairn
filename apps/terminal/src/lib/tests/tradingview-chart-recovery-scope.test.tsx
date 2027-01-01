@@ -3,7 +3,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import type { CandleWsEvent } from "@nktkas/hyperliquid";
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TradingViewChart } from "@/components/trade/chart/tradingview-chart";
@@ -408,11 +408,15 @@ describe("recovery of chart series", () => {
 			await vi.advanceTimersByTimeAsync(ms);
 		});
 	const advanceTo = (time: number) => advance(time - Date.now());
-	const render = (coin: string, interval: string) =>
+	const render = (
+		coin: string,
+		interval: string,
+		settings: Pick<ComponentProps<typeof TradingViewChart>, "locale" | "numberFormatLocale"> = {},
+	) =>
 		act(() =>
 			root.render(
 				<I18nProvider i18n={i18n}>
-					<TradingViewChart symbol={coin} market={market(coin)} interval={interval} theme="dark" />
+					<TradingViewChart symbol={coin} market={market(coin)} interval={interval} theme="dark" {...settings} />
 				</I18nProvider>,
 			),
 		);
@@ -440,8 +444,8 @@ describe("recovery of chart series", () => {
 		FakeLibrary.current.studies.push("MA");
 		FakeLibrary.current.drawings.push("trend");
 	};
-	const expectWorkKept = () => {
-		expect(FakeLibrary.created).toBe(1);
+	const expectWorkKept = (built = 1) => {
+		expect(FakeLibrary.created).toBe(built);
 		expect(FakeLibrary.current.studies).toEqual(["MA"]);
 		expect(FakeLibrary.current.drawings).toEqual(["trend"]);
 	};
@@ -795,16 +799,55 @@ describe("recovery of chart series", () => {
 			},
 		);
 
-		it("offers Retry after 30 seconds when the only market keeps failing", async () => {
+		it("offers Retry in the same widget when the market it opened with keeps failing", async () => {
 			exchange.failure = failsFor("BTC", "1m");
 			await show("BTC", "1");
-			await advance(29_000);
+			expect(container.firstElementChild?.getAttribute("aria-busy")).toBe("false");
+			await advance(16_900);
 			expect(retryButton()).toBeNull();
-			await advance(1_500);
-
+			await advance(200);
 			expect(retryButton()).not.toBeNull();
-			expect(FakeLibrary.created).toBe(2);
+
+			exchange.failure = undefined;
+			act(() => retryButton()?.click());
+			await advance(20);
+			expect(retryButton()).toBeNull();
+			await expectLive("BTC", "1", closingBar, closedValues);
+			expect(FakeLibrary.created).toBe(1);
 		});
+
+		it.each([
+			["language", "fails at once", 1_000],
+			["language", "fails for good", 31_000],
+			["language", "does not answer", 13_000],
+			["number format", "fails at once", 1_000],
+			["number format", "fails for good", 31_000],
+		] as const)(
+			"keeps studies and drawings when a new %s builds the chart again, its first load %s and another market is picked",
+			async (setting, outcome, leftAfterMs) => {
+				await show("BTC", "1");
+				addWork();
+				if (outcome === "does not answer") exchange.held = [];
+				else exchange.failure = failsFor("BTC", "1m");
+				const settings =
+					setting === "language" ? ({ locale: "zh" } as const) : ({ numberFormatLocale: "de-DE" } as const);
+				render("BTC", "1", settings);
+				await advance(leftAfterMs);
+				exchange.held = undefined;
+				render("HYPE", "1", settings);
+				await advance(1_000);
+				expect(retryButton()).toBeNull();
+				await expectLive("HYPE", "1", closingBar, closedValues);
+				exchange.failure = undefined;
+				await advance(11_000);
+				render("BTC", "1", settings);
+				await advance(1_000);
+
+				await expectLive("BTC", "1", closingBar, closedValues);
+				expectWorkKept(2);
+				expect(retryButton()).toBeNull();
+			},
+		);
 
 		it("loads a market picked after the first one failed while the browser was offline once it is online again", async () => {
 			exchange.failure = failsFor("BTC", "1m");

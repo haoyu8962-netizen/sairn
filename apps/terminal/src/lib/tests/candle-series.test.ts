@@ -11,7 +11,7 @@ function bar(minute: number, close: number, volume: number): Bar {
 
 // The library keeps its own list: a bar with the newest time replaces it, a newer one is appended, an older one is
 // refused. The exchange answers with what it knew when the request was sent.
-function setup() {
+function setup(seen?: { time: number }) {
 	const exchange = new Map<number, Bar>();
 	const library: Bar[] = [];
 	const requests: Array<{ from: number; answer: () => Promise<void>; fail: () => Promise<void> }> = [];
@@ -41,7 +41,7 @@ function setup() {
 			});
 		});
 	});
-	const series = createCandleSeries({ canRequest: () => state.canRequest, fetchFrom });
+	const series = createCandleSeries({ canRequest: () => state.canRequest, fetchFrom, seen });
 	return {
 		exchange: (...bars: Bar[]) => {
 			for (const item of bars) exchange.set(item.time, item);
@@ -663,6 +663,34 @@ describe("candle series", () => {
 				expect(chart.library).toEqual([...(firstKept ? [bar(0, 101, 1)] : []), ...missed, bar(721, 110, 1)]);
 				expect(chart.requests).toHaveLength(1);
 			}
+		},
+	);
+
+	it.each(["a frame", "a snapshot", "a snapshot that arrives after it was closed"])(
+		"repairs a load that ends before a bar the exchange has shown an earlier series in %s",
+		async (source) => {
+			const seen = { time: 0 };
+			const earlier = setup(seen);
+			earlier.load(bar(0, 101, 1));
+			earlier.open();
+			earlier.exchange(bar(0, 101, 1), bar(1, 110, 1), bar(2, 120, 1));
+			if (source === "a frame") earlier.series.push(bar(2, 120, 1));
+			else earlier.series.interrupt();
+			if (source === "a snapshot") await earlier.requests[0]?.answer();
+			earlier.series.close();
+			if (source === "a snapshot that arrives after it was closed") await earlier.requests[0]?.answer();
+
+			const chart = setup(seen);
+			chart.exchange(bar(0, 101, 1), bar(1, 110, 1), bar(2, 120, 1));
+			chart.load(bar(0, 101, 1));
+			chart.open();
+			await chart.requests[0]?.answer();
+			expect(chart.library).toEqual([bar(0, 101, 1), bar(1, 110, 1), bar(2, 120, 1)]);
+
+			const current = setup(seen);
+			current.load(bar(2, 120, 1));
+			current.open();
+			expect(current.fetchFrom).not.toHaveBeenCalled();
 		},
 	);
 

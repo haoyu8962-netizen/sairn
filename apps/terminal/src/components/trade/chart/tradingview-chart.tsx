@@ -928,14 +928,12 @@ export function TradingViewChart({
 					widget: IChartingLibraryWidget;
 					widgetEpoch: number;
 					automaticRetryCount: number;
-					targetGeneration: number;
 					remainingMs: number;
 					startedAt: number;
 					timeout: ReturnType<typeof setTimeout> | null;
 			  }
 			| undefined;
 		let deferredInitializationFailure: { reason: string; automaticRetryCount: number } | undefined;
-		let failedTargetGeneration: number | undefined;
 		let drawingEventSubscription:
 			| {
 					widget: IChartingLibraryWidget;
@@ -1157,7 +1155,6 @@ export function TradingViewChart({
 				void initWidget(automaticRetryCount + 1);
 				return;
 			}
-			failedTargetGeneration = historyTargetGenerationRef.current;
 			handleFinalFailure(reason);
 		};
 
@@ -1172,8 +1169,7 @@ export function TradingViewChart({
 			) {
 				return;
 			}
-			const isSameTarget = watchdog.targetGeneration === historyTargetGenerationRef.current;
-			retryOrFail("ready-timeout", isSameTarget ? watchdog.automaticRetryCount : 0);
+			retryOrFail("ready-timeout", watchdog.automaticRetryCount);
 		};
 
 		const armReadyWatchdog = (watchdog: NonNullable<typeof readyWatchdog>) => {
@@ -1212,12 +1208,6 @@ export function TradingViewChart({
 				const { automaticRetryCount } = deferredInitializationFailure;
 				deferredInitializationFailure = undefined;
 				void initWidget(automaticRetryCount);
-				return;
-			}
-			// No widget is left to switch once a start has failed, so the next market or interval starts one.
-			if (failedTargetGeneration !== undefined && failedTargetGeneration !== historyTargetGenerationRef.current) {
-				failedTargetGeneration = undefined;
-				void initWidget(0);
 				return;
 			}
 			if (readyWatchdog) armReadyWatchdog(readyWatchdog);
@@ -1414,7 +1404,6 @@ export function TradingViewChart({
 					widget,
 					widgetEpoch,
 					automaticRetryCount,
-					targetGeneration: historyTargetGenerationRef.current,
 					remainingMs: CHART_READY_TIMEOUT_MS,
 					startedAt: 0,
 					timeout: null,

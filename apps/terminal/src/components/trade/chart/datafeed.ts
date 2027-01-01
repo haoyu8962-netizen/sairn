@@ -308,6 +308,8 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const pendingCallbacks = new Set<ReturnType<typeof setTimeout>>();
 	const exhaustedHistoryByStream = new Map<string, number>();
 	const seriesByKey = new Map<string, CandleSeries>();
+	const seenByKey = new Map<string, { time: number }>();
+	const unloadedSeries = new Set<CandleSeries>();
 	const parkedHistoryRequests = new Map<
 		() => void,
 		{ coin: string; resolution: ResolutionString; skip?: () => void }
@@ -366,8 +368,11 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const getSeries = (key: string, coin: string, interval: CandleInterval): CandleSeries => {
 		let series = seriesByKey.get(key);
 		if (!series) {
+			const seen = seenByKey.get(key) ?? { time: 0 };
+			seenByKey.set(key, seen);
 			series = createCandleSeries({
 				canRequest,
+				seen,
 				fetchFrom: async (time) =>
 					(await fetchBars(coin, interval, time, NEWEST_CANDLE_END_MS, historyRequestContext, undefined, false)).bars,
 			});
@@ -413,7 +418,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			for (const series of seriesByKey.values()) series.resume();
 			let didRetry = false;
 			for (const [retry, { coin }] of [...parkedHistoryRequests]) {
-				if (isChartReady() && !isTargetMarket(coin)) continue;
+				if (!isTargetMarket(coin)) continue;
 				parkedHistoryRequests.delete(retry);
 				retry();
 				didRetry = true;
@@ -424,11 +429,11 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		giveUpHistory: () => {
 			let isFirstLoadMissing = false;
 			for (const [retry, { coin, resolution, skip }] of [...parkedHistoryRequests]) {
-				if (isChartReady() && !isTargetMarket(coin)) continue;
+				if (!isTargetMarket(coin)) continue;
 				if (skip) {
 					parkedHistoryRequests.delete(retry);
 					skip();
-				} else if (!isChartReady() || matchesHistoryTarget(coin, resolution)) {
+				} else if (matchesHistoryTarget(coin, resolution)) {
 					isFirstLoadMissing = true;
 				}
 			}
@@ -548,7 +553,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			nextHistoryRequestId += 1;
 			const requestId = nextHistoryRequestId;
 			const report = (callback: (identity: HistoryRequestIdentity) => void) => {
-				if (isChartReady() && !matchesHistoryTarget(coin, resolution)) return;
+				if (!matchesHistoryTarget(coin, resolution)) return;
 				try {
 					callback({ requestId, streamKey: historyStreamKey, targetGeneration: getHistoryTargetGeneration() });
 				} catch {}
@@ -612,14 +617,18 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 					},
 					(error: unknown) => {
 						if (destroyed) return;
-						const parked = {
-							coin,
-							resolution,
-							skip: periodParams.firstDataRequest ? undefined : () => onResult([], { noData: !isEmptied() }),
-						};
+						// Until its first candles are answered the chart is not ready: it keeps the studies and drawings it was given
+						// to itself and takes no other market. So it gets an empty answer, and the series loads again once subscribed.
+						const skip = () => onResult([], { noData: !isEmptied() });
+						if (!isChartReady() && ![...realtimeSubscriptions.values()].some((entry) => entry.series === series)) {
+							unloadedSeries.add(series);
+							resolveAsync(skip);
+							return;
+						}
+						const parked = { coin, resolution, skip: periodParams.firstDataRequest ? undefined : skip };
 						parkedHistoryRequests.set(run, parked);
 						report((identity) => options.onHistoryError?.(error, historyStreamKey, identity));
-						if (!isChartReady() || matchesHistoryTarget(coin, resolution)) return;
+						if (matchesHistoryTarget(coin, resolution)) return;
 						// Until an indicator has its data, the chart asks for at most one more range of its own older history.
 						resolveAsync(() => {
 							if (!canRequest() || !isTargetMarket(coin) || parkedHistoryRequests.get(run) !== parked) return;
@@ -666,10 +675,12 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			store
 				.getState()
 				.subscribe(key, coin, interval, realtimeSubscription.storeListenerId, series.push, series.interrupt);
-			series.open(onTick, () => {
+			const reload = () => {
 				onResetCacheNeededCallback();
 				if (isTargetMarket(coin)) options.onRealtimeReset?.();
-			});
+			};
+			series.open(onTick, reload);
+			if (unloadedSeries.delete(series)) resolveAsync(reload);
 		},
 
 		unsubscribeBars: (listenerGuid: string) => {
