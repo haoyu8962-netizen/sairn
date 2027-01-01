@@ -376,6 +376,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/fill-filter-presentation.test.ts \
   src/lib/tests/mobile-history-cards.test.tsx \
   src/lib/tests/mobile-twap-history-empty.test.tsx \
+  src/lib/tests/twap-trigger-reconnect.test.tsx \
+  src/lib/tests/twap-trigger-waiting-display.test.tsx \
   src/lib/tests/desktop-twap-history-empty.test.tsx \
   src/lib/tests/position-accessible-values.test.tsx \
   src/lib/tests/twap-activity-hooks.test.tsx \
@@ -478,6 +480,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/price-input.test.tsx \
   src/lib/tests/tpsl.test.ts \
   src/lib/tests/document-title.test.tsx \
+  src/lib/tests/document-title-freshness.test.tsx \
   src/lib/tests/number-format-settings.test.ts \
   src/lib/tests/number-format-reactivity-contract.test.ts \
   src/lib/tests/date-locale-reactivity-contract.test.ts \
@@ -529,6 +532,9 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/orders.test.ts \
   src/lib/tests/mobile-trade-price-field.test.tsx \
   src/lib/tests/trade-form-scale-mid.test.tsx \
+  src/lib/tests/trade-form-scale-levels.test.tsx \
+  src/lib/tests/size-denomination-toggle.test.tsx \
+  src/lib/tests/spot-balance-rounding.test.tsx \
   src/lib/tests/order-entry-store.test.tsx \
   src/lib/tests/order-validation.test.ts \
   src/lib/tests/order-intent.test.ts \
@@ -603,6 +609,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/open-order-modification.test.ts \
   src/lib/tests/open-order-modification-form.test.ts \
   src/lib/tests/order-reconciliation.test.tsx \
+  src/lib/tests/order-update-before-lost-reply.test.tsx \
   src/lib/tests/twap-reconciliation.test.tsx \
   src/lib/tests/twap-cancel-hook.test.tsx \
   src/lib/tests/twap-cancel-queue.test.tsx \
