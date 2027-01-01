@@ -2429,7 +2429,7 @@ describe("TradingView datafeed recovery", () => {
 			const { datafeed } = createChart();
 			const symbol = await resolveMarket(datafeed, coin);
 			const day = Date.UTC(2026, 11, 1);
-			const daily = { ...firstLoad, from: day / 1_000, to: day / 1_000 + 86_400 };
+			const daily = { ...firstLoad, from: day / 1_000 - 9 * 86_400, to: day / 1_000 + 86_400 };
 			const first = load(datafeed, symbol, daily, "1D");
 			await requests[0]?.answer();
 			await requests[1]?.answer();
@@ -2438,13 +2438,13 @@ describe("TradingView datafeed recovery", () => {
 			await vi.advanceTimersByTimeAsync(minuteMs);
 			const reloaded = load(datafeed, symbol, daily, "1D");
 			expect(requests).toHaveLength(3);
-			expect(requests[2]).toMatchObject({ startTime: day, endTime: day + 86_400_000 });
+			expect(requests[2]).toMatchObject({ startTime: day - 9 * 86_400_000, endTime: day + 86_400_000 });
 			const candles = outcome === "had its first trade" ? [snapshotCandle(day, 101, 1)] : [];
 			await requests[2]?.answer(...candles);
 
 			const bars = candles.length > 0 ? [chartBar(day, 101, 1)] : [];
 			expect(reloaded.onResult).toHaveBeenCalledExactlyOnceWith(bars, { noData: bars.length === 0 });
-			const older = load(datafeed, symbol, { ...olderLoad, from: day / 1_000 - 86_400, to: day / 1_000 }, "1D");
+			const older = load(datafeed, symbol, { ...olderLoad, from: daily.from - 86_400, to: daily.from }, "1D");
 			await settle();
 			expect(older.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
 			expect(requests).toHaveLength(3);
@@ -2522,6 +2522,26 @@ describe("TradingView datafeed recovery", () => {
 			expect(requests).toHaveLength(3);
 		},
 	);
+
+	it("still asks for the candle that was open when a device ahead of the exchange found no history", async () => {
+		const coin = nextMarket();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		vi.setSystemTime(start + minuteMs + 1_000);
+		const range = { ...firstLoad, from: start / 1_000, to: start / 1_000 + 120 };
+		load(datafeed, symbol, range);
+		await requests[0]?.answer();
+		await requests[1]?.answer();
+
+		const newest = load(datafeed, symbol, { ...range, from: range.from + 60, to: range.to + 60 });
+		await requests[2]?.answer(minute(1, 110, 1));
+		expect(newest.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(1, 110, 1)], { noData: false });
+		const older = load(datafeed, symbol, { ...olderLoad, from: range.from, to: range.from + 60 });
+		await requests[3]?.answer(minute(0, 101, 1));
+		await settle();
+
+		expect(older.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 101, 1)], { noData: false });
+	});
 
 	it.each(["1m", "1d"])(
 		"keeps the chart and slows its requests while the snapshot of a first %s candle lags behind the stream",

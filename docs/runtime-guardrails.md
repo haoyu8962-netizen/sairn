@@ -804,9 +804,10 @@ mobile regressions.
   - When the snapshot has more than 500 bars or does not begin with the library's
     newest bar, the series is reloaded in full through
     `onResetCacheNeededCallback`, and the chart's data is reset when the series
-    belongs to the market on screen. An empty answer is remembered only up to the
-    candle that was open when it was asked for, so loading the series again asks
-    once more, and a first trade later in that candle is found.
+    belongs to the market on screen. An empty answer is remembered only up to one
+    candle before the one that was open when it was asked for (the device clock may
+    be ahead), so loading the series again asks once more, and a first trade later
+    in that candle is found.
   - Until a frame confirms the newest bar, a bar with its time and a smaller
     volume is ignored as older. This relies on the volume of a candle never
     falling, which the exchange does not document: a bar whose volume was
