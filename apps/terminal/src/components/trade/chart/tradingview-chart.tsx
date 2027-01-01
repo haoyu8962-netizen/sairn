@@ -58,7 +58,9 @@ const SYMBOL_SWITCH_MAX_RETRIES = 1;
 const THEME_SWITCH_TIMEOUT_MS = 5_000;
 const LOCALE_STATE_SAVE_TIMEOUT_MS = 2_000;
 
-type HistoryRateLimitPhase = "recovering" | "waiting";
+interface HistoryRateLimit {
+	phase: "recovering" | "waiting";
+}
 
 function cloneChartState(state: object): object | null {
 	try {
@@ -221,8 +223,8 @@ export function TradingViewChart({
 	const [isInitializing, setIsInitializing] = useState(true);
 	const [retryNonce, setRetryNonce] = useState(0);
 	const [rateLimitedUntil, setRateLimitedUntil] = useState<number | null>(null);
-	const [historyRateLimit, setHistoryRateLimit] = useState<HistoryRateLimitPhase | null>(null);
-	const historyRateLimitRef = useRef<HistoryRateLimitPhase | null>(null);
+	const [historyRateLimit, setHistoryRateLimit] = useState<HistoryRateLimit | null>(null);
+	const historyRateLimitRef = useRef<HistoryRateLimit | null>(null);
 	if (!overlayControllerRef.current) overlayControllerRef.current = new TradingViewOverlayController();
 
 	useLayoutEffect(() => {
@@ -1320,8 +1322,8 @@ export function TradingViewChart({
 						if (historyRecoveryExhaustedRef.current) resetHistoryRecoveryRef.current();
 						failedHistoryStreamKeyRef.current = historyStreamKey ?? null;
 						if (historyRateLimitRef.current) {
-							historyRateLimitRef.current = "recovering";
-							setHistoryRateLimit("recovering");
+							historyRateLimitRef.current = { phase: "recovering" };
+							setHistoryRateLimit(historyRateLimitRef.current);
 						}
 						historyRecovery.handleFailure();
 					},
@@ -1329,8 +1331,8 @@ export function TradingViewChart({
 						if (datafeedRef.current !== datafeed) return;
 						if (classifyHistoryRequest(historyStreamKey, identity) !== "current") return;
 						if (historyRecoveryExhaustedRef.current) resetHistoryRecoveryRef.current();
-						historyRateLimitRef.current = "waiting";
-						setHistoryRateLimit("waiting");
+						historyRateLimitRef.current = { phase: "waiting" };
+						setHistoryRateLimit(historyRateLimitRef.current);
 						pauseReadyWatchdog();
 					},
 					onHistorySuccess: (historyStreamKey, identity) => {
@@ -1568,12 +1570,12 @@ export function TradingViewChart({
 					aria-live="polite"
 					className={cn(
 						"pointer-events-none absolute z-20 text-xs font-medium text-fg-muted",
-						historyRateLimit === "recovering" || !hasLoadedHistoryRef.current
+						historyRateLimit?.phase === "recovering" || !hasLoadedHistoryRef.current
 							? "inset-0 flex items-center justify-center gap-2 bg-background px-4 text-center"
 							: "bottom-2 left-2 rounded-xs border border-stroke-weak bg-overlay px-2 py-1 text-2xs",
 					)}
 				>
-					{(historyRateLimit === "recovering" || !hasLoadedHistoryRef.current) && (
+					{(historyRateLimit?.phase === "recovering" || !hasLoadedHistoryRef.current) && (
 						<SpinnerGapIcon
 							aria-hidden="true"
 							className="size-4 animate-spin text-fg-muted motion-reduce:animate-none"

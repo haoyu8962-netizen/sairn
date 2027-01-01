@@ -1166,6 +1166,27 @@ describe("TradingViewChart", () => {
 		expect(recoveringNotice?.classList.contains("bottom-2")).toBe(false);
 	});
 
+	it("moves the notice to the corner at the next rate limit once an older request has brought candles", async () => {
+		act(() => {
+			root.render(createElement(TradingViewChart, { symbol: "HYPE", interval: "60", theme: "dark" }));
+		});
+		await flushChartEffects();
+		const options = testState.datafeedOptions[0] as MockDatafeedOptions;
+		const [older, limited, limitedAgain] = [1, 2, 3].map((requestId) =>
+			historyRequestIdentity(options, "HYPE:1h", { requestId }),
+		) as [HistoryRequestIdentity, HistoryRequestIdentity, HistoryRequestIdentity];
+		const retryAt = Date.now() + 10_000;
+
+		act(() => options.onHistoryRateLimit?.({ retryAt }, "HYPE:1h", limited));
+		expect(container.querySelector("[data-chart-rate-limited]")?.classList.contains("inset-0")).toBe(true);
+		act(() => options.onHistorySuccess?.("HYPE:1h", older));
+		act(() => options.onHistoryRateLimit?.({ retryAt }, "HYPE:1h", limitedAgain));
+
+		const notice = container.querySelector("[data-chart-rate-limited]");
+		expect(notice?.classList.contains("inset-0")).toBe(false);
+		expect(notice?.classList.contains("bottom-2")).toBe(true);
+	});
+
 	it("removes the blocking rate-limit layer when loaded-history recovery is exhausted", async () => {
 		vi.useFakeTimers();
 		act(() => {
