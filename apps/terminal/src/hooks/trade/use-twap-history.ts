@@ -22,9 +22,9 @@ interface TwapHistoryResult {
 	activationTimes: ReadonlyMap<number, number>;
 	/**
 	 * Presentation only. True when the device is online, the REST snapshot is the answer to the last request, no
-	 * request is running or paused, and the stream is subscribed and has received its snapshot on the present
-	 * connection, so an empty list is a fact. A disconnect does not mark this event-driven stream stale, hence the
-	 * online check and the separate flag for a history kept from before it.
+	 * request is running or paused, and the stream is subscribed and this subscription has sent its
+	 * full history, so an empty list is a fact. A disconnect does not mark this event-driven stream stale, hence the
+	 * online check and the separate flag for a subscription that has not sent one.
 	 */
 	canConfirmEmpty: boolean;
 	error: unknown;
@@ -118,7 +118,7 @@ export function useTwapHistory(): TwapHistoryResult {
 			historyQuery.fetchStatus === "idle" &&
 			historySubscription.status === "active" &&
 			!historySubscription.isStale &&
-			!historySubscription.isFromPreviousConnection,
+			!historySubscription.awaitsSnapshot,
 		error:
 			status === "error"
 				? (historyQuery.error ?? (hasMalformedHistory ? new MalformedHistoryPageError() : undefined))

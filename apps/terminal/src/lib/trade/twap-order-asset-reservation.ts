@@ -123,11 +123,11 @@ export function endsBeforeTriggerTwapMay(reservation: {
 	);
 }
 
-/** Gives such a reservation the expiry a new one gets, counted from its own creation. */
+/** Gives such a reservation the expiry a new one gets, counted from its own creation however late it is corrected. */
 export function extendTriggerTwapReservation(lease: OrderAssetLockLease, twapId: number): void {
 	extendOrderAssetReservations(lease, getActiveTwapReservationId(twapId), (reservation) =>
 		endsBeforeTriggerTwapMay(reservation)
-			? getActiveTwapReservationExpiry(reservation.createdAt, TWAP_MINUTES_MAX, Date.now())
+			? reservation.createdAt + TWAP_ACTIVE_RESERVATION_MAX_AGE_MS + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS
 			: reservation.expiresAt,
 	);
 }

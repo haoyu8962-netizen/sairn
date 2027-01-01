@@ -54,11 +54,11 @@ export type SubscriptionResult<TData> = {
 	error: unknown;
 	isStale: boolean;
 	/**
-	 * Only for event histories (`userTwapHistory`): the connection was lost or the subscription failed after this data
-	 * arrived, and the snapshot of the next one has not been received. Its events stay true, but something may be missing.
-	 * These streams are not marked stale for it.
+	 * Only for event histories (`userTwapHistory`): the present subscription has not sent its full history
+	 * (`isSnapshot`) yet, because it is new, was made again, or its connection was lost. Events already received stay
+	 * true, but something may be missing. These streams are not marked stale for it.
 	 */
-	isFromPreviousConnection?: boolean;
+	awaitsSnapshot?: boolean;
 	/** Wall-clock receipt of the latest frame, for display and for comparisons with `Date.now()`. */
 	lastMessageAt: number | undefined;
 	/**

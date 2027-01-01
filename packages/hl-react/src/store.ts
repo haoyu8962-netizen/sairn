@@ -46,7 +46,7 @@ type SubscriptionEntry = {
 	data?: unknown;
 	error?: unknown;
 	isStale?: boolean;
-	isFromPreviousConnection?: boolean;
+	awaitsSnapshot?: boolean;
 	lastMessageAt?: number;
 	monotonicLastMessageAt?: number;
 };
@@ -149,7 +149,7 @@ function shouldAwaitFreshSnapshotAfterError(key: string): boolean {
 	return method !== undefined && FRESH_SNAPSHOT_METHODS.has(method);
 }
 
-// Event histories whose readers need to know that a retained one predates the present connection. They are
+// Event histories whose readers need to know whether the present subscription has sent its full history. They are
 // not in `FRESH_SNAPSHOT_METHODS`: their events stay true, so a disconnect does not make them stale.
 const CONNECTION_BOUND_HISTORY_METHODS = new Set(["userTwapHistory"]);
 
@@ -404,7 +404,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 				status: "active",
 				error: undefined,
 				isStale,
-				isFromPreviousConnection: current.isFromPreviousConnection && !isSnapshotFrame(buffered.data),
+				awaitsSnapshot: current.awaitsSnapshot && !isSnapshotFrame(buffered.data),
 				lastMessageAt: buffered.receivedAt,
 				monotonicLastMessageAt: buffered.monotonicReceivedAt,
 			});
@@ -448,10 +448,10 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 		markRetainedFreshSnapshotsStale(store);
 		const { subscriptions } = store.getState();
 		const histories = Object.entries(subscriptions).filter(
-			([key, entry]) => isConnectionBoundHistory(key) && !entry.isFromPreviousConnection,
+			([key, entry]) => isConnectionBoundHistory(key) && !entry.awaitsSnapshot,
 		);
 		if (histories.length === 0) return;
-		const marked = histories.map(([key, entry]) => [key, { ...entry, isFromPreviousConnection: true }]);
+		const marked = histories.map(([key, entry]) => [key, { ...entry, awaitsSnapshot: true }]);
 		store.setState({ subscriptions: { ...subscriptions, ...Object.fromEntries(marked) } });
 	}
 
@@ -560,7 +560,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 				status: "error",
 				error,
 				isStale: awaitFresh || current.isStale,
-				isFromPreviousConnection: isConnectionBoundHistory(key) || current.isFromPreviousConnection,
+				awaitsSnapshot: isConnectionBoundHistory(key) || current.awaitsSnapshot,
 			});
 		});
 	}
@@ -660,7 +660,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 
 				const entry: SubscriptionEntry = {
 					status: "subscribing",
-					...(existing?.isFromPreviousConnection && { isFromPreviousConnection: true }),
+					...(isConnectionBoundHistory(key) && { awaitsSnapshot: true }),
 				};
 
 				return setSubscriptionEntry(state, key, entry);
@@ -972,7 +972,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 					status: "active",
 					error: undefined,
 					isStale,
-					isFromPreviousConnection: current.isFromPreviousConnection && !isSnapshotFrame(data),
+					awaitsSnapshot: current.awaitsSnapshot && !isSnapshotFrame(data),
 					lastMessageAt: receivedAt,
 					monotonicLastMessageAt: monotonicReceivedAt,
 				};

@@ -3108,6 +3108,18 @@ describe("TwapReconciliation", () => {
 			},
 		);
 
+		it.each([30_000, 59_999])(
+			"keeps the same limit when it is corrected %i ms after the seventh day",
+			async (delay) => {
+				await writeLegacy(TRIGGER, 10_079);
+				await receive(SEVEN_DAYS + delay, [42], USER, 10_079);
+				expect(readRecord().expiresAt).toBe(reservedAt + SEVEN_DAYS + MARGIN);
+
+				await receive(SEVEN_DAYS + MARGIN, [42], USER, 10_079);
+				expect(await readBuy()).toBe("clear");
+			},
+		);
+
 		it("is not rewritten by every snapshot while the clock is behind its creation", async () => {
 			await writeLegacy();
 			const write = vi.spyOn(Storage.prototype, "setItem");
