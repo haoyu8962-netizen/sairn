@@ -353,7 +353,13 @@ function getProjectedPosition(input: {
 	crossMarginAccount: CrossMarginAccountInput | null | undefined;
 	executionFee: Big;
 	reduceOnly: boolean | undefined;
-}): { equity: Big; otherMaintenance: Big; positionSize: Big; positionSide: 1 | -1 } | null {
+}): {
+	equity: Big;
+	otherMaintenance: Big;
+	positionSize: Big;
+	positionSide: 1 | -1;
+	opensExposure: boolean;
+} | null {
 	const cross = input.marginMode === "cross";
 	const existing = input.existingPosition;
 	let equity = Big(0);
@@ -403,16 +409,24 @@ function getProjectedPosition(input: {
 		equity = equity.plus(orderSize.minus(closedSize).times(input.price).div(input.leverage));
 		if (equity.lte(0)) return null;
 	}
-	return { equity, otherMaintenance, positionSize: projectedSize.abs(), positionSide: projectedSize.gt(0) ? 1 : -1 };
+	return {
+		equity,
+		otherMaintenance,
+		positionSize: projectedSize.abs(),
+		positionSide: projectedSize.gt(0) ? 1 : -1,
+		opensExposure: orderSize.gt(closedSize),
+	};
 }
 
 /**
- * Like the official UI, a cross estimate never assumes less than the position's
- * initial margin: when the account's live value (equity less the other
+ * Like the official UI, a cross estimate of a fill that opens exposure (a new
+ * position, an add or a reversal) never assumes less than the position's initial
+ * margin: when the account's live value (equity less the other
  * positions' maintenance) is below notional / min(leverage, entry tier's maximum
  * leverage), the account is taken as topped up to exactly that amount, so a
  * draft above the executable maximum, or above its tier's leverage, still has a
- * liquidation price.
+ * liquidation price. A fill that only reduces needs no initial margin, so it is
+ * estimated from the account's real equity, where the official UI tops up too.
  */
 function withInitialMarginTopUp(projection: { equity: Big; otherMaintenance: Big }, initialMargin: Big): Big {
 	const liveValue = projection.equity.minus(projection.otherMaintenance);
@@ -460,7 +474,7 @@ export function estimateProspectiveLiquidation(input: ProspectiveLiquidationInpu
 	const exceedsEntryTier = leverage.gt(entryTier.maxLeverage);
 	if (exceedsEntryTier && input.marginMode !== "cross") return unavailable("entry-leverage-exceeds-tier");
 	const equity =
-		input.marginMode === "cross"
+		input.marginMode === "cross" && projection.opensExposure
 			? withInitialMarginTopUp(projection, entryNotional.div(exceedsEntryTier ? entryTier.maxLeverage : leverage))
 			: projection.equity;
 	const entryMaintenance = entryNotional.times(entryTier.maintenanceRate).minus(entryTier.maintenanceDeduction);

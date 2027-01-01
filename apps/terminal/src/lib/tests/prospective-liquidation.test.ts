@@ -418,6 +418,135 @@ describe("estimateProspectiveLiquidation", () => {
 			});
 		});
 
+		describe("a cross account below the remaining position's initial margin", () => {
+			const underMargined = (overrides: Partial<ProspectiveLiquidationInput> = {}, accountValue = "49") =>
+				isolatedInput({
+					marginMode: "cross",
+					side: "sell",
+					leverage: 2,
+					orderSize: 1,
+					crossMarginAccount: { accountValue, maintenanceMarginUsed: "12.5" },
+					existingPosition: {
+						signedSize: "10",
+						positionValue: "1000",
+						marginUsed: "500",
+						marginMode: "cross",
+						leverage: 2,
+					},
+					...overrides,
+				});
+
+			it.each([
+				["a plain reduce", {}],
+				["a reduce-only reduce", { reduceOnly: true }],
+			])("solves %s from the account's real equity and warns", (_name, overrides) => {
+				// 9 long left: (900 - (49 - 0.055)) / (9 × (1 - 1 / 80)), not the 50.63 of a 450 top-up.
+				const result = estimateProspectiveLiquidation(underMargined({ executionFee: "0.055", ...overrides }));
+
+				expect(result).toMatchObject({ status: "available", liqWarning: true });
+				expect(result.liqPrice).toBeCloseTo(95.7586497890295, 10);
+			});
+
+			it("solves a reduced short the same way", () => {
+				// 9 short left: (900 + 49) / (9 × (1 + 1 / 80)).
+				const input = underMargined({ side: "buy" });
+				const result = estimateProspectiveLiquidation({
+					...input,
+					existingPosition: input.existingPosition ? { ...input.existingPosition, signedSize: "-10" } : null,
+				});
+
+				expect(result).toMatchObject({ status: "available", liqWarning: true });
+				expect(result.liqPrice).toBeCloseTo(104.14266117969822, 10);
+			});
+
+			it("leaves the current position's price unchanged for a same-side reduce-only order", () => {
+				// Nothing fills: (1000 - 49) / (10 × (1 - 1 / 80)).
+				const result = estimateProspectiveLiquidation(
+					underMargined({ side: "buy", orderSize: 5, reduceOnly: true, executionFee: "1" }),
+				);
+
+				expect(result).toMatchObject({ status: "available", liqWarning: true });
+				expect(result.liqPrice).toBeCloseTo(96.30379746835443, 10);
+			});
+
+			it("keeps other positions' maintenance out of the remaining position's margin", () => {
+				// (900 - 49 + 20) / (9 × (1 - 1 / 80)).
+				const result = estimateProspectiveLiquidation(
+					underMargined({ crossMarginAccount: { accountValue: "49", maintenanceMarginUsed: "32.5" } }),
+				);
+
+				expect(result.liqPrice).toBeCloseTo(98.0028129395218, 10);
+			});
+
+			it("moves without a jump where the equity equals the remaining initial margin", () => {
+				// (900 - equity) / (9 × (1 - 1 / 80)). Below 900 / 20 = 45 a top-up would hold the price at 96.2025.
+				const priceAt = (accountValue: string) =>
+					estimateProspectiveLiquidation(underMargined({ leverage: 20 }, accountValue)).liqPrice;
+
+				expect(priceAt("46")).toBeCloseTo(96.0900140646976, 10);
+				expect(priceAt("45")).toBeCloseTo(96.20253164556962, 10);
+				expect(priceAt("44")).toBeCloseTo(96.3150492264416, 10);
+			});
+
+			it("has no price when the equity does not maintain what is left", () => {
+				// The 9 left need 900 / 80 = 11.25.
+				for (const accountValue of ["11.25", "5", "-1"]) {
+					expect(estimateProspectiveLiquidation(underMargined({}, accountValue))).toMatchObject({
+						status: "unavailable",
+						reason: "position-not-maintained",
+						liqPrice: null,
+					});
+				}
+				expect(estimateProspectiveLiquidation(underMargined({}, "11.26")).status).toBe("available");
+			});
+
+			it("has no price for an exact or an oversized reduce-only full close", () => {
+				for (const overrides of [
+					{ orderSize: 10 },
+					{ orderSize: 10, reduceOnly: true },
+					{ orderSize: 15, reduceOnly: true },
+				]) {
+					expect(estimateProspectiveLiquidation(underMargined(overrides))).toMatchObject({
+						status: "unavailable",
+						reason: "unsupported-position-change",
+						liqPrice: null,
+					});
+				}
+			});
+
+			it.each([
+				// 900 left stays in the 800→10x tier (rate 5%, deduction 20): (900 - 40 - 20) / (9 × 0.95).
+				["stays in the higher tier", 1, 1, 98.24561403508773],
+				// 700 left falls back to the 20x tier: (700 - 40) / (7 × 0.975).
+				["falls back to the lower tier", 3, 0, 96.7032967032967],
+			])("solves a reduce that %s with that tier's maintenance", (_name, orderSize, tierIndex, liqPrice) => {
+				const result = estimateProspectiveLiquidation(
+					underMargined({
+						leverage: 20,
+						orderSize,
+						marginTiers: [
+							{ lowerBound: "0", maxLeverage: 20 },
+							{ lowerBound: "800", maxLeverage: 10 },
+						],
+						crossMarginAccount: { accountValue: "40", maintenanceMarginUsed: "30" },
+					}),
+				);
+
+				expect(result).toMatchObject({ status: "available", tierIndex });
+				expect(result.liqPrice).toBeCloseTo(liqPrice, 10);
+			});
+
+			it("still tops up an add and a reversal, which open exposure", () => {
+				// 11 long: 100 - (550 - 1100 / 80) / 11 / (1 - 1 / 80).
+				const add = estimateProspectiveLiquidation(underMargined({ side: "buy" }));
+				// 10 long, sell 11 → 1 short: 100 + (50 - 100 / 80) / 1 / (1 + 1 / 80), from an equity of 20.
+				const reversal = estimateProspectiveLiquidation(underMargined({ orderSize: 11 }, "20"));
+
+				expect(add.liqPrice).toBeCloseTo(50.63291139240506, 10);
+				expect(reversal.liqPrice).toBeCloseTo(148.14814814814815, 10);
+			});
+		});
+
 		it("releases isolated margin in proportion to the closed size and funds a reversal at the selected leverage", () => {
 			const existingPosition = {
 				signedSize: "2",
