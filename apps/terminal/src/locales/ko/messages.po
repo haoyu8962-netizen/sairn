@@ -303,10 +303,6 @@ msgstr "더 새로운 주문 링크가 열려 이 AI 초안은 더 이상 쓸 �
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "마크 가격이 청산가에 도달하면 포지션이 강제청산될 수 있습니다."
 
-#: src/lib/errors/exchange-error-text.ts
-msgid "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-msgstr "즉시 체결될 수 있어 포스트 온리 주문이 거부되었습니다. 최우선 매수/매도 호가: {bbo}."
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
 msgstr "이전 CCTP 입금이 아직 추적 중입니다. 동일한 송금을 다시 제출하지 마세요."
@@ -2087,6 +2083,10 @@ msgstr "모바일 기기를 연결하기 전에 선택한 마스터 지갑을 �
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "볼트 순자산을 출금하려면 인증된 소유자 지갑을 연결하세요."
 
+#: src/hooks/wallet/use-wallet-session.ts
+msgid "Connect the wallet with address {walletAddress}"
+msgstr "주소가 {walletAddress}인 지갑을 연결하세요"
+
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Connect to view authorized API wallets"
 msgstr "승인된 API 지갑을 보려면 연결하세요"
@@ -3186,10 +3186,6 @@ msgstr "예상 소요 시간"
 msgid "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 msgstr "Ethereum은 스마트 컨트랙트와 탈중앙화 애플리케이션을 위한 프로그래밍 가능한 블록체인입니다."
 
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-msgstr "{TWAP_SUBORDER_INTERVAL_SECONDS}초마다"
-
 #: src/lib/errors/definitions/order-input.ts
 msgid "Exceeds max size"
 msgstr "최대 수량 초과"
@@ -3204,10 +3200,6 @@ msgstr "체결 수량"
 #: src/components/trade/components/historical-order-price.tsx
 msgid "Execution"
 msgstr "체결"
-
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Execution Interval"
-msgstr "실행 간격"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Execution is not guaranteed due to order book slippage. If slippage exceeds {DEFAULT_SWAP_SLIPPAGE_PERCENT}%, the swap may be partially filled."
@@ -6178,6 +6170,10 @@ msgstr "양수 손익"
 #: src/domain/trade/order-confirmation.ts
 msgid "Post Only"
 msgstr "포스트 온리"
+
+#: src/lib/errors/exchange-error-text.ts
+msgid "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
+msgstr "포스트 온리 주문과 수정된 지정가 주문은 호가창에 대기할 수만 있습니다. 이 가격은 즉시 체결될 수 있는 가격이었습니다. 최우선 매수/매도 호가: {bbo}."
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Powered by <0/>"

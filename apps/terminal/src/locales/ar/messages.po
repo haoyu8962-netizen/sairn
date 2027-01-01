@@ -303,10 +303,6 @@ msgstr "تم فتح رابط أمر أحدث، لذلك لم تعد مسودة �
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "قد يُصفّى المركز عندما يصل سعر العلامة إلى سعر التصفية الخاص به."
 
-#: src/lib/errors/exchange-error-text.ts
-msgid "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-msgstr "كان أمر إضافة سيولة فقط سيُنفَّذ فورًا. أفضل سعر شراء وبيع: {bbo}."
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
 msgstr "لا يزال إيداع CCTP سابق قيد التتبع. لا تُعد إرسال التحويل نفسه."
@@ -2087,6 +2083,10 @@ msgstr "اربط المحفظة الرئيسية المحددة قبل ربط ج
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "اتصل بمحفظة المالك التي تم التحقق منها لسحب حقوق الملكية في الخزنة."
 
+#: src/hooks/wallet/use-wallet-session.ts
+msgid "Connect the wallet with address {walletAddress}"
+msgstr "وصّل المحفظة ذات العنوان {walletAddress}"
+
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Connect to view authorized API wallets"
 msgstr "اتصل لعرض محافظ API المعتمدة"
@@ -3186,10 +3186,6 @@ msgstr "الوقت المقدّر"
 msgid "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 msgstr "إيثريوم سلسلة كتل قابلة للبرمجة للعقود الذكية والتطبيقات اللامركزية."
 
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-msgstr "كل {TWAP_SUBORDER_INTERVAL_SECONDS} ثانية"
-
 #: src/lib/errors/definitions/order-input.ts
 msgid "Exceeds max size"
 msgstr "يتجاوز الحد الأقصى"
@@ -3204,10 +3200,6 @@ msgstr "الحجم المنفذ"
 #: src/components/trade/components/historical-order-price.tsx
 msgid "Execution"
 msgstr "التنفيذ"
-
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Execution Interval"
-msgstr "الفاصل الزمني للتنفيذ"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Execution is not guaranteed due to order book slippage. If slippage exceeds {DEFAULT_SWAP_SLIPPAGE_PERCENT}%, the swap may be partially filled."
@@ -6178,6 +6170,10 @@ msgstr "أرباح وخسائر موجبة"
 #: src/domain/trade/order-confirmation.ts
 msgid "Post Only"
 msgstr "إضافة سيولة فقط"
+
+#: src/lib/errors/exchange-error-text.ts
+msgid "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
+msgstr "لا يمكن لأوامر إضافة سيولة فقط والأوامر المحددة المعدَّلة إلا أن تبقى قائمة في دفتر الأوامر. كان الأمر سيُنفَّذ فورًا بهذا السعر. أفضل سعر شراء وبيع: {bbo}."
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Powered by <0/>"

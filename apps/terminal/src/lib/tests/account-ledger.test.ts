@@ -460,6 +460,24 @@ describe("account ledger", () => {
 		});
 	});
 
+	it("shows reserved request weight as a cost paid from the perps balance", () => {
+		const row = buildAccountLedgerRow(
+			createUpdate({ type: "reserveRequestWeight", weight: 1000, usdc: "0.5" }),
+			USER,
+			BRIDGE,
+		);
+
+		expect(row).toMatchObject({
+			action: "other",
+			amount: "-0.5",
+			destination: { kind: "perps" },
+			fee: null,
+			rawType: "reserveRequestWeight",
+			source: { kind: "perps" },
+			token: "USDC",
+		});
+	});
+
 	it("keeps unknown production deltas visible with their raw type", () => {
 		const row = buildAccountLedgerRow(createUpdate({ type: "futureLedgerDelta", requestedUsd: "4.2" }), USER, BRIDGE);
 
