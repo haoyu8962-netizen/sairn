@@ -106,7 +106,8 @@ export async function releaseActiveTwapOrderAssetReservation(
 
 /**
  * Whether an active reservation was written before 2027-01-01, when a TWAP with a trigger was still reserved for its
- * planned running time from its creation. Later ones last at least the longest running time, so one correction is enough.
+ * planned running time from its creation. Later ones last the longest running time and the confirmation window, so one
+ * correction is enough. While the clock is behind the creation the target would move with it, so that waits.
  */
 export function endsBeforeTriggerTwapMay(reservation: {
 	intentKey: string;
@@ -116,7 +117,9 @@ export function endsBeforeTriggerTwapMay(reservation: {
 	return (
 		reservation.intentKey.startsWith("twap:") &&
 		!reservation.intentKey.endsWith(`:${NO_TRIGGER_KEY}`) &&
-		reservation.expiresAt - reservation.createdAt < TWAP_ACTIVE_RESERVATION_MAX_AGE_MS
+		reservation.createdAt <= Date.now() &&
+		reservation.expiresAt - reservation.createdAt <
+			TWAP_ACTIVE_RESERVATION_MAX_AGE_MS + TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS
 	);
 }
 

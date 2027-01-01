@@ -660,6 +660,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 
 				const entry: SubscriptionEntry = {
 					status: "subscribing",
+					...(existing?.isFromPreviousConnection && { isFromPreviousConnection: true }),
 				};
 
 				return setSubscriptionEntry(state, key, entry);

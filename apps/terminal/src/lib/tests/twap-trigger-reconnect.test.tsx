@@ -3,6 +3,7 @@
 import type { CompactSubscriptionClient, HyperliquidContextValue } from "@sairn/hl-react";
 import { HyperliquidContext, HyperliquidStoreContext } from "@sairn/hl-react/provider";
 import { createHyperliquidStore, type HyperliquidStore } from "@sairn/hl-react/store";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ComponentType } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -46,6 +47,7 @@ vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 
 import { MobileTwapTab } from "@/components/trade/mobile/mobile-twap-tab";
 import { TwapTab } from "@/components/trade/positions/twap-tab";
+import { useTwapHistory } from "@/hooks/trade/use-twap-history";
 
 const state = {
 	coin: "BTC",
@@ -116,9 +118,9 @@ describe.each([
 			};
 		}
 
-		async function mount() {
+		async function mount(extra?: React.ReactNode) {
 			const context = {
-				info: {},
+				info: { twapHistory: async () => [] },
 				subscription: {
 					twapStates: subscribe("twapStates"),
 					userTwapHistory: subscribe("userTwapHistory"),
@@ -133,6 +135,7 @@ describe.each([
 					<HyperliquidStoreContext.Provider value={store}>
 						<HyperliquidContext.Provider value={context}>
 							<Tab />
+							{extra}
 						</HyperliquidContext.Provider>
 					</HyperliquidStoreContext.Provider>,
 				),
@@ -146,6 +149,8 @@ describe.each([
 
 		const receiveStates = () => receive("twapStates", { dex: "ALL_DEXS", states: [[42, state]] });
 		const receiveHistory = (...history: unknown[]) => receive("userTwapHistory", { isSnapshot: true, history });
+
+		const terminateButton = () => container.querySelector('button[aria-label="Terminate TWAP order"]');
 
 		function expectUnknown(text: string) {
 			expect(text).not.toContain("Activates when");
@@ -202,6 +207,60 @@ describe.each([
 			expect(entry?.status).toBe("active");
 
 			expectUnknown(receiveStates());
+		});
+
+		it("does not let a second reader clear that before a full history arrives", async () => {
+			let canConfirmEmpty: boolean | undefined;
+			function HistoryReader() {
+				canConfirmEmpty = useTwapHistory().canConfirmEmpty;
+				return null;
+			}
+			await mount();
+			receiveHistory(event("waitingForTrigger", 45));
+			receiveStates();
+			act(() => fail.get("userTwapHistory")?.(new Error("closed")));
+
+			await mount(
+				<QueryClientProvider client={new QueryClient()}>
+					<HistoryReader />
+				</QueryClientProvider>,
+			);
+			await act(async () => vi.advanceTimersByTimeAsync(0));
+			const entry = () =>
+				Object.entries(store.getState().subscriptions).find(([key]) => key.includes("userTwapHistory"))?.[1];
+			expect(entry()?.status).toBe("active");
+			expect(canConfirmEmpty).toBe(false);
+			expectUnknown(receiveStates());
+			expectUnknown(receive("userTwapHistory", { history: [event("waitingForTrigger", 45)] }));
+			expect(terminateButton()).not.toBeNull();
+
+			expect(receiveHistory(event("activated", 10), event("waitingForTrigger", 45))).toContain("00:20:00");
+		});
+
+		it("keeps an ending when only the activation of the same second is still in the history", async () => {
+			await mount();
+			receiveStates();
+			receiveHistory(event("activated", 10));
+			receive("userTwapHistory", { history: [event("terminated", 10)] });
+			expect(terminateButton()).toBeNull();
+
+			expectUnknown(
+				receive("userTwapHistory", {
+					history: Array.from({ length: 1_999 }, (_, index) => event("finished", 1, 100 + index)),
+				}),
+			);
+			expect(terminateButton()).toBeNull();
+		});
+
+		it("keeps an ending that the history of a new connection leaves out", async () => {
+			await mount();
+			receiveStates();
+			receiveHistory(event("terminated", 5), event("activated", 10));
+			disconnect();
+			receiveStates();
+
+			expectUnknown(receiveHistory(event("activated", 10)));
+			expect(terminateButton()).toBeNull();
 		});
 
 		it("keeps the countdown from an activation it already knew", async () => {

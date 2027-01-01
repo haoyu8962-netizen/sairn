@@ -3037,13 +3037,13 @@ describe("TwapReconciliation", () => {
 			});
 		}
 
-		async function receive(ageMs: number, twapIds: number[] = [42], user: `0x${string}` = USER) {
+		async function receive(ageMs: number, twapIds: number[] = [42], user: `0x${string}` = USER, minutes = 5) {
 			vi.setSystemTime(reservedAt + ageMs);
 			mocks.activeLastMessageAt = Date.now();
 			mocks.activeData = {
 				dex: "",
 				user,
-				states: twapIds.map((id) => [id, createTwapState({ minutes: 5, trigger: { px: "60000", above: false } })]),
+				states: twapIds.map((id) => [id, createTwapState({ minutes, trigger: { px: "60000", above: false } })]),
 			} as typeof mocks.activeData;
 			await act(async () => root.render(createReconciliation()));
 		}
@@ -3092,6 +3092,28 @@ describe("TwapReconciliation", () => {
 
 			await receive(SEVEN_DAYS + MARGIN + 1);
 			expect(await readBuy()).toBe("clear");
+		});
+
+		it.each([10_077, 10_078, 10_079, 10_080])(
+			"lasts the full window when the TWAP was planned for %i minutes",
+			async (minutes) => {
+				await writeLegacy(TRIGGER, minutes);
+				await receive(60_000, [42], USER, minutes);
+				expect(readRecord().expiresAt).toBe(reservedAt + SEVEN_DAYS + MARGIN);
+
+				await receive(SEVEN_DAYS + MARGIN - 1, [42], USER, minutes);
+				expect(await readBuy()).toBe("conflict");
+				await receive(SEVEN_DAYS + MARGIN, [42], USER, minutes);
+				expect(await readBuy()).toBe("clear");
+			},
+		);
+
+		it("is not rewritten by every snapshot while the clock is behind its creation", async () => {
+			await writeLegacy();
+			const write = vi.spyOn(Storage.prototype, "setItem");
+			for (const second of [50, 40, 30]) await receive(-second * 1_000);
+			expect(write.mock.calls.filter(([key]) => String(key).startsWith("sairn-order-asset-reservations"))).toEqual([]);
+			write.mockRestore();
 		});
 
 		it("waits for the next snapshot while the asset lock is busy", async () => {

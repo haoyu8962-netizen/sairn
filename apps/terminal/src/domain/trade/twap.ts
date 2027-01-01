@@ -178,7 +178,7 @@ export function readTwapFacts(twapId: number, events: readonly TwapEvent[], know
 	);
 	return {
 		activatedAt: activations.length > 0 ? Math.min(...activations) : undefined,
-		hasEnded: latest === null || isTerminalTwapStatus(latest.status),
+		hasEnded: known?.hasEnded || latest === null || isTerminalTwapStatus(latest.status),
 	};
 }
 
