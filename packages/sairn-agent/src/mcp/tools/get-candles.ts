@@ -72,15 +72,19 @@ export const getCandles: ToolDefinition = {
 		const intervalMs = CANDLE_INTERVALS[interval] as number;
 		const startTime = Math.max(0, endTime - limit * intervalMs);
 		const request = { coin: market.coin, interval, startTime, endTime };
-		const raw = await context.info.post({ type: "candleSnapshot", req: request }, context.scope);
+		let latest = now;
+		const raw = await context.info.post({ type: "candleSnapshot", req: request }, context.scope, (sentAt) => {
+			latest = Math.max(latest, sentAt);
+		});
 		const candles = readCandles(raw, request)
 			.filter((candle) => candle.openTime <= endTime)
 			.sort((left, right) => left.openTime - right.openTime)
 			.slice(-limit);
-		// Counted in candles, by the later clock: the limit moves on while the request waits and never back when the clock is
-		// corrected. The request starts up to one interval before the first candle that was asked for.
+		// Counted in candles, by the latest time seen at the start, at any attempt or at the answer: the limit moves on while
+		// the request waits and never back when the clock is corrected. The request starts up to one interval before the first
+		// candle that was asked for.
 		const firstAsked = Math.floor(endTime / intervalMs) - (limit - 1);
-		const oldestKept = Math.floor(Math.max(now, context.now()) / intervalMs) - (RETAINED_CANDLES - 1);
+		const oldestKept = Math.floor(Math.max(latest, context.now()) / intervalMs) - (RETAINED_CANDLES - 1);
 		const pastRetention = candles.length < limit && firstAsked < oldestKept;
 		const newestFirst = [...candles].reverse();
 		const render = (kept: readonly Candle[]) => {

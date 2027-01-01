@@ -283,6 +283,45 @@ describe("get_candles", () => {
 			},
 		);
 
+		test.each([
+			["the market lookup", false, 1],
+			["the market lookup", false, 100],
+			["a retry", true, 1],
+			["a retry", true, 100],
+		])(
+			"a minute that began by %s and was then set back keeps the note (retry %s, limit %i)",
+			async (_, retry, limit) => {
+				let now = NOW - 100;
+				const session = await connect({
+					handler: { now: () => now },
+					routes: {
+						metaAndAssetCtxs: () => {
+							if (!retry) now = NOW + 10;
+							return perpSnapshot();
+						},
+						candleSnapshot: (body, call) => {
+							if (retry && call === 1) {
+								now = NOW + 10;
+								return new Response(null, { status: 503 });
+							}
+							now = NOW - 50;
+							return kept(body);
+						},
+					},
+				});
+				const { structured } = await callOk(session, "get_candles", {
+					market: "perp:BTC",
+					interval: "1m",
+					limit,
+					endTime: new Date(NOW - (5001 - limit) * MINUTE).toISOString(),
+				});
+				expect(session.info.count("candleSnapshot")).toBe(retry ? 2 : 1);
+				expect(structured?.candles).toHaveLength(limit - 1);
+				expect(structured?.note).toContain("5,000 most recent candles");
+				await session.close();
+			},
+		);
+
 		test("a full page has no note, the last one the exchange keeps included", async () => {
 			expect((await read(NOW)).note).toBeNull();
 			const last = await read(OLDEST_KEPT + 99 * MINUTE);
