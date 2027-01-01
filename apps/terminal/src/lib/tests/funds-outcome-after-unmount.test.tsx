@@ -2,6 +2,7 @@
 
 import { i18n } from "@lingui/core";
 import { ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
+import { ExchangeRequestInvalidatedError } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createMemoryHistory,
@@ -14,6 +15,7 @@ import {
 import { act, type ButtonHTMLAttributes, createElement, type ReactNode, useSyncExternalStore } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-toast";
 import { GlobalModals } from "@/components/trade/components/global-modals";
 import {
 	getGlobalModalOpening,
@@ -58,12 +60,13 @@ vi.mock("sonner", () => {
 	};
 });
 
+const balances = vi.hoisted(() => ({ accountAbstraction: "disabled" }));
 const sdk = vi.hoisted(() => ({
 	legalCheck: vi.fn(),
 	preTransferCheck: vi.fn(),
 	userAbstraction: vi.fn(),
 	assertFreshGeoAllowed: vi.fn(),
-	user: { spotSend: vi.fn(), usdClassTransfer: vi.fn(), withdraw3: vi.fn() },
+	user: { sendAsset: vi.fn(), spotSend: vi.fn(), usdClassTransfer: vi.fn(), withdraw3: vi.fn() },
 }));
 
 vi.mock("@sairn/ui", () => {
@@ -144,12 +147,12 @@ vi.mock("@/lib/hyperliquid/markets/use-spot-tokens", () => ({
 vi.mock("@/hooks/trade/use-account-balances", async () => {
 	const { useHyperliquidSession } = await import("./harness/wallet-session-stage");
 	return {
-		isSupportedAccountAbstraction: (value: unknown) => value === "disabled",
+		isSupportedAccountAbstraction: (value: unknown) => value === "disabled" || value === "unifiedAccount",
 		isTokenSpotBalance: (balance: object) => "token" in balance,
 		useDefaultDexBalances: () => {
 			const connected = useHyperliquidSession().clientKey !== "disconnected";
 			return {
-				accountAbstraction: connected ? "disabled" : null,
+				accountAbstraction: connected ? balances.accountAbstraction : null,
 				marginSummary: null,
 				perpSummary: null,
 				spotAvailableAfterMaintenance: null,
@@ -324,10 +327,11 @@ const DIALOGS = {
 	Withdraw: { method: "withdraw3", success: "Withdrawal submitted", unknown: "Withdrawal status unknown" },
 } as const;
 type Dialog = keyof typeof DIALOGS;
-type Outcome = "success" | "unknown" | "rejection";
+type Outcome = "success" | "unknown" | "rejection" | "stopped";
 const DIALOG_NAMES = Object.keys(DIALOGS) as Dialog[];
 const OUTCOMES: Outcome[] = ["success", "unknown", "rejection"];
 const REJECTION = "Exchange says no";
+const STOPPED = "The active wallet or network changed. Review the account and try again.";
 
 describe("a funds request in flight while its dialog unmounts", () => {
 	let container: HTMLDivElement;
@@ -368,6 +372,7 @@ describe("a funds request in flight while its dialog unmounts", () => {
 			JSON.stringify({ version: 1, epoch: "11111111-1111-4111-8111-111111111111", state: "active" }),
 		);
 		resetWalletSessionStage("connected");
+		balances.accountAbstraction = "disabled";
 		resetSendDraft();
 		notices.list = [];
 		notices.dismissed = [];
@@ -392,6 +397,7 @@ describe("a funds request in flight while its dialog unmounts", () => {
 					QueryClientProvider,
 					{ client },
 					createElement(Notices),
+					createElement(AccountOutcomeHost),
 					createElement(RouterProvider, { router: router as never }),
 				),
 			),
@@ -449,13 +455,14 @@ describe("a funds request in flight while its dialog unmounts", () => {
 		await flush();
 	}
 
-	async function submitHeld(dialog: Dialog) {
-		const call = sdk.user[DIALOGS[dialog].method];
+	async function submitHeld(dialog: Dialog, method: keyof typeof sdk.user = DIALOGS[dialog].method) {
+		const call = sdk.user[method];
 		call.mockReturnValue(
 			new Promise((resolve, reject) => {
 				settleHeld = (outcome) => {
 					if (outcome === "success") resolve({ status: "ok", response: { type: "default" } });
 					else if (outcome === "unknown") reject(new HttpRequestError({ detail: "Request timed out" }));
+					else if (outcome === "stopped") reject(new ExchangeRequestInvalidatedError());
 					else reject(new ApiRequestError({ status: "err", response: REJECTION }));
 				};
 			}),
@@ -511,6 +518,7 @@ describe("a funds request in flight while its dialog unmounts", () => {
 		if (outcome === "success") expect(shownNotices()).toEqual([`success: ${success}`]);
 		if (outcome === "unknown") expect(shownNotices()).toEqual([`warning: ${unknown}`]);
 		if (outcome === "rejection") expect(shownNotices()).toEqual([`error: ${REJECTION}`]);
+		if (outcome === "stopped") expect(shownNotices()).toEqual([`error: ${STOPPED}`]);
 	}
 
 	it.each(DIALOG_NAMES)("%s reports the result and closes when nothing interrupts it", async (dialog) => {
@@ -565,11 +573,70 @@ describe("a funds request in flight while its dialog unmounts", () => {
 		await flush();
 		await settle("success");
 
-		expect(shownNotices().join("")).not.toContain(DIALOGS[dialog].success);
-		expect(notices.dismissed).toEqual(notices.list.map((notice) => notice.id));
+		expect(notices.list).toEqual([]);
 		act(() => setWalletSessionStage("connected"));
 		await flush();
-		expect(shownNotices().join("")).not.toContain(DIALOGS[dialog].success);
+		expectReported(dialog, "success");
+	});
+
+	describe.each(["wallet-missing", "signed-out", "reconnecting-other-account"] as const)(
+		"when the answer arrives during %s",
+		(away) => {
+			it.each(DIALOG_NAMES.flatMap((dialog) => OUTCOMES.map((outcome): [Dialog, Outcome] => [dialog, outcome])))(
+				"%s shows a %s once the same account is back, and never to another one",
+				async (dialog, outcome) => {
+					const settle = await submitHeld(dialog);
+					act(() => setWalletSessionStage(away));
+					await flush();
+					await settle(outcome);
+					expect(notices.list).toEqual([]);
+
+					for (const stage of ["connected-other-owner", "reconnecting-other-account", away] as const) {
+						act(() => setWalletSessionStage(stage));
+						await flush();
+						expect(notices.list).toEqual([]);
+					}
+
+					act(() => setWalletSessionStage("connected"));
+					await flush();
+					expectReported(dialog, outcome);
+					expect(storedModal).toBeNull();
+
+					act(() => setWalletSessionStage(away));
+					act(() => setWalletSessionStage("connected"));
+					await flush();
+					expect(notices.list).toHaveLength(1);
+				},
+			);
+		},
+	);
+
+	it.each(DIALOG_NAMES)("%s reports a started request that stops unsent after its dialog unmounts", async (dialog) => {
+		const settle = await submitHeld(dialog);
+		await goBack();
+		await settle("stopped");
+
+		expectReported(dialog, "stopped");
+		expect(storedModal).toBeNull();
+	});
+
+	describe("from a unified account", () => {
+		beforeEach(async () => {
+			balances.accountAbstraction = "unifiedAccount";
+			act(() => setWalletSessionStage("connected"));
+			await flush();
+		});
+
+		it.each(OUTCOMES)("Send still reports a %s once through sendAsset", async (outcome) => {
+			const settle = await submitHeld("Send", "sendAsset");
+			expect(sdk.user.spotSend).not.toHaveBeenCalled();
+			await goBack();
+			await settle(outcome);
+
+			expectReported("Send", outcome);
+			expect(storedModal).toBeNull();
+			expect(input("Amount")).toBeNull();
+		});
 	});
 
 	it.each(DIALOG_NAMES)("%s sends and reports nothing when the dialog unmounts before the SDK call", async (dialog) => {

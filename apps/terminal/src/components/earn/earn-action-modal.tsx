@@ -331,7 +331,7 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 		submissionRef.current = submission;
 		const isCurrent = () => submissionIdentityRef.current === identity && submissionSequenceRef.current === sequence;
 		const tokenLabel = row.displayName;
-		const notices = accountOutcomeToast({ env, owner: clientKey });
+		const notices = accountOutcomeToast({ env, owner: clientKey }, { waitsForAccount: true });
 		let failure: { error: unknown } | null = null;
 		setIsSubmitting(true);
 		try {
@@ -363,7 +363,7 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 				{ duration: FUNDS_OUTCOME_TOAST_DURATION_MS },
 			);
 		}
-		if (!settled.unmounted) onOpenChange(false);
+		if (current || settled.sameAccount) onOpenChange(false);
 	}
 
 	function reportFailure(error: unknown, notices: ReturnType<typeof accountOutcomeToast>) {

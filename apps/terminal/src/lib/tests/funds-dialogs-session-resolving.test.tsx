@@ -425,7 +425,10 @@ describe("funds dialogs while the wallet session resolves", () => {
 
 				resolveRequest({ status: "ok", response: { type: "default" } });
 				await flush();
-				expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: SESSION_OWNER });
+				expect(scopedOutcomes).toHaveBeenCalledWith(
+					{ env: "Mainnet", owner: SESSION_OWNER },
+					{ waitsForAccount: true },
+				);
 				expect(toastMocks.success.mock.calls.map((call) => call[0])).toEqual([success]);
 				expect(onOpenChange).toHaveBeenCalledWith(false);
 			},
@@ -559,7 +562,7 @@ describe("funds dialogs while the wallet session resolves", () => {
 			["Send", "directory-initialising-other-account", "success"],
 			["Send", "directory-initialising-other-account", "ambiguous failure"],
 		] as const)(
-			"%s reports nothing and stays open when a %s session receives the settled account's %s",
+			"%s stays open when a %s session receives the settled account's %s, which waits for that account",
 			async (label, stage, outcome) => {
 				const onOpenChange = vi.fn();
 				const request = await submitHeldRequest(label, onOpenChange);
@@ -568,9 +571,14 @@ describe("funds dialogs while the wallet session resolves", () => {
 				settle(request, outcome);
 				await flush();
 
-				expect(toastMocks.success).not.toHaveBeenCalled();
-				expect(toastMocks.warning).not.toHaveBeenCalled();
+				const { success, unknown } = DIALOGS[label];
+				expect(toastMocks.success.mock.calls.map((call) => call[0])).toEqual(outcome === "success" ? [success] : []);
+				expect(toastMocks.warning.mock.calls.map((call) => call[0])).toEqual(outcome === "success" ? [] : [unknown]);
 				expect(toastMocks.error).not.toHaveBeenCalled();
+				expect(scopedOutcomes).toHaveBeenCalledWith(
+					{ env: "Mainnet", owner: SESSION_OWNER },
+					{ waitsForAccount: true },
+				);
 				expect(onOpenChange).not.toHaveBeenCalled();
 			},
 		);

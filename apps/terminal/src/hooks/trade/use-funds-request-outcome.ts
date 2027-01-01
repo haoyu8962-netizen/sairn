@@ -11,8 +11,10 @@ export interface FundsRequestAttempt {
 interface FundsRequestSettlement {
 	/** The dialog that submitted the request is no longer mounted. */
 	unmounted: boolean;
-	/** The request reached the SDK and its result belongs to the user even though the dialog lost it. */
+	/** The request reached the SDK, so its result is owed to the account that sent it, whatever is on screen now. */
 	reports: boolean;
+	/** The dialog is still mounted for the account that sent the request. */
+	sameAccount: boolean;
 	/** The dialog on screen is still the opening that sent the request. */
 	closes: boolean;
 }
@@ -23,8 +25,8 @@ interface FundsRequestSettlement {
  * outcome is still owed to the account that sent it, so an attempt records the account scope (network and
  * owner) and the modal opening at the click, and `useExchange`'s `onRequestStart` marks it started.
  *
- * - `reports` is true for a started request whose dialog unmounted or still shows the same account. The notice
- *   itself is bound to its account by `accountOutcomeToast`.
+ * - `reports` is true for every started request. Whether another account, or none, is in front is not decided here:
+ *   `accountOutcomeToast` with `waitsForAccount` shows the notice to its own account only, when it is back.
  * - `closes` is true only while the same opening is still shown to the same account.
  * - A dialog that unmounts with a started request ends its opening in the store at once. A dialog mounted later
  *   is therefore always a new opening, which a late answer never closes.
@@ -66,7 +68,8 @@ export function useFundsRequestOutcome(scope: string) {
 		const sameScope = !unmounted && scopeRef.current === attempt.scope;
 		return {
 			unmounted,
-			reports: attempt.started && (unmounted || sameScope),
+			reports: attempt.started,
+			sameAccount: sameScope,
 			closes: attempt.started && sameScope && attempt.opening === getGlobalModalOpening(),
 		};
 	}

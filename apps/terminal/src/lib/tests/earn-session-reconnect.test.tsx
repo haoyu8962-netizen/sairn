@@ -10,6 +10,7 @@ import { act, createElement, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EarnPage } from "@/components/earn/earn-page";
+import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-toast";
 import { createI18nRoot } from "./harness/react";
 import {
 	resetWalletSessionStage,
@@ -299,7 +300,16 @@ describe("the Earn dialog and its result across a wallet reconnect", () => {
 	}
 
 	function renderPage(shown = true) {
-		act(() => root.render(createElement(QueryClientProvider, { client }, shown ? createElement(EarnPage) : null)));
+		act(() =>
+			root.render(
+				createElement(
+					QueryClientProvider,
+					{ client },
+					createElement(AccountOutcomeHost),
+					shown ? createElement(EarnPage) : null,
+				),
+			),
+		);
 	}
 
 	function click(testId: string) {
@@ -562,16 +572,19 @@ describe("the Earn dialog and its result across a wallet reconnect", () => {
 			expect(getInput(container).value).toBe("7");
 		});
 
-		it.each(["connected-other-owner", "reconnecting-other-account", "signed-out"] as const)(
-			"shows nothing and closes nothing for %s",
+		it.each(["connected-other-owner", "reconnecting-other-account", "wallet-missing", "signed-out"] as const)(
+			"shows nothing and closes nothing for %s, and reports once the account is back",
 			async (stage) => {
 				const settle = await sendSupply();
 				await goTo(stage);
-				await settle("success");
+				await settle("unknown");
 
 				expect(publishedNotices()).toHaveLength(0);
 				expect(dialogOpen()).toBe("true");
 				expect(getInput(container).value).toBe("");
+
+				await goTo("connected");
+				expect(showNotice().textContent).toBe(NOTICES.unknown);
 			},
 		);
 
@@ -581,8 +594,9 @@ describe("the Earn dialog and its result across a wallet reconnect", () => {
 			await goTo("connected-other-owner");
 			await settle("success");
 
-			expect(showNotice().textContent).toBe("");
-			expect(toastMocks.dismiss).toHaveBeenCalledOnce();
+			expect(publishedNotices()).toHaveLength(0);
+			await goTo("connected");
+			expect(showNotice().textContent).toBe(NOTICES.success);
 		});
 	});
 

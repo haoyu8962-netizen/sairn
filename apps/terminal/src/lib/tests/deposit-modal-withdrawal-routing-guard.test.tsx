@@ -1454,7 +1454,7 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 				"Withdrawal submitted",
 				expect.objectContaining({ description: expect.anything() }),
 			);
-			expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER });
+			expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER }, { waitsForAccount: true });
 			expect(getToastText(toastMocks.success.mock.calls[0])).toBe(
 				"Withdrawal submitted You'll receive $1.00 on Arbitrum after confirmation.",
 			);
@@ -1583,7 +1583,7 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			] as const;
 
 			it.each(OUTCOMES)(
-				"reports nothing and keeps the dialog for a $outcome of the settled account",
+				"keeps the dialog for a $outcome of the settled account, which waits for that account",
 				async ({ failure }) => {
 					await releaseHeldSdkAfter(async () => {
 						testState.walletSession = "resolving-other-account";
@@ -1591,9 +1591,10 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 					}, failure);
 
 					expect(testState.exchangeSdkCalls.get(method)).toHaveBeenCalledOnce();
-					expect(toastMocks.success).not.toHaveBeenCalled();
-					expect(toastMocks.warning).not.toHaveBeenCalled();
+					expect(toastMocks.success).toHaveBeenCalledTimes(failure ? 0 : 1);
+					expect(toastMocks.warning).toHaveBeenCalledTimes(failure ? 1 : 0);
 					expect(toastMocks.error).not.toHaveBeenCalled();
+					expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER }, { waitsForAccount: true });
 					expect(closeDepositModal).not.toHaveBeenCalled();
 				},
 			);
@@ -1661,7 +1662,7 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 					}, failure);
 
 					expect(testState.exchangeSdkCalls.get(method)).toHaveBeenCalledOnce();
-					expect(scopedOutcomes).toHaveBeenLastCalledWith({ env: "Mainnet", owner: OWNER });
+					expect(scopedOutcomes).toHaveBeenLastCalledWith({ env: "Mainnet", owner: OWNER }, { waitsForAccount: true });
 					expect(toastMocks.success).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0);
 					expect(toastMocks.warning).toHaveBeenCalledTimes(outcome === "unknown" ? 1 : 0);
 					expect(toastMocks.error).toHaveBeenCalledTimes(outcome === "rejection" ? 1 : 0);

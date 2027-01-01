@@ -4,7 +4,7 @@ import { act, createContext, useContext } from "react";
 import type { Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
+import { AccountOutcomeHost, accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { Toaster } from "@/components/ui/sonner";
 import { createI18nRoot } from "./harness/react";
 
@@ -32,6 +32,7 @@ describe("account-scoped funds receipts", () => {
 			root.render(
 				<Identity.Provider value={value}>
 					<Toaster />
+					<AccountOutcomeHost />
 				</Identity.Provider>,
 			),
 		);
@@ -142,6 +143,45 @@ describe("account-scoped funds receipts", () => {
 		await flush();
 		setIdentity({ env: "Testnet", clientKey: "disconnected", held: true });
 		expect(container.textContent).not.toContain("123.45");
+	});
+
+	it.each([
+		{ ...initial, clientKey: "disconnected" },
+		{ ...initial, clientKey: "0xdef" },
+		{ ...initial, env: "Testnet" },
+	])("shows a sent request's outcome that arrived under %j once its account is back", async (away) => {
+		const notices = accountOutcomeToast({ env: initial.env, owner: "0xABC" }, { waitsForAccount: true });
+		setIdentity(away);
+		notices.warning("Send status unknown", { duration: Infinity, description: "Check your balances" });
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
+
+		setIdentity({ ...initial, clientKey: "0xdef" });
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
+
+		setIdentity(initial);
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(1);
+		expect(container.textContent).toContain("Send status unknown");
+		expect(container.textContent).toContain("Check your balances");
+
+		act(() => void toast.dismiss());
+		await flush(1000);
+		setIdentity(away);
+		setIdentity(initial);
+		await flush(1000);
+		expect(container.querySelectorAll("[data-sonner-toast]")).toHaveLength(0);
+	});
+
+	it("shows a sent request's outcome at once during a reconnect of its account", async () => {
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		accountOutcomeToast({ env: initial.env, owner: initial.clientKey }, { waitsForAccount: true }).success(
+			"Sent 1 USDC",
+		);
+		await flush(1000);
+		expect(container.textContent).toContain("Sent 1 USDC");
 	});
 
 	it.each([

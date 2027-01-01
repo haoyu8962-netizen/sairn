@@ -108,7 +108,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		spotStateStatus === "success" && perpStateStatus === "success" && !isDataStale && !hasBalanceError;
 	const accountModeReady = isSupportedAccountAbstraction(accountAbstraction);
 	const { clientKey, env, exchangeLifecycle, sessionMode: exchangeSessionMode } = useHyperliquid();
-	const toast = accountOutcomeToast({ env, owner: clientKey });
+	const toast = accountOutcomeToast({ env, owner: clientKey }, { waitsForAccount: true });
 	const liveSubmissionIdentityKey = [
 		env,
 		clientKey.toLowerCase(),

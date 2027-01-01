@@ -603,6 +603,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/use-asset-leverage.test.tsx \
   src/lib/tests/funds-dialog-display-submit.test.tsx \
   src/lib/tests/funds-outcome-after-unmount.test.tsx \
+  src/lib/tests/account-outcome-toast.test.tsx \
   src/lib/tests/funds-action-balances.test.tsx \
   src/lib/tests/exchange-action-acknowledgement.test.ts \
   src/lib/tests/funds-destination-rules.test.ts \

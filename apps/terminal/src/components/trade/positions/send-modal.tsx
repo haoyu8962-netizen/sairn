@@ -610,7 +610,7 @@ function SendModalBody({ onOpenChange, initialAsset, initialAccountType, open }:
 		const submissionSequence = ++submissionSequenceRef.current;
 		const method = usesTradingAccount || activeAccountType === "perp" ? "sendAsset" : "spotSend";
 		const dex = usesTradingAccount ? "spot" : "";
-		const toast = accountOutcomeToast({ env, owner: clientKey });
+		const toast = accountOutcomeToast({ env, owner: clientKey }, { waitsForAccount: true });
 		const submission: SendSubmission = {
 			identity: submissionIdentity,
 			sequence: submissionSequence,

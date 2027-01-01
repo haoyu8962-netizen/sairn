@@ -225,6 +225,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 	const queryClient = useQueryClient();
 	const { clientKey, env, info, sessionMode } = useHyperliquid();
 	const toast = accountOutcomeToast({ env, owner: clientKey });
+	const withdrawalToast = accountOutcomeToast({ env, owner: clientKey }, { waitsForAccount: true });
 	const isTestnet = useIsTestnet();
 	const depositAvailability = useDepositAvailability();
 	const depositTxChain = isTestnet ? arbitrumSepolia : arbitrum;
@@ -1253,7 +1254,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 	function notifyWithdrawalSubmitted(amount: string, routeFee: string, activationFee: string) {
 		const netReceived = formatNumber(getWithdrawalNetReceived(amount, routeFee) ?? "0", 2);
 		const chargedActivationFee = isPositiveDecimal(activationFee) ? formatNumber(activationFee, 2) : null;
-		toast.success(t`Withdrawal submitted`, {
+		withdrawalToast.success(t`Withdrawal submitted`, {
 			description: (
 				<span className="flex flex-col gap-1 tabular-nums">
 					<span>
@@ -1274,11 +1275,11 @@ export function DepositModal({ onSurfaceChange }: Props) {
 
 	function notifyWithdrawalFailure(error: unknown) {
 		if (error instanceof FundsActionFeedbackCause) {
-			toast.error(formatFundsActionFeedback(error.code, (descriptor) => t(descriptor)));
+			withdrawalToast.error(formatFundsActionFeedback(error.code, (descriptor) => t(descriptor)));
 			return;
 		}
 		if (isAmbiguousExchangeActionError(error)) {
-			toast.warning(t`Withdrawal status unknown`, {
+			withdrawalToast.warning(t`Withdrawal status unknown`, {
 				icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
 				description: t`Check your balances and the Deposits & Withdrawals history before retrying.`,
 				duration: Infinity,
@@ -1286,7 +1287,9 @@ export function DepositModal({ onSurfaceChange }: Props) {
 			});
 			return;
 		}
-		toast.error(formatExchangeActionError(error, t`Withdrawal failed`, (descriptor) => t(descriptor), numberFormat));
+		withdrawalToast.error(
+			formatExchangeActionError(error, t`Withdrawal failed`, (descriptor) => t(descriptor), numberFormat),
+		);
 	}
 
 	async function handleWithdrawalPrerequisiteRetry() {
