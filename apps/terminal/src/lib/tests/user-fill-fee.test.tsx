@@ -167,14 +167,19 @@ describe.each(SURFACES)("the fee of a fill in %s", (_name, Surface, isMobile) =>
 		["a $10 spot buy", "0.00000007", "0.00000007 BTC"],
 		["a fee with all ten decimals of UBTC", "0.0000035123", "0.0000035123 BTC"],
 		["a fee just under the fifth decimal", "0.0000099", "0.0000099 BTC"],
+		["the smallest fee five decimals can show", "0.00001", "0.00001 BTC"],
+		["a $2,100 spot buy", "0.000015", "0.000015 BTC"],
+		["a $5,000 spot buy", "0.000035", "0.000035 BTC"],
+		["a fee just under 0.001", "0.0009999", "0.0009999 BTC"],
 		["a rebate", "-0.0000035", "-0.0000035 BTC"],
-	])("keeps the exchange's digits when five decimals cannot show it: %s", (_case, fee, expected) => {
+		["a rebate above the fifth decimal", "-0.000015", "-0.000015 BTC"],
+	])("keeps the exchange's digits for a fee below 0.001: %s", (_case, fee, expected) => {
 		expect(renderFee(fee, "UBTC")).toBe(expected);
 	});
 
 	it.each([
-		["the smallest fee five decimals can show", "0.00001", "0.00001 BTC"],
-		["a larger fee", "0.00012345678", "0.00012 BTC"],
+		["a fee of 0.001", "0.001", "0.00100 BTC"],
+		["a larger fee", "0.0012345678", "0.00123 BTC"],
 		["a larger rebate", "-0.0012", "-0.00120 BTC"],
 		["no fee", "0", "0.00000 BTC"],
 		["no fee with decimals", "0.0", "0.00000 BTC"],

@@ -8,8 +8,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
-- Trade history and TWAP fills no longer show a small fee as zero. A spot buy pays its fee in the coin you bought, so the
-  fee on a $500 BTC buy read 0.00000 BTC; it now reads 0.0000035 BTC.
+- Trade history and TWAP fills no longer show a small fee as zero or round it heavily. A spot buy pays its fee in the
+  coin you bought, so the fee on a $500 BTC buy read 0.00000 BTC; it now reads 0.0000035 BTC. Fees below 0.001 are shown
+  exactly.
 - The TWAP option "Randomize timing" is now called "Randomize size". On Hyperliquid it varies the size of each suborder by
   up to 20%, while the suborders still go out at a fixed interval. What it does has not changed.
 - TWAP sizes on a market that is no longer listed keep every decimal, where a small one used to show as 0.0000, and
