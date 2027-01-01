@@ -781,6 +781,31 @@ describe("recovery of chart series", () => {
 			expectWorkKept();
 		});
 
+		it.each([5, 20, 29])(
+			"loads a market picked %i seconds after opening while the first one keeps failing",
+			async (seconds) => {
+				exchange.failure = failsFor("BTC", "1m");
+				await show("BTC", "1");
+				await advance(seconds * 1_000);
+				await show("HYPE", "1");
+				await advance(15_000);
+
+				expect(retryButton()).toBeNull();
+				await expectLive("HYPE", "1", closingBar, closedValues);
+			},
+		);
+
+		it("offers Retry after 30 seconds when the only market keeps failing", async () => {
+			exchange.failure = failsFor("BTC", "1m");
+			await show("BTC", "1");
+			await advance(29_000);
+			expect(retryButton()).toBeNull();
+			await advance(1_500);
+
+			expect(retryButton()).not.toBeNull();
+			expect(FakeLibrary.created).toBe(2);
+		});
+
 		it("offers Retry although another market still waits for older history", async () => {
 			await show("BTC", "1");
 			exchange.failure = offline;

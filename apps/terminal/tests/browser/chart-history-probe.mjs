@@ -25,6 +25,7 @@ const SECOND_OPEN = [60_450, 60_460, 60_440, 60_455, 10];
 const SECOND = [60_450, 60_700, 60_300, 60_600, 80];
 const THIRD_OPEN = [60_600, 60_650, 60_550, 60_610, 7];
 const THIRD = [60_600, 60_660, 60_550, 60_620, 8];
+const QUIET_HYPE = [30, 32, 28, 31, 5];
 const PAGE_TIMEOUT_MS = 90_000;
 const ERROR_TIMEOUT_MS = 40_000;
 const PARALLEL_PAGES = 4;
@@ -54,8 +55,11 @@ async function until(step, read, accepts, timeoutMs = 10_000) {
 	}
 }
 
-// The clock starts 5 s into an hour, so that no bar closes before the scenario moves it.
+// The clock starts 5 s into an hour, so that no bar closes before the scenario moves it. WebKit runs this twice in the
+// chart's frame, which would move its clock twice as far.
 function installClock() {
+	if (window.isClockInstalled) return;
+	window.isClockInstalled = true;
 	const RealDate = Date;
 	if (window.top === window) {
 		const now = RealDate.now();
@@ -452,6 +456,39 @@ const scenarios = {
 		await showHighs("the other one follows the next day", [CLOSED[3]]);
 		await call("setResolution", "1D");
 		await shows("the daily chart has the same candles", [today, today + DAY], [QUIET, CLOSED]);
+	},
+
+	"an indicator's daily data fails once and the chart scrolls back": async (chart) => {
+		const { call, failed, loaded } = chart;
+		await call("setResolution", "60");
+		const { size } = await loaded("BTC", "60");
+		await call("setFailing", { interval: "1d" });
+		await call("addYearHigh");
+		await failed(1);
+		await call("setFailing");
+		await call("scrollBack", 24 * 60);
+		await loaded("BTC", "60", size + 300);
+		await until(
+			"the indicator has the highest daily close",
+			() => call("readYearHighs"),
+			(values) => JSON.stringify(values) === JSON.stringify([QUIET[3]]),
+		);
+	},
+
+	"the device clock is twelve hours slow": async ({ call, closeBar, hasNoError, loaded, shows }) => {
+		await call("setDeviceLead", -720 * MINUTE);
+		await call("setMarket", "HYPE");
+		const { size } = await loaded("HYPE", "1");
+		const bar = await call("openBar", "1m");
+		await call("trade", "HYPE", "1m", bar, CLOSED);
+		await shows("the next trade brings the twelve hours", [bar - MINUTE, bar], [QUIET_HYPE, CLOSED], size + 700);
+		const asked = (await call("requests")).length;
+		await closeBar();
+		await call("trade", "HYPE", "1m", bar + MINUTE, SECOND);
+		await shows("the stream goes on", [bar, bar + MINUTE], [CLOSED, SECOND], size + 700);
+		await pause(5_000);
+		check((await call("requests")).length === asked, "nothing is loaded again", await call("requests"));
+		await hasNoError("no error covers the chart");
 	},
 
 	"a market whose first load failed loads on return": async (chart) => {

@@ -436,6 +436,7 @@ describe("candle series", () => {
 		reloaded.load(bar(0, 101, 1));
 		reloaded.open();
 		reloaded.exchange(...missed(501));
+		vi.setSystemTime(START + 500 * MINUTE_MS);
 		reloaded.series.interrupt();
 		await reloaded.requests[0]?.answer();
 		await vi.advanceTimersByTimeAsync(MINUTE_MS);
@@ -449,6 +450,7 @@ describe("candle series", () => {
 		chart.load(bar(0, 101, 1));
 		chart.open();
 		chart.exchange(bar(1, 110, 1), bar(2, 120, 1));
+		vi.setSystemTime(START + 2 * MINUTE_MS);
 		chart.series.push(bar(2, 120, 1));
 		await chart.requests[0]?.answer();
 		await vi.advanceTimersByTimeAsync(MINUTE_MS);
@@ -620,6 +622,7 @@ describe("candle series", () => {
 		chart.onReload.mockImplementation(chart.series.close);
 		chart.open();
 		chart.exchange(...Array.from({ length: 501 }, (_, index) => bar(index, 101, 1)));
+		vi.setSystemTime(START + 500 * MINUTE_MS);
 		chart.series.push(bar(500, 101, 1));
 		await chart.requests[0]?.answer();
 
@@ -627,6 +630,62 @@ describe("candle series", () => {
 		expect(chart.library).toEqual([]);
 		expect(chart.requests).toHaveLength(1);
 	});
+
+	it.each([
+		["missed more than 500 bars", 1, 0],
+		["misses the newest loaded bar on the exchange", 1, 1],
+		["was empty", 0, 0],
+	])("adds the bars in place when a reload would end before them on a slow device and the chart %s", async (...row) => {
+		const [, loaded, firstKept] = row;
+		const missed = Array.from({ length: 721 }, (_, index) => bar(index, 101, 9)).slice(firstKept);
+		for (const [behindMs, isReloaded] of [
+			[MINUTE_MS - 1, true],
+			[MINUTE_MS, false],
+			[720 * MINUTE_MS, false],
+		] as const) {
+			vi.setSystemTime(START + 720 * MINUTE_MS - behindMs);
+			const chart = setup();
+			chart.load(...(loaded ? [bar(0, 101, 1)] : []));
+			chart.open();
+			chart.exchange(...missed);
+			chart.series.push(bar(720, 101, 9));
+			await chart.requests[0]?.answer();
+			chart.series.push(bar(721, 110, 1));
+			await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+			expect(chart.onReload).toHaveBeenCalledTimes(isReloaded ? 1 : 0);
+			if (isReloaded) continue;
+			expect(chart.library).toEqual([...(firstKept ? [bar(0, 101, 1)] : []), ...missed, bar(721, 110, 1)]);
+			expect(chart.requests).toHaveLength(1);
+		}
+	});
+
+	it.each([0, 1, 3])(
+		"goes on after the library throws on candle %i, as an indicator without its own data does",
+		async (failing) => {
+			const chart = setup();
+			const add = chart.onBar.getMockImplementation();
+			chart.onBar.mockImplementation((next) => {
+				const { time } = next;
+				add?.(next);
+				if (time === bar(failing, 0, 0).time) throw new Error("BarSet has no value at index -1");
+			});
+			chart.load();
+			chart.open();
+			const candles = [bar(0, 101, 1), bar(1, 110, 1), bar(2, 120, 1)];
+			chart.exchange(...candles);
+
+			chart.series.push(bar(2, 120, 1));
+			await chart.requests[0]?.answer();
+			chart.series.push(bar(3, 130, 1));
+			chart.series.push(bar(4, 140, 1));
+			await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+			expect(chart.library).toEqual([...candles, bar(3, 130, 1), bar(4, 140, 1)]);
+			expect(chart.requests).toHaveLength(1);
+			expect(chart.onReload).not.toHaveBeenCalled();
+		},
+	);
 
 	it("takes every frame after the confirmation, also one that corrects the volume down", () => {
 		const chart = setup();
