@@ -548,6 +548,60 @@ describe("OrderReconciliation", () => {
 		expect(findQueueForAsset(61)?.size).toBeUndefined();
 	});
 
+	describe("a position TP/SL replacement whose placement reply was lost", () => {
+		const cloid = "0x00000000000000000000000000000064" as const;
+		const NOT_PLACED = "The existing TP/SL was cancelled, but the new TP/SL was not placed.";
+
+		function reconcile(existingTpSlCancelled: boolean | undefined, status: OrderProcessingStatus, reloaded = false) {
+			const feedback = { title: { id: "tpsl-title", message: "Position TP/SL" }, market: "BTC", existingTpSlCancelled };
+			const queueId = reloaded
+				? "tpsl-replacement"
+				: addOrderQueueItem({ ...feedback, owner: USER, env: "Mainnet", status: "confirming" });
+			getPendingOrderActions().add({
+				env: "Mainnet",
+				user: USER,
+				intentKey: "position-tpsl",
+				queueId,
+				exclusiveAssetLock: true,
+				feedback,
+				children: [{ assetId: 64, cloid }],
+			});
+			mocks.orderUpdatesData = [{ order: { cloid }, status }];
+			act(() => root.render(createReconciliation()));
+			const item = getOrderQueueItem(queueId);
+			if (!item) throw new Error("Expected the TP/SL notification");
+			expect(hasPendingOrderForAssets("Mainnet", USER, [64])).toBe(false);
+			return { item, copy: getOrderNotificationCopy(item, (descriptor) => i18n._(descriptor), getNumberFormatters()) };
+		}
+
+		it.each([
+			{ status: "reduceOnlyRejected", reloaded: false },
+			{ status: "badTriggerPxRejected", reloaded: false },
+			{ status: "reduceOnlyRejected", reloaded: true },
+		] as const)("says the old TP/SL is gone when it is found $status (after a reload: $reloaded)", (found) => {
+			const { item, copy } = reconcile(true, found.status, found.reloaded);
+
+			expect(item.status).toBe("failed");
+			expect(JSON.stringify(copy)).toContain(NOT_PLACED);
+			expect(JSON.stringify(copy)).toContain("The exchange did not accept the order.");
+		});
+
+		it.each([undefined, false])("keeps the general text when no TP/SL was cancelled first (%s)", (cancelled) => {
+			const { item, copy } = reconcile(cancelled, "reduceOnlyRejected");
+
+			expect(item.status).toBe("failed");
+			expect(JSON.stringify(copy)).not.toContain(NOT_PLACED);
+			expect(JSON.stringify(copy)).toContain("The exchange did not accept the order.");
+		});
+
+		it("does not claim the new TP/SL is missing when it is found resting", () => {
+			const { item, copy } = reconcile(true, "open");
+
+			expect(item.status).toBe("success");
+			expect(JSON.stringify(copy)).not.toContain(NOT_PLACED);
+		});
+	});
+
 	it("restores close-all metadata and updates each child without claiming positions are flat", () => {
 		const firstCloid = "0x00000000000000000000000000000062" as const;
 		const secondCloid = "0x00000000000000000000000000000063" as const;

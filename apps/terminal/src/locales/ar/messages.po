@@ -8557,7 +8557,7 @@ msgstr "لم تُرجع المنصة الحالة النهائية للأمر. �
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "لم تُرجع المنصة الحالة النهائية لأمر TWAP. راجع أوامر TWAP النشطة قبل إعادة المحاولة."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "تم إلغاء TP/SL الحالي، لكن لم يتم وضع TP/SL الجديد."
 

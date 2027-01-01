@@ -8557,7 +8557,7 @@ msgstr "एक्सचेंज ने ऑर्डर की अंतिम �
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "एक्सचेंज ने TWAP की अंतिम स्थिति नहीं लौटाई। दोबारा प्रयास करने से पहले सक्रिय TWAP ऑर्डर जाँचें।"
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "मौजूदा TP/SL रद्द कर दिया गया, लेकिन नया TP/SL नहीं लगाया जा सका।"
 

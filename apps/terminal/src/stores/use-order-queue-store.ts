@@ -32,6 +32,8 @@ export interface OrderQueueMetadata {
 	slPrice?: string;
 	children?: OrderQueueChild[];
 	countMode?: "accepted" | "filled" | "canceled";
+	/** The task cancelled the position's TP/SL before it sent the replacement. Notification text only, never a guard. */
+	existingTpSlCancelled?: boolean;
 }
 
 export interface OrderQueueItem extends OrderQueueMetadata {

@@ -8557,7 +8557,7 @@ msgstr "Bursa tidak mengembalikan status akhir order. Tinjau order terbuka dan p
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "Bursa tidak mengembalikan status akhir TWAP. Tinjau order TWAP aktif sebelum mencoba lagi."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "TP/SL yang ada telah dibatalkan, tetapi TP/SL baru tidak ditempatkan."
 

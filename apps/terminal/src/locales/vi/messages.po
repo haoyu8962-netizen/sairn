@@ -8557,7 +8557,7 @@ msgstr "Sàn giao dịch không trả về trạng thái lệnh cuối cùng. H�
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "Sàn giao dịch không trả về trạng thái TWAP cuối cùng. Hãy kiểm tra lệnh TWAP đang chạy trước khi thử lại."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "TP/SL hiện tại đã bị hủy, nhưng TP/SL mới chưa được đặt."
 

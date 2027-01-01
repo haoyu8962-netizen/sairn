@@ -288,6 +288,7 @@ function getQueueFeedback(queueId: string | undefined): OrderQueueMetadata | und
 		tpPrice: item.tpPrice,
 		slPrice: item.slPrice,
 		countMode: item.countMode,
+		existingTpSlCancelled: item.existingTpSlCancelled,
 		children: item.children,
 		title: item.title,
 		message: item.message,

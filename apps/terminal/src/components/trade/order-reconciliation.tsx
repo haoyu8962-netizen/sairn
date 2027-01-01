@@ -15,6 +15,7 @@ import { toBig } from "@/lib/trade/numbers";
 import { releaseOrderAssetReservations } from "@/lib/trade/order-asset-lock";
 import {
 	orderReconciliationError,
+	tpSlReplacementNotPlacedMessage,
 	withdrawNotificationsSettledElsewhere,
 } from "@/lib/trade/order-reconciliation-feedback";
 import {
@@ -644,7 +645,13 @@ function completeReconciliation(submission: PendingOrderSubmission): void {
 			error,
 		});
 	} else {
-		updateOrderQueueItem(queueId, { ...detail, status: "failed", error: orderReconciliationError("order-rejected") });
+		const existingTpSlCancelled = queueItem?.existingTpSlCancelled ?? submission.feedback?.existingTpSlCancelled;
+		updateOrderQueueItem(queueId, {
+			...detail,
+			status: "failed",
+			message: existingTpSlCancelled ? tpSlReplacementNotPlacedMessage : undefined,
+			error: orderReconciliationError("order-rejected"),
+		});
 	}
 }
 

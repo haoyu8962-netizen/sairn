@@ -8557,7 +8557,7 @@ msgstr "El exchange no devolvió el estado final de la orden. Revisa las órdene
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "El exchange no devolvió el estado final del TWAP. Revisa las órdenes TWAP activas antes de volver a intentarlo."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "El TP/SL existente se canceló, pero el nuevo TP/SL no se colocó."
 

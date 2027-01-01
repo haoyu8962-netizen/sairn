@@ -2282,6 +2282,33 @@ describe("PositionTpSlModal live data", () => {
 		await vi.waitFor(() => expect(onOpenChange, container.textContent ?? undefined).toHaveBeenCalledWith(false));
 	});
 
+	it.each([
+		{ change: "replaces an existing TP", existing: true },
+		{ change: "adds a first TP", existing: false },
+	])("records before the placement whether the old TP/SL is gone when it $change", async ({ existing }) => {
+		testState.orders = existing ? [openOrder()] : [];
+		const recorded: unknown[] = [];
+		const readRecord = () => recorded.push(lastQueueItem()?.existingTpSlCancelled);
+		const { cancelOrders, placeOrder } = testState;
+		const confirmCancel = cancelOrders.getMockImplementation();
+		const confirmPlacement = placeOrder.getMockImplementation();
+		cancelOrders.mockImplementation((params: unknown) => {
+			readRecord();
+			return confirmCancel?.(params);
+		});
+		placeOrder.mockImplementation((params: { orders?: unknown[] }) => {
+			readRecord();
+			return confirmPlacement?.(params);
+		});
+		renderModal();
+		act(() => setInputValue(getInput(container, "Take Profit"), "27500"));
+		await act(async () => getButton(container, "Confirm").click());
+
+		expect(placeOrder).toHaveBeenCalledOnce();
+		expect(recorded).toEqual(existing ? [undefined, true] : [undefined]);
+		expect(lastQueueItem()?.status).toBe("success");
+	});
+
 	it("blocks retries when replacement placement fails after a confirmed cancel", async () => {
 		testState.orders = [
 			openOrder({

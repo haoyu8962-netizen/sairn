@@ -68,6 +68,7 @@ import {
 	reserveOrderAssets,
 	runWithAvailableOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
+import { tpSlReplacementNotPlacedMessage } from "@/lib/trade/order-reconciliation-feedback";
 import {
 	getOrderSubmissionFeedback,
 	type OrderSubmissionFeedback,
@@ -1255,6 +1256,7 @@ function PositionTpSlForm({
 						const result = await cancelOrders({ cancels: workflowCancels });
 						assertCompleteCancelResponse(result, activeExpectedCount);
 						completedMutation = true;
+						updateOrderQueueItem(queueId, { existingTpSlCancelled: true });
 						if (!recordCompletedCancels(workflowCancels)) {
 							throw new PositionTpSlMutationResponseError(null, true);
 						}
@@ -1347,9 +1349,7 @@ function PositionTpSlForm({
 			} else if (lockResult.value.state === "failed") {
 				updateOrderQueueItem(queueId, {
 					status: lockResult.value.uncertain ? "unconfirmed" : "failed",
-					...(lockResult.value.replacementRefused
-						? { message: msg`The existing TP/SL was cancelled, but the new TP/SL was not placed.` }
-						: {}),
+					...(lockResult.value.replacementRefused ? { message: tpSlReplacementNotPlacedMessage } : {}),
 					error: getSubmitFeedback(toSubmitError(lockResult.value.error, lockResult.value.uncertain)),
 				});
 			} else {

@@ -596,6 +596,27 @@ describe("useTrackedOrder", () => {
 		expect(hasPendingOrderForAssets("Mainnet", "0x1111111111111111111111111111111111111111", [40])).toBe(true);
 	});
 
+	it("persists that the old TP/SL was cancelled before a replacement whose reply is lost", async () => {
+		const queueId = addOrderQueueItem({
+			owner: "0x1111111111111111111111111111111111111111",
+			env: "Mainnet",
+			market: "HYPE",
+			existingTpSlCancelled: true,
+			status: "pending",
+		});
+		mutateAsync.mockRejectedValueOnce(new HttpRequestError({ detail: "Request timed out after 10000 ms" }));
+		await act(async () => {
+			await expect(
+				hookValue?.submitOrder(createParams(41, 1, true), { ...CROSS_PERP_SUBMIT_OPTIONS, queueId }),
+			).resolves.toMatchObject({ state: "reconciling" });
+		});
+
+		expect(createPendingOrderStore(window.localStorage).getState().submissions[0]).toMatchObject({
+			queueId,
+			feedback: { market: "HYPE", existingTpSlCancelled: true },
+		});
+	});
+
 	it("resolves a valid partial IOC response immediately without leaving a later cancellation to reconcile", async () => {
 		const queueId = addOrderQueueItem({
 			owner: "0x1111111111111111111111111111111111111111",
