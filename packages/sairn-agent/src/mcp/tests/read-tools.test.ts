@@ -10,6 +10,7 @@ import {
 	INJECTION,
 	l2Book,
 	NOW,
+	perpSnapshot,
 	spotClearinghouseState,
 	spotSnapshot,
 	WHOLE_ACCOUNT,
@@ -221,6 +222,40 @@ describe("get_candles", () => {
 			const result = await read(OLDEST_KEPT + 98 * MINUTE, 100, now);
 			expect(result.candles).toHaveLength(99);
 			expect(result.note).toContain("5,000 most recent candles");
+		});
+
+		test.each([
+			["while the market was looked up", "metaAndAssetCtxs", 1],
+			["while the market was looked up", "metaAndAssetCtxs", 100],
+			["while the candles were read", "candleSnapshot", 1],
+			["while the candles were read", "candleSnapshot", 100],
+		])("a minute that ends %s moves the limit too (%s, limit %i)", async (_, during, limit) => {
+			let now = NOW - 1;
+			const startMinute = () => {
+				now = NOW;
+			};
+			const session = await connect({
+				handler: { now: () => now },
+				routes: {
+					metaAndAssetCtxs: () => {
+						if (during === "metaAndAssetCtxs") startMinute();
+						return perpSnapshot();
+					},
+					candleSnapshot: (body) => {
+						startMinute();
+						return kept(body);
+					},
+				},
+			});
+			const { structured } = await callOk(session, "get_candles", {
+				market: "perp:BTC",
+				interval: "1m",
+				limit,
+				endTime: new Date(NOW - (5001 - limit) * MINUTE).toISOString(),
+			});
+			expect(structured?.candles).toHaveLength(limit - 1);
+			expect(structured?.note).toContain("5,000 most recent candles");
+			await session.close();
 		});
 
 		test("a full page has no note, the last one the exchange keeps included", async () => {

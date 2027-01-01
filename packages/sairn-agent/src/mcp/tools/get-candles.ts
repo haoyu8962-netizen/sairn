@@ -9,7 +9,7 @@ const MAX_LIMIT = 500;
 /** `candleSnapshot` serves only this many of the newest candles of each interval, however far back it is asked. */
 const RETAINED_CANDLES = 5000;
 const RETENTION_NOTE =
-	"Hyperliquid serves only the 5,000 most recent candles of each interval, and part of the time asked for is older. Missing candles there do not mean that there was no trading. For older prices use a longer interval.";
+	"Hyperliquid serves only the 5,000 most recent candles of each interval, and part of the time asked for is older. Candles missing there can be past that limit, which does not mean that there was no trading. For older prices use a longer interval.";
 const MINUTE_MS = 60_000;
 /** Interval lengths; a month is taken as 31 days so the requested window always covers enough candles. */
 export const CANDLE_INTERVALS: Readonly<Record<string, number>> = {
@@ -77,9 +77,10 @@ export const getCandles: ToolDefinition = {
 			.filter((candle) => candle.openTime <= endTime)
 			.sort((left, right) => left.openTime - right.openTime)
 			.slice(-limit);
-		// Counted in candles: the request starts up to one interval before the first candle that was asked for.
+		// Counted in candles, by the clock after the answer: the limit moves on while the request waits, and the request
+		// starts up to one interval before the first candle that was asked for.
 		const firstAsked = Math.floor(endTime / intervalMs) - (limit - 1);
-		const oldestKept = Math.floor(now / intervalMs) - (RETAINED_CANDLES - 1);
+		const oldestKept = Math.floor(context.now() / intervalMs) - (RETAINED_CANDLES - 1);
 		const pastRetention = candles.length < limit && firstAsked < oldestKept;
 		const newestFirst = [...candles].reverse();
 		const render = (kept: readonly Candle[]) => {
