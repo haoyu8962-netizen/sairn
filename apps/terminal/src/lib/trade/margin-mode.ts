@@ -26,7 +26,3 @@ export function readExactMarginSettings(
 	if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) return unknownSettings;
 	return { leverage: value, marginMode: type };
 }
-
-export function getMarginModeFromLeverage(leverage: LeverageConfig | undefined | null): MarginMode {
-	return leverage?.type === "isolated" ? "isolated" : "cross";
-}

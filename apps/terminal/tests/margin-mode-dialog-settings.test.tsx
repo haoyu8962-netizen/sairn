@@ -338,10 +338,14 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 	}
 
 	async function receiveSettings(surface: Surface, type: Mode, value: number) {
+		await receiveLeverage(surface, type === "isolated" ? { type, value, rawUsd: "0" } : { type, value });
+	}
+
+	async function receiveLeverage(surface: Surface, leverage: Record<string, unknown>) {
 		state.activeAssetFrame = {
 			user: OWNER,
 			coin: "BTC",
-			leverage: type === "isolated" ? { type, value, rawUsd: "0" } : { type, value },
+			leverage,
 			maxTradeSzs: ["10", "10"],
 			availableToTrade: ["1000", "1000"],
 			markPx: state.markPx,
@@ -466,6 +470,26 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 			await receiveSettings(surface, "cross", 4);
 			expect(pressedModes()).toEqual(["cross"]);
 			expect(dialogButton("Confirm").disabled).toBe(true);
+		});
+
+		it.each([
+			["no margin mode", { value: 4 }],
+			["an unknown margin mode", { type: "portfolio", value: 4 }],
+			["leverage 0", { type: "cross", value: 0 }],
+		])("marks no mode as current and sends nothing for settings with %s", async (_case, leverage) => {
+			await receiveLeverage(surface, leverage);
+			await openDialog();
+			for (const mode of ["isolated", "cross"] as const) {
+				const option = findDialogButton(LABELS[mode]);
+				if (!option) continue;
+				expect(option.textContent).not.toContain("Current");
+				expect(option.disabled).toBe(true);
+				await act(async () => option.click());
+			}
+			expect(pressedModes()).toEqual([]);
+			expect(dialogButton("Confirm").disabled).toBe(true);
+			await pressConfirm();
+			expect(sentUpdates()).toEqual([]);
 		});
 
 		it("follows a change made elsewhere after the user picks the current mode again", async () => {
