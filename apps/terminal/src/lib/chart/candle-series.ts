@@ -44,7 +44,9 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 		// The library keeps the bar before it hands it to an indicator that may throw, and the next bars still follow.
 		try {
 			sink?.onBar({ ...bar });
-		} catch {}
+		} catch (error) {
+			globalThis.reportError?.(error);
+		}
 	};
 	const retry = (delayMs: number) => {
 		timer = setTimeout(catchUp, delayMs);
@@ -63,10 +65,13 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 			(bars) => {
 				if (attempt !== current) return;
 				const newest = bars.at(-1);
-				const isGapTooWide = bars.length > MAX_CATCH_UP_BARS || bars[0]?.time !== (from ?? bars[0]?.time);
-				// The library ends a full reload one minute after the device's present. On a device far behind the exchange it
-				// would stop at the same old bar every time, so the bars are added in place whatever their number.
-				if (newest && isGapTooWide && newest.time < Date.now() + LIBRARY_FIRST_LOAD_LEAD_MS) {
+				// The library ends a full reload one minute after the device's present, which may lie behind the exchange's. To
+				// close a gap the reload has to reach the first bar after it. To spare the library a long list it has to reach
+				// the newest bar, or the same list would follow every reload.
+				const isCutOff = bars[0]?.time !== (from ?? bars[0]?.time);
+				const wanted = isCutOff ? bars[0] : newest;
+				const isReachable = wanted !== undefined && wanted.time < Date.now() + LIBRARY_FIRST_LOAD_LEAD_MS;
+				if (isReachable && (isCutOff || bars.length > MAX_CATCH_UP_BARS)) {
 					settle();
 					sink?.onReload();
 					return;

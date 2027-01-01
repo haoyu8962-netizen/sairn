@@ -781,7 +781,7 @@ describe("recovery of chart series", () => {
 			expectWorkKept();
 		});
 
-		it.each([5, 20, 29])(
+		it.each([5, 20, 29, 31, 90])(
 			"loads a market picked %i seconds after opening while the first one keeps failing",
 			async (seconds) => {
 				exchange.failure = failsFor("BTC", "1m");
@@ -804,6 +804,36 @@ describe("recovery of chart series", () => {
 
 			expect(retryButton()).not.toBeNull();
 			expect(FakeLibrary.created).toBe(2);
+		});
+
+		it("loads a market picked after the first one failed while the browser was offline once it is online again", async () => {
+			exchange.failure = failsFor("BTC", "1m");
+			await show("BTC", "1");
+			await advance(31_000);
+			expect(retryButton()).not.toBeNull();
+			act(() => setOnline(false));
+			await show("HYPE", "1");
+			await advance(60_000);
+			act(() => setOnline(true));
+			await advance(20);
+
+			expect(retryButton()).toBeNull();
+			await expectLive("HYPE", "1", closingBar, closedValues);
+		});
+
+		it("keeps the widget when a study's failed series is opened just before it is asked for again", async () => {
+			await show("BTC", "1");
+			addWork();
+			exchange.failure = failsFor("BTC", "5m");
+			FakeLibrary.current.addStudy("5");
+			await advance(4_000);
+			await show("BTC", "5");
+			exchange.failure = undefined;
+			await advance(5_000);
+
+			await expectLive("BTC", "5", MIDNIGHT - barMs("5"), closedValues);
+			expect(FakeLibrary.current.dataResets).toBe(0);
+			expectWorkKept();
 		});
 
 		it("offers Retry although another market still waits for older history", async () => {
@@ -892,6 +922,27 @@ describe("recovery of chart series", () => {
 			expect(FakeLibrary.created).toBe(1);
 			expect(retryButton()).toBeNull();
 		});
+
+		it.each([1_000, 3_000, 4_000, 4_900])(
+			"keeps the loaded bars when the chart returns %i ms after its older bars failed on another interval",
+			async (ms) => {
+				await show("BTC", "1");
+				addWork();
+				exchange.failure = (params) => (params.interval === "1m" ? failOlder(params) : undefined);
+				act(() => FakeLibrary.current.scrollBack());
+				await advance(20);
+				await show("BTC", "5");
+				await advance(ms - 20);
+				await show("BTC", "1");
+				exchange.failure = undefined;
+				await advance(6_000);
+
+				expect(FakeLibrary.current.dataResets).toBe(0);
+				expect(FakeLibrary.current.cachedBars).toHaveLength(FIRST_LOAD_BARS + 5);
+				await expectLive("BTC", "1", closingBar, closedValues);
+				expectWorkKept();
+			},
+		);
 
 		it.each(["after the chart returned", "while the chart showed another interval"])(
 			"loads a series the library purged once its older bars were given up %s",

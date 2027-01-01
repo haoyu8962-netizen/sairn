@@ -612,16 +612,19 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 					},
 					(error: unknown) => {
 						if (destroyed) return;
-						parkedHistoryRequests.set(run, {
+						const parked = {
 							coin,
 							resolution,
 							skip: periodParams.firstDataRequest ? undefined : () => onResult([], { noData: !isEmptied() }),
-						});
+						};
+						parkedHistoryRequests.set(run, parked);
 						report((identity) => options.onHistoryError?.(error, historyStreamKey, identity));
 						if (!isChartReady() || matchesHistoryTarget(coin, resolution)) return;
-						// The chart loads no older history of its own while an indicator still waits for data.
+						// Until an indicator has its data, the chart asks for at most one more range of its own older history.
 						resolveAsync(() => {
-							if (canRequest() && isTargetMarket(coin) && parkedHistoryRequests.delete(run)) run();
+							if (!canRequest() || !isTargetMarket(coin) || parkedHistoryRequests.get(run) !== parked) return;
+							parkedHistoryRequests.delete(run);
+							run();
 						}, INDICATOR_HISTORY_RETRY_MS);
 					},
 				);
