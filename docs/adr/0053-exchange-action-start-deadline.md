@@ -149,9 +149,9 @@ ADR 0045 的 `expiresAfter` 在 SDK 签名时才计算，管不到签名之前�
 
 - 起因：`updateLeverage` 同时写入保证金模式与杠杆，用户只改一项时另一项也会重发。本页的快照可能落后，重发会把账户在别处或刚刚改过的那一项改回去（规则见[移动数据展示](../mobile-data-presentation.md)「只切换模式」之后一条）。核实只能在请求排到之后进行，需要一次异步读取。
 - 决策：`updateLeverage` 可以带 `preExecutionGuard`，在排队与法律复核之后、会话锁之前运行。没有沿用资金动作「在会话锁内预读」的位置，原因有二：Agent-only 会话的租约不接受锁内预读；锁内等待会让另一个标签页的撤单与平仓一起等。代价是读取之后还可能等待：会话锁、交易所时钟取样、跨标签页的 nonce 锁，后两处在 SDK 内部、`executionGuard` 之后。所以答复的年龄查两次：进入 SDK 前由 `executionGuard` 查，钱包签名的同一个任务里再由新的 `signatureGuard` 查；墙钟与单调时钟任一超过 3 秒、或墙钟倒退，都不签名。
-- `signatureGuard` 是 `useExchange` 的可选项，同步运行在 `guardSigning` 里、本 ADR 的时限检查之后；抛错时没有签名，SDK 的 `AbstractWalletError` 外壳去掉后，调用方收到它自己的错误。目前只有杠杆使用；两项同时改、只支持逐仓的市场没有读取，也就没有这项时限。
-- 「已发出」以签好的请求交给传输层为准（新的 `onRequestSend`），不再以调用 SDK 为准：在 SDK 内部等待时被拒、钱包拒签，都不算发出，不会留下「没有答复的修改」。
+- `signatureGuard` 是 `useExchange` 的可选项，同步运行，紧贴真正的钱包签名：邮箱钱包的客户端在本 ADR 的时限检查之后还会异步复核会话（`owner-signer-client.ts` 的 `verifyOwner()`），它在那些复核之后才运行（`bindRequestBoundary`）。本 ADR 的 15 秒时限位置不变，仍不含那段复核。抛错时没有签名，SDK 的 `AbstractWalletError` 外壳去掉后，调用方收到它自己的错误。目前只有杠杆使用；两项同时改、只支持逐仓的市场没有读取，也就没有这项时限。
+- 「已发出」以真正发起 HTTP 请求为准（新的 `onRequestSend`），不再以调用 SDK 为准：在 SDK 内部等待时被拒、钱包拒签、邮箱钱包签名后最后一次会话复核没有通过，都不算发出，不会留下「没有答复的修改」。
 - 没有答复的修改何时作废，取决于实际发出的那个请求有没有可靠的过期时间：带 `expiresAfter`、且以交易所时间计不晚于 15 秒之后的，失败后再等 15 秒即视为不会生效；关闭了交易延迟保护，或签名时还没有交易所时间样本的，交易所可以在之后任何时候接受它（[ADR 0045](0045-l1-action-expiry.md)「后果与边界」），所以不随时间放行，只改一项且会与它冲突的修改被拒绝，提示刷新页面后重试。发出之后再开关保护不影响判断。重新发送同样的设置仍然允许；得到答复后，保留该设置的修改也允许。限制：这份记录只在本页内存里，刷新后按交易所当时的设置重新开始。
 - 时限不变：读取计入本 ADR 的 15 秒，通用上限 10 秒，杠杆这一处自己限 5 秒。等待期间同一交易客户端的后续请求（含撤单）仍要排队，这与法律复核相同。
 - 没有选择：忽略与本页记录不一致的快照（会挡住另一台设备的真实修改）；只比较本页快照（正是原来的缺口）；发出后再核对并改回（会多签一次，并且中间状态已经生效）。
-- 验证：`use-exchange-leverage-guard.test.tsx`（三种签名者各七项：先后顺序、拒绝、不占会话锁、10 秒上限、15 秒上限、会话被替换）、`leverage-signing-boundary.test.tsx`（真实杠杆 hook、`useExchange` 与 SDK 客户端，两种签名者：nonce 锁等 3,000 / 3,001 / 3,500 毫秒、时钟取样、墙钟倒退与休眠、丢失答复后开与关保护、没有交易所时间、拒绝、拒签、账户 / 市场 / 网络隔离）、`exchange-signing-deadline.test.tsx`（`signatureGuard` 与 `onRequestSend` 的时点）、`use-asset-leverage.test.tsx`、`tests/margin-mode-dialog-settings.test.tsx`。
+- 验证：`use-exchange-leverage-guard.test.tsx`（三种签名者各七项：先后顺序、拒绝、不占会话锁、10 秒上限、15 秒上限、会话被替换）、`leverage-signing-boundary.test.tsx`（真实杠杆 hook、`useExchange` 与 SDK 客户端，两种签名者，owner 用邮箱钱包的生产客户端：nonce 锁等 3,000 / 3,001 / 3,500 毫秒、会话复核期间超时或失效、时钟取样、墙钟倒退与休眠、丢失答复后开与关保护、没有交易所时间、拒绝、拒签、账户 / 市场 / 网络隔离）、`exchange-signing-deadline.test.tsx`（`signatureGuard` 与 `onRequestSend` 的时点）、`use-asset-leverage.test.tsx`、`tests/margin-mode-dialog-settings.test.tsx`。

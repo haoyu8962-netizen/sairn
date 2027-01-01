@@ -6,20 +6,25 @@ import { createExchangeClient, setTransactionDelayProtectionReader } from "@sair
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { privateKeyToAccount } from "viem/accounts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAssetLeverage } from "@/hooks/trade/use-asset-leverage";
 import { hasOpenLeverageChange, resetLeverageChangesForTests } from "@/lib/trade/leverage-change-tracker";
+import { createOwnerSignerClient } from "../../../../../packages/hl-react/src/signing/owner-signer-client";
 import { createFakeLockManager, installFakeLockManager } from "./harness/fake-lock-manager";
 
 /**
  * A leverage or margin-mode change from the real `useAssetLeverage` and `useExchange` through the real SDK client to
- * the wallet and the HTTP transport; only the account feeds, the exchange's clock and the network are doubles.
+ * the wallet and the HTTP transport; only the account feeds, the exchange's clock and the network are doubles. The
+ * owner signs through the email wallet's own client, whose session checks wait between the SDK and the wallet and
+ * again between the SDK and the HTTP request.
  */
 
-const OWNER = "0x1111111111111111111111111111111111111111";
+const ownerAccount = privateKeyToAccount(`0x${"0".repeat(63)}2`);
+const OWNER = "0x2b5ad5c4795c026514f8317c7a215e218dccd6cf";
 const OTHER_OWNER = "0x2222222222222222222222222222222222222222";
 const AGENT = "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf";
-const SIGNATURE = `0x${"1".repeat(128)}1b`;
+const AGENT_SIGNATURE = `0x${"1".repeat(128)}1b`;
 const EXPIRY_MS = 15_000;
 const IN_PROGRESS = "Another action for this market is already in progress.";
 const RELOAD_FIRST =
@@ -28,7 +33,7 @@ const RELOAD_FIRST =
 type Mode = "cross" | "isolated";
 
 const state = vi.hoisted(() => ({
-	owner: "0x1111111111111111111111111111111111111111",
+	owner: "0x2b5ad5c4795c026514f8317c7a215e218dccd6cf",
 	network: "mainnet" as "mainnet" | "testnet",
 	market: { kind: "perp", name: "ETH", assetId: 1, maxLeverage: 50 } as Record<string, unknown>,
 	shown: { type: "cross", value: 20 } as { type: "cross" | "isolated"; value: number },
@@ -40,6 +45,9 @@ const state = vi.hoisted(() => ({
 	/** The exchange's clock against the device's, `null` while no exchange time has arrived. */
 	exchangeClockOffset: 0 as number | null,
 	readActiveAsset: vi.fn(),
+	/** The next session checks of the email wallet's client, each run while that check is waiting. */
+	ownerChecks: [] as Array<() => void>,
+	ownerCurrent: true,
 	lifecycle: { id: Symbol("leverage-signing-boundary"), active: true },
 }));
 
@@ -189,11 +197,34 @@ describe.each(["owner", "agent"] as const)("a leverage change at the signing bou
 		const created = createTransport();
 		sent = created.sent;
 		answer = created.answer;
-		signTypedData = vi.fn(async (_typedData: unknown) => SIGNATURE);
-		const address = signer === "owner" ? OWNER : AGENT;
-		state.ownerSigner = signer === "owner" ? { assertCurrent: () => {} } : null;
+		state.ownerChecks = [];
+		state.ownerCurrent = true;
 		state.agentPublicKey = signer === "owner" ? null : AGENT;
-		state.trading = createExchangeClient({ address, signTypedData } as never, false, undefined, created.transport);
+		if (signer === "owner") {
+			signTypedData = vi.fn(async (typedData: never) => ownerAccount.signTypedData(typedData));
+			const ownerSigner = {
+				ownerAddress: OWNER as `0x${string}`,
+				wallet: {
+					getAddresses: async () => {
+						await Promise.resolve();
+						state.ownerChecks.shift()?.();
+						return [OWNER as `0x${string}`];
+					},
+					getChainId: async () => 42161,
+					signTypedData: signTypedData as never,
+				},
+				assertCurrent: () => {
+					if (!state.ownerCurrent) throw new Error("The wallet directory is not ready");
+				},
+			};
+			state.ownerSigner = ownerSigner;
+			state.trading = createOwnerSignerClient(ownerSigner, false, created.transport);
+		} else {
+			signTypedData = vi.fn(async (_typedData: unknown) => AGENT_SIGNATURE);
+			state.ownerSigner = null;
+			const wallet = { address: AGENT, signTypedData };
+			state.trading = createExchangeClient(wallet as never, false, undefined, created.transport);
+		}
 		locks = createFakeLockManager();
 		restoreLocks = installFakeLockManager(locks);
 		queryClient = new QueryClient();
@@ -238,6 +269,16 @@ describe.each(["owner", "agent"] as const)("a leverage change at the signing bou
 		});
 	}
 
+	/** Lets work that no fake timer drives finish: recovering the signer of a real signature loads its curve. */
+	async function settle(isDone: () => boolean) {
+		for (let turn = 0; turn < 200 && !isDone(); turn += 1) {
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(0);
+				await new Promise((resolve) => setImmediate(resolve));
+			});
+		}
+	}
+
 	/** The outcome of a change: `null` once it succeeded, otherwise the message the user is shown. */
 	async function run(change: () => Promise<unknown>): Promise<string | null> {
 		let outcome: string | null | undefined;
@@ -251,7 +292,7 @@ describe.each(["owner", "agent"] as const)("a leverage change at the signing bou
 				},
 			);
 		});
-		await advance(0);
+		await settle(() => outcome !== undefined);
 		if (outcome === undefined) throw new Error("The change did not settle");
 		return outcome;
 	}
@@ -283,7 +324,7 @@ describe.each(["owner", "agent"] as const)("a leverage change at the signing bou
 		expect(signTypedData).not.toHaveBeenCalled();
 		return async () => {
 			release();
-			await advance(0);
+			await settle(() => outcome !== undefined);
 			return outcome;
 		};
 	}
@@ -426,6 +467,7 @@ describe.each(["owner", "agent"] as const)("a leverage change at the signing bou
 					}),
 			);
 			act(() => void hook.applyMarginAndLeverage("cross", 30));
+			await settle(() => sent.length > 0);
 			await advance(EXPIRY_MS);
 			expect(hasOpenLeverageChange(hook.transactionIdentity)).toBe(true);
 			release();
@@ -490,6 +532,67 @@ describe.each(["owner", "agent"] as const)("a leverage change at the signing bou
 			setAccount("cross", 20);
 			render();
 			expect(await run(switchMode)).toBe(RELOAD_FIRST);
+		});
+	});
+
+	if (signer === "agent") return;
+
+	describe("the email wallet's own session checks", () => {
+		function stepClocks(wallStep: number, monotonicStep: number) {
+			expect(signTypedData).not.toHaveBeenCalled();
+			vi.setSystemTime(Date.now() + wallStep);
+			perfOffset += monotonicStep - wallStep;
+		}
+
+		it.each([
+			["the answer turned 3,001 ms old", 1, 1],
+			["the page was frozen", 3_500, 3_500],
+			["the device slept", 3_500, 0],
+			["the system clock was moved back", -3_600_000, 3_500],
+		])("sign nothing when %s during the last one before the signature", async (_case, wallStep, monotonicStep) => {
+			const grant = await startBehindNonceLock(switchMode);
+			await advance(3_000);
+			state.ownerChecks = [() => stepClocks(wallStep, monotonicStep)];
+			expect(await grant()).toBe("Active asset data is unavailable");
+			expect(state.ownerChecks).toEqual([]);
+			expect(signTypedData).not.toHaveBeenCalled();
+			expect(sent).toEqual([]);
+			expect(hasOpenLeverageChange(hook.transactionIdentity)).toBe(false);
+		});
+
+		const unsent = [
+			["with an expiry", true, 0],
+			["with an expiry but no exchange time", true, null],
+			["without an expiry", false, 0],
+		] as const;
+		it.each([
+			...unsent.map(([...settings]) => ["right after the signature", 0, ...settings] as const),
+			...unsent.map(([...settings]) => ["right before the HTTP request", 1, ...settings] as const),
+		])("leave nothing open when the session is lost %s (%i), %s", async (_when, passed, _case, delayed, clock) => {
+			protection = delayed;
+			state.exchangeClockOffset = clock;
+			signTypedData.mockImplementationOnce(async (typedData: never) => {
+				const signature = await ownerAccount.signTypedData(typedData);
+				state.ownerChecks = [
+					...Array.from({ length: passed }, () => () => {}),
+					() => {
+						state.ownerCurrent = false;
+					},
+				];
+				return signature;
+			});
+			expect(await run(() => hook.applyMarginAndLeverage("cross", 30))).toBe(
+				"Exchange request was cancelled because the active signing identity changed.",
+			);
+			expect(state.ownerChecks).toEqual([]);
+			expect(signTypedData).toHaveBeenCalledOnce();
+			expect(sent).toEqual([]);
+			expect(hasOpenLeverageChange(hook.transactionIdentity)).toBe(false);
+
+			state.ownerCurrent = true;
+			render();
+			expect(await run(switchMode)).toBeNull();
+			expect(sent.map(({ action }) => [action.isCross, action.leverage])).toEqual([[false, 20]]);
 		});
 	});
 });

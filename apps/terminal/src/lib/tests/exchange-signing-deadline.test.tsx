@@ -445,10 +445,12 @@ describe.each(["owner", "agent"] as const)("exchange signing deadline with the %
 		["a user-signed action, which carries none", "watchedWithdraw", WITHDRAW, false],
 	] as const)("checks and reports %s at the wallet and at the transport", async (_case, method, params, expires) => {
 		const releaseNonce = locks.hold(NONCE_LOCK_PREFIX);
-		state.signatureGuard.mockImplementation(() => expect(signatures).toEqual([]));
+		const seen: Array<[point: string, signatures: number, requests: number]> = [];
+		state.signatureGuard.mockImplementation(() => {
+			seen.push(["signature", signatures.length, exchangeRequests()]);
+		});
 		state.requestSend.mockImplementation(() => {
-			expect(signatures).toHaveLength(1);
-			expect(exchangeRequests()).toBe(0);
+			seen.push(["send", signatures.length, exchangeRequests()]);
 			throw new Error("listener failed");
 		});
 		const mutations = render();
@@ -461,6 +463,10 @@ describe.each(["owner", "agent"] as const)("exchange signing deadline with the %
 		expect(outcome).toEqual({ settled: true });
 		expect(state.signatureGuard.mock.calls).toEqual([[expect.objectContaining(params)]]);
 		expect(state.requestSend.mock.calls).toEqual([[params, { expires }]]);
+		expect(seen).toEqual([
+			["signature", 0, 0],
+			["send", 1, 0],
+		]);
 		expect(exchangeRequests()).toBe(1);
 	});
 

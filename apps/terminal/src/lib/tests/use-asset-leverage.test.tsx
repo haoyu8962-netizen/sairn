@@ -1073,13 +1073,14 @@ describe("useAssetLeverage", () => {
 
 		it.each(MODES)("keeps 40x when a late 30x snapshot arrives before a switch from %s to %s", async (from, to) => {
 			setActiveAsset("ETH", from, 20);
+			mocks.activeAssetReceivedAt = Date.now() - 1_000;
 			renderHook();
 			await act(async () => currentHook().applyMarginAndLeverage(from, 30));
 			await act(async () => currentHook().applyMarginAndLeverage(from, 40));
 			mocks.executeLeverage.mockClear();
 
 			mocks.activeAssetData = { coin: "ETH", user: USER, leverage: { type: from, value: 30 } };
-			mocks.activeAssetReceivedAt += 1;
+			mocks.activeAssetReceivedAt = Date.now();
 			renderHook();
 			expect(currentHook()).toMatchObject({ committedLeverage: null, displayLeverage: 30 });
 

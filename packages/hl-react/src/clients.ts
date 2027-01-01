@@ -179,22 +179,14 @@ function isBoundedByExpiry(payload: unknown, isTestnet: boolean): boolean {
 	);
 }
 
-/**
- * Checks the scheduled action right before the wallet is asked to sign, the last asynchronous point before
- * a signature exists: its session generation must still be current (ADR 0058), its deadline must not have
- * passed (ADR 0053) and its own last check must pass. All are synchronous and run in the same task as the
- * wallet call. A wallet's own confirmation prompt happens inside the call and is not limited. With no scheduled
- * action in the slot, the wallet behaves exactly as before.
- */
-function guardSigning<W extends object>(wallet: W, slot: ExchangeSigningDeadlineSlot): W {
+/** Runs `check` in the same task as every signature this wallet is asked for, right before it. */
+function beforeSigning<W extends object>(wallet: W, check: () => void): W {
 	return new Proxy(wallet, {
 		get(target, key) {
 			const value = Reflect.get(target, key);
 			if ((key !== "signTypedData" && key !== "_signTypedData") || typeof value !== "function") return value;
 			const guarded = (...args: unknown[]) => {
-				assertExchangeSlotReadyToSign(slot);
-				assertExchangeSigningDeadline(slot);
-				assertExchangeSignatureAllowed(slot);
+				check();
 				return value.apply(target, args);
 			};
 			return Object.defineProperty(guarded, "length", { value: value.length });
@@ -202,40 +194,73 @@ function guardSigning<W extends object>(wallet: W, slot: ExchangeSigningDeadline
 	});
 }
 
-/**
- * Checks, right before a signed action is sent to the exchange, that its session was not replaced by another
- * identity (ADR 0058). Identity only: ADR 0053 keeps time limits off the transport. From then on the exchange may
- * apply it, which is what the request's own listener is told.
- */
-function guardSending(
-	transport: IRequestTransport,
-	isTestnet: boolean,
-	slot: ExchangeSigningDeadlineSlot,
-): IRequestTransport {
+/** Runs `check` in the same task as every signed action this transport is asked to send, right before it. */
+function beforeSending(transport: IRequestTransport, check: (payload: unknown) => void): IRequestTransport {
 	return new Proxy(transport, {
 		get(target, key) {
 			const value = Reflect.get(target, key);
 			if (key !== "request" || typeof value !== "function") return value;
 			return (endpoint: string, ...rest: unknown[]) => {
-				if (endpoint === "exchange") {
-					assertExchangeSlotReadyToSend(slot);
-					if (slot.current?.boundary?.onSend) notifyExchangeSend(slot, isBoundedByExpiry(rest[0], isTestnet));
-				}
+				if (endpoint === "exchange") check(rest[0]);
 				return value.apply(target, [endpoint, ...rest]);
 			};
 		},
 	});
 }
 
-function newExchangeClient(
-	wallet: AbstractWallet,
+/**
+ * Checks the scheduled action when the SDK asks for its signature: its session generation must still be current
+ * (ADR 0058) and its deadline must not have passed (ADR 0053). A wallet's own confirmation prompt happens inside
+ * the call and is not limited. With no scheduled action in the slot, the wallet behaves exactly as before.
+ */
+function guardSigning<W extends object>(wallet: W, slot: ExchangeSigningDeadlineSlot): W {
+	return beforeSigning(wallet, () => {
+		assertExchangeSlotReadyToSign(slot);
+		assertExchangeSigningDeadline(slot);
+	});
+}
+
+/**
+ * Checks, when the SDK sends a signed action to the exchange, that its session was not replaced by another
+ * identity (ADR 0058). Identity only: ADR 0053 keeps time limits off the transport.
+ */
+function guardSending(transport: IRequestTransport, slot: ExchangeSigningDeadlineSlot): IRequestTransport {
+	return beforeSending(transport, () => assertExchangeSlotReadyToSend(slot));
+}
+
+interface ExchangeClientEnds<W extends AbstractWallet = AbstractWallet> {
+	wallet: W;
+	transport: IRequestTransport;
+}
+
+/**
+ * Binds the request's own boundary to the wallet and the transport themselves, inside every check that may still
+ * wait: its last check is the last thing before the signature, and its listener hears of a request only when that
+ * request is on its way, because from then on the exchange may apply it.
+ */
+function bindRequestBoundary<W extends AbstractWallet>(
+	{ wallet, transport }: ExchangeClientEnds<W>,
 	isTestnet: boolean,
-	transport: IRequestTransport,
+	slot: ExchangeSigningDeadlineSlot,
+): ExchangeClientEnds<W> {
+	return {
+		wallet: beforeSigning(wallet, () => assertExchangeSignatureAllowed(slot)),
+		transport: beforeSending(transport, (payload) => {
+			if (slot.current?.boundary?.onSend) notifyExchangeSend(slot, isBoundedByExpiry(payload, isTestnet));
+		}),
+	};
+}
+
+function newExchangeClient<W extends AbstractWallet>(
+	ends: ExchangeClientEnds<W>,
+	isTestnet: boolean,
 	slot: ExchangeSigningDeadlineSlot = {},
+	addChecks: (bound: ExchangeClientEnds<W>) => ExchangeClientEnds = (bound) => bound,
 ): ExchangeClient {
 	const expiry = getActionExpiry(isTestnet);
+	const { wallet, transport } = addChecks(bindRequestBoundary(ends, isTestnet, slot));
 	const client = new ExchangeClient({
-		transport: guardSending(transport, isTestnet, slot),
+		transport: guardSending(transport, slot),
 		wallet: guardSigning(wallet, slot),
 		nonceManager: createCrossTabNonceManager(isTestnet ? "Testnet" : "Mainnet", {
 			readExchangeNow: () => getServerClock(isTestnet).estimateNow(),
@@ -269,15 +294,26 @@ export function createExchangeClient(
 		if (cached) return cached;
 	}
 	const client = newExchangeClient(
-		wallet,
+		{ wallet, transport: transport ?? getHttpTransport(isTestnet) },
 		isTestnet,
-		transport ?? getHttpTransport(isTestnet),
 		shouldCache ? undefined : deadline,
 	);
 	if (shouldCache && cacheKey) {
 		tradingClientCache.set(cacheKey, client);
 	}
 	return client;
+}
+
+/**
+ * For a signer with checks of its own around the signature and the request, which may wait. `addChecks` receives
+ * the two ends with the request's boundary already bound to them, so those checks always run outside it.
+ */
+export function createCheckedExchangeClient<W extends AbstractWallet>(
+	ends: ExchangeClientEnds<W>,
+	isTestnet: boolean,
+	addChecks: (bound: ExchangeClientEnds<W>) => ExchangeClientEnds,
+): ExchangeClient {
+	return newExchangeClient(ends, isTestnet, undefined, addChecks);
 }
 
 function isPrivateKeyAccount(wallet: AbstractWallet): wallet is PrivateKeyAccount {
@@ -289,7 +325,7 @@ export function getTradingClient(wallet: AbstractWallet & { address: string }, i
 	const cached = agentTradingClientCache.get(key);
 	if (cached) return cached;
 	const signingWallet = isPrivateKeyAccount(wallet) ? createL1AgentWallet(wallet) : wallet;
-	const client = newExchangeClient(signingWallet, isTestnet, getHttpTransport(isTestnet));
+	const client = newExchangeClient({ wallet: signingWallet, transport: getHttpTransport(isTestnet) }, isTestnet);
 	agentTradingClientCache.set(key, client);
 	return client;
 }

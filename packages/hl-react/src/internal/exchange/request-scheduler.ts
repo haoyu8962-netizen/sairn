@@ -51,7 +51,7 @@ export type ExchangeRequestStartGate = (
 export interface ExchangeRequestBoundary {
 	/** Runs in the same task as the wallet call; throwing stops the request before a signature exists. */
 	beforeSignature?: () => void;
-	/** Runs right before the signed request reaches the transport; `expires` is what `isBoundedByExpiry` says of it. */
+	/** Runs in the same task as the HTTP request, right before it; `expires` is what `isBoundedByExpiry` says of it. */
 	onSend?: (request: { expires: boolean }) => void;
 }
 
