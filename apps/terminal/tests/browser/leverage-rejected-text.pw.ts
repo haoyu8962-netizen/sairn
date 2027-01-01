@@ -6,14 +6,20 @@ import { ACCOUNT_TABLES_NOW } from "./account-tables-clock";
  * the field blurs at pointer down, and a control that moves away then never receives the click
  * (docs/slider-interactions.md). The account is at 10x with a 40x maximum. Typing `125` from 10x commits 1 and 12 on
  * the way, and typing `50` from 25x commits 5, so each crosses the high-leverage warning in one direction. Playwright
- * mouse input in Chromium on the real dialog, not a hand on a mouse.
+ * mouse input in Chromium on the real dialogs, not a hand on a mouse. The phone order form opens the leverage drawer,
+ * which has Cancel but no Close button.
  */
 
 const EDITS = [
 	{ start: "10", typed: "125" },
 	{ start: "25", typed: "50" },
 ] as const;
-const EXITS = ["Cancel", "Close"] as const;
+const SURFACES = [
+	{ name: "leverage dialog", width: 1440, url: "/locale-dialogs.html", exits: ["Cancel", "Close"] },
+	{ name: "leverage dialog", width: 390, url: "/locale-dialogs.html", exits: ["Cancel", "Close"] },
+	{ name: "phone leverage drawer", width: 390, url: "/locale-dialogs.html?leverage=drawer", exits: ["Cancel"] },
+	{ name: "phone leverage drawer", width: 320, url: "/locale-dialogs.html?leverage=drawer", exits: ["Cancel"] },
+] as const;
 const EDGES = ["top", "bottom"] as const;
 
 async function readCentre(page: Page, name: string) {
@@ -28,16 +34,18 @@ async function replaceText(page: Page, text: string) {
 	await page.keyboard.type(text);
 }
 
-for (const width of [1440, 390]) {
-	test(`Cancel and Close act on the first press after a rejected leverage at ${width}px`, async ({ page }) => {
+for (const { name, width, url, exits } of SURFACES) {
+	test(`${exits.join(" and ")} act on the first press after a rejected leverage in the ${name} at ${width}px`, async ({
+		page,
+	}) => {
 		await page.clock.setFixedTime(ACCOUNT_TABLES_NOW);
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/locale-dialogs.html");
+		await page.goto(url);
 		const dialog = page.getByRole("dialog");
 		const input = dialog.getByRole("textbox", { name: "Leverage", exact: true });
 
 		for (const { start, typed } of EDITS) {
-			for (const exit of EXITS) {
+			for (const exit of exits) {
 				for (const edge of EDGES) {
 					const label = `${typed} from ${start}x, ${exit} near its ${edge} edge`;
 					await page.getByRole("button", { name: "Open leverage", exact: true }).first().click();

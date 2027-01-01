@@ -145,6 +145,8 @@ describe.each(SURFACES)("rejected leverage text in the $name", ({ render }) => {
 	beforeEach(async () => {
 		vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 		mocks.receivedAt = Date.now();
+		mocks.market = { kind: "perp", name: "ETH", assetId: 1, maxLeverage: MAX_LEVERAGE };
+		mocks.assetData = { coin: "ETH", user: OWNER, leverage: { type: "cross", value: 10 } };
 		mocks.updateLeverage.mockReset().mockResolvedValue({ status: "ok", response: { type: "default" } });
 		clearFeedback();
 		container = document.createElement("div");
@@ -152,6 +154,9 @@ describe.each(SURFACES)("rejected leverage text in the $name", ({ render }) => {
 		root = createI18nRoot(container);
 		await act(async () => root.render(render()));
 		expect(textInput().value).toBe("10");
+		await act(async () => {
+			await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
+		});
 	});
 
 	afterEach(() => {
@@ -208,8 +213,19 @@ describe.each(SURFACES)("rejected leverage text in the $name", ({ render }) => {
 		return thumb;
 	}
 
-	async function expectNothingToConfirm() {
-		expect(textInput().value).toBe("10");
+	async function rerender() {
+		await act(async () => root.render(render()));
+	}
+
+	async function changeAccountLeverage(value: number) {
+		mocks.assetData = { ...mocks.assetData, leverage: { type: "cross", value } };
+		mocks.receivedAt += 1;
+		await rerender();
+		expect(document.activeElement).toBe(textInput());
+	}
+
+	async function expectNothingToConfirm(leverage = "10") {
+		expect(textInput().value).toBe(leverage);
 		expect(textInput().getAttribute("aria-invalid")).toBe("false");
 		expect(confirmButton().disabled).toBe(true);
 		await act(async () => confirmButton().click());
@@ -261,6 +277,38 @@ describe.each(SURFACES)("rejected leverage text in the $name", ({ render }) => {
 		type("125");
 		act(() => textInput().blur());
 		await expectNothingToConfirm();
+	});
+
+	it("confirms a leverage chosen earlier when the maximum drops while the text is rejected", async () => {
+		type("25");
+		act(() => textInput().blur());
+		type("2", "");
+		expect(confirmButton().disabled).toBe(true);
+		mocks.market = { ...mocks.market, maxLeverage: 30 };
+		await rerender();
+		await expectConfirmSends(25);
+	});
+
+	it.each([
+		["right after the text was rejected", ["1", "12", "125"], ["1255"]],
+		["while the text was still valid", ["1", "12"], ["125"]],
+		["and the text is corrected and rejected again", ["1", "12", "125"], ["12", "125"]],
+	])("follows an account leverage that changes %s", async (_label, before, after) => {
+		type(...before);
+		await changeAccountLeverage(20);
+		type(...after);
+		act(() => textInput().blur());
+		await expectNothingToConfirm("20");
+	});
+
+	it("keeps a leverage chosen earlier when the account leverage changes during a rejected text", async () => {
+		type("25");
+		act(() => textInput().blur());
+		type("5", "50");
+		await changeAccountLeverage(20);
+		type("500");
+		act(() => textInput().blur());
+		await expectConfirmSends(25);
 	});
 
 	it("returns to the leverage before the edit on Escape", async () => {

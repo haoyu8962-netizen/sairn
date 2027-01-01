@@ -13,9 +13,12 @@ const HIGH_LEVERAGE_WARNING_ABOVE = 10;
 
 interface LeverageEditorProps {
 	value: number;
+	/** True while `value` is the account's own leverage, not one chosen in this dialog. */
+	followsAccount?: boolean;
 	max: number;
 	disabled: boolean;
-	onChange: (value: number) => void;
+	/** `followsAccount` is true when a rejected text returns to an edit that began on the account's own leverage. */
+	onChange: (value: number, followsAccount?: boolean) => void;
 	onDraftChange?: (value: number | null) => void;
 	onInputValidityChange?: (isValid: boolean) => void;
 	variant?: LeverageEditorVariant;
@@ -32,6 +35,7 @@ export function parseLeverageInput(text: string, max: number): number | null {
 
 export function LeverageEditor({
 	value,
+	followsAccount = false,
 	max,
 	disabled,
 	onChange,
@@ -44,13 +48,13 @@ export function LeverageEditor({
 	const { t } = useLingui();
 	const isSheet = variant === "sheet";
 	const [draftText, setDraftText] = useState<string | null>(null);
-	const valueBeforeTextEditRef = useRef<number | null>(null);
+	const beforeTextEditRef = useRef<{ value: number; followsAccount: boolean } | null>(null);
 	const [heldHighLeverageWarning, setHeldHighLeverageWarning] = useState<boolean | null>(null);
 	const showHighLeverageWarning = heldHighLeverageWarning ?? value > HIGH_LEVERAGE_WARNING_ABOVE;
 
 	useEffect(() => {
 		if (!disabled || draftText === null) return;
-		valueBeforeTextEditRef.current = null;
+		beforeTextEditRef.current = null;
 		setDraftText(null);
 		onInputValidityChange?.(true);
 	}, [disabled, draftText, onInputValidityChange]);
@@ -91,16 +95,23 @@ export function LeverageEditor({
 		const parsed = parseLeverageInput(text, max);
 		onInputValidityChange?.(parsed !== null);
 		if (parsed === null) {
-			const valueBeforeTextEdit = valueBeforeTextEditRef.current;
-			if (valueBeforeTextEdit !== null && valueBeforeTextEdit !== value) onChange(valueBeforeTextEdit);
+			restoreBeforeTextEdit();
 			return;
 		}
-		valueBeforeTextEditRef.current ??= value;
+		beforeTextEditRef.current ??= { value, followsAccount };
 		onChange(parsed);
 	}
 
+	function restoreBeforeTextEdit() {
+		const before = beforeTextEditRef.current;
+		beforeTextEditRef.current = null;
+		if (!before || (before.value === value && before.followsAccount === followsAccount)) return;
+		if (before.followsAccount) onChange(before.value, true);
+		else onChange(before.value);
+	}
+
 	function clearTextDraft() {
-		valueBeforeTextEditRef.current = null;
+		beforeTextEditRef.current = null;
 		if (draftText === null) return;
 		setDraftText(null);
 		onInputValidityChange?.(true);

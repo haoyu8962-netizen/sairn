@@ -136,7 +136,7 @@ interface UseAssetLeverageReturn {
 	displayLeverage: number;
 	isDirty: boolean;
 	isConnected: boolean;
-	setPendingLeverage: (value: number) => void;
+	setPendingLeverage: (value: number, followsAccount?: boolean) => void;
 	confirmLeverage: () => Promise<void>;
 	resetPending: () => void;
 	/** Max trade sizes in base token: [buy, sell]. */
@@ -422,7 +422,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 	}, [transactionIdentity, resetMutation]);
 
 	const setPendingLeverage = useCallback(
-		(value: number) => {
+		(value: number, followsAccount = false) => {
 			if (!Number.isFinite(value)) return;
 			const clamped = normalizeLeverage(value, maxLeverage);
 			if (!isConnected) {
@@ -430,7 +430,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 				setPendingLeverageState(null);
 				return;
 			}
-			if (clamped === draftBaseline) {
+			if (followsAccount || clamped === draftBaseline) {
 				setPendingLeverageState(null);
 			} else {
 				setPendingLeverageState({ transactionIdentity, value: clamped });

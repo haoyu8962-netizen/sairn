@@ -34,6 +34,8 @@ import { FundsFormsFixture } from "./funds-forms.fixture";
 import "./account-tables.css";
 
 const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, vi, id, hi, es, pt, fr, tr, ru, ar };
+/** `?leverage=drawer` opens the phone order form's leverage drawer in place of the desktop leverage dialog. */
+const leverageDrawer = new URLSearchParams(location.search).get("leverage") === "drawer";
 type FixtureDialog = "leverage" | "margin" | "transfer" | "send" | null;
 
 function Fixture() {
@@ -60,7 +62,7 @@ function Fixture() {
 			<PositionDialogHost />
 			<PositionMarketCloseModal />
 			<LeverageModal
-				open={dialog === "leverage"}
+				open={dialog === "leverage" && !leverageDrawer}
 				onOpenChange={close}
 				currentLeverage={10}
 				pendingLeverage={pendingLeverage}
@@ -71,6 +73,29 @@ function Fixture() {
 				marketIdentity="BTC"
 				quoteSymbol="USDC"
 			/>
+			{leverageDrawer && (
+				<MarginModeModal
+					open={dialog === "leverage"}
+					onOpenChange={close}
+					currentMode="cross"
+					currentLeverage={10}
+					pendingLeverage={pendingLeverage}
+					maxLeverage={40}
+					onPendingLeverageChange={setPendingLeverage}
+					hasPosition={false}
+					positionStateReady
+					allowsCrossMargin
+					allowsIsolatedMarginRemoval
+					isUpdating={false}
+					showLeverage
+					onApply={async (_mode, leverage) => leverage}
+					presentation="drawer"
+					mobileView="leverage"
+					marketIdentity="BTC"
+					marketLabel="BTC-USDC"
+					quoteSymbol="USDC"
+				/>
+			)}
 			<MarginModeModal
 				open={dialog === "margin"}
 				onOpenChange={close}
