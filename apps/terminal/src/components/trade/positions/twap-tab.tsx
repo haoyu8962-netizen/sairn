@@ -6,8 +6,9 @@ import { TimeTicker } from "@/components/ui/time-ticker";
 import { HL_ALL_DEXS } from "@/config/app";
 import { TWAP_SUBORDER_INTERVAL_SECONDS } from "@/config/trade";
 import { getToolbarTwapMetrics } from "@/domain/trade/trading-toolbar-metrics";
-import { getTwapViewState } from "@/domain/trade/twap";
+import { getTwapActivation, getTwapViewState } from "@/domain/trade/twap";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
+import { useTwapActivationHistory } from "@/hooks/trade/use-twap-activation-history";
 import { useTwapCancel } from "@/hooks/trade/use-twap-cancel";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
@@ -22,7 +23,7 @@ import { TwapFillHistoryTable } from "./twap-fill-history-table";
 import { TwapHistoryTable } from "./twap-history-table";
 
 const twapGridClass =
-	"grid min-w-[1280px] grid-cols-[110px_90px_minmax(18rem,1fr)_130px_130px_110px_150px] gap-x-4 px-5";
+	"grid min-w-[1280px] grid-cols-[110px_90px_minmax(18rem,1fr)_130px_130px_150px_150px] gap-x-4 px-5";
 
 export function TwapTab() {
 	const { formatDecimalString, formatNumber, formatPercent, formatPrice } = useNumberFormat();
@@ -50,6 +51,12 @@ export function TwapTab() {
 		[twapStates],
 	);
 	const viewState = getTwapViewState({ isConnected, status, hasData: twapStatesEvent !== undefined, isStale });
+	const activationHistory = useTwapActivationHistory({
+		address,
+		isConnected,
+		activeTwaps: twapStatesEvent?.states,
+		isActiveListCurrent: viewState === "ready",
+	});
 
 	function renderPlaceholder() {
 		if (!isConnected) return <ConnectPlaceholder>{t`Connect your wallet to view TWAP orders.`}</ConnectPlaceholder>;
@@ -141,11 +148,13 @@ export function TwapTab() {
 										const priceOptions: FormatPriceOptions = market
 											? { szDecimals: market.szDecimals, marketType: market.kind === "spot" ? "spot" : "perp" }
 											: getMarketPriceFormatOptions(market);
+										const activation = getTwapActivation(twapId, state, activationHistory);
+										const startedAt = activation.kind === "running" ? activation.startedAt : null;
 										const metrics = getToolbarTwapMetrics({
 											sz: state.sz,
 											executedSz: state.executedSz,
 											executedNtl: state.executedNtl,
-											timestampMs: String(state.timestamp),
+											timestampMs: String(startedAt ?? ""),
 											minutes: String(state.minutes),
 											nowMs: String(renderTimeMs),
 										});
@@ -154,6 +163,28 @@ export function TwapTab() {
 											signDisplay: "never",
 										});
 										const remainingMs = metrics.remainingMs === null ? null : Number(metrics.remainingMs);
+
+										function renderRemainingTime() {
+											if (activation.kind === "waiting") {
+												const triggerPrice = formatPrice(activation.trigger.px, priceOptions);
+												return (
+													<span className="block whitespace-normal text-2xs leading-tight text-market-close-muted">
+														{activation.trigger.above
+															? t`Activates when mark ≥ ${triggerPrice}`
+															: t`Activates when mark ≤ ${triggerPrice}`}
+													</span>
+												);
+											}
+											if (remainingMs === null) return "—";
+											return (
+												<TimeTicker
+													startTime={renderTimeMs}
+													durationMs={remainingMs}
+													isActive={remainingMs > 0}
+													format={(elapsedMs) => formatClockDuration(remainingMs - elapsedMs)}
+												/>
+											);
+										}
 
 										return (
 											<tr
@@ -215,28 +246,21 @@ export function TwapTab() {
 													{t`Every ${TWAP_SUBORDER_INTERVAL_SECONDS} seconds`}
 												</td>
 												<td className="p-0 whitespace-nowrap text-right text-[13px] text-market-close-fg tabular-nums">
-													{remainingMs === null ? (
-														"—"
-													) : (
-														<TimeTicker
-															startTime={renderTimeMs}
-															durationMs={remainingMs}
-															isActive={remainingMs > 0}
-															format={(elapsedMs) => formatClockDuration(remainingMs - elapsedMs)}
-														/>
-													)}
+													{renderRemainingTime()}
 												</td>
 												<td className="flex justify-end p-0">
-													<button
-														type="button"
-														className="h-[27px] min-h-0 whitespace-nowrap rounded-[7px] border border-stroke-error-weak px-3 text-xs font-semibold text-market-close-danger transition-colors duration-[120ms] hover:border-market-close-danger hover:bg-market-close-danger hover:text-market-close-danger-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
-														aria-label={t`Terminate TWAP order`}
-														aria-busy={cancellingTwapId === twapId}
-														disabled={cancellingTwapId !== null}
-														onClick={() => void cancelTwap(state.coin, twapId)}
-													>
-														{t`Terminate`}
-													</button>
+													{activation.kind === "ended" ? null : (
+														<button
+															type="button"
+															className="h-[27px] min-h-0 whitespace-nowrap rounded-[7px] border border-stroke-error-weak px-3 text-xs font-semibold text-market-close-danger transition-colors duration-[120ms] hover:border-market-close-danger hover:bg-market-close-danger hover:text-market-close-danger-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
+															aria-label={t`Terminate TWAP order`}
+															aria-busy={cancellingTwapId === twapId}
+															disabled={cancellingTwapId !== null}
+															onClick={() => void cancelTwap(state.coin, twapId)}
+														>
+															{t`Terminate`}
+														</button>
+													)}
 												</td>
 											</tr>
 										);

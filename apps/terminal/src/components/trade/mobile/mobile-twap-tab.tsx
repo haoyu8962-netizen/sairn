@@ -3,10 +3,11 @@ import { type ReactNode, useMemo, useState } from "react";
 import { type TwapSubview, TwapSubviewPanel, TwapSubviewTabs } from "@/components/trade/twap/twap-subview-tabs";
 import { DataPendingState } from "@/components/ui/data-pending-state";
 import { TimeTicker } from "@/components/ui/time-ticker";
-import { HL_ALL_DEXS } from "@/config/app";
+import { FALLBACK_VALUE_PLACEHOLDER, HL_ALL_DEXS } from "@/config/app";
 import { getToolbarTwapMetrics } from "@/domain/trade/trading-toolbar-metrics";
-import { getTwapViewState } from "@/domain/trade/twap";
+import { getTwapActivation, getTwapViewState } from "@/domain/trade/twap";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
+import { useTwapActivationHistory } from "@/hooks/trade/use-twap-activation-history";
 import { useTwapCancel } from "@/hooks/trade/use-twap-cancel";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
@@ -54,6 +55,12 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 	);
 
 	const viewState = getTwapViewState({ isConnected, status, hasData: twapStatesEvent !== undefined, isStale });
+	const activationHistory = useTwapActivationHistory({
+		address,
+		isConnected,
+		activeTwaps: twapStatesEvent?.states,
+		isActiveListCurrent: viewState === "ready",
+	});
 	const isPageScroll = scrollMode === "page";
 	const renderTimeMs = Date.now();
 
@@ -106,17 +113,47 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 						const priceOptions: FormatPriceOptions = market
 							? { szDecimals: market.szDecimals, marketType: market.kind === "spot" ? "spot" : "perp" }
 							: getMarketPriceFormatOptions(market);
+						const activation = getTwapActivation(twapId, state, activationHistory);
+						const startedAt = activation.kind === "running" ? activation.startedAt : null;
 						const metrics = getToolbarTwapMetrics({
 							sz: state.sz,
 							executedSz: state.executedSz,
 							executedNtl: state.executedNtl,
-							timestampMs: String(state.timestamp),
+							timestampMs: String(startedAt ?? ""),
 							minutes: String(state.minutes),
 							nowMs: String(renderTimeMs),
 						});
 						const progressRatio = metrics.progressRatio ?? "0";
-						const remainingMs = Number(metrics.remainingMs ?? "0");
+						const remainingMs = metrics.remainingMs === null ? null : Number(metrics.remainingMs);
 						const isCancelling = cancellingTwapId === twapId;
+
+						function renderRemainingTime() {
+							if (activation.kind === "waiting") {
+								const triggerPrice = formatPrice(activation.trigger.px, priceOptions);
+								return (
+									<span className="min-w-0 break-words text-xs text-market-close-muted tabular-nums">
+										{activation.trigger.above
+											? t`Activates when mark ≥ ${triggerPrice}`
+											: t`Activates when mark ≤ ${triggerPrice}`}
+									</span>
+								);
+							}
+							return (
+								<span className="shrink-0 whitespace-nowrap text-xs text-market-close-muted tabular-nums">
+									{t`Remaining`}{" "}
+									{remainingMs === null ? (
+										FALLBACK_VALUE_PLACEHOLDER
+									) : (
+										<TimeTicker
+											startTime={renderTimeMs}
+											durationMs={remainingMs}
+											isActive={remainingMs > 0}
+											format={(elapsedMs) => formatClockDuration(remainingMs - elapsedMs)}
+										/>
+									)}
+								</span>
+							);
+						}
 
 						return (
 							<article
@@ -153,15 +190,7 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 											</span>
 										) : null}
 									</div>
-									<span className="shrink-0 whitespace-nowrap text-xs text-market-close-muted tabular-nums">
-										{t`Remaining`}{" "}
-										<TimeTicker
-											startTime={renderTimeMs}
-											durationMs={remainingMs}
-											isActive={remainingMs > 0}
-											format={(elapsedMs) => formatClockDuration(remainingMs - elapsedMs)}
-										/>
-									</span>
+									{renderRemainingTime()}
 								</div>
 
 								<div className="flex flex-col gap-1">
@@ -198,16 +227,20 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 									</div>
 								</div>
 
-								<button
-									type="button"
-									aria-label={t`Terminate TWAP order`}
-									aria-busy={isCancelling}
-									disabled={cancellingTwapId !== null}
-									onClick={() => void cancelTwap(state.coin, twapId)}
-									className="min-h-11 w-full rounded-8 border border-transparent bg-surface px-3 text-xs font-semibold text-market-close-danger outline-none transition-colors duration-[120ms] active:bg-market-close-hover focus-visible:border-market-close-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:bg-fill-weak disabled:text-fg-disabled"
-								>
-									{t`Terminate`}
-								</button>
+								{activation.kind === "ended" ? (
+									<div aria-hidden="true" className="min-h-11" />
+								) : (
+									<button
+										type="button"
+										aria-label={t`Terminate TWAP order`}
+										aria-busy={isCancelling}
+										disabled={cancellingTwapId !== null}
+										onClick={() => void cancelTwap(state.coin, twapId)}
+										className="min-h-11 w-full rounded-8 border border-transparent bg-surface px-3 text-xs font-semibold text-market-close-danger outline-none transition-colors duration-[120ms] active:bg-market-close-hover focus-visible:border-market-close-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:bg-fill-weak disabled:text-fg-disabled"
+									>
+										{t`Terminate`}
+									</button>
+								)}
 							</article>
 						);
 					})}

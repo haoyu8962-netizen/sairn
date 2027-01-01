@@ -27,8 +27,17 @@ export function TwapHistoryTable() {
 	const { formatDecimalString, formatNumber, formatPrice } = useNumberFormat();
 	const { i18n, t } = useLingui();
 	const locale = i18n.locale;
-	const { canConfirmEmpty, hasMore, history, isConnected, isRealtimeDegraded, loadMore, retryRealtime, status } =
-		useTwapHistory();
+	const {
+		activationTimes,
+		canConfirmEmpty,
+		hasMore,
+		history,
+		isConnected,
+		isRealtimeDegraded,
+		loadMore,
+		retryRealtime,
+		status,
+	} = useTwapHistory();
 	const { getTwapHistoryStatusLabel } = useOrderDisplayLabels();
 	const navigateToMarket = useMarketNavigation();
 	const markets = useMarkets();
@@ -78,6 +87,7 @@ export function TwapHistoryTable() {
 								}
 								const priceOptions = getMarketPriceFormatOptions(market);
 								const averageFillPrice = getTwapAverageFillPrice(entry);
+								const runTimeMs = getTwapHistoryDurationMs(entry, activationTimes);
 								const statusLabel = getTwapHistoryStatusLabel(entry);
 								const isFilled = isFilledTwap(entry);
 								const statusDescription = entry.status.status === "error" ? entry.status.description : undefined;
@@ -116,7 +126,7 @@ export function TwapHistoryTable() {
 											{formatPrice(averageFillPrice, priceOptions)}
 										</td>
 										<td className="p-0 text-right text-market-close-fg tabular-nums">
-											{formatClockDuration(getTwapHistoryDurationMs(entry))}
+											{runTimeMs === null ? FALLBACK_VALUE_PLACEHOLDER : formatClockDuration(runTimeMs)}
 										</td>
 										<td className="p-0 text-right text-market-close-fg tabular-nums">
 											{formatPrice(entry.state.trigger?.px, priceOptions)}

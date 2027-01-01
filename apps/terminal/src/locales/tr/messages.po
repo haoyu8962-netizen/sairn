@@ -504,11 +504,15 @@ msgstr "İşlemler"
 msgid "Activate DEX"
 msgstr "DEX'i etkinleştir"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "İşaret fiyatı ≤ {triggerPrice} olduğunda etkinleşir"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"

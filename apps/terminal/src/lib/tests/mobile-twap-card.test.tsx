@@ -112,6 +112,7 @@ vi.mock("@/hooks/trade/use-twap-cancel", () => ({
 
 vi.mock("@/hooks/trade/use-twap-history", () => ({
 	useTwapHistory: () => ({
+		activationTimes: new Map(),
 		canConfirmEmpty: !mocks.isTwapHistoryRealtimeDegraded,
 		error: undefined,
 		hasMore: mocks.hasMoreTwapHistory,

@@ -1,7 +1,7 @@
 import type { HistoricalOrdersResponse, TwapHistoryResponse } from "@nktkas/hyperliquid";
 import Big from "big.js";
 import { isCanceledOrderStatus } from "@/domain/trade/order-tracking";
-import { isTerminalTwapStatus } from "@/domain/trade/twap";
+import { getTwapStartedAt, isTerminalTwapStatus } from "@/domain/trade/twap";
 
 const MILLISECONDS_PER_SECOND = 1000;
 
@@ -188,12 +188,18 @@ export function isFilledTwap(entry: TwapHistoryEntry): boolean {
 	return entry.status.status === "finished" && getTwapExecution(entry) === "full";
 }
 
-export function getTwapHistoryDurationMs(entry: TwapHistoryEntry): number {
+/** The planned running time of a live TWAP, or how long an ended one ran; null when its start is not known. */
+export function getTwapHistoryDurationMs(
+	entry: TwapHistoryEntry,
+	activationTimes: ReadonlyMap<number, number>,
+): number | null {
 	if (entry.status.status === "activated" || entry.status.status === "waitingForTrigger") {
 		return entry.state.minutes * 60_000;
 	}
 
-	return Math.max(0, getTwapHistoryTimeMs(entry) - entry.state.timestamp);
+	const activatedAt = entry.twapId === undefined ? undefined : activationTimes.get(entry.twapId);
+	const startedAt = getTwapStartedAt(entry.state, activatedAt);
+	return startedAt === null ? null : Math.max(0, getTwapHistoryTimeMs(entry) - startedAt);
 }
 
 export function getOrderHistoryStatusCategory(entry: OrderHistoryEntry): OrderHistoryStatusCategory {

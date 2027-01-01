@@ -190,6 +190,7 @@ export function useSub<TData>(
 		status: entry?.status ?? "idle",
 		error: entry?.error,
 		isStale: entry?.isStale ?? false,
+		isFromPreviousConnection: entry?.isFromPreviousConnection ?? false,
 		lastMessageAt: entry?.lastMessageAt,
 		monotonicLastMessageAt: entry?.monotonicLastMessageAt,
 		unsubscribe: async () => store.getState().releaseSubscription(key),

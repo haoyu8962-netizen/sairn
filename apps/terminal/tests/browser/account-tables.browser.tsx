@@ -402,7 +402,24 @@ const TWAP_STATES = [
 			trigger: { px: "2300.5", above: false },
 		}),
 	],
+	[
+		103,
+		twapState("xyz:SMALL2000", {
+			side: "B",
+			sz: "1234.567",
+			executedSz: "0.0",
+			minutes: 1440,
+			reduceOnly: true,
+			ageHours: 30,
+			trigger: { px: "12345", above: true },
+		}),
+	],
 ] as const;
+
+const RUNNING_TWAP_HISTORY = [
+	{ twapId: 102, state: TWAP_STATES[1][1], time: (NOW - 0.25 * HOUR) / 1000, status: { status: "activated" } },
+	{ twapId: 103, state: TWAP_STATES[2][1], time: (NOW - 30 * HOUR) / 1000, status: { status: "waitingForTrigger" } },
+];
 
 const TWAP_HISTORY = (
 	[
@@ -669,6 +686,9 @@ export function useSubscription(method: string) {
 	if (method === "twapStates") {
 		return { data: { user: OWNER, dex: "ALL_DEXS", states: TWAP_STATES }, status: "active", isStale: false, error: null };
 	}
+	if (method === "userTwapHistory") {
+		return { data: { user: OWNER, history: RUNNING_TWAP_HISTORY }, status: "active", isStale: false, error: null };
+	}
 	return { data: undefined, status: "active", isStale: false, error: null };
 }
 
@@ -814,7 +834,7 @@ const historyPage = {
 };
 
 export function useTwapHistory() {
-	return { ...historyPage, history: TWAP_HISTORY, latestHistory: TWAP_HISTORY };
+	return { ...historyPage, activationTimes: new Map(), history: TWAP_HISTORY, latestHistory: TWAP_HISTORY };
 }
 
 export function useTwapSliceFills() {
