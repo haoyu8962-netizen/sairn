@@ -317,6 +317,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/client-root-theme-lifecycle.test.tsx \
   src/lib/tests/wallet-modal.test.tsx \
   src/lib/tests/wallet-session.test.tsx \
+  src/lib/tests/disconnect-after-reload.test.tsx \
   src/lib/tests/wallet-session-resolving.test.tsx \
   src/lib/tests/session-resolving-clock.test.ts \
   src/lib/tests/pwa-install.test.tsx \

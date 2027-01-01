@@ -16,6 +16,7 @@ import {
 import { clearPrivyLoginMethod, usePrivyLoginIntent } from "@/lib/wallet/privy-login-method";
 import { hasPersistedPrivySession } from "@/lib/wallet/privy-session-hint";
 import {
+	getExternalWalletIntentAddress,
 	getPrivyEmailAddress,
 	getPrivyEmbeddedWalletAddress,
 	hasPrivyEmbeddedWallet,
@@ -106,6 +107,8 @@ export function useWalletSession() {
 	const walletIntent = privyWalletVisible ? resolvePrivyWalletIntent(user, loginIntent) : "unavailable";
 
 	const embeddedWalletAddress = privyWalletVisible ? getPrivyEmbeddedWalletAddress(user) : undefined;
+	const externalWalletIntentAddress =
+		walletIntent === "external" ? getExternalWalletIntentAddress(user, loginIntent) : undefined;
 	const selectedPrivyWallet =
 		sessionReady && (walletIntent === "embedded" || walletIntent === "external")
 			? selectPrivyWagmiWallet({ loginIntent, wallets, user })
@@ -159,6 +162,7 @@ export function useWalletSession() {
 		walletAddress,
 		connectedWalletAddress,
 		embeddedWalletAddress,
+		externalWalletIntentAddress,
 		walletConnected,
 		walletIntent,
 		isConnected: !!address,
@@ -275,7 +279,7 @@ export function useReconnectWallet() {
 
 export function useDisconnectWallet() {
 	const { authenticated, logout, user } = usePrivy();
-	const { embeddedWalletAddress, walletAddress, walletIntent } = useWalletSession();
+	const { embeddedWalletAddress, externalWalletIntentAddress, walletAddress, walletIntent } = useWalletSession();
 	const { clientKey, env, sessionMode } = useHyperliquid();
 	const [isDisconnecting, setIsDisconnecting] = useState(false);
 	const embeddedSession = walletIntent === "embedded";
@@ -317,6 +321,7 @@ export function useDisconnectWallet() {
 				embeddedWalletAddress,
 				embeddedSession,
 				env,
+				externalWalletIntentAddress,
 				privyUserId,
 				sessionMode,
 				walletAddress,
@@ -379,6 +384,7 @@ function resolveDisconnectOwner({
 	embeddedWalletAddress,
 	embeddedSession,
 	env,
+	externalWalletIntentAddress,
 	privyUserId,
 	sessionMode,
 	walletAddress,
@@ -389,6 +395,7 @@ function resolveDisconnectOwner({
 	embeddedWalletAddress: Address | undefined;
 	embeddedSession: boolean;
 	env: "Mainnet" | "Testnet";
+	externalWalletIntentAddress: string | undefined;
 	privyUserId: string | undefined;
 	sessionMode: "wallet" | "agent-only" | "disconnected";
 	walletAddress: Address | undefined;
@@ -409,5 +416,7 @@ function resolveDisconnectOwner({
 
 	if (!authenticated) return undefined;
 	if (embeddedSession) return normalizeEvmAddress(embeddedWalletAddress);
-	return readVerifiedExternalWalletOwner(privyUserId, env);
+	// A page loaded while the login wallet is locked, removed or on another account never verified an owner,
+	// but Privy linked the login address only after that wallet signed for it.
+	return readVerifiedExternalWalletOwner(privyUserId, env) ?? normalizeEvmAddress(externalWalletIntentAddress);
 }
