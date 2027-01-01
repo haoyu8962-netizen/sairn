@@ -109,8 +109,8 @@ export const ORDER_TYPES = [
 	"Spot Dust Conversion",
 ] as const;
 export const TIME_IN_FORCE = ["Gtc", "Ioc", "Alo", "FrontendMarket", "LiquidationMarket"] as const;
-/** `userAbstraction` of the SDK. */
-export const ACCOUNT_MODES = ["unifiedAccount", "portfolioMargin", "disabled", "default"] as const;
+/** The documented `userAbstraction` answers; the SDK type leaves out the discontinued `dexAbstraction`. */
+export const ACCOUNT_MODES = ["unifiedAccount", "portfolioMargin", "disabled", "default", "dexAbstraction"] as const;
 export type AccountMode = (typeof ACCOUNT_MODES)[number];
 const MARGIN_MODES = ["cross", "isolated"] as const;
 
