@@ -4074,6 +4074,7 @@ msgstr "Invalid destination address"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Invalid leverage"
 

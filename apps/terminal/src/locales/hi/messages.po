@@ -4074,6 +4074,7 @@ msgstr "गंतव्य पता अमान्य है"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "अमान्य लीवरेज"
 

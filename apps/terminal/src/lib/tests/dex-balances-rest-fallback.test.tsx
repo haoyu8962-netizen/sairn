@@ -113,6 +113,7 @@ describe("a DEX balance that only the REST answer holds", () => {
 		expect(client.getQueryState(["clearinghouseState", "xyz"])).toMatchObject({ status: "error" });
 		expect(client.getQueryData(["clearinghouseState", "xyz"])).toBeDefined();
 		expect(balances).toMatchObject({ hasError: true, perpStateStatus: "error" });
+		expect(balances.snapshotAvailability).toMatchObject({ hasError: false, perpStateStatus: "success" });
 
 		state.fetchDex.mockImplementation(async () => dexState("30"));
 		await advance(10_100);

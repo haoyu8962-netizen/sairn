@@ -17,16 +17,19 @@ const EMPTY_MESSAGE = "No balances found. Deposit funds to start trading.";
 
 const state = vi.hoisted(() => ({
 	builderPerp: [] as unknown[],
+	dexEntries: undefined as unknown[] | undefined,
 	dexValues: {} as Record<string, string>,
 	hideSmall: false,
 	market: undefined as unknown,
 	mode: "disabled",
 	prices: {} as Record<string, string>,
 	priceStatus: "success",
+	restData: undefined as unknown,
 	restIsStale: false,
 	restStatus: "success" as "success" | "pending" | "error",
 	restValues: {} as Record<string, string>,
 	spotBalances: [] as unknown[],
+	spotState: undefined as unknown,
 	tradeAvailable: "0",
 }));
 
@@ -61,6 +64,8 @@ vi.mock("@/lib/hyperliquid", () => ({
 	getAccountLedgerRefreshKey: () => undefined,
 	useInfo: (method: string, params?: { dex?: string }) => {
 		if (method === "userAbstraction") return { status: "success", data: state.mode };
+		if (method === "clearinghouseState" && state.restData !== undefined)
+			return { status: state.restStatus, data: state.restData, isStale: state.restIsStale, dataUpdatedAt: 1 };
 		const restValue = state.restValues[params?.dex ?? ""];
 		if (method !== "clearinghouseState" || restValue === undefined)
 			return { status: state.restStatus, data: undefined, isStale: true, dataUpdatedAt: 0 };
@@ -78,10 +83,11 @@ vi.mock("@/lib/hyperliquid", () => ({
 			method === "allDexsClearinghouseState"
 				? {
 						user: OWNER,
-						clearinghouseStates: Object.entries(state.dexValues).map(([dex, value]) => [dex, dexState(value)]),
+						clearinghouseStates:
+							state.dexEntries ?? Object.entries(state.dexValues).map(([dex, value]) => [dex, dexState(value)]),
 					}
 				: method === "spotState"
-					? { user: OWNER, spotState: { balances: state.spotBalances } }
+					? { user: OWNER, spotState: state.spotState ?? { balances: state.spotBalances } }
 					: undefined,
 		isStale: false,
 		status: "active",
@@ -126,18 +132,72 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 function resetState() {
 	state.builderPerp = [XYZ_MARKET, KM_MARKET];
+	state.dexEntries = undefined;
 	state.dexValues = { "": "10000", xyz: "0", km: "0" };
 	state.hideSmall = false;
 	state.market = XYZ_MARKET;
 	state.mode = "disabled";
 	state.prices = {};
 	state.priceStatus = "success";
+	state.restData = undefined;
 	state.restIsStale = false;
 	state.restStatus = "success";
 	state.restValues = {};
 	state.spotBalances = [];
+	state.spotState = undefined;
 	state.tradeAvailable = "0";
 }
+
+/** Successful answers that hold no readable balance, so they prove nothing empty. */
+const UNREADABLE_ANSWERS: { answer: string; arrange: () => void }[] = [
+	{
+		answer: "a null REST answer for the selected DEX",
+		arrange: () => {
+			state.dexValues = { "": "0" };
+			state.restData = null;
+		},
+	},
+	{
+		answer: "a REST answer without summaries for the selected DEX",
+		arrange: () => {
+			state.dexValues = { "": "0" };
+			state.restData = {};
+		},
+	},
+	{
+		answer: "a REST answer with an unreadable amount for the selected DEX",
+		arrange: () => {
+			state.dexValues = { "": "0" };
+			state.restData = dexState("unknown");
+		},
+	},
+	{
+		answer: "a spot state without balances",
+		arrange: () => {
+			state.dexValues = { "": "0", xyz: "0" };
+			state.spotState = {};
+		},
+	},
+	{
+		answer: "a main DEX entry without summaries",
+		arrange: () => {
+			state.dexEntries = [
+				["", {}],
+				["xyz", dexState("0")],
+			];
+		},
+	},
+	{
+		answer: "two entries for one DEX",
+		arrange: () => {
+			state.dexEntries = [
+				["", dexState("0")],
+				["xyz", dexState("25")],
+				["xyz", dexState("25")],
+			];
+		},
+	},
+];
 
 describe.each([
 	{ surface: "desktop", Tab: BalancesTab, rowSelector: "tbody tr", mainActions: ["To Spot", "Send", "Withdraw"] },
@@ -263,6 +323,41 @@ describe.each([
 		expect(container.textContent).toContain(EMPTY_MESSAGE);
 	});
 
+	it.each(UNREADABLE_ANSWERS)("neither lists nor calls empty an account with $answer", ({ arrange }) => {
+		arrange();
+		expect(renderRows()).toEqual([]);
+		expect(container.textContent).not.toContain(EMPTY_MESSAGE);
+		expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+	});
+
+	it("calls an account empty when a valid REST answer completes the zero balances", () => {
+		state.dexValues = { "": "0" };
+		state.restValues = { xyz: "0" };
+		expect(renderRows()).toEqual([]);
+		expect(container.textContent).toContain(EMPTY_MESSAGE);
+	});
+
+	it.each(
+		(["unifiedAccount", "portfolioMargin"] as const).flatMap((mode) =>
+			[
+				{ mode, answer: "failed to refresh", restStatus: "error", restIsStale: true, restValues: { xyz: "25" } },
+				{ mode, answer: "is out of date", restStatus: "success", restIsStale: true, restValues: { xyz: "25" } },
+				{ mode, answer: "failed", restStatus: "error", restIsStale: true, restValues: {} },
+				{ mode, answer: "is pending", restStatus: "pending", restIsStale: true, restValues: {} },
+			].map((entry) => ({ ...entry, restStatus: entry.restStatus as typeof state.restStatus })),
+		),
+	)("keeps the shared $mode balance while the selected DEX's REST answer $answer", (entry) => {
+		state.mode = entry.mode;
+		state.dexValues = { "": "0" };
+		state.restStatus = entry.restStatus;
+		state.restIsStale = entry.restIsStale;
+		state.restValues = entry.restValues;
+		state.spotBalances = [{ coin: "USDC", token: 0, total: "500", hold: "0", entryNtl: "0" }];
+		const rows = renderRows();
+		expect(rows).toHaveLength(1);
+		expect(rows[0].text).toContain("$500.00");
+	});
+
 	it("still calls an account with nothing on any DEX empty", () => {
 		state.dexValues = { "": "0", xyz: "0", km: "0.0" };
 		expect(renderRows()).toEqual([]);
@@ -358,6 +453,11 @@ describe("desktop Balances count of a Manual account", () => {
 			expect(await renderPanel()).toMatchObject({ label: "Balances", pending: true });
 		},
 	);
+
+	it.each(UNREADABLE_ANSWERS)("shows no count for an account with $answer", async ({ arrange }) => {
+		arrange();
+		expect(await renderPanel()).toMatchObject({ label: "Balances", pending: true });
+	});
 
 	it("counts the same rows whichever market is selected", async () => {
 		state.dexValues = { "": "10000", xyz: "25", km: "40" };

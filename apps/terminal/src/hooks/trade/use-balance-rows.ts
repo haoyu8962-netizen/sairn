@@ -8,7 +8,7 @@ import {
 	getPerpBalanceRows,
 	getPerpDexAccounts,
 	getSpotBalanceRows,
-	isManualMainDexMissing,
+	isManualSnapshotIncomplete,
 	isQuoteBalanceSharedWithPerps,
 } from "@/domain/trade/balances";
 import { getDirectionalAvailableToTrade } from "@/domain/trade/order/availability";
@@ -46,21 +46,24 @@ export function useBalanceRows(): BalanceRowsState {
 	const side = useOrderSide();
 	const { data: activeAssetData, market, status: activeAssetStatus } = useActiveAssetData();
 	const { builderPerp } = useMarkets();
+	const selectedBalances = useSelectedDexBalances();
 	const {
 		dex,
 		allDexClearinghouseStates,
 		hasAllDexsSnapshot,
+		hasOwnerBalanceSnapshots,
 		marginSummary,
 		perpSummary,
 		spotBalances,
 		accountAbstraction,
 		withdrawable,
 		spotStateStatus,
-		perpStateStatus,
-		isDataStale,
-		isLoading,
-		hasError,
-	} = useSelectedDexBalances();
+	} = selectedBalances;
+	const isManualAccount = accountAbstraction === "disabled";
+	// Only a Manual list shows the selected DEX's own account, so only it depends on that DEX's REST answer.
+	const { perpStateStatus, isDataStale, isLoading, hasError } = isManualAccount
+		? selectedBalances
+		: selectedBalances.snapshotAvailability;
 	const { prices: tokenUsdPrices, status: tokenUsdPriceStatus } = useSpotTokenUsdPriceState(isConnected);
 	const tokenUsdPricesReady = tokenUsdPriceStatus === "success";
 	const isPerpMarket = market?.kind === "perp" || market?.kind === "builderPerp";
@@ -73,21 +76,28 @@ export function useBalanceRows(): BalanceRowsState {
 			: null;
 	const accountModeReady = isSupportedAccountAbstraction(accountAbstraction);
 	const accountModeSetup = useAccountModeSetupKind(accountAbstraction, address);
-	const isManualAccount = accountAbstraction === "disabled";
-	const isMainDexMissing = isManualMainDexMissing({
-		accountAbstraction,
-		allDexClearinghouseStates,
-		perpStateStatus,
-	});
+	const perpDexAccounts = useMemo(
+		() => getPerpDexAccounts({ allDexClearinghouseStates, dex, marginSummary, perpSummary, withdrawable }),
+		[allDexClearinghouseStates, dex, marginSummary, perpSummary, withdrawable],
+	);
+	const isSnapshotIncomplete =
+		perpStateStatus === "success" &&
+		spotStateStatus === "success" &&
+		isManualSnapshotIncomplete({
+			accountAbstraction,
+			accounts: perpDexAccounts,
+			allDexClearinghouseStates,
+			hasOwnerBalanceSnapshots,
+		});
 	const accountDataReady =
-		perpStateStatus === "success" && spotStateStatus === "success" && !hasError && !isMainDexMissing;
+		perpStateStatus === "success" && spotStateStatus === "success" && !hasError && !isSnapshotIncomplete;
 	const isDataReady =
 		!hasError &&
 		!isLoading &&
 		!isDataStale &&
 		(accountModeReady || accountModeSetup === "awaiting-funds") &&
 		accountDataReady;
-	const isPending = isLoading || isMainDexMissing || (!accountModeReady && accountModeSetup === "pending");
+	const isPending = isLoading || isSnapshotIncomplete || (!accountModeReady && accountModeSetup === "pending");
 	const quoteBalanceShared = isQuoteBalanceSharedWithPerps(accountAbstraction);
 
 	const collateralTokenByDex = useMemo(
@@ -111,7 +121,7 @@ export function useBalanceRows(): BalanceRowsState {
 			});
 		}
 		return getManualPerpBalanceRows({
-			accounts: getPerpDexAccounts({ allDexClearinghouseStates, dex, marginSummary, perpSummary, withdrawable }),
+			accounts: perpDexAccounts,
 			collateralTokenByDex,
 			selectedDex: dex,
 			tokenUsdPrices,
@@ -120,13 +130,13 @@ export function useBalanceRows(): BalanceRowsState {
 		});
 	}, [
 		accountAbstraction,
-		allDexClearinghouseStates,
 		collateralTokenByDex,
 		dex,
 		isManualAccount,
 		marginSummary,
 		tokenUsdPrices,
 		tokenUsdPricesReady,
+		perpDexAccounts,
 		perpSummary,
 		perpQuoteToken,
 		spotBalances,

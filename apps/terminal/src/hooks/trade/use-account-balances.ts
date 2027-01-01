@@ -55,6 +55,8 @@ export interface AccountBalances {
 	isDataStale: boolean;
 	isLoading: boolean;
 	hasError: boolean;
+	/** The same states without the selected DEX's REST answer, for a list that does not show that DEX's account. */
+	snapshotAvailability: Pick<AllDexsAccountState, "perpStateStatus" | "isDataStale" | "isLoading" | "hasError">;
 }
 
 const DEX_FALLBACK_REFETCH_INTERVAL_MS = 10_000;
@@ -283,6 +285,7 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 		spotStateReceivedAt,
 		perpStateReceivedAt: snapshotReceivedAt,
 		isSpotStateStale,
+		isDataStale: isSnapshotStale,
 		isLoading,
 		hasError,
 	} = useAllDexsAccountState();
@@ -336,6 +339,7 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 		isDataStale: isPerpStateStale || isSpotStateStale,
 		isLoading: enabled && !dexState ? isLoading || infoDexStatus === "pending" : isLoading,
 		hasError: hasError || perpStateStatus === "error" || (!dexState && infoDexStatus === "error"),
+		snapshotAvailability: { perpStateStatus: snapshotStatus, isDataStale: isSnapshotStale, isLoading, hasError },
 	};
 }
 

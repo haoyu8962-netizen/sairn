@@ -779,9 +779,9 @@ export function getPerpDexAccounts(
 ): PerpDexAccount[] {
 	const accounts: PerpDexAccount[] = balances.allDexClearinghouseStates.map(([dex, state]) => ({
 		dex,
-		marginSummary: state.marginSummary,
-		perpSummary: state.crossMarginSummary,
-		withdrawable: state.withdrawable,
+		marginSummary: state?.marginSummary ?? null,
+		perpSummary: state?.crossMarginSummary ?? null,
+		withdrawable: state?.withdrawable ?? "0",
 	}));
 	if (accounts.some((account) => account.dex === balances.dex)) return accounts;
 	const { dex, marginSummary, perpSummary, withdrawable } = balances;
@@ -789,16 +789,26 @@ export function getPerpDexAccounts(
 }
 
 /**
- * The Balances list and its count need a Manual account's main balance from the all-DEX snapshot whatever market is
- * selected, so a snapshot without it has not arrived yet: the other rows are not complete and prove nothing empty.
+ * The Balances list and its count need a Manual account's spot balances, its main balance from the all-DEX snapshot
+ * whatever market is selected, and one readable account value per DEX. Without them the snapshot has not arrived yet:
+ * the other rows are not complete and prove nothing empty.
  */
-export function isManualMainDexMissing(
-	balances: Pick<AccountBalances, "accountAbstraction" | "allDexClearinghouseStates" | "perpStateStatus">,
-): boolean {
+export function isManualSnapshotIncomplete({
+	accountAbstraction,
+	accounts,
+	allDexClearinghouseStates,
+	hasOwnerBalanceSnapshots,
+}: Pick<AccountBalances, "accountAbstraction" | "allDexClearinghouseStates" | "hasOwnerBalanceSnapshots"> & {
+	accounts: readonly PerpDexAccount[];
+}): boolean {
+	if (accountAbstraction !== "disabled") return false;
 	return (
-		balances.accountAbstraction === "disabled" &&
-		balances.perpStateStatus === "success" &&
-		!balances.allDexClearinghouseStates.some(([dex]) => dex === "")
+		!hasOwnerBalanceSnapshots ||
+		!allDexClearinghouseStates.some(([dex]) => dex === "") ||
+		new Set(accounts.map(({ dex }) => dex)).size !== accounts.length ||
+		accounts.some(
+			({ marginSummary, perpSummary }) => !toBig(marginSummary?.accountValue) || !toBig(perpSummary?.accountValue),
+		)
 	);
 }
 

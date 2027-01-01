@@ -69,6 +69,7 @@ const balances = vi.hoisted(
 		],
 		spotStateReceivedAt: 1,
 		spotStateStatus: "success",
+		snapshotAvailability: { perpStateStatus: "success", isDataStale: false, isLoading: false, hasError: false },
 		withdrawable: "0",
 	}),
 );

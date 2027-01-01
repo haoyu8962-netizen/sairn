@@ -4074,6 +4074,7 @@ msgstr "Endereço de destino inválido"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Alavancagem inválida"
 
