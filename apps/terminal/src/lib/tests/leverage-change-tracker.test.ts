@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	beginLeverageChange,
 	hasOpenLeverageChange,
+	hasUnansweredLeverageChange,
 	LEVERAGE_CHANGE_SETTLE_MS,
 	resetLeverageChangesForTests,
 } from "@/lib/trade/leverage-change-tracker";
@@ -60,5 +61,36 @@ describe("leverage change tracker", () => {
 		expect(hasOpenLeverageChange(KEY)).toBe(false);
 		beginLeverageChange(KEY).fail(new Error("guard"));
 		expect(hasOpenLeverageChange(KEY)).toBe(false);
+	});
+
+	describe("an unanswered change whose settings the caller does not accept", () => {
+		const keeps40x = (settings: { leverage: number }) => settings.leverage === 40;
+
+		it("counts only from the moment it was sent until it is answered", () => {
+			const change = beginLeverageChange(KEY, { mode: "cross", leverage: 20 });
+			expect(hasUnansweredLeverageChange(KEY, keeps40x)).toBe(false);
+			change.markSent();
+			expect(hasUnansweredLeverageChange(KEY, keeps40x)).toBe(true);
+			expect(hasUnansweredLeverageChange("testnet:other", keeps40x)).toBe(false);
+			change.succeed();
+			expect(hasUnansweredLeverageChange(KEY, keeps40x)).toBe(false);
+		});
+
+		it("counts after a lost answer until the action has expired", () => {
+			const change = beginLeverageChange(KEY, { mode: "cross", leverage: 20 });
+			change.markSent();
+			change.fail(new Error("connection lost"));
+			vi.advanceTimersByTime(LEVERAGE_CHANGE_SETTLE_MS - 1);
+			expect(hasUnansweredLeverageChange(KEY, keeps40x)).toBe(true);
+			vi.advanceTimersByTime(1);
+			expect(hasUnansweredLeverageChange(KEY, keeps40x)).toBe(false);
+		});
+
+		it("does not count when it sets what the caller keeps, and counts when its settings are unknown", () => {
+			beginLeverageChange(KEY, { mode: "isolated", leverage: 40 }).markSent();
+			expect(hasUnansweredLeverageChange(KEY, keeps40x)).toBe(false);
+			beginLeverageChange(KEY).markSent();
+			expect(hasUnansweredLeverageChange(KEY, keeps40x)).toBe(true);
+		});
 	});
 });

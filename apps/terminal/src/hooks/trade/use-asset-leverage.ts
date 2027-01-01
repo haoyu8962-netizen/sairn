@@ -8,20 +8,38 @@ import {
 	getPerpMarginConstraint,
 } from "@/domain/trade/isolated-margin";
 import type { AssetAvailabilityStatus } from "@/domain/trade/order/availability";
+import {
+	assertResentSettingCurrent,
+	keepsResentSetting,
+	type LeverageChangeIntent,
+	RESENT_SETTING_MAX_AGE_MS,
+} from "@/domain/trade/resent-margin-setting";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
-import { type ExchangeParams, getMarketCapabilities, useExchange, useUserPositions } from "@/lib/hyperliquid";
-import { beginLeverageChange, type LeverageChangeHandle } from "@/lib/trade/leverage-change-tracker";
+import {
+	type ExchangeParams,
+	getMarketCapabilities,
+	useExchange,
+	useHyperliquid,
+	useUserPositions,
+} from "@/lib/hyperliquid";
+import {
+	beginLeverageChange,
+	hasUnansweredLeverageChange,
+	type LeverageChangeHandle,
+} from "@/lib/trade/leverage-change-tracker";
 import { type MarginMode, readExactMarginSettings } from "@/lib/trade/margin-mode";
 import { toNumber } from "@/lib/trade/numbers";
 import { useGlobalSettingsActions, useMarginMode, useNetwork } from "@/stores/use-global-settings-store";
 import { useActiveAssetData } from "./use-active-asset-data";
 
 type OperationType = "leverage" | "mode" | null;
-type LeverageExecutionIntent = {
-	kind: "leverage" | "mode" | "modeAndLeverage";
-	mode: MarginMode;
-	leverage: number;
-};
+/** One confirmed change, kept apart from the displayed state, which a market or account switch clears. */
+interface LeverageRequest {
+	intent: LeverageChangeIntent;
+	change: LeverageChangeHandle;
+	/** When the exchange last confirmed the setting that is sent again unchanged. */
+	confirmedAt: number | null;
+}
 type DisconnectedLeverageState = {
 	transactionIdentity: string;
 	value: number;
@@ -42,6 +60,8 @@ type CommittedLeverageSettings = {
 
 const ACTIVE_ASSET_DATA_MAX_AGE_MS = 20_000;
 const USER_POSITION_MAX_AGE_MS = 60_000;
+/** The trading client sends nothing else while it waits for this answer, cancels included, so the wait is short. */
+const MARGIN_SETTINGS_REQUEST_TIMEOUT_MS = 5_000;
 
 interface LeverageExecutionState {
 	transactionIdentity: string;
@@ -59,7 +79,7 @@ interface LeverageExecutionState {
 	positionReceivedAt: number | undefined;
 	hasPosition: boolean;
 	currentLeverage: number;
-	intent: LeverageExecutionIntent | null;
+	intent: LeverageChangeIntent | null;
 }
 
 function assertLeverageExecutionAllowed(params: ExchangeParams<"updateLeverage">, state: LeverageExecutionState): void {
@@ -189,10 +209,15 @@ function assertModeSwitchKeepsLeverage(accountLeverage: number, maxLeverage: num
 	if (accountLeverage > maxLeverage) throw new LocalizedActionError(msg`Invalid leverage`);
 }
 
-function getLeverageExecutionIntentKind(
-	modeChanged: boolean,
-	leverageChanged: boolean,
-): LeverageExecutionIntent["kind"] {
+function assertResentSettingAge(confirmedAt: number | null): void {
+	if (confirmedAt === null) return;
+	const age = Date.now() - confirmedAt;
+	if (age < 0 || age > RESENT_SETTING_MAX_AGE_MS) {
+		throw new LocalizedActionError(msg`Active asset data is unavailable`);
+	}
+}
+
+function getLeverageExecutionIntentKind(modeChanged: boolean, leverageChanged: boolean): LeverageChangeIntent["kind"] {
 	if (!modeChanged) return "leverage";
 	if (leverageChanged) return "modeAndLeverage";
 	return "mode";
@@ -208,6 +233,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		status: subscriptionStatus,
 	} = useActiveAssetData();
 
+	const { info } = useHyperliquid();
 	const storedMarginMode = useMarginMode();
 	const network = useNetwork();
 	const { setMarginMode: setStoredMarginMode } = useGlobalSettingsActions();
@@ -225,9 +251,9 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 	const userPositions = useUserPositions();
 
 	const operationTypeRef = useRef<OperationType>(null);
-	const executionIntentRef = useRef<LeverageExecutionIntent | null>(null);
+	const executionIntentRef = useRef<LeverageChangeIntent | null>(null);
 	const requestInFlightRef = useRef(false);
-	const leverageChangeRef = useRef<LeverageChangeHandle | null>(null);
+	const leverageRequestRef = useRef<LeverageRequest | null>(null);
 	const [pendingLeverageState, setPendingLeverageState] = useState<PendingLeverageState | null>(null);
 	const [committedLeverageSettingsState, setCommittedLeverageSettingsState] =
 		useState<CommittedLeverageSettings | null>(null);
@@ -338,30 +364,54 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		intent: executionIntentRef.current,
 	};
 
+	/** Runs once the change leaves the queue: this page's own view of the settings may be behind the exchange's. */
+	async function confirmResentSetting() {
+		const request = leverageRequestRef.current;
+		if (!request || request.intent.kind === "modeAndLeverage" || isOnlyIsolated) return;
+		const { intent } = request;
+		if (hasUnansweredLeverageChange(transactionIdentity, (settings) => keepsResentSetting(intent, settings))) {
+			throw leverageUpdateInProgressError();
+		}
+		const target = { accountAddress: accountAddress ?? "", coin: baseToken ?? "" };
+		const answer = await info
+			.activeAssetData(
+				{ user: target.accountAddress as `0x${string}`, coin: target.coin },
+				AbortSignal.timeout(MARGIN_SETTINGS_REQUEST_TIMEOUT_MS),
+			)
+			.catch(() => null);
+		assertResentSettingCurrent(intent, answer, target);
+		request.confirmedAt = Date.now();
+	}
+
 	const {
 		mutateAsync: updateLeverage,
 		isPending,
 		error,
 		reset: resetMutation,
 	} = useExchange("updateLeverage", {
-		executionGuard: (params) =>
+		executionGuard: (params) => {
 			assertLeverageExecutionAllowed(params, {
 				...leverageExecutionStateRef.current,
 				intent: executionIntentRef.current,
-			}),
-		onRequestStart: () => leverageChangeRef.current?.markSent(),
+			});
+			assertResentSettingAge(leverageRequestRef.current?.confirmedAt ?? null);
+		},
+		preExecutionGuard: confirmResentSetting,
+		onRequestStart: () => leverageRequestRef.current?.change.markSent(),
 	});
 
 	const sendLeverageUpdate = useCallback(
-		async (params: { asset: number; isCross: boolean; leverage: number }) => {
-			const change = beginLeverageChange(transactionIdentity);
-			leverageChangeRef.current = change;
+		async (asset: number, intent: LeverageChangeIntent) => {
+			const change = beginLeverageChange(transactionIdentity, intent);
+			leverageRequestRef.current = { intent, change, confirmedAt: null };
 			try {
-				await updateLeverage(params);
+				await updateLeverage({ asset, isCross: intent.mode === "cross", leverage: intent.leverage });
 				change.succeed();
 			} catch (error) {
 				change.fail(error);
 				throw error;
+			} finally {
+				leverageRequestRef.current = null;
 			}
 		},
 		[transactionIdentity, updateLeverage],
@@ -461,15 +511,12 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		if (requestInFlightRef.current) throw leverageUpdateInProgressError();
 
 		operationTypeRef.current = "leverage";
-		executionIntentRef.current = { kind: "leverage", mode: marginMode, leverage: pendingLeverage };
+		const intent: LeverageChangeIntent = { kind: "leverage", mode: marginMode, leverage: pendingLeverage };
+		executionIntentRef.current = intent;
 		const requestIdentity = transactionIdentity;
 		requestInFlightRef.current = true;
 		try {
-			await sendLeverageUpdate({
-				asset: assetId,
-				isCross: marginMode === "cross",
-				leverage: pendingLeverage,
-			});
+			await sendLeverageUpdate(assetId, intent);
 
 			if (leverageExecutionStateRef.current.transactionIdentity !== requestIdentity) return;
 			setCommittedLeverageSettingsState({
@@ -507,15 +554,12 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		assertModeSwitchKeepsLeverage(accountLeverage, maxLeverage);
 
 		operationTypeRef.current = "mode";
-		executionIntentRef.current = { kind: "mode", mode, leverage: accountLeverage };
+		const intent: LeverageChangeIntent = { kind: "mode", mode, leverage: accountLeverage };
+		executionIntentRef.current = intent;
 		const requestIdentity = transactionIdentity;
 		requestInFlightRef.current = true;
 		try {
-			await sendLeverageUpdate({
-				asset: assetId,
-				isCross: mode === "cross",
-				leverage: accountLeverage,
-			});
+			await sendLeverageUpdate(assetId, intent);
 
 			if (leverageExecutionStateRef.current.transactionIdentity !== requestIdentity) return;
 			setStoredMarginMode(mode);
@@ -566,15 +610,12 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			const nextLeverage = leverageChanged ? clamped : accountLeverage;
 			const intentKind = getLeverageExecutionIntentKind(modeChanged, leverageChanged);
 			operationTypeRef.current = intentKind === "leverage" ? "leverage" : "mode";
-			executionIntentRef.current = { kind: intentKind, mode, leverage: nextLeverage };
+			const intent: LeverageChangeIntent = { kind: intentKind, mode, leverage: nextLeverage };
+			executionIntentRef.current = intent;
 			const requestIdentity = transactionIdentity;
 			requestInFlightRef.current = true;
 			try {
-				await sendLeverageUpdate({
-					asset: assetId,
-					isCross: mode === "cross",
-					leverage: nextLeverage,
-				});
+				await sendLeverageUpdate(assetId, intent);
 
 				if (leverageExecutionStateRef.current.transactionIdentity !== requestIdentity) return null;
 				setStoredMarginMode(mode);

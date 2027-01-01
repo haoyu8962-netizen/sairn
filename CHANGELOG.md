@@ -96,6 +96,12 @@ changes, not evidence that a build has been deployed or accepted on real devices
   that arrive without a readable mode or leverage count as not loaded on phones too, and cannot be changed.
 - Switching only the margin mode never changes your leverage, on desktop or phones. If your leverage is above the market's
   current maximum, the switch is refused before signing instead of lowering the leverage without telling you.
+- Before it signs a change of only the margin mode or only the leverage, Sairn now asks Hyperliquid for the other setting
+  and sends nothing if it is not the one you saw, or if there is no answer. Hyperliquid always sets both together, so a
+  setting you had just changed here or on another device could be put back.
+- A liquidation in Deposits & Withdrawals and its CSV no longer shows your account's value at that moment as the amount
+  you lost. Hyperliquid reports no such amount, so it is blank. Liquidations with a negative account value were missing
+  from the list and are now shown.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.
@@ -216,6 +222,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   you paid it, as in Sairn and the funding history. When a funding period holds too many payments, the answer says to
   ask for a later start. When you ask for candles older than the 5,000 Hyperliquid keeps, the answer says why they are
   missing. Reload your AI app's MCP tools or start a new session if it still checks results against the previous format.
+- AI tools: for a unified or portfolio margin account, the answer now says that the perp account value and withdrawable
+  amount are not usable balances, and that portfolio margin orders can spend more than the available amount by borrowing.
 - The local testnet executor honors a repeated stop during renewal, including while it checks the old approval.
   It distinguishes a removed permit from a confirmed stop and reports pending buys and exhausted budgets.
   The stop command keeps the network and pending buy visible when limit settings are invalid.

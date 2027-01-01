@@ -245,6 +245,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/exchange-action-expiry.test.ts \
   src/lib/tests/exchange-start-deadline.test.tsx \
   src/lib/tests/exchange-signing-deadline.test.tsx \
+  src/lib/tests/use-exchange-leverage-guard.test.tsx \
   src/lib/tests/exchange-signer-guard-unwrap.test.ts \
   src/lib/tests/exchange-signer-failure-before-sending.test.ts \
   src/lib/tests/builder-fee-approval.test.tsx \
@@ -516,6 +517,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-market-bar.test.tsx \
   src/lib/tests/account-ledger.test.ts \
   src/lib/tests/account-ledger-vault-withdrawal.test.tsx \
+  src/lib/tests/account-ledger-csv-sub-accounts.test.tsx \
   src/lib/tests/twap-history-values.test.tsx
 
 # Desktop trading layout and order entry

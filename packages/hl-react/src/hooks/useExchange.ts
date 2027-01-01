@@ -20,6 +20,7 @@ import {
 	type AgentRegistrationExecutionLease,
 	type AgentRegistrationPreExecutionGuard,
 	captureAgentRegistrationExecutionLease,
+	runPreExecutionGuard,
 	startAgentRegistrationExecution,
 } from "../signing/agent-registration-session";
 import { type HyperliquidOwnerSigner, useHyperliquidOwnerSigner } from "../signing/owner-signer-provider";
@@ -37,6 +38,9 @@ export type ExchangeExecutionGuard<M extends ExchangeMethod> = (params: Exchange
  * `TRADING_PRE_EXECUTION_GUARD_METHODS`, under the signing-session lock after queueing. Funds actions
  * run it inside the cross-tab funds lock, so it sees any funds action another tab completed first.
  * User-signed funds actions await legal verification afterward; trading-signed ones verify it before.
+ * For `updateLeverage` it runs after queueing and the legal check but before the signing-session lock,
+ * so that a slow answer never holds back the requests of another tab; the action can still wait for
+ * that lock afterwards, so check the age of what the guard learned in executionGuard.
  * Use executionGuard for final synchronous SDK-boundary checks. Honor the signal and do not call
  * another Exchange mutation or signing-session API from this guard.
  */
@@ -105,8 +109,16 @@ const TRADING_PRE_EXECUTION_GUARD_METHODS: ReadonlySet<ExchangeMethod> = new Set
 	"vaultTransfer",
 ]);
 
+/** Trading-signed, outside the funds lock, and available to Agent-only sessions, whose lease takes no guard. */
+function runsGuardBeforeSessionLock(method: ExchangeMethod): boolean {
+	return method === "updateLeverage";
+}
+
 function supportsTradingPreExecutionGuard(method: ExchangeMethod): boolean {
-	return TRADING_PRE_EXECUTION_GUARD_METHODS.has(method) && requiresFundsActionLock(method);
+	return (
+		runsGuardBeforeSessionLock(method) ||
+		(TRADING_PRE_EXECUTION_GUARD_METHODS.has(method) && requiresFundsActionLock(method))
+	);
 }
 
 function requiresExecutionGuard(method: ExchangeMethod): method is IsolatedManagementExchangeMethod {
@@ -246,7 +258,7 @@ export function useExchange<M extends ExchangeMethod>(
 		const startWithSessionLease = async (
 			start: Parameters<ExchangeRequestStartGate>[0],
 			signal: AbortSignal,
-			guard: AgentRegistrationPreExecutionGuard | undefined = defaultPreExecutionGuard,
+			guard: AgentRegistrationPreExecutionGuard | undefined,
 		) => {
 			const guarded = await startAgentRegistrationExecution(
 				registrationLease,
@@ -263,7 +275,12 @@ export function useExchange<M extends ExchangeMethod>(
 		const startWithLegalGate: ExchangeRequestStartGate = async (start, signal) => {
 			if (!fundsAction) {
 				await verifyLegalAccess(false, signal);
-				return startWithSessionLease(start, signal);
+				if (!defaultPreExecutionGuard || !runsGuardBeforeSessionLock(method)) {
+					return startWithSessionLease(start, signal, defaultPreExecutionGuard);
+				}
+				if (signal.aborted) return { status: "invalidated" };
+				await runPreExecutionGuard(defaultPreExecutionGuard, signal);
+				return startWithSessionLease(start, signal, undefined);
 			}
 			return runWithFundsActionLock(env, clientKey, async () => {
 				if (signal.aborted) return { status: "invalidated" };

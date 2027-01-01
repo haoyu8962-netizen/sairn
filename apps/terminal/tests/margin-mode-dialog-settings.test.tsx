@@ -19,7 +19,10 @@ const state = vi.hoisted(() => ({
 	clock: 1_800_000_000_000,
 	markPx: "100000",
 	maxLeverage: 40,
-	updateLeverage: vi.fn(),
+	trading: { updateLeverage: vi.fn() },
+	/** What the exchange would answer now; the subscription frame stands in for it unless a test sets it apart. */
+	exchangeLeverage: undefined as undefined | Record<string, unknown>,
+	readActiveAsset: vi.fn(),
 	owner: "0x1111111111111111111111111111111111111111",
 	session: { id: Symbol("margin-mode-dialog"), active: true },
 	layout: "desktop" as "desktop" | "mobile",
@@ -44,7 +47,7 @@ vi.mock("@privy-io/wagmi", async () => (await import("@/lib/tests/harness/wallet
 
 vi.mock("@sairn/hl-react/hooks/useClients", () => ({
 	useHyperliquidClients: () => ({
-		trading: { updateLeverage: state.updateLeverage },
+		trading: state.trading,
 		user: {},
 		info: {},
 		subscription: {},
@@ -80,7 +83,7 @@ function hyperliquidValue() {
 		exchangeLifecycle: state.session,
 		enforceLegalActions: false,
 		builderConfig: { b: "0x0000000000000000000000000000000000000000", f: 0 },
-		info: {},
+		info: { activeAssetData: state.readActiveAsset },
 	};
 }
 
@@ -287,6 +290,8 @@ vi.mock("@/hooks/trade/use-order-entry-data", async (importOriginal) => {
 	return { ...actual, useOrderEntryData };
 });
 
+import type { ExchangeClient } from "@nktkas/hyperliquid";
+import { scheduleExchangeRequest } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { IDBFactory } from "fake-indexeddb";
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
 import { TradePanel } from "@/components/trade/tradebox/trade-panel";
@@ -392,8 +397,25 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 		return JSON.parse(localStorage.getItem("global-settings-v2") ?? "{}").state?.marginMode;
 	}
 
+	/** Keeps the trading client busy with another request, so that what is confirmed next waits in the queue. */
+	function occupyQueue() {
+		let release = () => {};
+		const occupied = scheduleExchangeRequest(
+			state.trading as unknown as ExchangeClient,
+			"normal",
+			() => new Promise<void>((resolve) => (release = resolve)),
+		);
+		return async () => {
+			await act(async () => {
+				release();
+				await occupied;
+				await new Promise((resolve) => setTimeout(resolve, 50));
+			});
+		};
+	}
+
 	function sentUpdates() {
-		return state.updateLeverage.mock.calls.map(([params]) => params);
+		return state.trading.updateLeverage.mock.calls.map(([params]) => params);
 	}
 
 	beforeEach(() => {
@@ -412,7 +434,14 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 		resetWalletSessionStage("connected");
 		state.activeAssetFrame = undefined;
 		state.maxLeverage = 40;
-		state.updateLeverage.mockReset().mockResolvedValue({ status: "ok", response: { type: "default" } });
+		state.trading.updateLeverage.mockReset().mockResolvedValue({ status: "ok", response: { type: "default" } });
+		state.exchangeLeverage = undefined;
+		state.readActiveAsset.mockReset().mockImplementation(async ({ user, coin }: { user: string; coin: string }) => ({
+			...state.activeAssetFrame,
+			...(state.exchangeLeverage ? { leverage: state.exchangeLeverage } : {}),
+			user,
+			coin,
+		}));
 		query = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 		container = document.createElement("div");
 		document.body.append(container);
@@ -522,6 +551,85 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 			expect(dialogButton("Confirm").disabled).toBe(true);
 			await pressConfirm();
 			expect(sentUpdates()).toEqual([]);
+		});
+	});
+
+	describe.each([
+		["desktop", "mobile"],
+		["mobile", "desktop"],
+	] as const)("a switch queued on %s while the page changes to %s", (before, after) => {
+		it.each([
+			["cross", "isolated"],
+			["isolated", "cross"],
+		] as const)("is not sent from %s to %s when the account's leverage changed meanwhile", async (from, to) => {
+			await receiveSettings(before, from, 20);
+			const releaseQueue = occupyQueue();
+			await openDialog();
+			await act(async () => dialogButton(LABELS[to]).click());
+			await pressConfirm();
+			await render(after);
+			await receiveSettings(after, from, 30);
+			await releaseQueue();
+			expect(sentUpdates()).toEqual([]);
+		});
+
+		it("is sent when the account's leverage is still the same", async () => {
+			await receiveSettings(before, "cross", 20);
+			const releaseQueue = occupyQueue();
+			await openDialog();
+			await act(async () => dialogButton("Isolated").click());
+			await pressConfirm();
+			await render(after);
+			expect(sentUpdates()).toEqual([]);
+			await releaseQueue();
+			expect(sentUpdates()).toEqual([{ asset: 0, isCross: false, leverage: 20 }]);
+		});
+	});
+
+	describe.each(["desktop", "mobile"] as const)("%s: the exchange's answer right before signing", (surface) => {
+		async function confirmSwitch(from: Mode, to: Mode) {
+			await receiveSettings(surface, from, 30);
+			await openDialog();
+			await act(async () => dialogButton(LABELS[to]).click());
+			await pressConfirm();
+		}
+
+		it.each([
+			["cross", "isolated"],
+			["isolated", "cross"],
+		] as const)("stops a switch from %s to %s that an older snapshot would send with its leverage", async (from, to) => {
+			state.exchangeLeverage = { type: from, value: 40 };
+			await confirmSwitch(from, to);
+			expect(sentUpdates()).toEqual([]);
+		});
+
+		it.each([
+			["is for another account", { user: "0x2222222222222222222222222222222222222222" }],
+			["is for another market", { coin: "ETH" }],
+			["has no margin mode", { leverage: { value: 30 } }],
+			["has leverage 0", { leverage: { type: "cross", value: 0 } }],
+			["has no leverage", { leverage: undefined }],
+		])("sends nothing when it %s", async (_case, answer) => {
+			state.readActiveAsset.mockImplementation(async (params: object) => ({
+				...state.activeAssetFrame,
+				...params,
+				...answer,
+			}));
+			await confirmSwitch("cross", "isolated");
+			expect(state.readActiveAsset).toHaveBeenCalledOnce();
+			expect(sentUpdates()).toEqual([]);
+		});
+
+		it("sends nothing when it cannot be had", async () => {
+			state.readActiveAsset.mockRejectedValue(new Error("offline"));
+			await confirmSwitch("cross", "isolated");
+			expect(sentUpdates()).toEqual([]);
+		});
+
+		it("is asked once, for this account and market, and then the switch is sent", async () => {
+			await confirmSwitch("cross", "isolated");
+			expect(state.readActiveAsset.mock.calls.map(([params]) => params)).toEqual([{ user: OWNER, coin: "BTC" }]);
+			expect(sentUpdates()).toEqual([{ asset: 0, isCross: false, leverage: 30 }]);
 		});
 	});
 

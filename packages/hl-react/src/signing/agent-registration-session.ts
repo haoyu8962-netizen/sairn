@@ -408,7 +408,11 @@ function isRecentRegistrationActivity(record: AgentRegistrationSessionRecord, no
 	return activityAtMs > 0 && nowMs - activityAtMs < AGENT_REGISTRATION_COORDINATION_WINDOW_MS;
 }
 
-async function runPreExecutionGuard(guard: AgentRegistrationPreExecutionGuard, parent?: AbortSignal): Promise<void> {
+/** Waits for the guard for at most ten seconds, and no longer than `parent` stays unaborted. */
+export async function runPreExecutionGuard(
+	guard: AgentRegistrationPreExecutionGuard,
+	parent?: AbortSignal,
+): Promise<void> {
 	const controller = new AbortController();
 	let timeout: ReturnType<typeof setTimeout> | undefined;
 	let stopWaiting = () => {};

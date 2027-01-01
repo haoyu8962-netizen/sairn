@@ -1,3 +1,5 @@
+import type { MarginMode } from "@/lib/trade/margin-mode";
+
 /**
  * Leverage changes this page sent whose outcome is still open, kept outside React so that a layout
  * switch or a panel remount cannot forget one. While one is open, no reading of the exchange's
@@ -7,10 +9,17 @@
 /** A signed action expires 15 seconds after signing (ADR 0045); after that an unanswered change cannot land. */
 export const LEVERAGE_CHANGE_SETTLE_MS = 15_000;
 
-interface OpenChanges {
-	inFlight: number;
-	/** `performance.now()` until which an unanswered change may still be applied. */
-	unansweredUntil: number;
+export interface LeverageChangeSettings {
+	mode: MarginMode;
+	leverage: number;
+}
+
+interface OpenChange {
+	/** What the change sets; `undefined` when its sender did not say, which counts as anything. */
+	settings: LeverageChangeSettings | undefined;
+	sent: boolean;
+	/** `performance.now()` until which the change may still be applied. */
+	openUntil: number;
 }
 
 export interface LeverageChangeHandle {
@@ -20,35 +29,41 @@ export interface LeverageChangeHandle {
 	fail: (error: unknown) => void;
 }
 
-const changes = new Map<string, OpenChanges>();
+const changes = new Map<string, Set<OpenChange>>();
 let startedChanges = 0;
 
 function isExplicitRejection(error: unknown): boolean {
 	return error instanceof Error && error.name === "ApiRequestError";
 }
 
-export function beginLeverageChange(key: string): LeverageChangeHandle {
+function getOpenChanges(key: string): readonly OpenChange[] {
+	const open = changes.get(key);
+	if (!open) return [];
+	for (const change of open) if (performance.now() >= change.openUntil) open.delete(change);
+	if (open.size === 0) changes.delete(key);
+	return [...open];
+}
+
+export function beginLeverageChange(key: string, settings?: LeverageChangeSettings): LeverageChangeHandle {
 	startedChanges += 1;
-	const open = changes.get(key) ?? { inFlight: 0, unansweredUntil: 0 };
-	changes.set(key, open);
-	open.inFlight += 1;
-	let sent = false;
+	const change: OpenChange = { settings, sent: false, openUntil: Number.POSITIVE_INFINITY };
+	const open = changes.get(key) ?? new Set();
+	changes.set(key, open.add(change));
 	let ended = false;
 
 	function end(unanswered: boolean) {
 		if (ended) return;
 		ended = true;
-		open.inFlight -= 1;
-		if (unanswered) open.unansweredUntil = performance.now() + LEVERAGE_CHANGE_SETTLE_MS;
-		hasOpenLeverageChange(key);
+		change.openUntil = unanswered ? performance.now() + LEVERAGE_CHANGE_SETTLE_MS : Number.NEGATIVE_INFINITY;
+		getOpenChanges(key);
 	}
 
 	return {
 		markSent: () => {
-			sent = true;
+			change.sent = true;
 		},
 		succeed: () => end(false),
-		fail: (error) => end(sent && !isExplicitRejection(error)),
+		fail: (error) => end(change.sent && !isExplicitRejection(error)),
 	};
 }
 
@@ -62,11 +77,18 @@ export function getLeverageChangeCount(): number {
 }
 
 export function hasOpenLeverageChange(key: string): boolean {
-	const open = changes.get(key);
-	if (!open) return false;
-	if (open.inFlight > 0 || performance.now() < open.unansweredUntil) return true;
-	changes.delete(key);
-	return false;
+	return getOpenChanges(key).length > 0;
+}
+
+/**
+ * Whether a change this page sent has no answer yet and may still be applied with settings `keeps` does not
+ * accept: an answer about the current settings does not hold while one is out.
+ */
+export function hasUnansweredLeverageChange(
+	key: string,
+	keeps: (settings: LeverageChangeSettings) => boolean,
+): boolean {
+	return getOpenChanges(key).some((change) => change.sent && !(change.settings && keeps(change.settings)));
 }
 
 export function resetLeverageChangesForTests(): void {
