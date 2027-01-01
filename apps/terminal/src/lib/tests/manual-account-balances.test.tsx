@@ -112,15 +112,15 @@ vi.mock("@/hooks/trade/use-funds-action-availability", () => ({
 vi.mock("@/lib/hyperliquid/markets/use-spot-tokens", () => ({ useSpotTokens: () => ({ getToken: () => undefined }) }));
 vi.mock("@/stores/use-global-modal-store", () => ({
 	useDepositModalActions: () => ({ open: vi.fn() }),
+	useSendModalActions: () => ({ open: vi.fn() }),
 	useSwapModalActions: () => ({ open: vi.fn() }),
+	useTransferModalActions: () => ({ open: vi.fn() }),
 }));
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
 	useHideSmallBalances: () => state.hideSmall,
 	usePositionsActiveTab: () => "balances",
 }));
-vi.mock("@/components/trade/positions/send-modal", () => ({ SendModal: () => null }));
-vi.mock("@/components/trade/positions/transfer-modal", () => ({ TransferModal: () => null }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
