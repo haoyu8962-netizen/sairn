@@ -2523,6 +2523,48 @@ describe("TradingView datafeed recovery", () => {
 		},
 	);
 
+	it.each(
+		(["1m", "1d"] as const).flatMap((interval) =>
+			(["an empty market reopens", "an empty market reconnects", "a quiet market reconnects"] as const).flatMap(
+				(when) => [-4_000, 0, 4_000].map((aheadMs) => [interval, when, aheadMs] as const),
+			),
+		),
+	)(
+		"shows the %s candle that opened on a boundary of 5,000 candles when %s, on a device %i ms ahead",
+		async (interval, when, aheadMs) => {
+			const coin = nextMarket();
+			const { datafeed } = createChart();
+			const [resolution, barMs] = interval === "1m" ? ["1", minuteMs] : ["1D", 86_400_000];
+			const windowMs = 5_000 * barMs;
+			const opensAt = Math.ceil(start / windowMs) * windowMs;
+			const candles = [snapshotCandle(opensAt, 110, 1)];
+			const shown = [chartBar(opensAt, 110, 1)];
+			if (when === "a quiet market reconnects") {
+				candles.unshift(snapshotCandle(opensAt - windowMs, 101, 1));
+				shown.unshift(chartBar(opensAt - windowMs, 101, 1));
+			}
+			const symbol = await resolveMarket(datafeed, coin);
+			const show = () => subscribe(datafeed, symbol, "main", resolution);
+
+			vi.setSystemTime(opensAt - 20_000 + aheadMs);
+			const range = { ...firstLoad, from: (opensAt - barMs) / 1_000, to: opensAt / 1_000 };
+			load(datafeed, symbol, range, resolution);
+			for (const request of [0, 1]) await requests[request]?.answer(...candles.slice(0, -1));
+			let view = when === "an empty market reopens" ? undefined : show();
+			await settle();
+			expect(requests).toHaveLength(2);
+			vi.setSystemTime(opensAt + 2_500 + aheadMs);
+			if (view) datafeed.handleConnectionLoss();
+			view ??= show();
+			await requests[2]?.answer(...candles);
+			await vi.advanceTimersByTimeAsync(2 * minuteMs);
+
+			expect(view.bars).toEqual(shown);
+			expect(view.onReset).not.toHaveBeenCalled();
+			expect(requests).toHaveLength(3);
+		},
+	);
+
 	it("still asks for the candle that was open when a device ahead of the exchange found no history", async () => {
 		const coin = nextMarket();
 		const { datafeed } = createChart();
@@ -2656,6 +2698,25 @@ describe("TradingView datafeed recovery", () => {
 			expect(bars).toEqual(sent === 2 ? [minuteBar(0, 109, 8)] : []);
 		},
 	);
+
+	it("shares the request of an earlier chart although the clock moves on while the range is prepared", async () => {
+		const coin = nextMarket();
+		const { datafeed: earlierDatafeed } = createChart();
+		const { datafeed } = createChart();
+		const symbol = await resolveMarket(datafeed, coin);
+		load(earlierDatafeed, await resolveMarket(earlierDatafeed, coin));
+		let now = Date.now();
+		const clock = vi.spyOn(Date, "now").mockImplementation(() => {
+			now += 1;
+			return now;
+		});
+		const history = load(datafeed, symbol);
+		clock.mockRestore();
+		await requests[0]?.answer(minute(0, 101, 1));
+
+		expect(requests).toHaveLength(1);
+		expect(history.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(0, 101, 1)], { noData: false });
+	});
 
 	it("reloads a series of another market without resetting the chart on screen", async () => {
 		const [coin, otherCoin] = [nextMarket(), nextMarket()];

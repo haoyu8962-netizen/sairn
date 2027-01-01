@@ -762,7 +762,10 @@ mobile regressions.
     the newest bar the library has. Loaded history confirms nothing. When the
     first frame is already a later bar it waits: one `candleSnapshot` that starts
     at the library's newest bar brings that bar's final prices and every bar after
-    it, and then the waiting frame follows.
+    it, and then the waiting frame follows. The snapshot ends at a fixed time far
+    ahead (`NEWEST_CANDLE_END_MS`), never at one computed from the device clock: a
+    device a few seconds slow would cut off the candle that has just opened, and
+    nothing would bring it back while the market stays quiet.
   - A reconnect takes the confirmations back (`handleConnectionLoss`): every
     candle stream subscribes again, including one that waits out the store's
     five-second release, and every series the library is subscribed to is repaired
@@ -777,7 +780,9 @@ mobile regressions.
     when that part has no trades, does not count: it says nothing about the newest
     ones. A chart that joins another chart's request takes the time that request was
     sent, not the time it joined: a daily chart built again for a new language asks
-    for the same range and would take candles from before for current ones.
+    for the same range and would take candles from before for current ones. Ranges
+    are computed in whole seconds, so that a clock that moves on by a millisecond
+    while the range is prepared does not send the same request twice.
   - A market without any candle has no bar a frame could confirm, so its first frame
     waits too: one snapshot from the beginning brings every candle since the first
     trade in order, and the library appends them to its empty series. A reconnect
@@ -834,6 +839,9 @@ mobile regressions.
     A trade between the snapshot and the start of the stream, when they are less
     than five seconds apart, appears with the market's next trade, also the first
     trade of a market. That first trade is shown after one round trip, not at once.
+    A first load ends where the library says, one minute after the device's present,
+    so on a device more than a minute slow the newest candle waits for the next
+    trade too.
 - These two rules rely on library behavior that TradingView does not document;
   ADR 0087 lists it for 28.3.0. After every library upgrade, or a change to
   `candle-series.ts`, `datafeed.ts` or the recovery in `tradingview-chart.tsx`, run
