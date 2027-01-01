@@ -431,10 +431,13 @@ describe("usePositionLimitCloseSubmit", () => {
 		"heads the notification by what the reply proves: %s",
 		async (_label, reply, status, childStatus, heading, glyph) => {
 			mocks.submitOrder.mockImplementationOnce(
-				async (params: OrderParams, options: { onResponse: (response: unknown) => void }) => {
+				async (
+					params: OrderParams,
+					options: { onResponse: (response: unknown, orders: OrderParams["orders"]) => void },
+				) => {
 					mocks.executionGuard?.(params);
 					const result = { status: "ok", response: { type: "order", data: { statuses: [reply] } } };
-					options.onResponse(result);
+					options.onResponse(result, params.orders);
 					return { state: "confirmed", result };
 				},
 			);

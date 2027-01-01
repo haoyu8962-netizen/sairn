@@ -596,6 +596,48 @@ describe("useTrackedOrder", () => {
 		expect(hasPendingOrderForAssets("Mainnet", "0x1111111111111111111111111111111111111111", [40])).toBe(true);
 	});
 
+	describe.each(["accepted", "filled"] as const)("a reply naming client order IDs in %s mode", (confirmationMode) => {
+		async function submitTwo(reply: (cloids: string[]) => (string | undefined)[], delivery: "returned" | "SDK error") {
+			mutateAsync.mockImplementationOnce(async (params: TrackedOrderParams) => {
+				const cloids = reply(params.orders.map((order) => String(order.c)));
+				const statuses: unknown[] = cloids.map((cloid, index) => ({
+					filled: { totalSz: "1", avgPx: "10", oid: index + 1, cloid },
+				}));
+				if (delivery === "SDK error") statuses[1] = { error: "Rejected" };
+				const response = { status: "ok", response: { type: "order", data: { statuses } } };
+				if (delivery === "SDK error") throw new ApiRequestError(response as never);
+				return response;
+			});
+			const submission = hookValue?.submitOrder(createParams(42, 2), {
+				...CROSS_PERP_SUBMIT_OPTIONS,
+				confirmationMode,
+			});
+			let result: unknown;
+			await act(async () => {
+				result = await submission?.catch((error: unknown) => error);
+			});
+			return result;
+		}
+
+		it.each([
+			["swapped between two orders", "returned", (cloids: string[]) => [cloids[1], cloids[0]]],
+			["of another order in one position", "returned", (cloids: string[]) => [cloids[0], `0x${"ab".repeat(16)}`]],
+			["of another order beside a rejection", "SDK error", () => [`0x${"ab".repeat(16)}`, undefined]],
+		] as const)("keeps the batch in reconciliation for IDs %s", async (_label, delivery, reply) => {
+			expect(await submitTwo(reply, delivery)).toMatchObject({ state: "reconciling" });
+			expect(hasPendingOrderForAssets("Mainnet", exchangeSession.clientKey, [42])).toBe(true);
+		});
+
+		it.each([
+			["matching", (cloids: string[]) => cloids],
+			["omitted", () => [undefined, undefined]],
+			["omitted in one position", (cloids: string[]) => [cloids[0], undefined]],
+		])("confirms the batch for %s IDs", async (_label, reply) => {
+			expect(await submitTwo(reply, "returned")).toMatchObject({ state: "confirmed" });
+			expect(hasPendingOrderForAssets("Mainnet", exchangeSession.clientKey, [42])).toBe(false);
+		});
+	});
+
 	it("persists that the old TP/SL was cancelled before a replacement whose reply is lost", async () => {
 		const queueId = addOrderQueueItem({
 			owner: "0x1111111111111111111111111111111111111111",

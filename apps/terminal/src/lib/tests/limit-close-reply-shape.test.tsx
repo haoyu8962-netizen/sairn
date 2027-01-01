@@ -10,7 +10,11 @@ import { getNumberFormatters } from "@/lib/format";
 import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
 import { getOrderNotificationGlyph } from "@/lib/trade/order-notification-glyph";
 import { getOrderQueueItems, removeOrderQueueItem } from "@/stores/use-order-queue-store";
-import { getPendingOrderActions, hasPendingOrderForAssets } from "@/stores/use-pending-order-store";
+import {
+	createPendingOrderStore,
+	getPendingOrderActions,
+	hasPendingOrderForAssets,
+} from "@/stores/use-pending-order-store";
 import { createFakeLockManager } from "./harness/fake-lock-manager";
 import { createI18nRoot } from "./harness/react";
 
@@ -58,6 +62,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 }));
 
 const VALID_FILL = { totalSz: "0.4", avgPx: "100", oid: 7 };
+const OTHER_CLOID = `0x${"ab".repeat(16)}`;
 
 describe("a limit close reply read by the real order tracking", () => {
 	let container: HTMLDivElement;
@@ -109,13 +114,52 @@ describe("a limit close reply read by the real order tracking", () => {
 		return { item, summary: copy.summary, glyph: getOrderNotificationGlyph(item).id };
 	}
 
-	async function reply(status: unknown, delivery: "returned" | "SDK error" = "returned") {
-		const response = { status: "ok", response: { type: "order", data: { statuses: [status] } } };
-		if (delivery === "returned") mocks.mutateAsync.mockResolvedValueOnce(response);
-		else mocks.mutateAsync.mockRejectedValueOnce(new ApiRequestError(response as never));
+	type Delivery = "returned" | "SDK error";
+
+	async function replyWith(build: (cloid: string) => unknown, delivery: Delivery = "returned") {
+		mocks.mutateAsync.mockImplementationOnce(async (params: { orders: { c: string }[] }) => {
+			const response = build(params.orders[0].c);
+			if (delivery === "SDK error") throw new ApiRequestError(response as never);
+			return response;
+		});
 		await act(async () => {
 			await submit({ price: "100", size: "1" });
 		});
+	}
+
+	function orderResponse(status: unknown) {
+		return { status: "ok", response: { type: "order", data: { statuses: [status] } } };
+	}
+
+	function reply(status: unknown, delivery: Delivery = "returned") {
+		return replyWith(() => orderResponse(status), delivery);
+	}
+
+	function expectNothingProven() {
+		const { item, summary, glyph } = notification();
+		expect(item.status).toBe("confirming");
+		expect(item.children).toEqual([{ assetId: 1, market: "ETH", size: "1", status: "unknown" }]);
+		expect(summary).not.toContain("filled");
+		expect(glyph).toBe("pending");
+		expect(hasPendingOrderForAssets("Mainnet", USER, [1])).toBe(true);
+		const [stored] = createPendingOrderStore(window.localStorage).getState().submissions;
+		expect(stored?.feedback?.children).toEqual([{ assetId: 1, market: "ETH", size: "1", status: "unknown" }]);
+	}
+
+	async function reconcileAs(status: string) {
+		vi.useFakeTimers();
+		mocks.info.orderStatus.mockResolvedValue({ status: "order", order: { status, order: { oid: 7 } } });
+		act(() =>
+			root.render(
+				<>
+					<Probe />
+					<OrderReconciliation />
+				</>,
+			),
+		);
+		await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+		expect(mocks.info.orderStatus).toHaveBeenCalled();
+		return notification().item.children?.[0];
 	}
 
 	it.each([
@@ -129,29 +173,58 @@ describe("a limit close reply read by the real order tracking", () => {
 		["a fill without an order ID", { filled: { totalSz: "0.4", avgPx: "100" } }, "returned"],
 	] as const)("keeps confirming and shows no fill for %s", async (_label, status, delivery) => {
 		await reply(status, delivery);
-		const { item, summary, glyph } = notification();
-		expect(item.status).toBe("confirming");
-		expect(item.children).toEqual([{ assetId: 1, market: "ETH", size: "1", status: "unknown" }]);
-		expect(summary).not.toContain("filled");
-		expect(glyph).toBe("pending");
-		expect(hasPendingOrderForAssets("Mainnet", USER, [1])).toBe(true);
+		expectNothingProven();
+	});
+
+	it.each([
+		["a partial fill", { filled: { ...VALID_FILL, cloid: OTHER_CLOID } }],
+		["a full fill", { filled: { ...VALID_FILL, totalSz: "1", cloid: OTHER_CLOID } }],
+		["a resting order", { resting: { oid: 7, cloid: OTHER_CLOID } }],
+	])("keeps confirming when %s names another client order ID", async (_label, status) => {
+		await reply(status);
+		expectNothingProven();
+	});
+
+	it.each([
+		["a cancel response", { type: "cancel" }, "ok"],
+		["a response without a type", {}, "ok"],
+		["a response whose status is not ok", { type: "order" }, "err"],
+	])("keeps confirming when the fill sits in %s", async (_label, fields, status) => {
+		await replyWith(() => ({ status, response: { ...fields, data: { statuses: [{ filled: VALID_FILL }] } } }));
+		expectNothingProven();
+	});
+
+	it("keeps confirming on the bare success of a cancel reply", async () => {
+		await reply("success");
+		expectNothingProven();
+	});
+
+	it.each([
+		["a numeric size", { ...VALID_FILL, totalSz: 0.4 }],
+		["a numeric price", { ...VALID_FILL, avgPx: 100 }],
+		["an exponent size", { ...VALID_FILL, totalSz: "4e-1" }],
+		["an exponent price", { ...VALID_FILL, avgPx: "1e2" }],
+		["a signed size", { ...VALID_FILL, totalSz: "+0.4" }],
+		["a size without an integer part", { ...VALID_FILL, totalSz: ".4" }],
+		["a number that lost its last digits", JSON.parse('{"totalSz":0.99999999999999999,"avgPx":"100","oid":7}')],
+	])("keeps confirming when the fill has %s", async (_label, filled) => {
+		await reply({ filled });
+		expectNothingProven();
+	});
+
+	it.each([
+		["another order's fill", orderResponse({ filled: { ...VALID_FILL, cloid: OTHER_CLOID } })],
+		["a cancel response", { status: "ok", response: { type: "cancel", data: { statuses: [{ filled: VALID_FILL }] } } }],
+	])("states no amount when the order status later says filled after %s", async (_label, response) => {
+		await replyWith(() => response);
+		const child = await reconcileAs("filled");
+		expect(child?.status).toBe("filled-unverified");
+		expect(child?.filledSize).toBeUndefined();
 	});
 
 	it("takes the outcome of an unreadable reply from the order status, without a filled size", async () => {
 		await reply({ filled: { ...VALID_FILL, totalSz: "0" } });
-		vi.useFakeTimers();
-		mocks.info.orderStatus.mockResolvedValue({ status: "order", order: { status: "open", order: { oid: 7 } } });
-		act(() =>
-			root.render(
-				<>
-					<Probe />
-					<OrderReconciliation />
-				</>,
-			),
-		);
-		await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
-		expect(mocks.info.orderStatus).toHaveBeenCalled();
-		const child = notification().item.children?.[0];
+		const child = await reconcileAs("open");
 		expect(child?.status).toBe("accepted");
 		expect(child?.filledSize).toBeUndefined();
 	});
@@ -166,6 +239,18 @@ describe("a limit close reply read by the real order tracking", () => {
 		expect(item).toMatchObject({ status: itemStatus, children: [{ status: childStatus }] });
 		expect(summary).toContain(heading);
 		expect(glyph).toBe(glyphId);
+		expect(hasPendingOrderForAssets("Mainnet", USER, [1])).toBe(false);
+	});
+
+	it.each([
+		["as submitted", (cloid: string) => cloid],
+		["in capitals", (cloid: string) => `0x${cloid.slice(2).toUpperCase()}`],
+	])("settles on a fill that names this order's client order ID %s", async (_label, format) => {
+		await replyWith((cloid) => orderResponse({ filled: { ...VALID_FILL, cloid: format(cloid) } }));
+		expect(notification().item).toMatchObject({
+			status: "partial",
+			children: [{ status: "partial", filledSize: "0.4" }],
+		});
 		expect(hasPendingOrderForAssets("Mainnet", USER, [1])).toBe(false);
 	});
 });

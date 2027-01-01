@@ -32,6 +32,10 @@ function orderResponse(statuses: readonly unknown[]) {
 	return { status: "ok", response: { type: "order", data: { statuses } } };
 }
 
+function submitted(count: number) {
+	return Array.from({ length: count }, () => ({}));
+}
+
 describe("order tracking", () => {
 	it("creates SDK-compatible 128-bit client order IDs", () => {
 		const ids = new Set(Array.from({ length: 100 }, createClientOrderId));
@@ -131,7 +135,7 @@ describe("order tracking", () => {
 					},
 				},
 			},
-			3,
+			submitted(3),
 			"na",
 		);
 
@@ -157,11 +161,13 @@ describe("order tracking", () => {
 			[[parentError, "waitingForFill", childError]],
 			[[parentError, "waitingForTrigger"]],
 		])("reconciles contradictory statuses %j", (statuses) => {
-			expect(resolveOrderBatchResponse(orderResponse(statuses), statuses.length, "normalTpsl")).toBeNull();
+			expect(resolveOrderBatchResponse(orderResponse(statuses), submitted(statuses.length), "normalTpsl")).toBeNull();
 		});
 
 		it("rejects a batch when the parent and both attachments explicitly fail", () => {
-			expect(resolveOrderBatchResponse(orderResponse([parentError, childError, childError]), 3, "normalTpsl")).toEqual({
+			expect(
+				resolveOrderBatchResponse(orderResponse([parentError, childError, childError]), submitted(3), "normalTpsl"),
+			).toEqual({
 				status: "rejected",
 				totalCount: 3,
 				acceptedCount: 0,
@@ -176,7 +182,7 @@ describe("order tracking", () => {
 
 		it.each([resting, filled])("accepts waiting attachments when the parent is accepted (%j)", (parentStatus) => {
 			const response = orderResponse([parentStatus, "waitingForFill", "waitingForTrigger"]);
-			expect(resolveOrderBatchResponse(response, 3, "normalTpsl")).toEqual({
+			expect(resolveOrderBatchResponse(response, submitted(3), "normalTpsl")).toEqual({
 				status: "accepted",
 				totalCount: 3,
 				acceptedCount: 3,
@@ -187,7 +193,7 @@ describe("order tracking", () => {
 
 		it("reports partial acceptance when the parent succeeds and one attachment fails", () => {
 			const response = orderResponse([filled, "waitingForTrigger", childError]);
-			expect(resolveOrderBatchResponse(response, 3, "normalTpsl")).toEqual({
+			expect(resolveOrderBatchResponse(response, submitted(3), "normalTpsl")).toEqual({
 				status: "partial",
 				totalCount: 3,
 				acceptedCount: 2,
@@ -198,7 +204,7 @@ describe("order tracking", () => {
 
 		it("preserves a mixed result with explicit resting status and no waiting marker", () => {
 			const response = orderResponse([parentError, childError, resting]);
-			expect(resolveOrderBatchResponse(response, 3, "normalTpsl")).toEqual({
+			expect(resolveOrderBatchResponse(response, submitted(3), "normalTpsl")).toEqual({
 				status: "partial",
 				totalCount: 3,
 				acceptedCount: 1,
@@ -212,7 +218,7 @@ describe("order tracking", () => {
 
 		it.each(["na", "positionTpsl"] as const)("preserves wait markers in the %s grouping", (grouping) => {
 			const response = orderResponse([parentError, "waitingForFill", "waitingForTrigger"]);
-			expect(resolveOrderBatchResponse(response, 3, grouping)).toEqual({
+			expect(resolveOrderBatchResponse(response, submitted(3), grouping)).toEqual({
 				status: "partial",
 				totalCount: 3,
 				acceptedCount: 2,
@@ -226,7 +232,11 @@ describe("order tracking", () => {
 		[4, undefined],
 		[3, "normalTpsl"],
 	] as const)("treats a single batch prevalidation error as rejection of every child (%i, %s)", (count, grouping) => {
-		const resolution = resolveOrderBatchResponse(orderResponse([{ error: "Invalid order request" }]), count, grouping);
+		const resolution = resolveOrderBatchResponse(
+			orderResponse([{ error: "Invalid order request" }]),
+			submitted(count),
+			grouping,
+		);
 
 		expect(resolution).toEqual({
 			status: "rejected",
@@ -243,7 +253,7 @@ describe("order tracking", () => {
 				status: "ok",
 				response: { type: "order", data: { statuses: [{ resting: { oid: 1 } }] } },
 			},
-			2,
+			submitted(2),
 		);
 
 		expect(resolution).toBeNull();
@@ -253,7 +263,7 @@ describe("order tracking", () => {
 		"does not treat malformed or cancel-only statuses as accepted orders",
 		(statuses) => {
 			expect(
-				resolveOrderBatchResponse({ status: "ok", response: { type: "order", data: { statuses } } }, 1),
+				resolveOrderBatchResponse({ status: "ok", response: { type: "order", data: { statuses } } }, submitted(1)),
 			).toBeNull();
 		},
 	);
@@ -262,7 +272,7 @@ describe("order tracking", () => {
 		expect(
 			resolveOrderBatchResponse(
 				{ status: "ok", response: { type: "cancel", data: { statuses: [{ resting: { oid: 1 } }] } } },
-				1,
+				submitted(1),
 			),
 		).toBeNull();
 	});
@@ -271,7 +281,7 @@ describe("order tracking", () => {
 		expect(
 			resolveOrderBatchResponse(
 				{ status: "err", response: { type: "order", data: { statuses: [{ resting: { oid: 1 } }] } } },
-				1,
+				submitted(1),
 			),
 		).toBeNull();
 	});
@@ -290,7 +300,7 @@ describe("order tracking", () => {
 					},
 				},
 			},
-			["1.25", "1"],
+			[{ s: "1.25" }, { s: "1" }],
 		);
 
 		expect(resolution).toEqual({
@@ -316,7 +326,7 @@ describe("order tracking", () => {
 					},
 				},
 			},
-			["1", "1"],
+			[{ s: "1" }, { s: "1" }],
 		);
 
 		expect(resolution).toEqual({
@@ -338,7 +348,7 @@ describe("order tracking", () => {
 						data: { statuses: [{ resting: { oid: 1 } }, { error: "Rejected" }] },
 					},
 				},
-				["1", "1"],
+				[{ s: "1" }, { s: "1" }],
 			),
 		).toBeNull();
 	});
@@ -358,7 +368,7 @@ describe("order tracking", () => {
 						},
 					},
 				},
-				["2.0", "3"],
+				[{ s: "2.0" }, { s: "3" }],
 			),
 		).toEqual({ status: "accepted", totalCount: 2, acceptedCount: 2, rejectedCount: 0, errors: [] });
 	});

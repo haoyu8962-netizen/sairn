@@ -1,5 +1,5 @@
 import { toBig } from "@/lib/trade/numbers";
-import { readOrderReply } from "./order-reply";
+import { readOrderReply, readOrderResponse, type SubmittedOrder } from "./order-reply";
 
 export interface CloseOrderFeedbackTarget {
 	assetId: number;
@@ -21,30 +21,28 @@ export function getCloseOrderFeedbackTarget(target: {
 	return { assetId: target.assetId, market: target.coin, size: toBig(target.signedPositionSize)?.abs().toString() };
 }
 
+/** `targets` and `orders` describe the same submitted orders, position by position. */
 export function getCloseOrderFeedbackChildren(
 	targets: readonly CloseOrderFeedbackTarget[],
+	orders: readonly SubmittedOrder[],
 	response: unknown,
 ): CloseOrderFeedbackChild[] {
-	const envelope = asRecord(response);
-	const batchError =
-		envelope?.status === "err" && typeof envelope.response === "string" ? envelope.response : undefined;
-	const statuses = asRecord(asRecord(envelope?.response)?.data)?.statuses;
-	const items = Array.isArray(statuses) ? statuses : [];
+	const batch = readOrderResponse(response);
+	const batchError = batch?.kind === "rejected" ? batch.error : undefined;
+	const items = batch?.kind === "statuses" ? batch.statuses : [];
 	const sharedError = items.length === 1 && targets.length > 1 ? getStatusError(items[0]) : undefined;
 	return targets.map((target, index) => {
 		const status = items.length === targets.length ? items[index] : undefined;
 		const error = batchError ?? sharedError ?? getStatusError(status);
 		if (error) return { ...target, status: "rejected", error };
-		const reply = readOrderReply(status);
+		const reply = readOrderReply(status, orders[index]);
 		if (reply.kind === "filled") {
 			const actual = toBig(reply.filledSize);
 			const expected = toBig(target.size);
 			if (!actual || !expected?.gt(0) || actual.gt(expected)) return { ...target, status: "unknown" };
 			return { ...target, filledSize: reply.filledSize, status: actual.eq(expected) ? "filled" : "partial" };
 		}
-		if (reply.kind === "resting" || reply.kind === "waiting" || status === "success") {
-			return { ...target, status: "accepted" };
-		}
+		if (reply.kind === "resting" || reply.kind === "waiting") return { ...target, status: "accepted" };
 		return { ...target, status: "unknown" };
 	});
 }
@@ -60,11 +58,7 @@ export function summarizeCloseOrderFeedback(children: readonly CloseOrderFeedbac
 	};
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-	return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
-}
-
 function getStatusError(value: unknown): string | undefined {
-	const reply = readOrderReply(value);
+	const reply = readOrderReply(value, undefined);
 	return reply.kind === "rejected" ? reply.error : undefined;
 }

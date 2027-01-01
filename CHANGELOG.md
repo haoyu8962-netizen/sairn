@@ -16,8 +16,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   back to the leverage you had before typing, and so does the field when you leave it or press Esc.
 - A leverage you never chose is no longer left ready to confirm when the account's leverage changes while a rejected
   number is in the field, and Confirm works again when the maximum changes at that moment.
-- An order reply that contradicts itself, or a fill without a size or price, is no longer shown as a partial fill: the
-  terminal asks the exchange what happened first.
+- An order reply that contradicts itself, names another order, answers another kind of request, or reports a fill without
+  a valid size or price is no longer shown as a fill or an accepted order: the terminal asks the exchange what happened
+  first.
 - When a TP/SL change cancels the old order and the new one turns out to be rejected only after a lost reply, the
   notification now says that the old TP/SL was cancelled and the new one was not placed, also after a reload.
 - A TP/SL change, a market or limit close, Close All, Reverse or a swap whose reply is lost no longer stays on

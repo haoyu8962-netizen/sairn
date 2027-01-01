@@ -215,6 +215,7 @@ import {
 	removeOrderQueueItem,
 	updateOrderQueueItem,
 } from "@/stores/use-order-queue-store";
+import { getPendingOrderActions } from "@/stores/use-pending-order-store";
 
 function setInputValue(input: HTMLInputElement, value: string) {
 	const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -279,7 +280,9 @@ describe("SpotSwapModal submission", () => {
 		return {
 			state: "submitted",
 			result: {
+				status: "ok",
 				response: {
+					type: "order",
 					data: {
 						statuses: [
 							{
@@ -698,6 +701,28 @@ describe("SpotSwapModal submission", () => {
 
 			expect(mocks.sdkOrder).toHaveBeenCalledOnce();
 			expect(getOrderQueueItem(queueId)).toMatchObject({ owner: SESSION_OWNER, status: "success" });
+		});
+
+		it("keeps confirming a swap whose reply names another client order ID", async () => {
+			onTestFinished(() => {
+				getPendingOrderActions().prune(Number.MAX_SAFE_INTEGER);
+				window.localStorage.clear();
+			});
+			const { grant, queueId } = await clickWhileTheLockWaits();
+			mocks.sdkOrder.mockImplementation(async (params: { orders: Array<{ s: string }> }) => ({
+				status: "ok",
+				response: {
+					type: "order",
+					data: {
+						statuses: [
+							{ filled: { totalSz: params.orders[0]?.s, avgPx: "25", oid: 1, cloid: `0x${"ab".repeat(16)}` } },
+						],
+					},
+				},
+			}));
+			await settle(grant);
+
+			expect(getOrderQueueItem(queueId)).toMatchObject({ status: "confirming", children: [{ status: "pending" }] });
 		});
 	});
 

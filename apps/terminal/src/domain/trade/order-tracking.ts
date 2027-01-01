@@ -2,7 +2,7 @@ import type { InfoClient } from "@nktkas/hyperliquid";
 import Big from "big.js";
 import type { ExchangeErrorEntry } from "@/lib/errors/exchange-error-text";
 import type { ExchangeParams } from "@/lib/hyperliquid";
-import { readOrderReply } from "./order-reply";
+import { readOrderReply, readOrderResponse, type SubmittedOrder } from "./order-reply";
 
 export const ORDER_RECONCILIATION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const ORDER_RECONCILIATION_CONFIRMATION_WINDOW_MS = 2 * 60 * 1000;
@@ -161,24 +161,27 @@ export function isApiOrderResponseError(error: unknown): error is { response: un
 	return isRecord(error) && error.name === "ApiRequestError" && "response" in error;
 }
 
+/** Resolves a response against the orders that were sent, in the order they were sent. */
 export function resolveOrderBatchResponse(
 	response: unknown,
-	expectedCount: number,
+	orders: readonly SubmittedOrder[],
 	grouping?: TrackedOrderParams["grouping"],
 ): OrderBatchResolution | null {
-	if (!Number.isSafeInteger(expectedCount) || expectedCount <= 0) return null;
-	if (isRecord(response) && response.status === "err" && typeof response.response === "string") {
+	const expectedCount = orders.length;
+	if (expectedCount === 0) return null;
+	const reply = readOrderResponse(response);
+	if (!reply) return null;
+	if (reply.kind === "rejected") {
 		return {
 			status: "rejected",
 			totalCount: expectedCount,
 			acceptedCount: 0,
 			rejectedCount: expectedCount,
-			errors: [{ text: response.response }],
+			errors: [{ text: reply.error }],
 		};
 	}
 
-	const statuses = getOrderStatuses(response);
-	if (!statuses) return null;
+	const { statuses } = reply;
 	if (statuses.length === 1 && expectedCount > 1) {
 		const error = getOrderStatusError(statuses[0]);
 		if (!error) return null;
@@ -195,7 +198,7 @@ export function resolveOrderBatchResponse(
 	if (
 		grouping === "normalTpsl" &&
 		getOrderStatusError(statuses[0]) &&
-		statuses.slice(1).some((status) => readOrderReply(status).kind === "waiting")
+		statuses.slice(1).some((status) => status === "waitingForFill" || status === "waitingForTrigger")
 	) {
 		return null;
 	}
@@ -203,7 +206,7 @@ export function resolveOrderBatchResponse(
 	const errors: ExchangeErrorEntry[] = [];
 	let acceptedCount = 0;
 	for (let index = 0; index < statuses.length; index += 1) {
-		const reply = readOrderReply(statuses[index]);
+		const reply = readOrderReply(statuses[index], orders[index]);
 		if (reply.kind === "invalid") return null;
 		if (reply.kind === "rejected") {
 			errors.push({ index, text: reply.error });
@@ -227,36 +230,36 @@ export function resolveOrderBatchResponse(
  */
 export function resolveFilledOrderBatchResponse(
 	response: unknown,
-	expectedSizes: readonly string[],
+	orders: readonly (SubmittedOrder & { s: string | number })[],
 ): OrderBatchResolution | null {
-	if (expectedSizes.length === 0) return null;
-	const genericResolution = resolveOrderBatchResponse(response, expectedSizes.length);
+	const genericResolution = resolveOrderBatchResponse(response, orders);
 	if (genericResolution?.status === "rejected" && genericResolution.acceptedCount === 0) {
 		return genericResolution;
 	}
 
-	const statuses = getOrderStatuses(response);
-	if (!statuses || statuses.length !== expectedSizes.length) return null;
+	const batch = readOrderResponse(response);
+	if (batch?.kind !== "statuses" || orders.length === 0 || batch.statuses.length !== orders.length) return null;
+	const { statuses } = batch;
 
 	const errors: ExchangeErrorEntry[] = [];
 	let acceptedCount = 0;
 	for (let index = 0; index < statuses.length; index += 1) {
-		const reply = readOrderReply(statuses[index]);
+		const reply = readOrderReply(statuses[index], orders[index]);
 		if (reply.kind === "rejected") {
 			errors.push({ index, text: reply.error });
 			continue;
 		}
 		if (reply.kind !== "filled") return null;
-		const expectedSize = parsePositiveDecimal(expectedSizes[index]);
+		const expectedSize = parsePositiveDecimal(orders[index]?.s);
 		const actualSize = parsePositiveDecimal(reply.filledSize);
 		if (!expectedSize || !actualSize || !actualSize.eq(expectedSize)) continue;
 		acceptedCount += 1;
 	}
 
-	const rejectedCount = expectedSizes.length - acceptedCount;
+	const rejectedCount = orders.length - acceptedCount;
 	const status: OrderBatchResolution["status"] =
 		rejectedCount === 0 ? "accepted" : acceptedCount === 0 ? "rejected" : "partial";
-	return { status, totalCount: expectedSizes.length, acceptedCount, rejectedCount, errors };
+	return { status, totalCount: orders.length, acceptedCount, rejectedCount, errors };
 }
 
 export function isOrderBatchResolutionError(error: unknown): error is OrderBatchResolutionError {
@@ -278,36 +281,19 @@ function stableSerialize(value: unknown): string {
 	return JSON.stringify(value);
 }
 
-function getOrderStatuses(response: unknown): unknown[] | null {
-	if (
-		!isRecord(response) ||
-		response.status !== "ok" ||
-		!isRecord(response.response) ||
-		response.response.type !== "order" ||
-		!isRecord(response.response.data)
-	) {
-		return null;
-	}
-	return Array.isArray(response.response.data.statuses) ? response.response.data.statuses : null;
-}
-
 function getOrderStatusError(status: unknown): string | null {
-	const reply = readOrderReply(status);
+	const reply = readOrderReply(status, undefined);
 	return reply.kind === "rejected" ? reply.error : null;
 }
 
-function parsePositiveDecimalValue(value: unknown): Big | null {
-	if (typeof value !== "string" && typeof value !== "number") return null;
+function parsePositiveDecimal(value: string | number | undefined): Big | null {
+	if (value === undefined) return null;
 	try {
 		const parsed = Big(value);
 		return parsed.gt(0) ? parsed : null;
 	} catch {
 		return null;
 	}
-}
-
-function parsePositiveDecimal(value: string | undefined): Big | null {
-	return value === undefined ? null : parsePositiveDecimalValue(value);
 }
 
 function getOrderBatchResolutionMessage(resolution: RejectedOrderBatchResolution): string {
