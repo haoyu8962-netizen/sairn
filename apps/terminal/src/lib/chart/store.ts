@@ -6,7 +6,6 @@ import {
 	clearReconnectTimer,
 	runUnsubscribe,
 	type StreamRuntime,
-	type StreamStatus,
 	type SubscribeContext,
 	startSubscription,
 } from "./subscribe-with-reconnect";
@@ -18,10 +17,8 @@ type CandleListener = {
 };
 
 type CandleStream = {
-	status: StreamStatus;
 	listeners: Map<string, CandleListener>;
 	lastBar?: Bar;
-	error?: unknown;
 };
 
 export type CandleStoreState = {
@@ -44,18 +41,6 @@ const STREAM_RELEASE_DELAY_MS = 5_000;
 
 function streamKey(coin: string, interval: CandleInterval): string {
 	return `${coin}:${interval}`;
-}
-
-function isSameBar(a: Bar | undefined, b: Bar | undefined): boolean {
-	if (!a || !b) return false;
-	return (
-		a.time === b.time &&
-		a.open === b.open &&
-		a.high === b.high &&
-		a.low === b.low &&
-		a.close === b.close &&
-		a.volume === b.volume
-	);
 }
 
 export function createCandleStore(): CandleStore {
@@ -122,11 +107,7 @@ export function createCandleStore(): CandleStore {
 						};
 					}
 
-					const newStream: CandleStream = {
-						status: "connecting",
-						listeners: new Map([[listenerId, listener]]),
-					};
-					return { streams: { ...state.streams, [key]: newStream } };
+					return { streams: { ...state.streams, [key]: { listeners: new Map([[listenerId, listener]]) } } };
 				});
 
 				let runtimeEntry = runtime.get(key);
@@ -152,7 +133,6 @@ export function createCandleStore(): CandleStore {
 				const ctx: SubscribeContext = {
 					key,
 					runtime,
-					getLastBar: () => get().streams[key]?.lastBar,
 					hasListeners: () => {
 						const stream = get().streams[key];
 						return !!stream && stream.listeners.size > 0;
@@ -160,72 +140,12 @@ export function createCandleStore(): CandleStore {
 					onCandle: (bar) => {
 						const current = get().streams[key];
 						if (!current) return;
-
-						if (!isSameBar(current.lastBar, bar) || current.status !== "active" || current.error !== undefined) {
-							set((state) => {
-								const stream = state.streams[key];
-								if (!stream) return state;
-								return {
-									streams: {
-										...state.streams,
-										[key]: {
-											...stream,
-											lastBar: bar,
-											status: "active",
-											error: undefined,
-										},
-									},
-								};
-							});
-						}
-
+						set((state) => ({ streams: { ...state.streams, [key]: { ...current, lastBar: bar } } }));
 						for (const l of current.listeners.values()) {
 							l.onTick(bar);
 						}
 					},
-					onConnecting: () => {
-						set((state) => {
-							const stream = state.streams[key];
-							if (!stream || stream.status === "connecting") return state;
-							return {
-								streams: {
-									...state.streams,
-									[key]: { ...stream, status: "connecting", error: undefined },
-								},
-							};
-						});
-					},
-					onActive: () => {
-						set((state) => {
-							const stream = state.streams[key];
-							if (!stream) return state;
-							if (stream.status === "active" && stream.error === undefined) return state;
-							return {
-								streams: { ...state.streams, [key]: { ...stream, status: "active", error: undefined } },
-							};
-						});
-					},
-					onError: (error) => {
-						set((state) => {
-							const stream = state.streams[key];
-							if (!stream) return state;
-							return {
-								streams: { ...state.streams, [key]: { ...stream, status: "error", error } },
-							};
-						});
-					},
-					onCooldown: () => {
-						set((state) => {
-							const stream = state.streams[key];
-							if (!stream) return state;
-							return {
-								streams: {
-									...state.streams,
-									[key]: { ...stream, status: "error", error: new Error("Reconnect cooldown active") },
-								},
-							};
-						});
-					},
+					onError: () => get().invalidateStream(key),
 					onResetListeners: () => {
 						const current = get().streams[key];
 						if (!current) return;
@@ -242,8 +162,7 @@ export function createCandleStore(): CandleStore {
 						const stream = get().streams[key];
 						const current = stream?.listeners.get(listenerId);
 						if (!stream || !current || current.onTick !== onTick || current.onResetCache !== onResetCache) return;
-						if (stream.status === "error" || !stream.lastBar) return;
-						current.onTick(stream.lastBar);
+						if (stream.lastBar) current.onTick(stream.lastBar);
 					}, 0);
 					return;
 				}
