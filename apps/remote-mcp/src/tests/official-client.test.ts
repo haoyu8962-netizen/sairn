@@ -394,21 +394,23 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 		await session.close();
 	}
 
-	// Simulate a strict client that listed the tools before the account coverage and price bases were added.
+	// Simulate a strict client that listed the tools before the account coverage, price bases and candle note were added.
 	// Both JSON replies and single-line event-stream data carry the same schema objects.
 	test.each(["legacy", "auto"] as const)("refreshes cached output schemas in an existing %s session", async (mode) => {
 		const added = new Set(["equityCoverage", "conversionPrice", "conversionPriceBasis", "averagePriceBasis"]);
 		let beforeUpgrade = true;
 		const { base: at } = await recordedServer(undefined, (record, text) => {
 			if (!beforeUpgrade || !record.methods.includes("tools/list")) return text;
-			return text.replace(/\{.*\}/g, (body) =>
-				JSON.stringify(
-					JSON.parse(body, (key, value) => {
-						if (key === "required" && Array.isArray(value)) return value.filter((name) => !added.has(name));
-						return added.has(key) ? undefined : value;
-					}),
-				),
-			);
+			return text.replace(/\{.*\}/g, (body) => {
+				const answer = JSON.parse(body, (key, value) => {
+					if (key === "required" && Array.isArray(value)) return value.filter((name) => !added.has(name));
+					return added.has(key) ? undefined : value;
+				});
+				const schema = answer.result.tools.find((tool: { name: string }) => tool.name === "get_candles").outputSchema;
+				delete schema.properties.note;
+				schema.required = schema.required.filter((name: string) => name !== "note");
+				return JSON.stringify(answer);
+			});
 		});
 		const session = await connect(mode, SECRET, at);
 		try {
@@ -419,7 +421,8 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 				name: "draft_order",
 				arguments: { market: "spot:BTC/USDC", side: "buy", type: "market", notional: "100" },
 			};
-			for (const call of [account, draft])
+			const candles = { name: "get_candles", arguments: { market: "perp:BTC", interval: "1h", limit: 1 } };
+			for (const call of [account, draft, candles])
 				await expect(session.callTool(call)).rejects.toThrow(/additional properties/);
 
 			await session.listTools();
@@ -430,6 +433,7 @@ describe.skipIf(!AGENT_AVAILABLE)("the official client through the remote entry 
 				status: "not_submitted",
 				estimate: { conversionPriceBasis: "mark", averagePriceBasis: "mid" },
 			});
+			expect((await session.callTool(candles)).structuredContent).toMatchObject({ note: null });
 		} finally {
 			await session.close();
 		}
