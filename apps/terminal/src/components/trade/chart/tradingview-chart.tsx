@@ -58,10 +58,7 @@ const SYMBOL_SWITCH_MAX_RETRIES = 1;
 const THEME_SWITCH_TIMEOUT_MS = 5_000;
 const LOCALE_STATE_SAVE_TIMEOUT_MS = 2_000;
 
-interface HistoryRateLimitState extends HistoryRequestIdentity {
-	phase: "recovering" | "waiting";
-	retryAt: number;
-}
+type HistoryRateLimitPhase = "recovering" | "waiting";
 
 function cloneChartState(state: object): object | null {
 	try {
@@ -224,8 +221,8 @@ export function TradingViewChart({
 	const [isInitializing, setIsInitializing] = useState(true);
 	const [retryNonce, setRetryNonce] = useState(0);
 	const [rateLimitedUntil, setRateLimitedUntil] = useState<number | null>(null);
-	const [historyRateLimit, setHistoryRateLimit] = useState<HistoryRateLimitState | null>(null);
-	const historyRateLimitRef = useRef<HistoryRateLimitState | null>(null);
+	const [historyRateLimit, setHistoryRateLimit] = useState<HistoryRateLimitPhase | null>(null);
+	const historyRateLimitRef = useRef<HistoryRateLimitPhase | null>(null);
 	if (!overlayControllerRef.current) overlayControllerRef.current = new TradingViewOverlayController();
 
 	useLayoutEffect(() => {
@@ -1322,40 +1319,18 @@ export function TradingViewChart({
 						if (classifyHistoryRequest(historyStreamKey, identity) !== "current") return;
 						if (historyRecoveryExhaustedRef.current) resetHistoryRecoveryRef.current();
 						failedHistoryStreamKeyRef.current = historyStreamKey ?? null;
-						const limitedRequest = historyRateLimitRef.current;
-						if (
-							identity &&
-							limitedRequest &&
-							limitedRequest.targetGeneration === identity.targetGeneration &&
-							limitedRequest.streamKey === identity.streamKey &&
-							identity.requestId >= limitedRequest.requestId
-						) {
-							const recoveringState = {
-								...limitedRequest,
-								requestId: identity.requestId,
-								phase: "recovering" as const,
-							};
-							historyRateLimitRef.current = recoveringState;
-							setHistoryRateLimit(recoveringState);
+						if (historyRateLimitRef.current) {
+							historyRateLimitRef.current = "recovering";
+							setHistoryRateLimit("recovering");
 						}
 						historyRecovery.handleFailure();
 					},
-					onHistoryRateLimit: (error, historyStreamKey, identity) => {
+					onHistoryRateLimit: (_error, historyStreamKey, identity) => {
 						if (datafeedRef.current !== datafeed) return;
 						if (classifyHistoryRequest(historyStreamKey, identity) !== "current") return;
 						if (historyRecoveryExhaustedRef.current) resetHistoryRecoveryRef.current();
-						const limitedRequest = historyRateLimitRef.current;
-						if (
-							limitedRequest &&
-							limitedRequest.targetGeneration === identity.targetGeneration &&
-							limitedRequest.streamKey === identity.streamKey &&
-							limitedRequest.requestId > identity.requestId
-						) {
-							return;
-						}
-						const waitingState = { ...identity, phase: "waiting" as const, retryAt: error.retryAt };
-						historyRateLimitRef.current = waitingState;
-						setHistoryRateLimit(waitingState);
+						historyRateLimitRef.current = "waiting";
+						setHistoryRateLimit("waiting");
 						pauseReadyWatchdog();
 					},
 					onHistorySuccess: (historyStreamKey, identity) => {
@@ -1364,14 +1339,7 @@ export function TradingViewChart({
 						if (requestState === "stale") return;
 						hasLoadedHistoryRef.current = true;
 						if (requestState === "superseded") return;
-						const limitedRequest = historyRateLimitRef.current;
-						if (
-							identity &&
-							limitedRequest &&
-							limitedRequest.targetGeneration === identity.targetGeneration &&
-							limitedRequest.streamKey === identity.streamKey &&
-							identity.requestId >= limitedRequest.requestId
-						) {
+						if (historyRateLimitRef.current) {
 							historyRateLimitRef.current = null;
 							setHistoryRateLimit(null);
 							handlePageLifecycleChange();
@@ -1600,12 +1568,12 @@ export function TradingViewChart({
 					aria-live="polite"
 					className={cn(
 						"pointer-events-none absolute z-20 text-xs font-medium text-fg-muted",
-						historyRateLimit?.phase === "recovering" || !hasLoadedHistoryRef.current
+						historyRateLimit === "recovering" || !hasLoadedHistoryRef.current
 							? "inset-0 flex items-center justify-center gap-2 bg-background px-4 text-center"
 							: "bottom-2 left-2 rounded-xs border border-stroke-weak bg-overlay px-2 py-1 text-2xs",
 					)}
 				>
-					{(historyRateLimit?.phase === "recovering" || !hasLoadedHistoryRef.current) && (
+					{(historyRateLimit === "recovering" || !hasLoadedHistoryRef.current) && (
 						<SpinnerGapIcon
 							aria-hidden="true"
 							className="size-4 animate-spin text-fg-muted motion-reduce:animate-none"
