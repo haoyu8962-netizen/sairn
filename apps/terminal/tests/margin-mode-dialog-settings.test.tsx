@@ -290,7 +290,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
 import { TradePanel } from "@/components/trade/tradebox/trade-panel";
 import { createFakeLockManager, installFakeLockManager } from "@/lib/tests/harness/fake-lock-manager";
-import { resetWalletSessionStage } from "@/lib/tests/harness/wallet-session-stage";
+import { resetWalletSessionStage, setWalletSessionStage } from "@/lib/tests/harness/wallet-session-stage";
 import { useGlobalSettingsActions } from "@/stores/use-global-settings-store";
 import { useOrderEntryActions, useSizeMode } from "@/stores/use-order-entry-store";
 
@@ -381,6 +381,10 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 			dialogButton("Confirm").click();
 			await new Promise((resolve) => setTimeout(resolve, 50));
 		});
+	}
+
+	function storedMarginMode(): Mode | undefined {
+		return JSON.parse(localStorage.getItem("global-settings-v2") ?? "{}").state?.marginMode;
 	}
 
 	function sentUpdates() {
@@ -475,6 +479,25 @@ describe("margin mode dialog opened before the account's settings arrive", { tim
 			await pressConfirm();
 			expect(sentUpdates()).toEqual([]);
 		});
+	});
+
+	it("desktop: takes no pick and stores none while the wallet session resolves, then works again", async () => {
+		await receiveSettings("desktop", "cross", 4);
+		await act(async () => setMarginMode("cross"));
+		await openDialog();
+		await act(async () => setWalletSessionStage("activating"));
+
+		for (const mode of ["cross", "isolated"] as const) expect(dialogButton(LABELS[mode]).disabled).toBe(true);
+		await act(async () => dialogButton("Isolated").click());
+		expect(dialogButton("Confirm").disabled).toBe(true);
+		await pressConfirm();
+		expect(storedMarginMode()).toBe("cross");
+		expect(sentUpdates()).toEqual([]);
+
+		await act(async () => setWalletSessionStage("connected"));
+		expect(pressedModes()).toEqual(["cross"]);
+		await act(async () => dialogButton("Isolated").click());
+		expect(dialogButton("Confirm").disabled).toBe(false);
 	});
 
 	it("desktop: a disconnected visitor still chooses the mode of the local preview", async () => {
