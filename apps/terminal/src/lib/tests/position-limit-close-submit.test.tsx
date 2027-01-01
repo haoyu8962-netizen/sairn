@@ -399,6 +399,46 @@ describe("usePositionLimitCloseSubmit", () => {
 		expect(queueItems[0]).toMatchObject({ id: queueId, status: "success" });
 	});
 
+	it.each([
+		["a partial fill", { filled: { totalSz: "0.4", avgPx: "100", oid: 7 } }, "partial", "partial", "Partially filled"],
+		[
+			"one size step short",
+			{ filled: { totalSz: "0.999", avgPx: "100", oid: 7 } },
+			"partial",
+			"partial",
+			"Partially filled",
+		],
+		["a full fill", { filled: { totalSz: "1.000", avgPx: "100", oid: 7 } }, "success", "filled", "Filled"],
+		["a resting order", { resting: { oid: 7 } }, "success", "accepted", "Order submitted"],
+		[
+			"a fill larger than the order",
+			{ filled: { totalSz: "1.001", avgPx: "100", oid: 7 } },
+			"unconfirmed",
+			"unknown",
+			"Unconfirmed — review before retrying",
+		],
+	])("heads the notification by what the reply proves: %s", async (_label, reply, status, childStatus, heading) => {
+		mocks.submitOrder.mockImplementationOnce(
+			async (params: OrderParams, options: { onResponse: (response: unknown) => void }) => {
+				mocks.executionGuard?.(params);
+				const result = { status: "ok", response: { type: "order", data: { statuses: [reply] } } };
+				options.onResponse(result);
+				return { state: "confirmed", result };
+			},
+		);
+
+		await act(async () => {
+			await currentHook().submit({ price: "100", size: "1" });
+		});
+
+		const item = queueItems[0];
+		if (!item) throw new Error("Expected the limit close notification");
+		expect(item).toMatchObject({ status, size: "1", children: [{ size: "1", status: childStatus }] });
+		const copy = getOrderNotificationCopy(item, (descriptor) => i18n._(descriptor), getNumberFormatters());
+		expect(copy).toMatchObject({ summary: `Limit Close · ${COIN} · ${heading}`, count: undefined, error: undefined });
+		expect(currentHook()).toMatchObject({ phase: "idle", error: null });
+	});
+
 	it("keeps reconciliation terminal and prevents retrying the ambiguous submit", async () => {
 		mocks.submitOrder.mockImplementationOnce(async (_params: OrderParams, options: { queueId: string }) => {
 			updateOrderQueueItem(options.queueId, { status: "confirming" });

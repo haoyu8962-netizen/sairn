@@ -8,6 +8,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- A Limit Close that the exchange fills only in part at once is now headed "Partially filled" instead of "Filled".
 - When a TP/SL change cancels the old order and the new one turns out to be rejected only after a lost reply, the
   notification now says that the old TP/SL was cancelled and the new one was not placed, also after a reload.
 - A TP/SL change, a market or limit close, Close All, Reverse or a swap whose reply is lost no longer stays on

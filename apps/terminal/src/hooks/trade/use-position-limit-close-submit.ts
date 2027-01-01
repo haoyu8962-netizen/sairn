@@ -34,7 +34,12 @@ import {
 	positionSubmitFeedbackFromCause,
 } from "@/lib/trade/position-submit-feedback";
 import { hasAcceptedHip3Disclaimer } from "@/stores/use-hip3-disclaimer-store";
-import { addOrderQueueItem, getOrderQueueItem, updateOrderQueueItem } from "@/stores/use-order-queue-store";
+import {
+	addOrderQueueItem,
+	getOrderQueueItem,
+	type OrderQueueItem,
+	updateOrderQueueItem,
+} from "@/stores/use-order-queue-store";
 
 export interface PositionLimitCloseTarget {
 	owner: string;
@@ -252,9 +257,14 @@ export function usePositionLimitCloseSubmit(target: PositionLimitCloseTarget) {
 			}
 
 			throwIfAnyResponseError(outcome.result.response?.data?.statuses);
+			const [child] = getCloseOrderFeedbackChildren(feedbackTargets, outcome.result);
+			let status: OrderQueueItem["status"] = "success";
+			if (child?.status === "partial") status = "partial";
+			else if (child?.status === "unknown") status = "unconfirmed";
 			updateOrderQueueItem(queueId, {
-				status: "success",
+				status,
 				outcome: deriveOrderOutcome(outcome.result.response?.data?.statuses ?? []),
+				totalCount: feedbackTargets.length,
 			});
 			setPhase("idle");
 			return outcome;
