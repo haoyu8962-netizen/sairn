@@ -81,6 +81,7 @@ const NOTES: Record<EquityBasis, string> = {
 };
 const SCOPE_NOTE =
 	"equityUsdc covers spot balances and the main perp DEX only; positions, margin and open orders on other perp DEXs (HIP-3) are not read and not included.";
+const FUNDING_SIGN_NOTE = "A negative fundingSinceOpen was paid by the account, a positive one received.";
 
 /**
  * What an order can spend, as in the terminal (`docs/order-entry-surface-parity.md`, 现货可用数量). The exchange's
@@ -141,7 +142,8 @@ function describePositions(state: ClearinghouseState, book: MarketBook, perp: Pe
 			marginUsed: position.marginUsed,
 			liquidationPrice: position.liquidationPx,
 			liquidationDistancePercent: distance,
-			fundingSinceOpen: position.cumFundingSinceOpen,
+			// The exchange counts what the account paid; the terminal and get_history show payments as negative.
+			fundingSinceOpen: Big(position.cumFundingSinceOpen).times(-1).toFixed(),
 		};
 	});
 }
@@ -392,7 +394,7 @@ export const getAccount: ToolDefinition = {
 				unreadableOpenOrders > 0
 					? " unreadableOpenOrders counts open orders Sairn could not read; they are not in openOrders."
 					: ""
-			} ${POSITION_SIZED_NOTE} A null accountMode, orderType or timeInForce means the exchange sent a value Sairn does not know; its text is in untrustedText.`,
+			} ${FUNDING_SIGN_NOTE} ${POSITION_SIZED_NOTE} A null accountMode, orderType or timeInForce means the exchange sent a value Sairn does not know; its text is in untrustedText.`,
 		});
 		const kept = { balances: balanceRows.length, positions: positions.length, openOrders: openOrders.length };
 		for (const section of ["openOrders", "balances", "positions"] as const) {

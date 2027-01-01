@@ -268,6 +268,24 @@ describe("get_account", () => {
 		await session.close();
 	});
 
+	test.each([
+		["12.5", "-12.5"],
+		["-0.5", "0.5"],
+		["0.0", "0"],
+	])("funding the exchange counts as %s paid is shown as %s, signed as in get_history", async (sinceOpen, shown) => {
+		const state = clearinghouseState();
+		(state.assetPositions[0] as { position: Record<string, unknown> }).position.cumFunding = {
+			allTime: "7",
+			sinceOpen,
+			sinceChange: "3",
+		};
+		const session = await connect({ routes: { clearinghouseState: () => state } });
+		const { structured } = await callOk(session, "get_account", { account: ACCOUNT });
+		expect((structured?.positions as { fundingSinceOpen: string }[])[0]?.fundingSinceOpen).toBe(shown);
+		expect(structured?.note).toContain("A negative fundingSinceOpen was paid by the account");
+		await session.close();
+	});
+
 	test("a separate account adds perp and spot, and lists their available USDC apart", async () => {
 		const session = await connect({ routes: { userAbstraction: () => "disabled" } });
 		const { structured } = await callOk(session, "get_account", { account: ACCOUNT, include: ["positions"] });
