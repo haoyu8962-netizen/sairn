@@ -66,6 +66,10 @@ export function equityBasis(accountMode: AccountMode | null): EquityBasis {
 	return "unavailable";
 }
 
+function equityNote(basis: EquityBasis, accountMode: AccountMode | null): string {
+	return `${NOTES[basis]}${accountMode === "portfolioMargin" ? PORTFOLIO_MARGIN_NOTE : ""} ${SCOPE_NOTE}`;
+}
+
 function combineEquity(basis: EquityBasis, perpAccountValue: string, spotValue: string): string | null {
 	if (basis === "unified-spot-balances") return spotValue;
 	if (basis === "perp-plus-spot") return Big(perpAccountValue).plus(spotValue).toFixed();
@@ -74,14 +78,22 @@ function combineEquity(basis: EquityBasis, perpAccountValue: string, spotValue: 
 
 const NOTES: Record<EquityBasis, string> = {
 	"unified-spot-balances":
-		"Unified account: perp margin is part of the spot USDC balance, so equity is the value of the spot balances only. Do not add perp.accountValue to it.",
+		"Unified account: perp margin is part of the spot USDC balance, so equity is the value of the spot balances only. Do not add perp.accountValue to it. In this mode perp.accountValue and perp.withdrawable are not usable balances; use availableUsdc.shared.",
 	"perp-plus-spot": "Separate perp and spot balances: equity is perp.accountValue plus the value of the spot balances.",
 	unavailable:
 		"Sairn does not combine balances for this account mode. The parts are listed separately; do not add them up.",
 };
+const PORTFOLIO_MARGIN_NOTE =
+	" Portfolio margin can borrow against collateral when an order is placed, so an order may spend more than the available amounts shown, and what can be withdrawn depends on the account's health.";
 const SCOPE_NOTE =
 	"equityUsdc covers spot balances and the main perp DEX only; positions, margin and open orders on other perp DEXs (HIP-3) are not read and not included.";
+const FUNDING_SIGN_NOTE = "A negative fundingSinceOpen was paid by the account, a positive one received.";
 
+/**
+ * The part of a balance that is not held, as in the terminal (`docs/order-entry-surface-parity.md`, 现货可用数量). A
+ * portfolio-margin order can spend more by borrowing, which PORTFOLIO_MARGIN_NOTE says. The exchange's
+ * `tokenToAvailableAfterMaintenance` is the distance to liquidation, not an available balance.
+ */
 function freeAmount(total: string, hold: string): string {
 	const free = Big(total).minus(hold);
 	return free.gt(0) ? free.toFixed() : "0";
@@ -137,7 +149,8 @@ function describePositions(state: ClearinghouseState, book: MarketBook, perp: Pe
 			marginUsed: position.marginUsed,
 			liquidationPrice: position.liquidationPx,
 			liquidationDistancePercent: distance,
-			fundingSinceOpen: position.cumFundingSinceOpen,
+			// The exchange counts what the account paid; the terminal and get_history show payments as negative.
+			fundingSinceOpen: Big(position.cumFundingSinceOpen).times(-1).toFixed(),
 		};
 	});
 }
@@ -169,15 +182,13 @@ function describeBalances(spot: SpotClearinghouseState, book: MarketBook, prices
 		const rowValue = price === undefined ? null : total.times(price).toFixed();
 		if (rowValue === null) unpriced.push(token);
 		else value = value.plus(rowValue);
-		const afterMaintenance = balance.token === null ? undefined : spot.availableAfterMaintenance.get(balance.token);
 		rows.push({
 			token,
 			coin,
 			untrustedText: untrusted,
 			total: balance.total,
 			hold: balance.hold,
-			available:
-				afterMaintenance === undefined ? freeAmount(balance.total, balance.hold) : freeAmount(afterMaintenance, "0"),
+			available: freeAmount(balance.total, balance.hold),
 			valueUsdc: rowValue,
 		});
 	}
@@ -208,8 +219,6 @@ function balanceNames(balance: SpotBalance, book: MarketBook) {
 
 function usdcAvailable(spot: SpotClearinghouseState): string {
 	const usdc = spot.balances.find((balance) => balance.token === USDC_TOKEN_INDEX);
-	const afterMaintenance = spot.availableAfterMaintenance.get(USDC_TOKEN_INDEX);
-	if (afterMaintenance !== undefined) return freeAmount(afterMaintenance, "0");
 	return usdc ? freeAmount(usdc.total, usdc.hold) : "0";
 }
 
@@ -340,6 +349,7 @@ export const getAccount: ToolDefinition = {
 		const balances = describeBalances(spotState, book, spotTokenUsdcPrices(spot));
 		const sharedUsdc = basis === "unified-spot-balances";
 		const equityUsdc = combineEquity(basis, perpState.accountValue, balances.value);
+		const note = equityNote(basis, mode.value);
 		const unpriced = unpricedSummary(balances.unpriced);
 		const positions = describePositions(perpState, book, perp).slice(0, MAX_LIST);
 		const balanceRows = balances.rows.slice(0, MAX_LIST);
@@ -368,8 +378,8 @@ export const getAccount: ToolDefinition = {
 				unpricedCount: unpriced.count,
 				note:
 					equityUsdc !== null && unpriced.count > 0
-						? `${NOTES[basis]} ${SCOPE_NOTE} Tokens without a USDC price (unpricedTokens, unpricedCount) are left out of equity. Report only a priced subtotal. Even a zero subtotal does not mean the account is empty.`
-						: `${NOTES[basis]} ${SCOPE_NOTE}`,
+						? `${note} Tokens without a USDC price (unpricedTokens, unpricedCount) are left out of equity. Report only a priced subtotal. Even a zero subtotal does not mean the account is empty.`
+						: note,
 			},
 			perp: {
 				accountValue: perpState.accountValue,
@@ -392,7 +402,7 @@ export const getAccount: ToolDefinition = {
 				unreadableOpenOrders > 0
 					? " unreadableOpenOrders counts open orders Sairn could not read; they are not in openOrders."
 					: ""
-			} ${POSITION_SIZED_NOTE} A null accountMode, orderType or timeInForce means the exchange sent a value Sairn does not know; its text is in untrustedText.`,
+			} ${FUNDING_SIGN_NOTE} ${POSITION_SIZED_NOTE} A null accountMode, orderType or timeInForce means the exchange sent a value Sairn does not know; its text is in untrustedText.`,
 		});
 		const kept = { balances: balanceRows.length, positions: positions.length, openOrders: openOrders.length };
 		for (const section of ["openOrders", "balances", "positions"] as const) {

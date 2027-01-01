@@ -312,6 +312,23 @@ describe("LeverageEditor", () => {
 		expect(onChange).toHaveBeenCalledWith(12);
 	});
 
+	it("forgets the value before an edit that was cut off by the editor being disabled", () => {
+		function ControlledEditor({ disabled }: { disabled: boolean }) {
+			const [value, setValue] = useState(5);
+			return <LeverageEditor value={value} max={20} disabled={disabled} onChange={setValue} />;
+		}
+		act(() => root.render(<ControlledEditor disabled={false} />));
+		act(() => changeInput(getInput(), "12"));
+		act(() => root.render(<ControlledEditor disabled />));
+		act(() => root.render(<ControlledEditor disabled={false} />));
+
+		act(() => changeInput(getInput(), "3"));
+		act(() => changeInput(getInput(), "30"));
+		act(() => getInput().dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+
+		expect(getInput().value).toBe("12");
+	});
+
 	describe("max position row", () => {
 		const BTC_TIERS = [
 			{ lowerBound: "0.0", maxLeverage: 40 },
@@ -377,7 +394,7 @@ describe("LeverageEditor", () => {
 			expect(onCommit).not.toHaveBeenCalled();
 		});
 
-		it("follows a valid typed leverage and keeps the canonical value for invalid text", () => {
+		it("follows a valid typed leverage and returns to the value before the edit for invalid text", () => {
 			act(() => root.render(<DraftingEditor onCommit={vi.fn()} />));
 			const input = getInput();
 
@@ -386,10 +403,10 @@ describe("LeverageEditor", () => {
 
 			act(() => changeInput(input, "41"));
 			expect(input.getAttribute("aria-invalid")).toBe("true");
-			expect(getRowValue()).toBe("$150,000,000");
+			expect(getRowValue()).toBe("No tier limit");
 
 			act(() => changeInput(input, ""));
-			expect(getRowValue()).toBe("$150,000,000");
+			expect(getRowValue()).toBe("No tier limit");
 		});
 
 		it("sits between the leverage input and the high leverage warning", () => {

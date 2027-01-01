@@ -32,6 +32,9 @@ export function useSub<TData>(
 
 	useEffect(() => {
 		if (!enabled) return;
+		// The runtime of a shared key keeps this subscriber while other consumers hold the key, also after
+		// this component moved to another key, so it must keep the parameters this key names.
+		const subscribeToKey = subscribeRef.current;
 		const state = store.getState();
 		const subscriptionRuntime = getStoreInternals(store).subscriptionRuntime;
 		let droppedPayloads = 0;
@@ -97,7 +100,7 @@ export function useSub<TData>(
 							failureOptions?.onError?.(error);
 						},
 					};
-					const promise = subscribeRef.current((data) => {
+					const promise = subscribeToKey((data) => {
 						if (!isCurrentGeneration()) return;
 						const receipt = takeFrameReceivedAt(data) ?? receiveFrameNow();
 						if (shouldDropPayload(data)) {
@@ -145,17 +148,15 @@ export function useSub<TData>(
 						failureOptions?.onError?.(error);
 					},
 				};
-				return subscribeRef
-					.current((data) => {
-						if (!isCurrentGeneration()) return;
-						const receipt = takeFrameReceivedAt(data) ?? receiveFrameNow();
-						if (shouldDropPayload(data)) return;
-						state.setSubscriptionData(key, data, receipt.receivedAt, receipt.monotonicReceivedAt);
-					}, guardedFailureOptions)
-					.catch((error) => {
-						if (isCurrentGeneration()) subscriptionGeneration += 1;
-						throw error;
-					});
+				return subscribeToKey((data) => {
+					if (!isCurrentGeneration()) return;
+					const receipt = takeFrameReceivedAt(data) ?? receiveFrameNow();
+					if (shouldDropPayload(data)) return;
+					state.setSubscriptionData(key, data, receipt.receivedAt, receipt.monotonicReceivedAt);
+				}, guardedFailureOptions).catch((error) => {
+					if (isCurrentGeneration()) subscriptionGeneration += 1;
+					throw error;
+				});
 			},
 			stalenessThresholdMs,
 			pauseWhenHidden,
@@ -189,6 +190,7 @@ export function useSub<TData>(
 		status: entry?.status ?? "idle",
 		error: entry?.error,
 		isStale: entry?.isStale ?? false,
+		awaitsSnapshot: entry?.awaitsSnapshot ?? false,
 		lastMessageAt: entry?.lastMessageAt,
 		monotonicLastMessageAt: entry?.monotonicLastMessageAt,
 		unsubscribe: async () => store.getState().releaseSubscription(key),

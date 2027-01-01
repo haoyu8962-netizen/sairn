@@ -504,11 +504,15 @@ msgstr "操作"
 msgid "Activate DEX"
 msgstr "DEX を有効化"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "マーク価格 ≤ {triggerPrice} で開始"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "発動価格：{price} / トレール幅：{retracement}"
 msgid "Active"
 msgstr "有効"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "決済割合は0～100にしてください"
 msgid "Close percentage slider"
 msgstr "決済割合スライダー"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "バリデーターを絞り込み"
 msgid "Finish"
 msgstr "完了"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "終了"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "振替方向を反転"
@@ -4062,6 +4076,7 @@ msgstr "無効な送信先アドレス"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "無効なレバレッジ"
 
@@ -4229,6 +4244,7 @@ msgstr "レンディング純残高"
 msgid "Leverage"
 msgstr "レバレッジ"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "証拠金モードの更新前にレバレッジが変更されました"
@@ -4599,6 +4615,7 @@ msgstr "証拠金不足キャンセル"
 msgid "Margin mode"
 msgstr "証拠金モード"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "レバレッジの更新前に証拠金モードが変更されました"
@@ -5841,6 +5858,7 @@ msgstr "一部完了"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "一部約定"
@@ -5908,6 +5926,8 @@ msgstr "永続的なステーキングリンク"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,8 +6411,8 @@ msgstr "見積もりを更新しました。確定する前に新しい金額を
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "時間をランダム化"
+msgid "Randomize size"
+msgstr "数量をランダム化"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -7779,6 +7799,8 @@ msgstr "送信元"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "取引所が注文の最終状態を返しませんでした。再試行
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "取引所が TWAP の最終状態を返しませんでした。再試行する前に稼働中の TWAP 注文を確認してください。"
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "既存の TP/SL はキャンセルされましたが、新しい TP/SL は発注されませんでした。"
 
@@ -8777,6 +8799,10 @@ msgstr "リクエストした30日間を確認できませんでした。不完�
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "応答を確認できませんでした。不完全な注文履歴は表示しません。"
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "前回のレバレッジまたは証拠金モードの変更結果が不明です。ページを再読み込みしてから再試行してください。"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "ボールト"
 msgid "Verification reference"
 msgstr "検証用参照情報"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "確認済みウォレット残高：{0}"

@@ -86,6 +86,28 @@ describe("pending order store", () => {
 		expect(withInvalidDisplay?.feedback).toBeUndefined();
 	});
 
+	it("restores whether a TP/SL was cancelled before its replacement, and records written without it", () => {
+		const storage = new MemoryStorage();
+		const submission = createPendingOrderStore(storage)
+			.getState()
+			.actions.add({
+				env: "Mainnet",
+				user: USER,
+				intentKey: "position-tpsl",
+				feedback: { market: "BTC", existingTpSlCancelled: true },
+				children: [{ assetId: 0, cloid: "0x00000000000000000000000000000001" }],
+			});
+		const restored = createPendingOrderStore(storage).getState().submissions[0];
+		expect(restored.feedback).toEqual({ market: "BTC", existingTpSlCancelled: true });
+
+		const key = storage.key(0);
+		if (!key) throw new Error("Missing pending record");
+		storage.setItem(key, JSON.stringify({ ...submission, feedback: { market: "BTC" } }));
+		const older = createPendingOrderStore(storage).getState().submissions[0];
+		expect(older.id).toBe(submission.id);
+		expect(older.feedback).toEqual({ market: "BTC" });
+	});
+
 	it("restores execution evidence and ignores corrupt optional execution without discarding a lock", () => {
 		const storage = new MemoryStorage();
 		const store = createPendingOrderStore(storage);

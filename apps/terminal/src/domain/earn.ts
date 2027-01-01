@@ -347,6 +347,11 @@ export function getEarnMaxAmount({ operation, row, summary, spotAvailable }: Ear
 		const available = toBig(spotAvailable);
 		return available ? floorToDecimals(available) : null;
 	}
+	// The shared Big rounds a quotient half up at 20 decimals, which can lift one just below a boundary onto it.
+	const DownBig = Big();
+	DownBig.DP = decimals;
+	DownBig.RM = Big.roundDown;
+	const quotientDown = (value: Big, divisor: Big) => Big(new DownBig(value).div(divisor));
 	const liquidity = Big(row.reserveBalance);
 	const withinLiquidity = (value: Big) => (value.lt(liquidity) ? value : liquidity);
 	if (operation === "withdraw") {
@@ -354,12 +359,14 @@ export function getEarnMaxAmount({ operation, row, summary, spotAvailable }: Ear
 		if (!row.isCollateral) return floorToDecimals(withinLiquidity(supplied));
 		const collateralValue = Big(row.oraclePx).times(row.ltv);
 		if (collateralValue.lte(0)) return null;
-		const collateralLimit = Big(summary.availableToBorrowUsd).div(collateralValue);
+		const collateralLimit = quotientDown(Big(summary.availableToBorrowUsd), collateralValue);
 		return floorToDecimals(withinLiquidity(supplied.lt(collateralLimit) ? supplied : collateralLimit));
 	}
 	if (operation === "borrow") {
 		const price = Big(row.oraclePx);
-		return price.gt(0) ? floorToDecimals(withinLiquidity(Big(summary.availableToBorrowUsd).div(price))) : null;
+		return price.gt(0)
+			? floorToDecimals(withinLiquidity(quotientDown(Big(summary.availableToBorrowUsd), price)))
+			: null;
 	}
 	const borrowed = Big(row.borrowed);
 	if (borrowed.lte(0)) return "0";

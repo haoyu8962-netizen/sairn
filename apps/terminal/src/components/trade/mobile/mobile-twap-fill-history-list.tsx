@@ -1,7 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { TwapHistoryLoadMore } from "@/components/trade/twap-history-feedback";
 import { DataPendingState } from "@/components/ui/data-pending-state";
-import { getMarketQuoteToken } from "@/domain/trade/balances";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
 import { useTwapFillHistoryCsv } from "@/hooks/trade/use-twap-fill-history-csv";
 import { useTwapSliceFills } from "@/hooks/trade/use-twap-slice-fills";
@@ -12,7 +11,7 @@ import { useMarkets } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
 import { getFillDirectionPresentation } from "@/lib/trade/fill-direction";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
-import { getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
+import { formatUserFillFee, getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
 import { MOBILE_ACCOUNT_CARD_CLASS } from "./mobile-account-card";
 import type { MobileDataScrollMode } from "./mobile-positions-view";
@@ -27,7 +26,7 @@ interface Props {
 }
 
 export function MobileTwapFillHistoryList({ className, scrollMode = "contained" }: Props) {
-	const { formatNumber, formatPrice, formatToken } = useNumberFormat();
+	const { formatDecimalString, formatNumber, formatPrice, formatToken } = useNumberFormat();
 	const { i18n, t } = useLingui();
 	const locale = i18n.locale;
 	const { address } = useWalletSession();
@@ -90,13 +89,11 @@ export function MobileTwapFillHistoryList({ className, scrollMode = "contained" 
 					const marketDex = getMarketDexLabel(market);
 					const marketName = marketDex ? `${marketLabel} (${marketDex})` : marketLabel;
 					const sizeUnit = market?.shortName ?? fill.coin;
-					const szDecimals = markets.getSzDecimals(fill.coin);
 					const isBuy = fill.side === "B";
 					const direction = getFillDirectionPresentation(fill, address, (descriptor) => t(descriptor));
 					const notional = getUserFillNotional(fill);
-					const quoteToken = getMarketQuoteToken(market);
-					const feeToken = markets.getTokenDisplayName(fill.feeToken);
-					const pnlQuote = getUserFillQuoteToken(fill, market);
+					const quoteToken = getUserFillQuoteToken(fill, market);
+					const quoteSymbol = quoteToken === null ? undefined : markets.getTokenDisplayName(quoteToken);
 
 					return (
 						<article
@@ -145,19 +142,19 @@ export function MobileTwapFillHistoryList({ className, scrollMode = "contained" 
 								<div className="min-w-0">
 									<div className="break-words text-[10px] text-market-close-subtle">{t`Size`}</div>
 									<div className="break-words text-xs font-semibold text-market-close-fg tabular-nums [overflow-wrap:anywhere]">
-										{formatNumber(fill.sz, szDecimals)} {sizeUnit}
+										{market ? formatNumber(fill.sz, market.szDecimals) : formatDecimalString(fill.sz)} {sizeUnit}
 									</div>
 								</div>
 								<div className="min-w-0">
 									<div className="break-words text-[10px] text-market-close-subtle">{t`Trade Value`}</div>
 									<div className="break-words text-xs font-semibold text-market-close-fg tabular-nums [overflow-wrap:anywhere]">
-										{formatToken(notional, { compact: false, decimals: 2, symbol: quoteToken })}
+										{formatToken(notional, { compact: false, decimals: 2, symbol: quoteSymbol })}
 									</div>
 								</div>
 								<div className="min-w-0">
 									<div className="break-words text-[10px] text-market-close-subtle">{t`Fee`}</div>
 									<div className="break-words text-xs font-semibold text-market-close-fg tabular-nums [overflow-wrap:anywhere]">
-										{formatToken(fill.fee, { compact: false, symbol: feeToken })}
+										{formatUserFillFee(fill, { formatDecimalString, formatToken }, markets.getTokenDisplayName)}
 									</div>
 								</div>
 								<div className="min-w-0">
@@ -172,7 +169,7 @@ export function MobileTwapFillHistoryList({ className, scrollMode = "contained" 
 											compact: false,
 											decimals: 2,
 											signDisplay: "exceptZero",
-											symbol: pnlQuote === null ? undefined : markets.getTokenDisplayName(pnlQuote),
+											symbol: quoteSymbol,
 										})}
 									</div>
 								</div>

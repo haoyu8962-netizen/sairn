@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import type { MarginTierInput } from "@/domain/trade/order/liquidation";
 import { cn } from "@/lib/cn";
@@ -13,9 +13,12 @@ const HIGH_LEVERAGE_WARNING_ABOVE = 10;
 
 interface LeverageEditorProps {
 	value: number;
+	/** True while `value` is the account's own leverage, not one chosen in this dialog. */
+	followsAccount?: boolean;
 	max: number;
 	disabled: boolean;
-	onChange: (value: number) => void;
+	/** `followsAccount` is true when a rejected text returns to an edit that began on the account's own leverage. */
+	onChange: (value: number, followsAccount?: boolean) => void;
 	onDraftChange?: (value: number | null) => void;
 	onInputValidityChange?: (isValid: boolean) => void;
 	variant?: LeverageEditorVariant;
@@ -32,6 +35,7 @@ export function parseLeverageInput(text: string, max: number): number | null {
 
 export function LeverageEditor({
 	value,
+	followsAccount = false,
 	max,
 	disabled,
 	onChange,
@@ -44,11 +48,13 @@ export function LeverageEditor({
 	const { t } = useLingui();
 	const isSheet = variant === "sheet";
 	const [draftText, setDraftText] = useState<string | null>(null);
+	const beforeTextEditRef = useRef<{ value: number; followsAccount: boolean } | null>(null);
 	const [heldHighLeverageWarning, setHeldHighLeverageWarning] = useState<boolean | null>(null);
 	const showHighLeverageWarning = heldHighLeverageWarning ?? value > HIGH_LEVERAGE_WARNING_ABOVE;
 
 	useEffect(() => {
 		if (!disabled || draftText === null) return;
+		beforeTextEditRef.current = null;
 		setDraftText(null);
 		onInputValidityChange?.(true);
 	}, [disabled, draftText, onInputValidityChange]);
@@ -88,17 +94,27 @@ export function LeverageEditor({
 		onDraftChange?.(null);
 		const parsed = parseLeverageInput(text, max);
 		onInputValidityChange?.(parsed !== null);
-		if (parsed !== null) onChange(parsed);
+		if (parsed === null) {
+			restoreBeforeTextEdit();
+			return;
+		}
+		beforeTextEditRef.current ??= { value, followsAccount };
+		onChange(parsed);
+	}
+
+	function restoreBeforeTextEdit() {
+		const before = beforeTextEditRef.current;
+		beforeTextEditRef.current = null;
+		if (!before || (before.value === value && before.followsAccount === followsAccount)) return;
+		if (before.followsAccount) onChange(before.value, true);
+		else onChange(before.value);
 	}
 
 	function clearTextDraft() {
+		beforeTextEditRef.current = null;
 		if (draftText === null) return;
 		setDraftText(null);
 		onInputValidityChange?.(true);
-	}
-
-	function restoreCanonicalValue() {
-		clearTextDraft();
 	}
 
 	function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -106,7 +122,7 @@ export function LeverageEditor({
 		event.preventDefault();
 		event.stopPropagation();
 		if (event.key === "Enter" && draftText !== null && parseLeverageInput(draftText, max) === null) return;
-		restoreCanonicalValue();
+		clearTextDraft();
 	}
 
 	return (
@@ -132,7 +148,7 @@ export function LeverageEditor({
 					mobileSafe={isSheet}
 					value={draftText ?? String(value)}
 					onChange={(e) => handleInputChange(e.target.value)}
-					onBlur={restoreCanonicalValue}
+					onBlur={clearTextDraft}
 					onKeyDown={handleInputKeyDown}
 					aria-invalid={draftText !== null && parseLeverageInput(draftText, max) === null}
 					className="h-9 min-w-0 flex-1 bg-transparent px-0 text-base font-semibold tabular-nums text-trading-panel-fg"

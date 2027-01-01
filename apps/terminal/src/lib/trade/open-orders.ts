@@ -71,7 +71,7 @@ export function isMarketTriggerOrder(order: OpenOrder): boolean {
 }
 
 export function isClosePositionOrder(order: OpenOrder): boolean {
-	if (!order.isPositionTpsl) return false;
+	if (!order.isPositionTpsl || isTrailingStopOrder(order)) return false;
 	const origSz = toBig(order.origSz);
 	return !!origSz && origSz.eq(0);
 }

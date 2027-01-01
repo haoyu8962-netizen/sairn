@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import type * as React from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import { getFormattedMidPrice, PriceInput } from "@/components/ui/price-input";
 import {
@@ -64,6 +65,16 @@ export function TradeFormScale({
 	const formattedMid = getFormattedMidPrice(midPrice, szDecimals, marketType, assetId);
 	const inline = compact || desktop;
 	const inputClass = inline ? cn(compactInputClass, desktop && "h-8") : defaultInputClass;
+
+	function handleLevelsChange(event: React.ChangeEvent<HTMLInputElement>) {
+		const { value } = event.target;
+		if (value === "") {
+			setScaleLevels(null);
+			return;
+		}
+		const count = Number(value);
+		if (Number.isSafeInteger(count)) setScaleLevels(count);
+	}
 
 	return (
 		<div data-slot="trade-scale-fields" className="flex min-w-0 flex-col gap-2">
@@ -133,9 +144,9 @@ export function TradeFormScale({
 						label={inline ? undefined : levelsLabel}
 						aria-label={levelsLabel}
 						labelValue={levelsRange}
-						placeholder="4"
-						value={String(scaleLevelsNum)}
-						onChange={(e) => setScaleLevels(Number(e.target.value) || 4)}
+						placeholder="0"
+						value={scaleLevelsNum === null ? "" : String(scaleLevelsNum)}
+						onChange={handleLevelsChange}
 						allowDecimals={false}
 						min={SCALE_LEVELS_MIN}
 						max={SCALE_LEVELS_MAX}

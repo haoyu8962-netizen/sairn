@@ -143,8 +143,10 @@ export class InfoClient {
 		this.#loadTimeoutMs = options.loadTimeoutMs ?? TOOL_TIME_LIMIT_MS;
 	}
 
-	async post(body: Record<string, unknown>, scope: CallScope): Promise<unknown> {
+	/** `onAttempt` receives the time of every request that is sent, a retry included. */
+	async post(body: Record<string, unknown>, scope: CallScope, onAttempt?: (sentAt: number) => void): Promise<unknown> {
 		for (let attempt = 1; ; attempt += 1) {
+			onAttempt?.(this.now());
 			let response: Response;
 			try {
 				response = await raceDeadline(

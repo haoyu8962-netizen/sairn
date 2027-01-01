@@ -42,7 +42,8 @@ interface FormState {
 	triggerPrice: string;
 	scaleStart: string;
 	scaleEnd: string;
-	scaleLevels: number;
+	/** `null` while the field is empty; a typed 0 stays 0 so it keeps its range feedback. */
+	scaleLevels: number | null;
 	scaleSkew: string;
 	twapMinutes: number;
 	twapDurationDraft: TwapDurationDraft | null;
@@ -83,7 +84,7 @@ interface OrderEntryActions {
 	setTriggerPrice: (price: string) => void;
 	setScaleStart: (price: string) => void;
 	setScaleEnd: (price: string) => void;
-	setScaleLevels: (levels: number) => void;
+	setScaleLevels: (levels: number | null) => void;
 	setScaleSkew: (skew: string) => void;
 	setTwapMinutes: (minutes: number) => void;
 	setTwapDurationDraft: (draft: TwapDurationDraft | null) => void;

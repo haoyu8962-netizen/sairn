@@ -303,6 +303,42 @@ describe("TpSlSection position ROE shortcuts", () => {
 		expect(container.textContent).not.toContain("2,000.00");
 	});
 
+	it.each([
+		["buy", "90", "70", true],
+		["buy", "90", "70", false],
+		["sell", "110", "130", true],
+		["sell", "110", "130", false],
+		["buy", "100", "70", true],
+		["buy", "100", "70", false],
+	] as const)(
+		"shows no risk/reward for a %s whose take profit at %s earns nothing (stop %s, exact %s)",
+		(side, tpPrice, slPrice, preserveFinancialPrecision) => {
+			function renderSection(takeProfit: string) {
+				root.render(
+					createElement(TpSlSection, {
+						onSlPriceChange: vi.fn(),
+						onTpPriceChange: vi.fn(),
+						preserveFinancialPrecision,
+						quoteSymbol: "USDC",
+						referencePrice: preserveFinancialPrecision ? "100" : 100,
+						side,
+						size: preserveFinancialPrecision ? "1" : 1,
+						slPrice,
+						tpPrice: takeProfit,
+					}),
+				);
+			}
+
+			act(() => renderSection(side === "buy" ? "130" : "70"));
+			expect(container.textContent).toContain("Risk/Reward1:1");
+
+			act(() => renderSection(tpPrice));
+			expect(container.textContent).not.toContain("Risk/Reward");
+			expect(container.textContent).toContain("-$30.00");
+			if (tpPrice !== "100") expect(container.textContent).toContain("-$10.00");
+		},
+	);
+
 	it("writes the risk/reward ratio with the number-format decimal sign", () => {
 		function renderSection(tpPrice: string) {
 			root.render(

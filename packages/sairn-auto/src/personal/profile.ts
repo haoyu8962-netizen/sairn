@@ -1,6 +1,7 @@
 import { readBoundedDecimal } from "@sairn/hl-core/decimal";
 import { EXECUTOR_APPROVAL_DAYS } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
+import { NO_BUY_BEFORE_EXPIRY_MS } from "../limits.ts";
 import {
 	AMOUNT_PATTERN,
 	ensure,
@@ -91,4 +92,8 @@ export function localEnd(p: Profile): number {
 }
 export function usableUntil(p: ActiveProfile): number {
 	return Math.min(localEnd(p), p.approvedUntil);
+}
+/** The last moment at which more than 24 hours remain, so that new risk may still be taken. */
+export function entriesUntil(p: ActiveProfile): number {
+	return usableUntil(p) - NO_BUY_BEFORE_EXPIRY_MS - 1;
 }

@@ -173,8 +173,8 @@ export function calculateRoeMagnitudeFromPriceExact(
 export function calculateRiskRewardRatioExact(tpPnl: Numeric, slPnl: Numeric): string | null {
 	const takeProfit = toBig(tpPnl);
 	const stopLoss = toBig(slPnl);
-	if (!takeProfit || !stopLoss || stopLoss.gte(0)) return null;
-	return takeProfit.abs().div(stopLoss.abs()).toString();
+	if (!takeProfit || !stopLoss || takeProfit.lte(0) || stopLoss.gte(0)) return null;
+	return takeProfit.div(stopLoss.abs()).toString();
 }
 
 export function validateTpPrice(referencePrice: Numeric, tpPrice: Numeric, side: Side): boolean {

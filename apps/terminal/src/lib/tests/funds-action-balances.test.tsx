@@ -18,6 +18,7 @@ import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
 import { clearAccountModeSetup, publishAccountModeSetup } from "@/stores/use-account-mode-setup-store";
 import { resetSendDraft } from "@/stores/use-send-draft-store";
 import { LOADING_INDICATOR_SELECTOR } from "./harness/loading-indicator";
+import { outcomeToastText } from "./harness/outcome-toast";
 import { createI18nRoot } from "./harness/react";
 import { installScheduledExchange } from "./harness/scheduled-exchange";
 import { unknownStatusToastIcon } from "./harness/status-glyph";
@@ -53,8 +54,16 @@ const arabicMessages: Messages = {
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: toastMocks.error } }));
-const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
-vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
+const scopedOutcomes = vi.hoisted(() => vi.fn());
+vi.mock("@/components/funds-action/account-outcome-toast", async () => {
+	const { withRenderedTitles } = await import("./harness/outcome-toast");
+	return {
+		accountOutcomeToast: (...args: unknown[]) => {
+			scopedOutcomes(...args);
+			return withRenderedTitles(toastMocks);
+		},
+	};
+});
 
 const numberFormatSetting = vi.hoisted(() => ({ locale: "en-US" }));
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
@@ -858,7 +867,10 @@ describe("funds action balance wiring", () => {
 
 		await act(async () => settleMutation());
 		await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false));
-		expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: testState.exchangeIdentity.clientKey });
+		expect(scopedOutcomes).toHaveBeenCalledWith(
+			{ env: "Mainnet", owner: testState.exchangeIdentity.clientKey },
+			{ waitsForAccount: true },
+		);
 		expect(toastMocks.success).toHaveBeenCalledExactlyOnceWith("Transfer confirmed", expect.anything());
 		const options = toastMocks.success.mock.calls[0]?.[1] as { description: ReactNode };
 		const host = document.createElement("div");
@@ -995,11 +1007,13 @@ describe("funds action balance wiring", () => {
 			await vi.waitFor(() =>
 				expect(toastMocks.warning).toHaveBeenCalledExactlyOnceWith(title, {
 					closeButton: true,
-					description: STATUS_UNKNOWN_DESCRIPTION,
+					description: expect.anything(),
 					duration: Number.POSITIVE_INFINITY,
 					icon: unknownStatusToastIcon(),
 				}),
 			);
+			const options = toastMocks.warning.mock.calls[0]?.[1] as { description: ReactNode };
+			expect(outcomeToastText(options.description)).toBe(STATUS_UNKNOWN_DESCRIPTION);
 			expect(toastMocks.error).not.toHaveBeenCalled();
 			expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 		},

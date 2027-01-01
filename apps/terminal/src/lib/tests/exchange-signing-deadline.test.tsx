@@ -44,6 +44,8 @@ const WITHDRAW = { destination: OWNER, amount: "1" };
 const state = vi.hoisted(() => ({
 	clockWaits: [] as Array<() => Promise<void>>,
 	guardWaits: [] as Array<() => Promise<void>>,
+	signatureGuard: null as unknown as Mock,
+	requestSend: null as unknown as Mock,
 	enforceLegalActions: false,
 	exchangeLifecycle: { id: Symbol("exchange-signing-deadline-test"), active: true },
 	legalCheck: null as unknown as Mock,
@@ -61,6 +63,7 @@ vi.mock("../../../../../packages/hl-react/src/internal/exchange/server-clock", a
 			await state.clockWaits.shift()?.();
 			return Date.now() + DEADLINE_MS;
 		},
+		estimateNow: () => Date.now(),
 	}),
 }));
 
@@ -92,7 +95,10 @@ vi.mock("@sairn/hl-react/provider", () => ({
 }));
 
 type Mutate = (params: unknown) => Promise<unknown>;
-type Mutations = Record<"order" | "cancel" | "vaultTransfer" | "withdraw3" | "guardedWithdraw", Mutate>;
+type Mutations = Record<
+	"order" | "cancel" | "vaultTransfer" | "withdraw3" | "guardedWithdraw" | "watchedOrder" | "watchedWithdraw",
+	Mutate
+>;
 
 interface Outcome {
 	settled: boolean;
@@ -252,6 +258,8 @@ describe.each(["owner", "agent"] as const)("exchange signing deadline with the %
 		signatures.length = 0;
 		state.clockWaits = [];
 		state.guardWaits = [];
+		state.signatureGuard = vi.fn();
+		state.requestSend = vi.fn();
 		state.enforceLegalActions = false;
 		state.legalCheck = vi.fn().mockResolvedValue({ acceptedTerms: true, userAllowed: true, restrictions: "n" });
 		Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
@@ -309,7 +317,15 @@ describe.each(["owner", "agent"] as const)("exchange signing deadline with the %
 				await state.guardWaits.shift()?.();
 			},
 		});
+		const watched = {
+			signatureGuard: (params: unknown) => state.signatureGuard(params),
+			onRequestSend: (params: unknown, sent: unknown) => state.requestSend(params, sent),
+		};
+		const watchedOrder = useExchange("order", watched);
+		const watchedWithdraw = useExchange("withdraw3", watched);
 		captured = {
+			watchedOrder: watchedOrder.mutateAsync as Mutate,
+			watchedWithdraw: watchedWithdraw.mutateAsync as Mutate,
 			order: order.mutateAsync as Mutate,
 			cancel: cancel.mutateAsync as Mutate,
 			vaultTransfer: vaultTransfer.mutateAsync as Mutate,
@@ -422,6 +438,63 @@ describe.each(["owner", "agent"] as const)("exchange signing deadline with the %
 		expect(outcome).toEqual({ settled: true });
 		expect(signatures).toHaveLength(1);
 		expect(exchangeRequests()).toBe(1);
+	});
+
+	it.each([
+		["an order, which carries an expiry", "watchedOrder", ORDER, true],
+		["a user-signed action, which carries none", "watchedWithdraw", WITHDRAW, false],
+	] as const)("checks and reports %s at the wallet and at the transport", async (_case, method, params, expires) => {
+		const releaseNonce = locks.hold(NONCE_LOCK_PREFIX);
+		const seen: Array<[point: string, signatures: number, requests: number]> = [];
+		state.signatureGuard.mockImplementation(() => {
+			seen.push(["signature", signatures.length, exchangeRequests()]);
+		});
+		state.requestSend.mockImplementation(() => {
+			seen.push(["send", signatures.length, exchangeRequests()]);
+			throw new Error("listener failed");
+		});
+		const mutations = render();
+		const outcome = track(mutations[method](params));
+		await advance(0);
+		expect(state.signatureGuard).not.toHaveBeenCalled();
+		releaseNonce();
+		await advance(0);
+
+		expect(outcome).toEqual({ settled: true });
+		expect(state.signatureGuard.mock.calls).toEqual([[expect.objectContaining(params)]]);
+		expect(state.requestSend.mock.calls).toEqual([[params, { expires }]]);
+		expect(seen).toEqual([
+			["signature", 0, 0],
+			["send", 1, 0],
+		]);
+		expect(exchangeRequests()).toBe(1);
+	});
+
+	it("signs and sends nothing when the signature guard refuses, and hands its own error to the caller", async () => {
+		const refusal = new Error("no longer true");
+		state.signatureGuard.mockImplementationOnce(() => {
+			throw refusal;
+		});
+		const mutations = render();
+		const outcome = track(mutations.watchedOrder(ORDER));
+		await advance(0);
+		expect(outcome.error).toBe(refusal);
+		expect(signatures).toEqual([]);
+		expect(exchangeRequests()).toBe(0);
+		expect(state.requestSend).not.toHaveBeenCalled();
+
+		expect(track(mutations.watchedOrder(ORDER))).toEqual({ settled: false });
+		await advance(0);
+		expect(signatures).toHaveLength(1);
+	});
+
+	it("refuses an asynchronous signature guard", async () => {
+		state.signatureGuard.mockImplementationOnce(async () => {});
+		const mutations = render();
+		const outcome = track(mutations.watchedOrder(ORDER));
+		await advance(0);
+		expect(outcome.error).toMatchObject({ message: "Execution guards must complete synchronously" });
+		expect(signatures).toEqual([]);
 	});
 
 	it("does not apply a finished action's deadline to a later direct call on the same client", async () => {

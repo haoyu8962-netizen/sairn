@@ -28,6 +28,15 @@ const mocks = vi.hoisted(() => ({
 	spotBalances: [] as unknown[],
 	spotStateStatus: "success" as "idle" | "loading" | "success" | "stale" | "error",
 	perpStateStatus: "success" as "idle" | "loading" | "success" | "stale" | "error",
+	mainDexValue: "0",
+}));
+
+function dexSummary(accountValue: string, totalMarginUsed: string) {
+	return { accountValue, totalMarginUsed, totalNtlPos: "0", totalRawUsd: accountValue };
+}
+
+vi.mock("@/lib/hyperliquid", () => ({
+	useMarkets: () => ({ builderPerp: [{ dex: "xyz", quoteToken: { name: "USDC" } }] }),
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
@@ -51,6 +60,24 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 		value === "disabled" || value === "unifiedAccount" || value === "portfolioMargin",
 	useSelectedDexBalances: () => ({
 		dex: mocks.dex,
+		allDexClearinghouseStates: [
+			[
+				"",
+				{
+					marginSummary: dexSummary(mocks.mainDexValue, "0"),
+					crossMarginSummary: dexSummary(mocks.mainDexValue, "0"),
+					withdrawable: mocks.mainDexValue,
+				},
+			],
+			[
+				"xyz",
+				{
+					marginSummary: dexSummary("15.332055", "14.083869"),
+					crossMarginSummary: dexSummary("15.332055", "14.083869"),
+					withdrawable: "0",
+				},
+			],
+		],
 		marginSummary: { accountValue: "15.332055", totalMarginUsed: "14.083869", totalRawUsd: "15.332055" },
 		perpSummary: { accountValue: "15.332055", totalMarginUsed: "14.083869" },
 		spotBalances: mocks.spotBalances,
@@ -62,6 +89,13 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 		isDataStale: mocks.isDataStale,
 		isLoading: mocks.isLoading,
 		hasError: mocks.hasError,
+		hasOwnerBalanceSnapshots: true,
+		snapshotAvailability: {
+			perpStateStatus: mocks.perpStateStatus,
+			isDataStale: mocks.isDataStale,
+			isLoading: mocks.isLoading,
+			hasError: mocks.hasError,
+		},
 	}),
 }));
 
@@ -104,6 +138,7 @@ describe("useBalanceRows", () => {
 		mocks.spotBalances = [USDC_BALANCE];
 		mocks.spotStateStatus = "success";
 		mocks.perpStateStatus = "success";
+		mocks.mainDexValue = "0";
 	});
 
 	afterEach(() => {
@@ -187,16 +222,17 @@ describe("useBalanceRows", () => {
 		expect(getBalanceRowDisplayAvailable(firstPerpRow(result))).toBeNull();
 	});
 
-	it("does not expose main-DEX funds actions for a separate HIP-3 balance", () => {
+	it("keeps a separate HIP-3 balance apart from the main DEX balance that funds actions move", () => {
 		mocks.accountAbstraction = "disabled";
+		mocks.mainDexValue = "42.5";
 		const result = renderHook();
 
-		expect(firstPerpRow(result)).toMatchObject({
-			total: "15.332055",
-			tradeAvailable: "800.000000000000000001",
-			transferable: "0",
-		});
-		expect(result.perpFundsActionsEnabled).toBe(false);
+		expect(result.perpBalances).toMatchObject([
+			{ dex: "", total: "42.5", transferable: "42.5" },
+			{ dex: "xyz", total: "15.332055", tradeAvailable: "800.000000000000000001", transferable: "0" },
+		]);
+		expect(result.perpBalances[0]?.tradeAvailable).toBeUndefined();
+		expect(result.perpFundsActionsEnabled).toBe(true);
 		expect(result.internalTransfersEnabled).toBe(true);
 	});
 

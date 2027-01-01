@@ -9,6 +9,7 @@ import {
 	STATUS_GLYPH_WARNING,
 	type StatusGlyphDefinition,
 } from "@/lib/brand/status-glyph.gen";
+import { toBig } from "@/lib/trade/numbers";
 import type { OrderQueueChild, OrderQueueItem } from "@/stores/use-order-queue-store";
 
 const WARNING_CHILD_STATUSES: ReadonlySet<OrderQueueChild["status"]> = new Set(["rejected", "canceled", "unknown"]);
@@ -16,8 +17,8 @@ const WARNING_CHILD_STATUSES: ReadonlySet<OrderQueueChild["status"]> = new Set([
 /**
  * Status glyph of an order notification (docs/trading-notifications.md). An unconfirmed result is unknown, never
  * an error; accepted and filled orders share the success glyph and differ in their copy. The half-filled partial
- * glyph means a verified partial fill; a partial batch that was only accepted, or that carries a rejection,
- * cancellation or unknown child, is a warning.
+ * glyph means a verified partial fill: an execution summary, a fill count, or children that all carry a filled size.
+ * A partial batch that was only accepted, or that carries a rejection, cancellation or unknown child, is a warning.
  */
 export function getOrderNotificationGlyph(
 	order: Pick<OrderQueueItem, "status" | "error" | "execution" | "countMode" | "children">,
@@ -43,5 +44,16 @@ export function getOrderNotificationGlyph(
 function isVerifiedPartialFill(order: Pick<OrderQueueItem, "error" | "execution" | "countMode" | "children">): boolean {
 	if (order.error) return false;
 	if (order.children?.some((child) => WARNING_CHILD_STATUSES.has(child.status))) return false;
-	return order.execution?.completeness === "partial" || order.countMode === "filled";
+	return (
+		order.execution?.completeness === "partial" || order.countMode === "filled" || provesPartialFill(order.children)
+	);
+}
+
+function provesPartialFill(children: readonly OrderQueueChild[] = []): boolean {
+	return (
+		children.some((child) => child.status === "partial") &&
+		children.every(
+			(child) => (child.status === "partial" || child.status === "filled") && toBig(child.filledSize)?.gt(0),
+		)
+	);
 }

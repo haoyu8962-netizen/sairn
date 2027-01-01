@@ -452,6 +452,44 @@ describe("single-market full exit and private draft controls", () => {
 		expect((await f.send("place_order", local)).data.state).toBe("filled");
 		expect(f.submitted).toHaveLength(1);
 	});
+	it("tells a private client that the run was stopped, not that the person declined", async () => {
+		const f = new Fixture();
+		await f.place(SPOT);
+		const { requestId } = SPOT;
+		const lookup = () => f.send("get_order", { requestId }, "preview");
+		expect((await lookup()).data.state).toBe("filled");
+		f.accepted = false;
+		expect((await lookup()).data.code).toBe("DECLINED");
+		f.accepted = true;
+		await f.send("stop_trading");
+		const asked = f.promptTexts.length;
+		for (const answer of [
+			await lookup(),
+			await f.send("get_status", {}, "preview"),
+			await f.send("preview_order", { ...SPOT, requestId: "next" }, "preview"),
+		]) {
+			expect(answer).toMatchObject({ isError: true, data: { code: "STOPPED" } });
+			expect(answer.data).toEqual({ code: "STOPPED" });
+			expect(answer.text).toContain("lookup");
+		}
+		expect(f.promptTexts).toHaveLength(asked);
+		expect((await f.send("get_order", { requestId })).data.state).toBe("filled");
+		expect((await f.send("get_status")).data.stopped).toBe(true);
+	});
+	it.each(["data request", "order"])("names a stop while the person is asked about one %s", async (kind) => {
+		const f = new Fixture();
+		const params = await f.preview(SPOT);
+		const reads = f.reads.length;
+		f.confirm = async (_text, signal) => {
+			await f.send("stop_trading");
+			return !signal.aborted;
+		};
+		const answer = await (kind === "order" ? f.send("place_order", params) : f.send("get_account", {}, "preview"));
+		expect(answer.data).toEqual({ code: "STOPPED" });
+		expect(f.reads).toHaveLength(reads);
+		expect(f.calls).toBe(0);
+		expect(f.submitted).toEqual([]);
+	});
 	it("describes an expiring private draft and never revives it after either clock passes the deadline", async () => {
 		const f = new Fixture();
 		const draft = await f.send("preview_order", SPOT, "preview");
@@ -464,5 +502,195 @@ describe("single-market full exit and private draft controls", () => {
 		expect((await f.send("get_order", { requestId: SPOT.requestId }, "preview")).data.code).toBe("STALE_PREVIEW");
 		expect((await f.service.review(String(draft.data.reviewCode))).data.code).toBe("STALE_PREVIEW");
 		expect(f.submitted).toHaveLength(0);
+	});
+});
+
+describe("the last 24 hours of an approval", () => {
+	const DAY = 86_400_000;
+	const SHORT = { ...LONG, action: "open_short", stopLoss: "104000", requestId: "short" };
+	const entries = [LONG, SHORT, SPOT, SET];
+	const exits = [
+		{ action: "close_long", market: LONG.market, requestId: "exit", size: LONG.size },
+		{ action: "stop_loss", market: LONG.market, requestId: "exit", triggerPrice: "97000" },
+		{ action: "take_profit", market: LONG.market, requestId: "exit", triggerPrice: "110000" },
+		{ action: "sell_spot", market: SPOT.market, requestId: "exit", size: "0.00015" },
+		CANCEL,
+	];
+	/** An account whose approval leaves `spare` more than 24 hours. */
+	function nearTheEnd(network: "mainnet" | "testnet", spare: number) {
+		const f = new Fixture(network);
+		f.now = f.until - DAY - spare;
+		return f;
+	}
+	function laterOnce(f: Fixture, type: string, ms: number) {
+		f.infoOverride = (q) => {
+			if (q.type !== type) return undefined;
+			f.infoOverride = undefined;
+			f.now += ms;
+			return undefined;
+		};
+	}
+
+	describe.each(["mainnet", "testnet"] as const)("on %s", (network) => {
+		it.each(entries)("sends no $action when they begin while the account is read", async (intent) => {
+			const f = nearTheEnd(network, 5_000);
+			f.confirm = async () => {
+				f.now += 4_500;
+				laterOnce(f, "frontendOpenOrders", 750);
+				return true;
+			};
+			const result = await f.place(intent);
+			expect(result).toMatchObject({ isError: true, data: { code: "EXPIRING" } });
+			expect(f.submitted).toEqual([]);
+			expect(f.calls).toBe(0);
+			expect(f.book.find(intent.requestId)).toBeUndefined();
+		});
+		it.each(exits)("still sends $action then", async (intent) => {
+			const f = nearTheEnd(network, 5_000);
+			f.position = intent.action === "sell_spot" ? "0" : LONG.size;
+			if (intent.action === "cancel") f.orders.push(f.order());
+			f.confirm = async () => {
+				f.now += 4_500;
+				laterOnce(f, "frontendOpenOrders", 750);
+				return true;
+			};
+			expect((await f.place(intent)).isError).toBe(false);
+			expect(f.submitted).toHaveLength(1);
+			expect(f.submitted[0].expiresAfter).toBe(f.now + 15_000);
+		});
+		it.each(entries)("lets no signature of $action outlive the time for it", async (intent) => {
+			const f = nearTheEnd(network, 5_001);
+			expect((await f.place(intent)).isError).toBe(false);
+			expect(f.submitted).toHaveLength(1);
+			expect(f.submitted[0].expiresAfter).toBe(f.until - DAY - 1);
+		});
+	});
+	it.each(entries)("does not start to send $action with less than five seconds to go", async (intent) => {
+		const f = nearTheEnd("mainnet", 5_000);
+		expect((await f.place(intent)).data.code).toBe("EXPIRING");
+		expect(f.submitted).toEqual([]);
+		expect(f.calls).toBe(0);
+	});
+	it.each(["the order is being written down", "the wallet signs"])(
+		"records an entry as not sent when they come too close while %s",
+		async (moment) => {
+			const f = nearTheEnd("mainnet", 5_500);
+			const params = await f.preview(LONG);
+			if (moment === "the wallet signs")
+				f.signed = () => {
+					f.now += 1_000;
+				};
+			else {
+				const save = f.book.save.bind(f.book);
+				f.book.save = (event) => {
+					save(event);
+					if (event.type === "reserved") f.now += 1_000;
+				};
+			}
+			expect((await f.send("place_order", params)).data).toMatchObject({ state: "not_sent" });
+			expect(f.submitted).toEqual([]);
+			expect((await f.send("place_order", params)).data).toMatchObject({ state: "not_sent" });
+			expect(f.submitted).toEqual([]);
+			expect(f.promptTexts).toHaveLength(1);
+			expect(f.book.unresolved).toEqual([]);
+		},
+	);
+	it("names the limit as it is, also when exactly 24 hours are left", async () => {
+		const f = nearTheEnd("mainnet", 0);
+		const result = await f.send("preview_order", LONG);
+		expect(result).toMatchObject({ data: { code: "EXPIRING" }, text: expect.stringContaining("不超过 24 小时") });
+		f.now -= 1;
+		expect((await f.send("preview_order", { ...LONG, requestId: "before" })).data.state).toBe("not_submitted");
+	});
+});
+
+describe("a trailing stop that waits for its activation", () => {
+	const close = { action: "close_long", market: LONG.market, requestId: "exit", size: LONG.size };
+	const trailing = (f: Fixture, props: Record<string, unknown> = {}) =>
+		f.order({
+			oid: 777,
+			coin: "ETH",
+			orderType: "Trailing Stop Market",
+			isTrigger: true,
+			reduceOnly: true,
+			triggerPx: "0.0",
+			triggerCondition: "retracement 1%, activation above 110000, best waiting",
+			...props,
+		});
+	it("reports it as an unsupported order with no trigger price, and with one after activation", async () => {
+		const f = new Fixture();
+		f.orders = [trailing(f, { coin: "BTC" }), trailing(f, { oid: 778 })];
+		const account = await f.send("get_account");
+		expect(account).toMatchObject({ isError: false, data: { otherOrders: 1 } });
+		const [order] = account.data.orders as Record<string, unknown>[];
+		expect(order).toMatchObject({ market: "perp:BTC", oid: 777, kind: "other", reduceOnly: true });
+		expect(order).not.toHaveProperty("triggerPrice");
+		f.orders = [trailing(f, { coin: "BTC", triggerPx: "99000" })];
+		expect((await f.send("get_account")).data.orders).toMatchObject([{ kind: "other", triggerPrice: "99000" }]);
+	});
+	it.each([
+		[close, "filled"],
+		[{ ...close, action: "stop_loss", size: undefined, triggerPrice: "97000" }, "open"],
+		[{ ...close, action: "take_profit", size: undefined, triggerPrice: "110000" }, "open"],
+		[CANCEL, "canceled"],
+		[SPOT, "filled"],
+	])("does not block $action", async ({ ...intent }, state) => {
+		const f = new Fixture();
+		if ("size" in intent && intent.size === undefined) delete intent.size;
+		f.position = LONG.size;
+		f.orders = [trailing(f), trailing(f, { oid: 778, coin: "BTC" })];
+		if (intent.action === "cancel") f.orders.push(f.order());
+		expect((await f.place(intent)).data.state).toBe(state);
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("neither hides an attached stop nor counts as one, and cannot be canceled here", async () => {
+		const f = new Fixture();
+		expect((await f.place(LONG)).data.protection).toBe("verified");
+		const { requestId } = LONG;
+		f.orders.push(trailing(f, { coin: "BTC" }));
+		expect((await f.send("get_order", { requestId })).data.protection).toBe("verified");
+		f.orders = [trailing(f, { coin: "BTC" })];
+		expect((await f.send("get_order", { requestId })).data.protection).toBe("unverified");
+		expect((await f.send("preview_order", { ...CANCEL, oid: 777 })).data.code).toBe("ORDER_MISMATCH");
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("keeps an order of an unknown type without a trigger price as unsupported, never as a stop", async () => {
+		const f = new Fixture();
+		await f.place(LONG);
+		f.orders = [trailing(f, { coin: "BTC", orderType: "New Unknown" })];
+		const [order] = (await f.send("get_account")).data.orders as Record<string, unknown>[];
+		expect(order).toMatchObject({ market: "perp:BTC", oid: 777, kind: "other" });
+		expect(order).not.toHaveProperty("triggerPrice");
+		expect((await f.send("get_order", { requestId: LONG.requestId })).data.protection).toBe("unverified");
+		expect((await f.send("preview_order", { ...CANCEL, oid: 777 })).data.code).toBe("ORDER_MISMATCH");
+		expect(f.submitted).toHaveLength(1);
+	});
+	it("still blocks an entry beside it", async () => {
+		const f = new Fixture();
+		f.infoOverride = (q) =>
+			q.type === "meta"
+				? { collateralToken: 0, universe: ["BTC", "ETH"].map((name) => ({ name, maxLeverage: 40, szDecimals: 5 })) }
+				: undefined;
+		const refusal = async (market: string) => (await f.send("preview_order", { ...LONG, market })).data.code;
+		f.orders = [trailing(f, { coin: "BTC" })];
+		expect(await refusal("perp:BTC")).toBe("NO_REVERSAL");
+		f.orders = [trailing(f, { coin: "BTC", reduceOnly: false })];
+		expect(await refusal("perp:ETH")).toBe("PENDING_EXPOSURE");
+		f.position = LONG.size;
+		f.orders = [trailing(f, { coin: "BTC" })];
+		expect(await refusal("perp:ETH")).toBe("UNPROTECTED");
+	});
+	it.each([
+		{ orderType: "Stop Market" },
+		{ orderType: "Stop Limit" },
+		{ orderType: "Take Profit Market" },
+		{ orderType: "Limit" },
+		{ triggerPx: "-1" },
+		{ triggerPx: undefined },
+	])("still refuses an account it cannot read (%#)", async (props) => {
+		const f = new Fixture();
+		f.position = LONG.size;
+		f.orders = [trailing(f, props)];
+		expect((await f.send("preview_order", close)).data.code).toBe("UNAVAILABLE");
 	});
 });

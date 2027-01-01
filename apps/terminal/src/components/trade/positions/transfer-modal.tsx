@@ -1,3 +1,4 @@
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ArrowsLeftRightIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { ExchangeRequestInvalidatedError } from "@sairn/hl-react/internal/exchange/request-scheduler";
@@ -5,6 +6,7 @@ import { Button, ButtonIcon, ModalContent, ModalDescription, ModalHeader, ModalT
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { StatusGlyph } from "@/components/brand/status-glyph";
 import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
+import { OutcomeToastContent } from "@/components/funds-action/outcome-toast-content";
 import { NumberInput } from "@/components/ui/number-input";
 import { DEFAULT_QUOTE_TOKEN, USDC_TRANSFER_DECIMALS } from "@/config/app";
 import { exceedsBalance, isAmountWithinBalance } from "@/domain/market";
@@ -17,6 +19,7 @@ import {
 } from "@/hooks/trade/use-account-abstraction-guard";
 import { isSupportedAccountAbstraction, useDefaultDexBalances } from "@/hooks/trade/use-account-balances";
 import { FundsActionGeoExecutionError, useFundsActionAvailability } from "@/hooks/trade/use-funds-action-availability";
+import { type FundsRequestAttempt, useFundsRequestOutcome } from "@/hooks/trade/use-funds-request-outcome";
 import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { useHeldWhileResolving } from "@/hooks/wallet/use-held-while-resolving";
 import { useLiveSessionToken } from "@/hooks/wallet/use-live-session-token";
@@ -43,6 +46,7 @@ type TransferDirection = "toSpot" | "toPerp";
 interface TransferSubmission {
 	identity: object;
 	sequence: number;
+	outcome: FundsRequestAttempt;
 	amount: string;
 	toPerp: boolean;
 }
@@ -73,8 +77,7 @@ interface BodyProps {
 function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) {
 	const { t } = useLingui();
 	const amountErrorId = useId();
-	const numberFormat = useNumberFormat();
-	const { formatDecimalString } = numberFormat;
+	const { formatDecimalString } = useNumberFormat();
 	const submissionSequenceRef = useRef(0);
 	const submissionIdentityRef = useRef<object | null>(null);
 	const submissionRef = useRef<TransferSubmission | null>(null);
@@ -106,7 +109,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		spotStateStatus === "success" && perpStateStatus === "success" && !isDataStale && !hasBalanceError;
 	const accountModeReady = isSupportedAccountAbstraction(accountAbstraction);
 	const { clientKey, env, exchangeLifecycle, sessionMode: exchangeSessionMode } = useHyperliquid();
-	const toast = accountOutcomeToast({ env, owner: clientKey });
+	const toast = accountOutcomeToast({ env, owner: clientKey }, { waitsForAccount: true });
 	const liveSubmissionIdentityKey = [
 		env,
 		clientKey.toLowerCase(),
@@ -118,6 +121,9 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 	].join(":");
 	const fundsSessionHeld = useFundsSessionHold();
 	const submissionIdentityKey = useHeldWhileResolving(liveSubmissionIdentityKey, fundsSessionHeld);
+	const requestOutcome = useFundsRequestOutcome(
+		useHeldWhileResolving(`${env}:${clientKey.toLowerCase()}`, fundsSessionHeld),
+	);
 	const liveSessionTokenRef = useLiveSessionToken(liveSubmissionIdentityKey, isResolving);
 	useLayoutEffect(() => {
 		const identity = { exchangeLifecycle, key: submissionIdentityKey };
@@ -206,6 +212,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		);
 	}
 	const { mutateAsync: usdClassTransfer, isPending } = useExchange("usdClassTransfer", {
+		onRequestStart: () => requestOutcome.markStarted(submissionRef.current?.outcome),
 		executionGuard: (params) => {
 			try {
 				assertCurrentTransferSubmission(params);
@@ -260,19 +267,31 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 
 	function notifyTransferFailure(error: unknown) {
 		if (error instanceof FundsActionFeedbackCause) {
-			toast.error(formatFundsActionFeedback(error.code, (descriptor) => t(descriptor)));
+			toast.error(<OutcomeToastContent render={(translate) => formatFundsActionFeedback(error.code, translate)} />);
 			return;
 		}
 		if (isAmbiguousExchangeActionError(error)) {
-			toast.warning(t`Transfer status unknown`, {
+			toast.warning(<OutcomeToastContent render={(translate) => translate(msg`Transfer status unknown`)} />, {
 				icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
-				description: t`Check your balances and the Deposits & Withdrawals history before retrying.`,
+				description: (
+					<OutcomeToastContent
+						render={(translate) =>
+							translate(msg`Check your balances and the Deposits & Withdrawals history before retrying.`)
+						}
+					/>
+				),
 				duration: Number.POSITIVE_INFINITY,
 				closeButton: true,
 			});
 			return;
 		}
-		toast.error(formatExchangeActionError(error, t`Transfer failed`, (descriptor) => t(descriptor), numberFormat));
+		toast.error(
+			<OutcomeToastContent
+				render={(translate, numberFormat) =>
+					formatExchangeActionError(error, translate(msg`Transfer failed`), translate, numberFormat)
+				}
+			/>,
+		);
 	}
 
 	async function handleTransfer() {
@@ -286,6 +305,7 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		const submission: TransferSubmission = {
 			identity: submissionIdentity,
 			sequence: submissionSequence,
+			outcome: requestOutcome.begin(() => onOpenChange(false)),
 			amount,
 			toPerp: direction === "toPerp",
 		};
@@ -293,24 +313,42 @@ function TransferModalBody({ onOpenChange, initialDirection, open }: BodyProps) 
 		const isCurrentSubmission = () =>
 			submissionIdentityRef.current === submissionIdentity && submissionSequenceRef.current === submissionSequence;
 		const transferSummary = (
-			<span>
-				<bdi dir="ltr">
-					{formatDecimalString(toPlainDecimal(amount))} {DEFAULT_QUOTE_TOKEN}
-				</bdi>{" "}
-				· {fromLabel} → {toLabel}
-			</span>
+			<OutcomeToastContent
+				render={(translate, numberFormat) => (
+					<span>
+						<bdi dir="ltr">
+							{numberFormat.formatDecimalString(toPlainDecimal(amount))} {DEFAULT_QUOTE_TOKEN}
+						</bdi>{" "}
+						· {translate(direction === "toSpot" ? msg`Perp` : msg`Spot`)} →{" "}
+						{translate(direction === "toSpot" ? msg`Spot` : msg`Perp`)}
+					</span>
+				)}
+			/>
 		);
-		let cancelledBeforeSending = false;
+		let failure: { error: unknown } | null = null;
 		try {
 			await usdClassTransfer({ amount, toPerp: direction === "toPerp" });
-			if (isCurrentSubmission()) toast.success(t`Transfer confirmed`, { description: transferSummary });
-		} catch (err) {
-			cancelledBeforeSending = isUnsentFailure(err) && liveSessionTokenRef.current !== submissionSession;
-			if (isCurrentSubmission() && !cancelledBeforeSending) notifyTransferFailure(err);
-		} finally {
-			if (submissionRef.current === submission) submissionRef.current = null;
-			if (isCurrentSubmission() && !cancelledBeforeSending) onOpenChange(false);
+		} catch (error) {
+			failure = { error };
 		}
+		const settled = requestOutcome.settle(submission.outcome);
+		const isCurrent = isCurrentSubmission();
+		if (submissionRef.current === submission) submissionRef.current = null;
+		const cancelledBeforeSending =
+			failure !== null &&
+			!settled.unmounted &&
+			isUnsentFailure(failure.error) &&
+			liveSessionTokenRef.current !== submissionSession;
+		if (cancelledBeforeSending) return;
+		if (isCurrent || settled.reports) {
+			if (failure) notifyTransferFailure(failure.error);
+			else {
+				toast.success(<OutcomeToastContent render={(translate) => translate(msg`Transfer confirmed`)} />, {
+					description: transferSummary,
+				});
+			}
+		}
+		if (isCurrent || settled.closes) onOpenChange(false);
 	}
 
 	function handleAmountChange(value: string) {

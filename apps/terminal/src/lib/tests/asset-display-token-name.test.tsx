@@ -91,7 +91,7 @@ describe("asset display of spot tokens", () => {
 		const tokens = useMarkets().tokens.filter((token) => token.name === "PUMP");
 		expect(
 			renderName(
-				<TokenSelectorDropdown tokens={tokens} selectedToken="PUMP" onSelect={vi.fn()} getBalance={() => 0} />,
+				<TokenSelectorDropdown tokens={tokens} selectedToken="PUMP" onSelect={vi.fn()} getBalance={() => "0"} />,
 			),
 		).toBe("PUMP-26");
 	});

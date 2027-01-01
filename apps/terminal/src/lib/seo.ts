@@ -166,9 +166,13 @@ export function buildPageTitle(title: string): string {
 	return `${title} | ${SEO_DEFAULTS.siteName}`;
 }
 
-export function buildMarketDocumentTitle(price: string, pairName: string): string {
-	const displayPair = pairName.replace(/-([^-]+)$/, "/$1");
-	return `${price} ${displayPair} · ${SEO_DEFAULTS.siteName}`;
+/**
+ * Without a live price the title names the market alone. A spot pair already has its slash, and its token names can
+ * hold a hyphen (`PUMP-26/USDC`); only a perp pair (`BTC-USDC`) has its separator replaced.
+ */
+export function buildMarketDocumentTitle(price: string | undefined, pairName: string): string {
+	const displayPair = pairName.includes("/") ? pairName : pairName.replace(/-([^-]+)$/, "/$1");
+	return `${price ? `${price} ` : ""}${displayPair} · ${SEO_DEFAULTS.siteName}`;
 }
 
 /**

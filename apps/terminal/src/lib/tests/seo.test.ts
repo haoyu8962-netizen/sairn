@@ -42,6 +42,12 @@ describe("seo", () => {
 	it("formats live market titles with the price first", () => {
 		expect(buildMarketDocumentTitle("0.8471", "GTU-USDC")).toBe("0.8471 GTU/USDC · Sairn");
 		expect(buildMarketDocumentTitle("0.8471", "GTU/USDC")).toBe("0.8471 GTU/USDC · Sairn");
+		expect(buildMarketDocumentTitle(undefined, "GTU-USDC")).toBe("GTU/USDC · Sairn");
+	});
+
+	it.each(["PUMP-26/USDC", "PEAR-71/USDC"])("keeps the hyphen of the spot name %s", (pairName) => {
+		expect(buildMarketDocumentTitle("0.5", pairName)).toBe(`0.5 ${pairName} · Sairn`);
+		expect(buildMarketDocumentTitle(undefined, pairName)).toBe(`${pairName} · Sairn`);
 	});
 
 	it("keeps route-specific social titles when no override is provided", () => {

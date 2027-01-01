@@ -349,6 +349,7 @@ async function renderDesktop(root: Root) {
 			slPrice: "",
 			scaleStartPrice: "",
 			scaleEndPrice: "",
+			scaleLevels: 4,
 		},
 	});
 	await act(async () => {

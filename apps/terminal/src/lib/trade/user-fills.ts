@@ -12,6 +12,9 @@ export const TWAP_SLICE_FILLS_EXPORT_LIMIT = 10_000;
 /** Largest page observed from `userTwapSliceFillsByTime`; the pacer reserves its weight before each request. */
 export const TWAP_SLICE_FILLS_OBSERVED_PAGE_SIZE = 2_000;
 
+const FEE_DECIMALS = 5;
+const EXACT_FEE_LIMIT = new Big("0.001");
+
 const UNSIGNED_DECIMAL_PATTERN = /^\d+(?:\.\d+)?$/;
 const SIGNED_DECIMAL_PATTERN = /^-?\d+(?:\.\d+)?$/;
 const TRANSACTION_HASH_PATTERN = /^0x[a-fA-F0-9]{64}$/;
@@ -204,6 +207,27 @@ export function formatUserFillNetPnl(
 		signDisplay: "exceptZero",
 		symbol: quoteToken === null ? undefined : getTokenDisplayName(quoteToken),
 	});
+}
+
+/**
+ * A fill's fee in its token, with five decimals. A spot buy pays in the base token, where five decimals
+ * turn 0.0000035 UBTC (a $500 buy) into zero and 0.000015 UBTC into 0.00002, so a fee or rebate below
+ * 0.001 keeps every digit the exchange sent. From 0.001 up the rounding stays within 0.5% of the fee.
+ */
+export function formatUserFillFee(
+	{ fee, feeToken }: Pick<UserFillsResponse[number], "fee" | "feeToken">,
+	{ formatDecimalString, formatToken }: Pick<NumberFormatters, "formatDecimalString" | "formatToken">,
+	getTokenDisplayName: (token: string) => string,
+): string {
+	const symbol = getTokenDisplayName(feeToken);
+	if (needsExactFee(fee)) return `${formatDecimalString(fee)} ${symbol}`;
+	return formatToken(fee, { compact: false, decimals: FEE_DECIMALS, symbol });
+}
+
+function needsExactFee(fee: string): boolean {
+	if (!SIGNED_DECIMAL_PATTERN.test(fee)) return false;
+	const size = new Big(fee).abs();
+	return size.gt(0) && size.lt(EXACT_FEE_LIMIT);
 }
 
 export function hasUserFillExplorerTransaction(fill: UserFillsResponse[number]): boolean {

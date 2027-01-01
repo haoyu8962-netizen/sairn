@@ -87,7 +87,8 @@ function getPrivyExternalWalletAddresses(user: User | null | undefined): string[
 	return [...new Set(wallets)];
 }
 
-function getExternalWalletIntentAddress(
+/** The exact external address a login is bound to: the recorded one while it is linked, or the only linked one. */
+export function getExternalWalletIntentAddress(
 	user: User | null | undefined,
 	loginIntent: PrivyLoginIntent | undefined,
 ): string | undefined {

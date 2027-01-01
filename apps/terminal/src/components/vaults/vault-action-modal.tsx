@@ -20,7 +20,7 @@ import {
 } from "@/lib/brand/brand-motion.gen";
 import { useNumberFormat } from "@/lib/format";
 import { toPlainDecimal } from "@/lib/trade/numbers";
-import { formatVaultRatio, formatVaultUsd, formatVaultWithdrawalLimit, type VaultDetail } from "./domain/vaults";
+import { formatVaultRatio, formatVaultWithdrawalLimit, type VaultDetail } from "./domain/vaults";
 
 export type VaultActionStage = "input" | "review" | "awaiting" | "submitted" | "reconciling" | "done";
 export type VaultActionResult = "success" | "rejected" | "apiError" | "unknown";
@@ -133,7 +133,7 @@ export function VaultActionModal({
 								availableAmount === null
 									? t`Available amount is not verified`
 									: action === "deposit"
-										? t`Verified wallet balance: ${formatVaultUsd(availableAmount, numberFormat)}`
+										? t`Verified wallet balance: ${formatVaultWithdrawalLimit(availableAmount, numberFormat)}`
 										: t`Maximum withdrawable: ${formatVaultWithdrawalLimit(availableAmount, numberFormat)}`
 							}
 						/>

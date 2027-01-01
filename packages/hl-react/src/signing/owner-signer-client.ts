@@ -1,6 +1,6 @@
 import type { ExchangeClient, IRequestTransport } from "@nktkas/hyperliquid";
 import type { AbstractViemJsonRpcAccount } from "@nktkas/hyperliquid/signing";
-import { createExchangeClient, getHttpTransport } from "../clients";
+import { createCheckedExchangeClient, getHttpTransport } from "../clients";
 import {
 	ExchangeRequestInvalidatedError,
 	type ExchangeRequestInvalidationPhase,
@@ -71,38 +71,41 @@ export function createOwnerSignerClient(
 		}
 	}
 
-	const guardedWallet: AbstractViemJsonRpcAccount = {
-		async getAddresses() {
-			await verifyOwner("before-signature");
-			return [address];
-		},
-		async getChainId() {
-			await verifyOwner("before-signature");
-			const chainId = await wallet.getChainId();
-			assertOwnerCurrent("before-signature");
-			return chainId;
-		},
-		async signTypedData(typedData) {
-			await verifyOwner("before-signature");
-			let signature: `0x${string}`;
-			try {
-				signature = await wallet.signTypedData(typedData);
-			} catch (error) {
-				assertOwnerCurrentAfterSignerFailure(error);
-				throw error;
-			}
-			await assertTypedDataSignedBy(typedData, signature, signingAddress);
-			await verifyOwner("after-signature");
-			return signature;
-		},
+	const addOwnerChecks = (bound: { wallet: AbstractViemJsonRpcAccount; transport: IRequestTransport }) => {
+		const guardedWallet: AbstractViemJsonRpcAccount = {
+			async getAddresses() {
+				await verifyOwner("before-signature");
+				return [address];
+			},
+			async getChainId() {
+				await verifyOwner("before-signature");
+				const chainId = await bound.wallet.getChainId();
+				assertOwnerCurrent("before-signature");
+				return chainId;
+			},
+			async signTypedData(typedData) {
+				await verifyOwner("before-signature");
+				let signature: `0x${string}`;
+				try {
+					signature = await bound.wallet.signTypedData(typedData);
+				} catch (error) {
+					assertOwnerCurrentAfterSignerFailure(error);
+					throw error;
+				}
+				await assertTypedDataSignedBy(typedData, signature, signingAddress);
+				await verifyOwner("after-signature");
+				return signature;
+			},
+		};
+		const transport: IRequestTransport = {
+			isTestnet: bound.transport.isTestnet,
+			async request<T>(endpoint: "info" | "exchange", payload: unknown, signal?: AbortSignal): Promise<T> {
+				await verifyOwner("after-signature");
+				assertOwnerCurrent("after-signature");
+				return bound.transport.request<T>(endpoint, payload, signal);
+			},
+		};
+		return { wallet: guardedWallet, transport };
 	};
-	const transport: IRequestTransport = {
-		isTestnet: baseTransport.isTestnet,
-		async request<T>(endpoint: "info" | "exchange", payload: unknown, signal?: AbortSignal): Promise<T> {
-			await verifyOwner("after-signature");
-			assertOwnerCurrent("after-signature");
-			return baseTransport.request<T>(endpoint, payload, signal);
-		},
-	};
-	return createExchangeClient(guardedWallet, isTestnet, undefined, transport);
+	return createCheckedExchangeClient({ wallet, transport: baseTransport }, isTestnet, addOwnerChecks);
 }

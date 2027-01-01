@@ -262,6 +262,74 @@ describe("earn max amounts", () => {
 	});
 });
 
+describe("earn max amounts next to a rounding boundary", () => {
+	const BTC_LIMIT = { ltv: "0.5", oraclePx: "210000" };
+
+	function maxBtcWithdrawal(borrowedUsdc: string, hypeSupplied = "100.04623077") {
+		const reserves = parseEarnReserves(
+			RESERVES_RESPONSE.map(([id, state]) => {
+				if (id === 150) return [id, { ...(state as object), oraclePx: "0.099999" }];
+				return id === 197 ? [id, { ...(state as object), ...BTC_LIMIT }] : [id, state];
+			}),
+		);
+		const position = (borrow: string, supply: string) => ({
+			borrow: { basis: borrow, value: borrow },
+			supply: { basis: supply, value: supply },
+		});
+		const userState = parseEarnUserState({
+			tokenToState: [
+				[0, position(borrowedUsdc, "0.0")],
+				[150, position("0.0", hypeSupplied)],
+				[197, position("0.0", "2.0")],
+			],
+			health: "healthy",
+			healthFactor: "1",
+		});
+		if (!reserves || !userState) throw new Error("fixture must parse");
+		const snapshot = buildEarnSnapshot({ reserves, userState, ...snapshotInputs() });
+		const row = snapshot?.supplyRows.find((entry) => entry.token === 197);
+		if (!snapshot || !row) throw new Error("rows missing");
+		return {
+			limit: snapshot.summary.availableToBorrowUsd,
+			max: getEarnMaxAmount({ operation: "withdraw", row, summary: snapshot.summary, spotAvailable: "0" }),
+		};
+	}
+
+	it.each([
+		["just below", "105006.50293997", "104999.9999999999999995", "0.9999999999"],
+		["exactly at", "105000", "105000", "1.00"],
+		["just above", "104999.9999999", "105000.0000001", "1.00"],
+	])("never lets collateral %s one token round up", (_case, borrowed, limit, max) => {
+		expect(maxBtcWithdrawal(borrowed, borrowed.startsWith("105006") ? undefined : "0.0")).toEqual({ limit, max });
+	});
+
+	it.each([20, 21, 24])("keeps both limits exact for a token of %i decimals", (weiDecimals) => {
+		const { snapshot } = buildSnapshot();
+		const usdc = snapshot.borrowRows.find((entry) => entry.token === 0);
+		if (!usdc) throw new Error("row missing");
+		const row = { ...usdc, weiDecimals, oraclePx: "3", ltv: "1", isCollateral: true, supplied: "9" };
+		const summary = { ...snapshot.summary, availableToBorrowUsd: "2.999999999999999999999" };
+		for (const operation of ["borrow", "withdraw"] as const) {
+			const max = Big(getEarnMaxAmount({ operation, row, summary, spotAvailable: "0" }) ?? "0");
+			expect(max.times(3).lte(summary.availableToBorrowUsd)).toBe(true);
+			expect(max.plus(`1e-${weiDecimals}`).times(3).gt(summary.availableToBorrowUsd)).toBe(true);
+		}
+	});
+
+	it.each([
+		["2.999999999999999999999", "0.99999999"],
+		["3", "1.00"],
+		["3.000000000000000000001", "1.00"],
+	])("never borrows more than %s USD at a price of 3", (availableToBorrowUsd, max) => {
+		const { snapshot } = buildSnapshot();
+		const usdc = snapshot.borrowRows.find((entry) => entry.token === 0);
+		if (!usdc) throw new Error("row missing");
+		const row = { ...usdc, oraclePx: "3" };
+		const summary = { ...snapshot.summary, availableToBorrowUsd };
+		expect(getEarnMaxAmount({ operation: "borrow", row, summary, spotAvailable: "0" })).toBe(max);
+	});
+});
+
 describe("earn amount validation", () => {
 	it("rejects empty, malformed, zero, over-precise and over-max amounts", () => {
 		expect(validateEarnAmount("", "1", 8)).toBe("empty");

@@ -29,6 +29,7 @@ import { entryOrderRequiresAvailableBalance } from "@/domain/trade/order-action-
 import { getOrderConfirmationSubmitLabel } from "@/domain/trade/order-confirmation";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
+import { toBig } from "@/lib/trade/numbers";
 import type { Side, SizeMode } from "@/lib/trade/types";
 import { useOrderEntryActions, useOrderSizeSource, useOrderType } from "@/stores/use-order-entry-store";
 import { type AccountAbstraction, isSupportedAccountAbstraction, useDefaultDexBalances } from "./use-account-balances";
@@ -69,7 +70,7 @@ interface OrderEntryData extends OrderEntryDerived {
 	committedLeverage: number | null;
 	hasAccountLeverageSettings: boolean;
 	maxLeverage: number;
-	setPendingLeverage: (value: number) => void;
+	setPendingLeverage: (value: number, followsAccount?: boolean) => void;
 	resetPendingLeverage: () => void;
 	marginMode: "cross" | "isolated";
 	hasPosition: boolean;
@@ -326,7 +327,9 @@ export function useOrderEntryData({
 	}
 	function toggleSizeDenomination() {
 		const mode = sizeMode === "base" ? "quote" : "base";
-		if (effectiveReduceOnly && sizeInput.trim()) {
+		const hasEnteredAmount = toBig(sizeInput)?.gt(0) ?? false;
+		const hasOrderSize = toBig(derived.sizeForOrder)?.gt(0) ?? false;
+		if (effectiveReduceOnly && sizeInput.trim() && (hasOrderSize || !hasEnteredAmount)) {
 			const baseSize = derived.sizeForOrder;
 			const size = getSelectedSizeDisplay(baseSize, mode, conversionPrice, derived.szDecimals);
 			if (size !== null) {
@@ -335,8 +338,9 @@ export function useOrderEntryData({
 			}
 		}
 		const size = convertSizeForModeToggle();
+		if (hasEnteredAmount && !size && conversionPrice <= 0) return;
 		setSizeMode(mode);
-		if (size) setSize(size);
+		if (hasEnteredAmount) setSize(size);
 	}
 	return {
 		applySizePercent,

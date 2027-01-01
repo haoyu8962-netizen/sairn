@@ -243,11 +243,7 @@ describe.each(["desktop", "mobile"] as const)("TWAP duration draft and error lif
 		return (
 			<QueryClientProvider client={queryClient}>
 				<I18nProvider i18n={i18n}>
-					{currentSurface === "desktop" ? (
-						<TradePanel />
-					) : (
-						<MobileTradeView sizeMode="base" onSizeModeChange={() => {}} />
-					)}
+					{currentSurface === "desktop" ? <TradePanel /> : <MobileTradeView sizeMode="base" />}
 				</I18nProvider>
 			</QueryClientProvider>
 		);

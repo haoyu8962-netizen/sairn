@@ -9,6 +9,7 @@ import { useAssetLeverage } from "@/hooks/trade/use-asset-leverage";
 import { describeActionError } from "@/lib/errors/action-error";
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { getNumberFormatters } from "@/lib/format";
+import { resetLeverageChangesForTests } from "@/lib/trade/leverage-change-tracker";
 import { createExchangeHarness } from "./harness/hyperliquid-exchange";
 
 const USER = "0x1111111111111111111111111111111111111111";
@@ -29,6 +30,7 @@ const mocks = vi.hoisted(() => ({
 				coin: string;
 				user: string;
 				leverage: { type: "cross" | "isolated"; value: number; rawUsd?: string };
+				availableToTrade?: [string, string];
 		  }
 		| undefined,
 	isConnected: true,
@@ -61,6 +63,13 @@ const mocks = vi.hoisted(() => ({
 	executeLeverage: vi.fn(),
 	beforeQueuedExecution: null as null | (() => Promise<void>),
 	executionGuard: undefined as ((params: UpdateLeverageParams) => void) | undefined,
+	preExecutionGuard: undefined as (() => Promise<void>) | undefined,
+	signatureGuard: undefined as ((params: UpdateLeverageParams) => void) | undefined,
+	requestSend: undefined as ((params: UpdateLeverageParams, request: { expires: boolean }) => void) | undefined,
+	readActiveAsset: vi.fn(),
+	/** What the exchange applied last, which the subscription may not show yet. */
+	appliedLeverage: null as { type: "cross" | "isolated"; value: number } | null,
+	afterResentSettingCheck: null as null | (() => Promise<void>),
 }));
 
 vi.mock("@/hooks/wallet/use-wallet-session", () => ({
@@ -82,8 +91,20 @@ vi.mock("@/lib/hyperliquid", () => ({
 			market?.onlyIsolated === true || market?.marginMode === "noCross" || market?.marginMode === "strictIsolated";
 		return { isOnlyIsolated, allowsCrossMargin: !isOnlyIsolated };
 	},
-	useExchange: (_method: string, options?: { executionGuard?: (params: UpdateLeverageParams) => void }) => {
+	useHyperliquid: () => ({ info: { activeAssetData: mocks.readActiveAsset } }),
+	useExchange: (
+		_method: string,
+		options?: {
+			executionGuard?: (params: UpdateLeverageParams) => void;
+			preExecutionGuard?: () => Promise<void>;
+			signatureGuard?: (params: UpdateLeverageParams) => void;
+			onRequestSend?: (params: UpdateLeverageParams, request: { expires: boolean }) => void;
+		},
+	) => {
 		mocks.executionGuard = options?.executionGuard;
+		mocks.preExecutionGuard = options?.preExecutionGuard;
+		mocks.signatureGuard = options?.signatureGuard;
+		mocks.requestSend = options?.onRequestSend;
 		return {
 			mutateAsync: mocks.updateLeverage,
 			isPending: false,
@@ -139,6 +160,7 @@ function builderPerp() {
 
 function setActiveAsset(coin: string, type: "cross" | "isolated", value = 10) {
 	mocks.activeAssetData = { coin, user: mocks.accountAddress, leverage: { type, value } };
+	mocks.appliedLeverage = null;
 }
 
 function createDeferred() {
@@ -177,13 +199,27 @@ describe("useAssetLeverage", () => {
 		mocks.executionGuard = undefined;
 		mocks.beforeQueuedExecution = null;
 		mocks.updateLeverageError = null;
+		mocks.afterResentSettingCheck = null;
+		resetLeverageChangesForTests();
+		mocks.readActiveAsset.mockReset().mockImplementation(async ({ user, coin }: { user: string; coin: string }) => ({
+			leverage: mocks.appliedLeverage ?? mocks.activeAssetData?.leverage,
+			user,
+			coin,
+		}));
 		mocks.executeLeverage.mockReset().mockResolvedValue({ status: "ok", response: { type: "default" } });
 		mocks.updateLeverage.mockReset().mockImplementation(async (params: UpdateLeverageParams) => {
+			const preExecutionGuard = mocks.preExecutionGuard;
 			mocks.executionGuard?.(params);
 			await mocks.beforeQueuedExecution?.();
+			await preExecutionGuard?.();
+			await mocks.afterResentSettingCheck?.();
 			mocks.executionGuard?.(params);
+			mocks.signatureGuard?.(params);
+			mocks.requestSend?.(params, { expires: true });
 			try {
-				return await mocks.executeLeverage(params);
+				const response = await mocks.executeLeverage(params);
+				mocks.appliedLeverage = { type: params.isCross ? "cross" : "isolated", value: params.leverage };
+				return response;
 			} catch (error) {
 				mocks.updateLeverageError = error instanceof Error ? error : new Error(String(error));
 				throw error;
@@ -213,6 +249,12 @@ describe("useAssetLeverage", () => {
 		if (!mocks.executionGuard) throw new Error("Expected updateLeverage execution guard");
 		return mocks.executionGuard;
 	}
+
+	it("keeps the exchange's exact available-to-trade amounts", () => {
+		setActiveAsset("ETH", "cross");
+		if (mocks.activeAssetData) mocks.activeAssetData.availableToTrade = ["200000000.99999999", "300000000.99999999"];
+		expect(renderHook().availableToTrade).toEqual(["200000000.99999999", "300000000.99999999"]);
+	});
 
 	it.each([corePerp(), builderPerp()])(
 		"sends confirmed $name leverage through the installed SDK exactly once",
@@ -352,6 +394,53 @@ describe("useAssetLeverage", () => {
 		expect(renderHook().hasAccountLeverageSettings).toBe(false);
 		setActiveAsset("ETH", "cross", 2);
 		expect(renderHook()).toMatchObject({ hasAccountLeverageSettings: true, marginMode: "cross", displayLeverage: 2 });
+	});
+
+	it.each([
+		["no margin mode", { value: 4 }],
+		["an unknown margin mode", { type: "portfolio", value: 4 }],
+		["leverage 0", { type: "cross", value: 0 }],
+	])("treats settings with %s as unknown and refuses to change them", async (_case, leverage) => {
+		mocks.storedMarginMode = "isolated";
+		mocks.activeAssetData = { coin: "ETH", user: USER, leverage: leverage as never };
+		expect(renderHook()).toMatchObject({
+			hasAccountLeverageSettings: false,
+			marginMode: "isolated",
+			displayLeverage: 10,
+		});
+		for (const isCross of [true, false]) {
+			expect(() => currentExecutionGuard()({ asset: 1, isCross, leverage: 4 })).toThrow(
+				"Margin mode data is unavailable",
+			);
+		}
+		await act(async () => {
+			await expect(currentHook().applyMarginAndLeverage("cross", 5)).rejects.toThrow("Margin mode data is unavailable");
+		});
+		expect(mocks.executeLeverage).not.toHaveBeenCalled();
+	});
+
+	it("keeps a committed change on screen until settings it can read replace it", async () => {
+		renderHook();
+		await act(async () => {
+			await currentHook().applyMarginAndLeverage("isolated", 5);
+		});
+		mocks.activeAssetData = { coin: "ETH", user: USER, leverage: { value: 7 } as never };
+		mocks.activeAssetReceivedAt += 1;
+		expect(renderHook()).toMatchObject({ committedLeverage: 5, marginMode: "isolated", displayLeverage: 5 });
+		setActiveAsset("ETH", "cross", 7);
+		renderHook();
+		expect(currentHook()).toMatchObject({ committedLeverage: null, marginMode: "cross", displayLeverage: 7 });
+	});
+
+	it("still reads an isolated-only market's leverage without a margin mode", () => {
+		mocks.market = builderPerp();
+		mocks.activeAssetData = { coin: "xyz:SMSN", user: USER, leverage: { value: 4 } as never };
+		expect(renderHook()).toMatchObject({
+			hasAccountLeverageSettings: true,
+			marginMode: "isolated",
+			displayLeverage: 4,
+		});
+		expect(() => currentExecutionGuard()({ asset: 120_031, isCross: false, leverage: 5 })).not.toThrow();
 	});
 
 	it("does not discard a mobile draft when it happens to match the loading fallback", () => {
@@ -823,6 +912,63 @@ describe("useAssetLeverage", () => {
 		expect(currentHook().committedLeverage).toBe(20);
 	});
 
+	it("rejects a mode switch while the account's leverage is above the market's maximum", async () => {
+		setActiveAsset("ETH", "cross", 40);
+		mocks.market = { ...corePerp(), maxLeverage: 20 };
+		renderHook();
+
+		await act(async () => {
+			await expect(currentHook().applyMarginAndLeverage("isolated", 40)).rejects.toThrow("Invalid leverage");
+			await expect(currentHook().switchMarginMode("isolated")).rejects.toThrow("Invalid leverage");
+		});
+		expect(mocks.updateLeverage).not.toHaveBeenCalled();
+
+		await act(async () => currentHook().applyMarginAndLeverage("isolated", 10));
+		expect(mocks.updateLeverage.mock.calls).toEqual([[{ asset: 1, isCross: false, leverage: 10 }]]);
+	});
+
+	it("switches the mode with the leverage the exchange applied, not its reduced display", async () => {
+		renderHook();
+		await act(async () => currentHook().applyMarginAndLeverage("cross", 40));
+		mocks.updateLeverage.mockClear();
+
+		mocks.market = { ...corePerp(), maxLeverage: 20 };
+		renderHook();
+		expect(currentHook().committedLeverage).toBe(20);
+		await act(async () => {
+			await expect(currentHook().applyMarginAndLeverage("isolated", 20)).rejects.toThrow("Invalid leverage");
+		});
+		expect(mocks.updateLeverage).not.toHaveBeenCalled();
+
+		mocks.market = { ...corePerp(), maxLeverage: 50 };
+		renderHook();
+		await act(async () => currentHook().applyMarginAndLeverage("isolated", 20));
+		expect(mocks.updateLeverage.mock.calls).toEqual([[{ asset: 1, isCross: false, leverage: 40 }]]);
+	});
+
+	it.each([
+		["cross", "isolated"],
+		["isolated", "cross"],
+	] as const)("does not take an older %s snapshot at the new maximum for the applied leverage", async (from, to) => {
+		setActiveAsset("ETH", from, 20);
+		renderHook();
+		await act(async () => currentHook().applyMarginAndLeverage(from, 40));
+		mocks.updateLeverage.mockClear();
+
+		mocks.market = { ...corePerp(), maxLeverage: 20 };
+		renderHook();
+		await act(async () => {
+			await expect(currentHook().switchMarginMode(to)).rejects.toThrow("Invalid leverage");
+			await expect(currentHook().applyMarginAndLeverage(to, 20)).rejects.toThrow("Invalid leverage");
+		});
+		expect(mocks.updateLeverage).not.toHaveBeenCalled();
+
+		mocks.market = { ...corePerp(), maxLeverage: 50 };
+		renderHook();
+		await act(async () => currentHook().switchMarginMode(to));
+		expect(mocks.updateLeverage.mock.calls).toEqual([[{ asset: 1, isCross: to === "cross", leverage: 40 }]]);
+	});
+
 	it("keeps modal action references stable across unrelated subscription renders", () => {
 		const first = renderHook();
 		const firstSetPending = first.setPendingLeverage;
@@ -907,5 +1053,152 @@ describe("useAssetLeverage", () => {
 
 		act(() => currentHook().resetPending());
 		expect(mocks.resetMutation).toHaveBeenCalledTimes(resetCallsBeforeRequest + 1);
+	});
+
+	describe("the setting a change sends again without the user having changed it", () => {
+		const MODES = [
+			["cross", "isolated"],
+			["isolated", "cross"],
+		] as const;
+
+		function holdQueue() {
+			const started = createDeferred();
+			const release = createDeferred();
+			mocks.beforeQueuedExecution = async () => {
+				started.resolve();
+				await release.promise;
+			};
+			return { started: started.promise, release: release.resolve };
+		}
+
+		it.each(MODES)("keeps 40x when a late 30x snapshot arrives before a switch from %s to %s", async (from, to) => {
+			setActiveAsset("ETH", from, 20);
+			mocks.activeAssetReceivedAt = Date.now() - 1_000;
+			renderHook();
+			await act(async () => currentHook().applyMarginAndLeverage(from, 30));
+			await act(async () => currentHook().applyMarginAndLeverage(from, 40));
+			mocks.executeLeverage.mockClear();
+
+			mocks.activeAssetData = { coin: "ETH", user: USER, leverage: { type: from, value: 30 } };
+			mocks.activeAssetReceivedAt = Date.now();
+			renderHook();
+			expect(currentHook()).toMatchObject({ committedLeverage: null, displayLeverage: 30 });
+
+			await act(async () => {
+				await expect(currentHook().switchMarginMode(to)).rejects.toThrow("Leverage changed before margin mode update");
+			});
+			expect(mocks.executeLeverage).not.toHaveBeenCalled();
+			expect(mocks.setStoredMarginMode).not.toHaveBeenCalledWith(to);
+
+			setActiveAsset("ETH", from, 40);
+			renderHook();
+			await act(async () => currentHook().switchMarginMode(to));
+			expect(mocks.executeLeverage.mock.calls).toEqual([[{ asset: 1, isCross: to === "cross", leverage: 40 }]]);
+		});
+
+		it.each(MODES)("keeps the exchange's mode when a %s snapshot is behind its %s", async (shown, actual) => {
+			setActiveAsset("ETH", shown, 20);
+			renderHook();
+			mocks.appliedLeverage = { type: actual, value: 20 };
+
+			await act(async () => {
+				await expect(currentHook().applyMarginAndLeverage(shown, 5)).rejects.toThrow(
+					"Margin mode changed before leverage update",
+				);
+			});
+			act(() => currentHook().setPendingLeverage(7));
+			await act(async () => {
+				await expect(currentHook().confirmLeverage()).rejects.toThrow("Margin mode changed before leverage update");
+			});
+			expect(mocks.executeLeverage).not.toHaveBeenCalled();
+		});
+
+		it("is checked for the market the change was confirmed in after a visit to another one", async () => {
+			const queue = holdQueue();
+			renderHook();
+			let update!: Promise<void>;
+			act(() => {
+				update = currentHook().switchMarginMode("isolated");
+			});
+			await queue.started;
+			const eth = mocks.activeAssetData;
+			mocks.market = { ...corePerp(), name: "BTC", assetId: 0 };
+			setActiveAsset("BTC", "cross", 5);
+			renderHook();
+			mocks.market = corePerp();
+			mocks.activeAssetData = eth;
+			mocks.appliedLeverage = { type: "cross", value: 15 };
+			renderHook();
+			queue.release();
+			await act(async () => {
+				await expect(update).rejects.toThrow("Leverage changed before margin mode update");
+			});
+			expect(mocks.readActiveAsset.mock.calls.map(([params]) => params)).toEqual([{ user: USER, coin: "ETH" }]);
+			expect(mocks.executeLeverage).not.toHaveBeenCalled();
+		});
+
+		it("is not checked when the user sets both, or where only one mode exists", async () => {
+			renderHook();
+			mocks.appliedLeverage = { type: "cross", value: 15 };
+			await act(async () => currentHook().applyMarginAndLeverage("isolated", 20));
+			expect(mocks.executeLeverage).toHaveBeenCalledWith({ asset: 1, isCross: false, leverage: 20 });
+
+			mocks.market = builderPerp();
+			setActiveAsset("xyz:SMSN", "isolated", 4);
+			renderHook();
+			await act(async () => currentHook().applyMarginAndLeverage("isolated", 5));
+			expect(mocks.executeLeverage).toHaveBeenLastCalledWith({ asset: 120_031, isCross: false, leverage: 5 });
+			expect(mocks.readActiveAsset).not.toHaveBeenCalled();
+		});
+
+		it("cannot be relied on while a change that would set it otherwise has no answer", async () => {
+			vi.useFakeTimers({ now: Date.now() });
+			renderHook();
+			mocks.executeLeverage.mockRejectedValueOnce(new Error("connection lost"));
+			await act(async () => {
+				await expect(currentHook().applyMarginAndLeverage("cross", 20)).rejects.toThrow("connection lost");
+				await expect(currentHook().switchMarginMode("isolated")).rejects.toThrow(
+					"Another action for this market is already in progress.",
+				);
+			});
+			expect(mocks.readActiveAsset).toHaveBeenCalledOnce();
+			expect(mocks.executeLeverage).toHaveBeenCalledOnce();
+
+			await act(async () => currentHook().applyMarginAndLeverage("cross", 20));
+			expect(mocks.executeLeverage).toHaveBeenCalledTimes(2);
+
+			setActiveAsset("ETH", "cross", 20);
+			vi.advanceTimersByTime(15_000);
+			mocks.activeAssetReceivedAt = Date.now();
+			mocks.positionReceivedAt = Date.now();
+			renderHook();
+			await act(async () => currentHook().switchMarginMode("isolated"));
+			expect(mocks.executeLeverage).toHaveBeenLastCalledWith({ asset: 1, isCross: false, leverage: 20 });
+		});
+
+		it.each([
+			["sends", 3_000],
+			["does not send", 3_001],
+			["does not send", -1],
+		] as const)("%s the change when it was confirmed %d ms before signing", async (outcome, delay) => {
+			vi.useFakeTimers({ now: Date.now() });
+			renderHook();
+			mocks.afterResentSettingCheck = async () => {
+				vi.setSystemTime(Date.now() + delay);
+				mocks.activeAssetReceivedAt = Date.now();
+				mocks.positionReceivedAt = Date.now();
+				renderHook();
+			};
+			const failure = await act(async () =>
+				currentHook()
+					.switchMarginMode("isolated")
+					.then(
+						() => null,
+						(error: Error) => error.message,
+					),
+			);
+			expect(failure).toBe(outcome === "sends" ? null : "Active asset data is unavailable");
+			expect(mocks.executeLeverage).toHaveBeenCalledTimes(outcome === "sends" ? 1 : 0);
+		});
 	});
 });

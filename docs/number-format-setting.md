@@ -18,12 +18,14 @@
    - 组件与 Hook 写 `const { formatNumber, formatUSD } = useNumberFormat();`，调用处与模块级函数同名同参。不引用 `lib/format.ts` 的模块级数字格式化函数、`getNumberFormatters()` 或修订号读取函数，事件回调与 effect 也一样。
    - 每次设置变化，`useNumberFormat()` 返回一个新对象和新的函数身份，React Compiler 缓存的格式化结果因此重算。只裸调用订阅、让组件重渲染并不够：编译器按参数缓存 `formatNumber(x)`，重渲染仍返回旧字符串（2026-10-02 取证）。函数被调用时仍读当前设置。
    - 渲染期调用的展示 helper 接收 `NumberFormatters` 参数（如 `buildOrderConfirmationRows(draft, numberFormat, translate)`、`formatAccountLedgerAmount(row, numberFormat)`），不导入模块级函数。单元测试等渲染之外的调用方传 `getNumberFormatters()`。
-   - 在别处创建、由组件渲染的回调，由渲染它的组件把格式化函数传进去（`EarnOutcomeToastContent` 的 `render(translate, numberFormat)`）。用到格式化函数的 effect 把它列入依赖（标签页标题）。
+   - 在别处创建、由组件渲染的回调，由渲染它的组件把格式化函数传进去（`OutcomeToastContent` 的 `render(translate, numberFormat)`）。用到格式化函数的 effect 把它列入依赖（标签页标题）。
    - `number-format-reactivity-contract` 用源码级规则检查：组件与 Hook 里不引用模块级格式化函数、经它们格式化的模块级 helper（函数、类、变量与解构默认值）或读取函数（跟随具名、默认、命名空间导入与各种再导出，穿透括号与类型断言）；`useNumberFormat()` 的结果必须被用到（按绑定判断，只出现在 `void`、单独的表达式语句或逗号左侧不算）；模块顶层不在导入时调用格式化函数，也不把它交给一次调用（只保存函数引用不算，但引用它的组件仍会被拦下）。组件与 Hook 的识别与语言契约、日期契约共用 `src/lib/tests/harness/react-source.ts`，跨模块解析与日期契约共用 `src/lib/tests/harness/module-graph.ts`，覆盖 React Compiler 1.0.0 infer 模式的推断规则（名称、`memo`/`forwardRef` 回调、`"use memo"` 指令），另含匿名默认导出与路由组件选项。在别处创建、经 props 或元素传入的闭包，类组件、其他包装函数，TypeScript `namespace` 声明、组件内部的 `useNumberFormat` 别名，动态 `import()`、`require()`、整体传递或经 `export * as` 再导出的命名空间、按非字面量键访问、被重新赋值的变量，以及导入时由其他函数调用的回调，契约看不到（[ADR 0036](adr/0036-render-time-number-formatters.md)「后果与边界」）。
 10. **精确小数串只经 `formatDecimalString` 换分隔符**（[ADR 0037](adr/0037-exact-decimal-display-separators.md)）。
    - 已经按调用方规则取整或截断好的纯小数串用 `useNumberFormat()` 返回的 `formatDecimalString(value, { trimTrailingZeros? })` 显示，包括 Big.js 的 `toFixed` 结果、协议价格与数量、viem `formatUnits` 的结果。它按设置插入分组符、替换小数点，数字一位不改，所以超过双精度的值与调用方的舍入方向（如按 `Big.roundDown` 截断的可用余额）都保留；整数部分多余的前导 0 会去掉，免得 `0005` 分组后读成 `0,005`；不是纯小数串时返回占位符。用户输入的金额（金库确认、充值进行中）先经 `toPlainDecimal` 规范成提交时的写法再显示。本来就是 JS 数字的（滑点及其范围、规模偏斜、耗时）用 `formatNumber`。
    - 不把 `toFixed`、`toPrecision` 的结果直接拼进文本，也不手写分组正则：它们固定输出 `.` 小数点，没有分组或只有 `,` 分组。展示 helper 接收 `NumberFormatters`（规则 9）；协议串在显示处格式化，原始值继续用于输入框、计算与提交，输入框的值仍是 `.` 协议串（规则 6）。Lingui 消息里的占位名保持原变量名、只换成格式化后的值，消息 ID 与译文不变。
+   - 持有量与可用余额只向下取到显示位数，不四舍五入：9.993 显示 `9` 或 `9.99`，不显示 `10`，否则照着显示值下单会被拒。代币余额经 `formatBalanceAmount`（`lib/trade/balance-format.ts`，位数由调用方给出，未知值是占位符；负余额即欠款，按绝对值向上取，不少报）；Earn 的已存入与可取出数量用同一个函数，已借数量经 `formatDebtAmount` 向上取，不少报；钱包余额经 `formatTokenBalance`（`lib/bridge/format.ts`），原子数量按小数位移位换算，不做除法。从账户数据到这一步都用十进制串，不先转成 JS 数字：200000001 中锁定 0.00000001 时，转成数字会变回 200,000,001（下单表单用 `displayAvailableBalance`，数字 `availableBalance` 只供判断）。Earn 的 Max 标签显示点击后填入的同一个数（`formatDecimalString`）。余额折算的美元估值、预计到账数量、Earn 的资金池总量与累计利息、推荐奖励不是照着填写的数量，仍四舍五入。`spot-balance-rounding`、`earn-action-modal` 与 `earn-view` 固定这条规则。
    - 使用方：
+     - 下单面板、手机下单页、余额表与卡片、兑换弹窗和代币选择列表的代币余额，Earn 的已存入、可取出与已借数量；
      - 质押、金库、跨链（到账、发送、钱包余额）；
      - 手机行情条与手机下单页的涨跌、下单与规模摘要的费率、TP/SL 风险收益比；
      - 下单通知与子订单的数量、划转与发送的可用余额、下单面板持仓数量、提现最低额；

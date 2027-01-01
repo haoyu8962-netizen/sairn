@@ -504,11 +504,15 @@ msgstr "إجراءات"
 msgid "Activate DEX"
 msgstr "تفعيل DEX"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "يُفعّل عندما يكون السعر العادل ≤ {triggerPrice}"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "التفعيل: {price} / التراجع: {retracement}"
 msgid "Active"
 msgstr "نشط"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "يجب أن تكون نسبة الإغلاق بين 0 و100"
 msgid "Close percentage slider"
 msgstr "شريط تمرير نسبة الإغلاق"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "تصفية جهات التحقق"
 msgid "Finish"
 msgstr "إنهاء"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "انتهى"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "عكس اتجاه التحويل"
@@ -4062,6 +4076,7 @@ msgstr "عنوان الوجهة غير صالح"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "رافعة مالية غير صالحة"
 
@@ -4229,6 +4244,7 @@ msgstr "صافي رصيد الإقراض والاقتراض"
 msgid "Leverage"
 msgstr "الرافعة المالية"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "تغيّرت الرافعة المالية قبل تحديث وضع الهامش"
@@ -4599,6 +4615,7 @@ msgstr "ملغي لنقص الهامش"
 msgid "Margin mode"
 msgstr "وضع الهامش"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "تغيّر وضع الهامش قبل تحديث الرافعة المالية"
@@ -5841,6 +5858,7 @@ msgstr "اكتمل جزئيًا"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "تم التنفيذ جزئيًا"
@@ -5908,6 +5926,8 @@ msgstr "رابط تخزين دائم"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,8 +6411,8 @@ msgstr "تم تحديث عرض السعر. راجع المبلغ الجديد ق
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "عشوائية التوقيت"
+msgid "Randomize size"
+msgstr "عشوائية الحجم"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -7779,6 +7799,8 @@ msgstr "المصدر"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "لم تُرجع المنصة الحالة النهائية للأمر. �
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "لم تُرجع المنصة الحالة النهائية لأمر TWAP. راجع أوامر TWAP النشطة قبل إعادة المحاولة."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "تم إلغاء TP/SL الحالي، لكن لم يتم وضع TP/SL الجديد."
 
@@ -8777,6 +8799,10 @@ msgstr "تعذر التحقق من نافذة الثلاثين يومًا الم
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "تعذر التحقق من الاستجابة. لا يُعرض سجل أوامر جزئي."
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "نتيجة تغيير سابق للرافعة المالية أو وضع الهامش غير معروفة. أعد تحميل الصفحة ثم حاول مرة أخرى."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "الخزائن"
 msgid "Verification reference"
 msgstr "مرجع التحقق"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "رصيد المحفظة المتحقق منه: {0}"

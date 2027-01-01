@@ -3,6 +3,7 @@ import type { InfoClient } from "@nktkas/hyperliquid";
 import { useEffect, useRef } from "react";
 import { HL_ALL_DEXS } from "@/config/app";
 import { isPartialIocExecutionForOrder } from "@/domain/trade/order-execution-summary";
+import { namesSubmittedOrder } from "@/domain/trade/order-reply";
 import {
 	isAcceptedOrderStatus,
 	isCanceledOrderStatus,
@@ -15,6 +16,7 @@ import { toBig } from "@/lib/trade/numbers";
 import { releaseOrderAssetReservations } from "@/lib/trade/order-asset-lock";
 import {
 	orderReconciliationError,
+	tpSlReplacementNotPlacedMessage,
 	withdrawNotificationsSettledElsewhere,
 } from "@/lib/trade/order-reconciliation-feedback";
 import {
@@ -333,6 +335,7 @@ export function OrderReconciliation() {
 						try {
 							const result = await info.orderStatus({ user, oid: child.cloid });
 							if (result.status !== "order" || !getPendingOrderActions().owns(child.submissionId)) return;
+							if (!namesSubmittedOrder(result.order.order.cloid ?? undefined, { c: child.cloid })) return;
 							const completed = getPendingOrderActions().resolve(
 								env,
 								user,
@@ -644,7 +647,13 @@ function completeReconciliation(submission: PendingOrderSubmission): void {
 			error,
 		});
 	} else {
-		updateOrderQueueItem(queueId, { ...detail, status: "failed", error: orderReconciliationError("order-rejected") });
+		const existingTpSlCancelled = queueItem?.existingTpSlCancelled ?? submission.feedback?.existingTpSlCancelled;
+		updateOrderQueueItem(queueId, {
+			...detail,
+			status: "failed",
+			message: existingTpSlCancelled ? tpSlReplacementNotPlacedMessage : undefined,
+			error: orderReconciliationError("order-rejected"),
+		});
 	}
 }
 

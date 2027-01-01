@@ -1,5 +1,8 @@
 import { msg } from "@lingui/core/macro";
 import type { OrderExecutionSummary } from "@/domain/trade/order-execution-summary";
+import { type OrderReply, readOrderReply, readOrderResponse } from "@/domain/trade/order-reply";
+import { isAmbiguousExchangeRequestError, isApiOrderResponseError } from "@/domain/trade/order-tracking";
+import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import { toBig } from "@/lib/trade/numbers";
 import {
 	getPendingTradingActionActions,
@@ -12,23 +15,9 @@ import {
 
 export type ModifyReceipt =
 	| { kind: "resting"; oid: number }
-	| { kind: "filled"; oid: number }
+	| Extract<OrderReply, { kind: "filled" }>
 	| { kind: "waiting" }
 	| { kind: "none" };
-
-function readOid(value: unknown): number | null {
-	if (!value || typeof value !== "object" || !("oid" in value)) return null;
-	const { oid } = value;
-	return typeof oid === "number" && Number.isSafeInteger(oid) && oid >= 0 ? oid : null;
-}
-
-function hasFillAmounts(value: unknown): boolean {
-	if (!value || typeof value !== "object" || !("totalSz" in value) || !("avgPx" in value)) return false;
-	const { totalSz, avgPx } = value;
-	return (
-		typeof totalSz === "string" && typeof avgPx === "string" && Boolean(toBig(totalSz)?.gt(0) && toBig(avgPx)?.gt(0))
-	);
-}
 
 /**
  * What the exchange answered for a single-order modify (`batchModify` with one entry): the order it
@@ -36,17 +25,10 @@ function hasFillAmounts(value: unknown): boolean {
  */
 export function parseModifyReceipt(statuses: readonly unknown[] | undefined): ModifyReceipt {
 	if (!statuses || statuses.length !== 1) return { kind: "none" };
-	const [status] = statuses;
-	if (status === "waitingForFill" || status === "waitingForTrigger") return { kind: "waiting" };
-	if (!status || typeof status !== "object") return { kind: "none" };
-	if ("resting" in status) {
-		const oid = readOid(status.resting);
-		return oid === null ? { kind: "none" } : { kind: "resting", oid };
-	}
-	if ("filled" in status) {
-		const oid = readOid(status.filled);
-		return oid === null || !hasFillAmounts(status.filled) ? { kind: "none" } : { kind: "filled", oid };
-	}
+	// The submitted modification carries no client order ID, so there is none to compare the reply with.
+	const reply = readOrderReply(statuses[0], undefined);
+	if (reply.kind === "resting") return { kind: "resting", oid: reply.orderId };
+	if (reply.kind === "waiting" || reply.kind === "filled") return reply;
 	return { kind: "none" };
 }
 
@@ -56,43 +38,50 @@ export function parseModifyReceipt(statuses: readonly unknown[] | undefined): Mo
  */
 function readReceiptExecution(
 	action: PendingOrderModification,
-	statuses: readonly unknown[] | undefined,
+	fill: Extract<OrderReply, { kind: "filled" }>,
 ): OrderExecutionSummary | undefined {
-	const status = statuses?.[0];
-	if (!status || typeof status !== "object" || !("filled" in status)) return;
-	const filled = status.filled;
-	const oid = readOid(filled);
-	if (oid === null || !filled || typeof filled !== "object" || !("totalSz" in filled) || !("avgPx" in filled)) return;
-	const { totalSz, avgPx } = filled;
-	if (typeof totalSz !== "string" || typeof avgPx !== "string") return;
 	const requestedSize = action.expectedSize ?? action.originalSize;
-	const filledSize = toBig(totalSz);
+	const filledSize = toBig(fill.filledSize);
 	const requested = toBig(requestedSize);
 	if (!filledSize || !requested || filledSize.gt(requested)) return;
 	return {
 		evidence: "exchange-response",
-		filledSize: totalSz,
+		filledSize: fill.filledSize,
 		requestedSize,
-		averagePrice: avgPx,
-		orderIds: [oid],
+		averagePrice: fill.averagePrice,
+		orderIds: [fill.orderId],
 		completeness: filledSize.eq(requested) ? "full" : "partial",
 	};
 }
 
 /**
- * Records a modify receipt on its pending action: a fill settles it at once (Filled when it is the
- * requested size, partially filled with the reported amount when it is less), a resting or waiting
+ * Whether a failed modify request leaves its outcome unknown: the request may have reached the exchange, or the
+ * error was read from the reply to another kind of action.
+ */
+export function isUnknownModifyOutcome(cause: unknown): boolean {
+	return (
+		isAmbiguousExchangeRequestError(cause) || (isApiOrderResponseError(cause) && !readOrderResponse(cause.response))
+	);
+}
+
+/**
+ * Throws the refusal an order response states. Otherwise records the receipt on its pending action: a fill
+ * settles it at once (Filled when it is the requested size, partially filled with the reported amount when it is less), a resting or waiting
  * status leaves it awaiting the open-orders snapshot (tracked by the receipt's order id), and an answer
- * without a valid status, or a fill larger than requested, leaves it unconfirmed, so a remaining size
- * alone cannot confirm it later.
+ * that is not an order response, has no valid status, or names a fill larger than requested, leaves it
+ * unconfirmed, so a remaining size alone cannot confirm it later.
  */
 export function settleModifyReceipt(
 	action: PendingOrderModification,
-	statuses: readonly unknown[] | undefined,
+	response: unknown,
 ): "awaiting" | "filled" | "partial" | "unconfirmed" {
+	const reply = readOrderResponse(response);
+	if (reply?.kind === "rejected") throw new Error(reply.error);
+	const statuses = reply?.statuses;
+	throwIfAnyResponseError(statuses);
 	const receipt = parseModifyReceipt(statuses);
 	const actions = getPendingTradingActionActions();
-	const execution = receipt.kind === "filled" ? readReceiptExecution(action, statuses) : undefined;
+	const execution = receipt.kind === "filled" ? readReceiptExecution(action, receipt) : undefined;
 	if (receipt.kind === "filled" && !execution) {
 		actions.markModificationUnconfirmed(action.id);
 		syncPendingTradingActionFeedback({ ...action, phase: "unconfirmed" }, "modify");

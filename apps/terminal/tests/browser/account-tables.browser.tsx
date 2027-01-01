@@ -402,7 +402,24 @@ const TWAP_STATES = [
 			trigger: { px: "2300.5", above: false },
 		}),
 	],
+	[
+		103,
+		twapState("xyz:SMALL2000", {
+			side: "B",
+			sz: "1234.567",
+			executedSz: "0.0",
+			minutes: 1440,
+			reduceOnly: true,
+			ageHours: 30,
+			trigger: { px: "12345", above: true },
+		}),
+	],
 ] as const;
+
+const RUNNING_TWAP_HISTORY = [
+	{ twapId: 102, state: TWAP_STATES[1][1], time: (NOW - 0.25 * HOUR) / 1000, status: { status: "activated" } },
+	{ twapId: 103, state: TWAP_STATES[2][1], time: (NOW - 30 * HOUR) / 1000, status: { status: "waitingForTrigger" } },
+];
 
 const TWAP_HISTORY = (
 	[
@@ -458,14 +475,29 @@ const FILLS = [
 	fill(4, "BTC", { liquidation: { liquidatedUser: OWNER, markPx: "98000", method: "market" } }),
 	fill(5, "FARTCOIN", { dir: "Long > Short", startPosition: "1234.5" }),
 	fill(6, "kPEPE", { dir: "Close Short", side: "B", closedPnl: "98765.4321" }),
-	fill(7, "@142", { dir: "Buy" }),
+	fill(7, "@142", { dir: "Buy", side: "B", fee: "0.0000035123", feeToken: "UBTC" }),
 ];
+
+/** `?fills=rebates`: maker rebates below 0.001, which print every digit and are the widest fees of a small fill. */
+const SMALL_REBATES = ["-0.0009999999", "-0.001", "-0.0000035000", "-0.00099999"].map((fee, index) => ({
+	fee,
+	feeToken: "UBTC",
+	dir: "Buy",
+	side: "B",
+	tid: 900 + index,
+}));
+const SHOWS_REBATES = new URLSearchParams(location.search).get("fills") === "rebates";
 
 const TWAP_FILLS = [
 	fill(10, "BTC", { twapId: 101, sz: "0.41234", dir: "Open Long" }),
 	fill(11, "xyz:SMALL2000", { twapId: 102, sz: "61.728", dir: "Close Short", side: "B" }),
 	fill(12, "FARTCOIN", { twapId: 203, sz: "12345.6", dir: "Open Long" }),
 ];
+
+const SHOWN_FILLS = SHOWS_REBATES ? SMALL_REBATES.map((rebate, index) => fill(index, "@142", rebate)) : FILLS;
+const SHOWN_TWAP_FILLS = SHOWS_REBATES
+	? SMALL_REBATES.map((rebate, index) => fill(index, "@142", { ...rebate, twapId: 101 }))
+	: TWAP_FILLS;
 
 const HISTORY_ORDERS: ReadonlyArray<[string, OrderType, string, boolean, Partial<OrderInput>?]> = [
 	["BTC", "Limit", "filled", false, { tif: "Alo" }],
@@ -487,6 +519,7 @@ const HISTORY_ORDERS: ReadonlyArray<[string, OrderType, string, boolean, Partial
 	["FARTCOIN", "Limit", "canceled", false, { origSz: "2469135.6" }],
 	["@188", "Market", "filled", false, { tif: "FrontendMarket" }],
 	["HYPE", "Limit", "filled", false, { sz: "1234.56", origSz: "2469.12" }],
+	["ETH", "Stop Market", "canceled", true, { sz: "0.0", origSz: "0.0", isPositionTpsl: true }],
 ];
 
 const ORDERS = HISTORY_ORDERS.map(([coin, orderType, status, reduceOnly, extra], index) => {
@@ -535,6 +568,7 @@ const BALANCES = {
 	dex: "",
 	allDexClearinghouseStates: [],
 	hasAllDexsSnapshot: true,
+	hasOwnerBalanceSnapshots: true,
 	hasSpotStateSnapshot: true,
 	marginSummary: PERP_SUMMARY,
 	perpSummary: PERP_SUMMARY,
@@ -558,6 +592,7 @@ const BALANCES = {
 	isDataStale: false,
 	isLoading: false,
 	hasError: false,
+	snapshotAvailability: { perpStateStatus: "success" as const, isDataStale: false, isLoading: false, hasError: false },
 };
 
 export function getFixtureDefaultBalances() {
@@ -653,6 +688,9 @@ export function useSubscription(method: string) {
 	}
 	if (method === "twapStates") {
 		return { data: { user: OWNER, dex: "ALL_DEXS", states: TWAP_STATES }, status: "active", isStale: false, error: null };
+	}
+	if (method === "userTwapHistory") {
+		return { data: { user: OWNER, history: RUNNING_TWAP_HISTORY }, status: "active", isStale: false, error: null };
 	}
 	return { data: undefined, status: "active", isStale: false, error: null };
 }
@@ -799,11 +837,11 @@ const historyPage = {
 };
 
 export function useTwapHistory() {
-	return { ...historyPage, history: TWAP_HISTORY, latestHistory: TWAP_HISTORY };
+	return { ...historyPage, activationTimes: new Map(), history: TWAP_HISTORY, latestHistory: TWAP_HISTORY };
 }
 
 export function useTwapSliceFills() {
-	return { ...historyPage, fills: TWAP_FILLS };
+	return { ...historyPage, fills: SHOWN_TWAP_FILLS };
 }
 
 export function useTwapFillHistoryCsv() {
@@ -812,18 +850,18 @@ export function useTwapFillHistoryCsv() {
 
 export function useUserFills() {
 	return {
-		bufferedFills: FILLS,
+		bufferedFills: SHOWN_FILLS,
 		error: null,
 		isConnected: true,
 		isOffline: false,
 		isStale: false,
 		status: "ready",
-		fills: FILLS,
+		fills: SHOWN_FILLS,
 	};
 }
 
 export function useTradeHistory() {
-	return { ...READY, fills: FILLS, newestFillTime: NOW, reachedLimit: false };
+	return { ...READY, fills: SHOWN_FILLS, newestFillTime: NOW, reachedLimit: false };
 }
 
 const ORDER_ENTRIES = buildHistoricalOrderEntries(ORDERS as Parameters<typeof buildHistoricalOrderEntries>[0]);

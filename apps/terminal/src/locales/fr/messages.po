@@ -504,11 +504,15 @@ msgstr "Actions"
 msgid "Activate DEX"
 msgstr "Activer le DEX"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "S’active lorsque le prix mark ≤ {triggerPrice}"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "Activation : {price} / Retracement : {retracement}"
 msgid "Active"
 msgstr "Actif"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "Le pourcentage de fermeture doit être compris entre 0 et 100"
 msgid "Close percentage slider"
 msgstr "Curseur du pourcentage de fermeture"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "Filtrer les validateurs"
 msgid "Finish"
 msgstr "Terminer"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "Terminé"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "Inverser le sens du transfert"
@@ -4062,6 +4076,7 @@ msgstr "Adresse de destination invalide"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Effet de levier invalide"
 
@@ -4229,6 +4244,7 @@ msgstr "Solde net des prêts"
 msgid "Leverage"
 msgstr "Levier"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "L'effet de levier a changé avant la mise à jour du mode de marge"
@@ -4599,6 +4615,7 @@ msgstr "Annulé faute de marge"
 msgid "Margin mode"
 msgstr "Mode de marge"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Le mode de marge a changé avant la mise à jour de l'effet de levier"
@@ -5841,6 +5858,7 @@ msgstr "Partiellement effectué"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "Partiellement exécuté"
@@ -5908,6 +5926,8 @@ msgstr "Lien de staking permanent"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,8 +6411,8 @@ msgstr "Le devis a été mis à jour. Vérifiez le nouveau montant avant de conf
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Aléatoiriser le timing"
+msgid "Randomize size"
+msgstr "Taille aléatoire"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -7779,6 +7799,8 @@ msgstr "Source"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "La plateforme n’a pas renvoyé le statut final de l’ordre. Vérifiez
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "La plateforme n’a pas renvoyé le statut final du TWAP. Vérifiez les ordres TWAP actifs avant de réessayer."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "Le TP/SL existant a été annulé, mais le nouveau TP/SL n'a pas été placé."
 
@@ -8777,6 +8799,10 @@ msgstr "La fenêtre demandée de 30 jours n’a pas pu être vérifiée. Aucun h
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "La réponse n’a pas pu être vérifiée. Aucun historique partiel des ordres n’est affiché."
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "Le résultat d'une modification précédente de l'effet de levier ou du mode de marge est inconnu. Rechargez la page, puis réessayez."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "Coffres"
 msgid "Verification reference"
 msgstr "Référence de vérification"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Solde vérifié du portefeuille : {0}"

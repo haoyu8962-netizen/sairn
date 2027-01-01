@@ -10,6 +10,7 @@ import type { ExchangeOrder } from "@/config/trade";
 import { getPositionDex } from "@/domain/market";
 import { getCloseOrderFeedbackChildren } from "@/domain/trade/close-order-feedback";
 import { buildOrderPlan } from "@/domain/trade/order-intent";
+import type { SubmittedOrder } from "@/domain/trade/order-reply";
 import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import { type TrackedOrderResult, useTrackedOrder } from "@/hooks/trade/use-tracked-order";
 import { useNumberFormat } from "@/lib/format";
@@ -34,7 +35,12 @@ import {
 	positionSubmitFeedbackFromCause,
 } from "@/lib/trade/position-submit-feedback";
 import { hasAcceptedHip3Disclaimer } from "@/stores/use-hip3-disclaimer-store";
-import { addOrderQueueItem, getOrderQueueItem, updateOrderQueueItem } from "@/stores/use-order-queue-store";
+import {
+	addOrderQueueItem,
+	getOrderQueueItem,
+	type OrderQueueItem,
+	updateOrderQueueItem,
+} from "@/stores/use-order-queue-store";
 
 export interface PositionLimitCloseTarget {
 	owner: string;
@@ -218,12 +224,17 @@ export function usePositionLimitCloseSubmit(target: PositionLimitCloseTarget) {
 			assertExchangeSigningDeadline(deadline);
 			setPhase("submitting");
 
+			let submittedOrders: readonly SubmittedOrder[] = plan.orders;
 			const outcome = await trackedOrder.submitOrder(
 				{ orders: plan.orders, grouping: plan.grouping },
 				{
 					queueId,
-					onResponse: (response) =>
-						updateOrderQueueItem(queueId, { children: getCloseOrderFeedbackChildren(feedbackTargets, response) }),
+					onResponse: (response, orders) => {
+						submittedOrders = orders;
+						updateOrderQueueItem(queueId, {
+							children: getCloseOrderFeedbackChildren(feedbackTargets, orders, response),
+						});
+					},
 					riskContext: { marketKind: "perp", marginMode: fresh.marginMode },
 					exclusiveAssetLock: false,
 					confirmationMode: "accepted",
@@ -242,7 +253,6 @@ export function usePositionLimitCloseSubmit(target: PositionLimitCloseTarget) {
 			}
 			if (outcome.state === "reconciling") {
 				updateOrderQueueItem(queueId, {
-					status: "confirming",
 					children: getOrderQueueItem(queueId)?.children?.map((child) =>
 						child.status === "pending" ? { ...child, status: "unknown" } : child,
 					),
@@ -253,9 +263,14 @@ export function usePositionLimitCloseSubmit(target: PositionLimitCloseTarget) {
 			}
 
 			throwIfAnyResponseError(outcome.result.response?.data?.statuses);
+			const [child] = getCloseOrderFeedbackChildren(feedbackTargets, submittedOrders, outcome.result);
+			let status: OrderQueueItem["status"] = "success";
+			if (child?.status === "partial") status = "partial";
+			else if (child?.status === "unknown") status = "unconfirmed";
 			updateOrderQueueItem(queueId, {
-				status: "success",
+				status,
 				outcome: deriveOrderOutcome(outcome.result.response?.data?.statuses ?? []),
+				totalCount: feedbackTargets.length,
 			});
 			setPhase("idle");
 			return outcome;

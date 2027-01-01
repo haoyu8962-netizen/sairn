@@ -34,8 +34,16 @@ type TransferModalActions = ReturnType<typeof useTransferModalActions>;
 
 const toastMocks = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: toastMocks.error } }));
-const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
-vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
+const scopedOutcomes = vi.hoisted(() => vi.fn());
+vi.mock("@/components/funds-action/account-outcome-toast", async () => {
+	const { withRenderedTitles } = await import("./harness/outcome-toast");
+	return {
+		accountOutcomeToast: (...args: unknown[]) => {
+			scopedOutcomes(...args);
+			return withRenderedTitles(toastMocks);
+		},
+	};
+});
 
 const numberFormatSetting = vi.hoisted(() => ({ locale: "en-US" }));
 vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
@@ -269,19 +277,24 @@ vi.mock("@/lib/hyperliquid", async () => {
 			options?: {
 				executionGuard?: (_params: unknown) => void;
 				preExecutionGuard?: (_params: unknown, signal: AbortSignal) => Promise<void>;
+				onRequestStart?: (_params: unknown) => void;
 			},
 		) => {
 			if (options?.preExecutionGuard) testState.exchangeGuards.set(method, options.preExecutionGuard);
 			return {
 				isPending: testState.pendingMethods.has(method),
 				mutateAsync: (params: unknown) => {
-					if (!testState.runGuardsOnMutation) return testState.exchangeMutations[method](params);
+					if (!testState.runGuardsOnMutation) {
+						options?.onRequestStart?.(params);
+						return testState.exchangeMutations[method](params);
+					}
 					return (async () => {
 						const requestParams = { ...(params as Record<string, unknown>) };
 						options?.executionGuard?.(requestParams);
 						await options?.preExecutionGuard?.(requestParams, new AbortController().signal);
 						await testState.beforeSdk(method, requestParams);
 						options?.executionGuard?.(requestParams);
+						options?.onRequestStart?.(requestParams);
 						return testState.exchangeMutations[method](requestParams);
 					})();
 				},
@@ -420,7 +433,10 @@ describe("funds dialogs while the wallet session resolves", () => {
 
 				resolveRequest({ status: "ok", response: { type: "default" } });
 				await flush();
-				expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: SESSION_OWNER });
+				expect(scopedOutcomes).toHaveBeenCalledWith(
+					{ env: "Mainnet", owner: SESSION_OWNER },
+					{ waitsForAccount: true },
+				);
 				expect(toastMocks.success.mock.calls.map((call) => call[0])).toEqual([success]);
 				expect(onOpenChange).toHaveBeenCalledWith(false);
 			},
@@ -435,11 +451,11 @@ describe("funds dialogs while the wallet session resolves", () => {
 		}
 
 		it.each([
-			["Transfer", "usdClassTransfer"],
-			["Send", "spotSend"],
+			["Transfer", "usdClassTransfer", "Transfer confirmed"],
+			["Send", "spotSend", "Sent 10 USDC"],
 		] as const)(
-			"%s reports nothing and stays open when the wallet comes back on the same account, as it did before the hold",
-			async (label, method) => {
+			"%s reports a sent request and closes when the wallet comes back on the same account",
+			async (label, method, success) => {
 				const onOpenChange = vi.fn();
 				let resolveRequest: (value: unknown) => void = () => {};
 				testState.exchangeMutations[method].mockReturnValue(
@@ -476,10 +492,10 @@ describe("funds dialogs while the wallet session resolves", () => {
 				resolveRequest({ status: "ok", response: { type: "default" } });
 				await flush();
 
-				expect(toastMocks.success).not.toHaveBeenCalled();
+				expect(toastMocks.success.mock.calls.map((call) => call[0])).toEqual([success]);
 				expect(toastMocks.error).not.toHaveBeenCalled();
 				expect(toastMocks.warning).not.toHaveBeenCalled();
-				expect(onOpenChange).not.toHaveBeenCalled();
+				expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 			},
 		);
 	});
@@ -554,7 +570,7 @@ describe("funds dialogs while the wallet session resolves", () => {
 			["Send", "directory-initialising-other-account", "success"],
 			["Send", "directory-initialising-other-account", "ambiguous failure"],
 		] as const)(
-			"%s reports nothing and stays open when a %s session receives the settled account's %s",
+			"%s stays open when a %s session receives the settled account's %s, which waits for that account",
 			async (label, stage, outcome) => {
 				const onOpenChange = vi.fn();
 				const request = await submitHeldRequest(label, onOpenChange);
@@ -563,9 +579,14 @@ describe("funds dialogs while the wallet session resolves", () => {
 				settle(request, outcome);
 				await flush();
 
-				expect(toastMocks.success).not.toHaveBeenCalled();
-				expect(toastMocks.warning).not.toHaveBeenCalled();
+				const { success, unknown } = DIALOGS[label];
+				expect(toastMocks.success.mock.calls.map((call) => call[0])).toEqual(outcome === "success" ? [success] : []);
+				expect(toastMocks.warning.mock.calls.map((call) => call[0])).toEqual(outcome === "success" ? [] : [unknown]);
 				expect(toastMocks.error).not.toHaveBeenCalled();
+				expect(scopedOutcomes).toHaveBeenCalledWith(
+					{ env: "Mainnet", owner: SESSION_OWNER },
+					{ waitsForAccount: true },
+				);
 				expect(onOpenChange).not.toHaveBeenCalled();
 			},
 		);
@@ -644,7 +665,7 @@ describe("funds dialogs while the wallet session resolves", () => {
 			["Send", "unknown", "spotSend"],
 			["Send", null, "spotSend"],
 		] as const)(
-			"%s reports nothing and stays open when the mode turns %s after the request was sent (pre-existing behaviour)",
+			"%s reports the result and closes when the mode turns %s after the request was sent",
 			async (label, mode, method) => {
 				const onOpenChange = vi.fn();
 				let resolveRequest: (value: unknown) => void = () => {};
@@ -661,10 +682,12 @@ describe("funds dialogs while the wallet session resolves", () => {
 				resolveRequest({ status: "ok", response: { type: "default" } });
 				await flush();
 
-				expect(toastMocks.success).not.toHaveBeenCalled();
+				expect(toastMocks.success.mock.calls.map((call) => call[0])).toEqual([
+					label === "Transfer" ? "Transfer confirmed" : "Sent 10 USDC",
+				]);
 				expect(toastMocks.error).not.toHaveBeenCalled();
 				expect(toastMocks.warning).not.toHaveBeenCalled();
-				expect(onOpenChange).not.toHaveBeenCalled();
+				expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 			},
 		);
 
@@ -672,7 +695,7 @@ describe("funds dialogs while the wallet session resolves", () => {
 			["Transfer", "usdClassTransfer"],
 			["Send", "spotSend"],
 		] as const)(
-			"%s reports nothing and stays open when the mode changed while it timed out (pre-existing behaviour)",
+			"%s reports an unknown status and closes when the mode changed while it timed out",
 			async (label, method) => {
 				const onOpenChange = vi.fn();
 				let rejectRequest: (error: unknown) => void = () => {};
@@ -688,9 +711,9 @@ describe("funds dialogs while the wallet session resolves", () => {
 				rejectRequest(new HttpRequestError({ detail: "Request timed out" }));
 				await flush();
 
-				expect(toastMocks.warning).not.toHaveBeenCalled();
+				expect(toastMocks.warning.mock.calls.map((call) => call[0])).toEqual([`${label} status unknown`]);
 				expect(toastMocks.error).not.toHaveBeenCalled();
-				expect(onOpenChange).not.toHaveBeenCalled();
+				expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 			},
 		);
 

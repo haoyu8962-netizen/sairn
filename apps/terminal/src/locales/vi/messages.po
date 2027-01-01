@@ -504,11 +504,15 @@ msgstr "Thao tác"
 msgid "Activate DEX"
 msgstr "Kích hoạt DEX"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "Kích hoạt khi giá đánh dấu ≤ {triggerPrice}"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "Kích hoạt: {price} / Mức hồi: {retracement}"
 msgid "Active"
 msgstr "Đang hoạt động"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "Tỷ lệ đóng phải nằm trong khoảng từ 0 đến 100"
 msgid "Close percentage slider"
 msgstr "Thanh trượt tỷ lệ đóng"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "Lọc Validator"
 msgid "Finish"
 msgstr "Hoàn tất"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "Đã kết thúc"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "Đảo chiều chuyển"
@@ -4062,6 +4076,7 @@ msgstr "Địa chỉ đích không hợp lệ"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Đòn bẩy không hợp lệ"
 
@@ -4229,6 +4244,7 @@ msgstr "Số dư cho vay ròng"
 msgid "Leverage"
 msgstr "Đòn bẩy"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "Đòn bẩy đã thay đổi trước khi cập nhật chế độ ký quỹ"
@@ -4599,6 +4615,7 @@ msgstr "Hủy do ký quỹ"
 msgid "Margin mode"
 msgstr "Chế độ ký quỹ"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Chế độ ký quỹ đã thay đổi trước khi cập nhật đòn bẩy"
@@ -5841,6 +5858,7 @@ msgstr "Hoàn tất một phần"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "Khớp một phần"
@@ -5908,6 +5926,8 @@ msgstr "Liên kết staking vĩnh viễn"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,8 +6411,8 @@ msgstr "Đã cập nhật báo giá. Vui lòng kiểm tra số lượng mới tr
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Ngẫu nhiên hóa thời gian"
+msgid "Randomize size"
+msgstr "Ngẫu nhiên hóa số lượng"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -7779,6 +7799,8 @@ msgstr "Nguồn"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "Sàn giao dịch không trả về trạng thái lệnh cuối cùng. H�
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "Sàn giao dịch không trả về trạng thái TWAP cuối cùng. Hãy kiểm tra lệnh TWAP đang chạy trước khi thử lại."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "TP/SL hiện tại đã bị hủy, nhưng TP/SL mới chưa được đặt."
 
@@ -8777,6 +8799,10 @@ msgstr "Không thể xác minh khung 30 ngày đã yêu cầu. Lịch sử khôn
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "Không thể xác minh phản hồi. Lịch sử lệnh không đầy đủ sẽ không được hiển thị."
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "Không rõ kết quả của lần thay đổi đòn bẩy hoặc chế độ ký quỹ trước đó. Hãy tải lại trang rồi thử lại."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "Vault"
 msgid "Verification reference"
 msgstr "Tham chiếu xác minh"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Số dư ví đã xác minh: {0}"

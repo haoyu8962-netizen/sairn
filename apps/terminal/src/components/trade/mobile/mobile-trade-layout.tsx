@@ -7,7 +7,7 @@ import { useHasBeenActive } from "@/hooks/ui/use-has-been-active";
 import { cn } from "@/lib/cn";
 import { type UnifiedMarketInfo, useSelectedMarketInfo } from "@/lib/hyperliquid";
 import { useExchangeScope } from "@/providers/exchange-scope";
-import { useOrderEntryActions, useSizeMode } from "@/stores/use-order-entry-store";
+import { useSizeMode } from "@/stores/use-order-entry-store";
 import { FundingHistoryLoadBoundary } from "../chart/funding-history-load-boundary";
 import { FundingHistoryPanel, warmFundingHistoryPanel } from "../chart/lazy-funding-history-panel";
 import { MobileBalancesTab } from "./mobile-balances-tab";
@@ -75,7 +75,6 @@ function TradeOrderView({
 	disclosureStates: MobilePositionsDisclosureStates;
 }) {
 	const sizeMode = useSizeMode();
-	const { setSizeMode } = useOrderEntryActions();
 
 	return (
 		<MobilePageView>
@@ -85,14 +84,7 @@ function TradeOrderView({
 				orderbook={<MobileBookView active={active} compact inTabLayout view="book" className="absolute inset-0" />}
 			>
 				{orderEntryDraftReady ? (
-					<MobileTradeView
-						key={marketKey}
-						active={active}
-						embedded
-						sizeMode={sizeMode}
-						onSizeModeChange={setSizeMode}
-						className={tradeColumn}
-					/>
+					<MobileTradeView key={marketKey} active={active} embedded sizeMode={sizeMode} className={tradeColumn} />
 				) : (
 					<div
 						aria-hidden="true"

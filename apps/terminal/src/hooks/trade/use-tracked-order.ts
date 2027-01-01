@@ -67,6 +67,10 @@ interface UseTrackedOrderOptions {
 
 export type TrackedOrderResult =
 	| { state: "confirmed"; result: ExchangeResponse<"order"> }
+	/**
+	 * The root host now owns the order's notification task, already marked `confirming`, and may have settled it before
+	 * the caller continues. The caller writes no status to that task.
+	 */
 	| { state: "reconciling"; submissionId: string }
 	| { state: "blocked" };
 
@@ -181,10 +185,7 @@ export function useTrackedOrder(options: UseTrackedOrderOptions = {}) {
 				const result = await mutation.mutateAsync(tracked.params);
 				updateResponseFeedback(options, submission.id, result, tracked.params.orders);
 				if (options.confirmationMode === "filled") {
-					const resolution = resolveFilledOrderBatchResponse(
-						result,
-						tracked.params.orders.map((order) => String(order.s)),
-					);
+					const resolution = resolveFilledOrderBatchResponse(result, tracked.params.orders);
 					if (resolution?.status === "partial" || resolution?.status === "rejected") {
 						getPendingOrderActions().remove(submission.id);
 						throw new OrderBatchResolutionError(resolution);
@@ -197,7 +198,7 @@ export function useTrackedOrder(options: UseTrackedOrderOptions = {}) {
 						}
 					}
 				} else {
-					const resolution = resolveOrderBatchResponse(result, tracked.children.length, tracked.params.grouping);
+					const resolution = resolveOrderBatchResponse(result, tracked.params.orders, tracked.params.grouping);
 					if (resolution?.status === "partial" || resolution?.status === "rejected") {
 						getPendingOrderActions().remove(submission.id);
 						throw new OrderBatchResolutionError(resolution);
@@ -216,11 +217,8 @@ export function useTrackedOrder(options: UseTrackedOrderOptions = {}) {
 					updateResponseFeedback(options, submission.id, error.response, tracked.params.orders);
 					const resolution =
 						options.confirmationMode === "filled"
-							? resolveFilledOrderBatchResponse(
-									error.response,
-									tracked.params.orders.map((order) => String(order.s)),
-								)
-							: resolveOrderBatchResponse(error.response, tracked.children.length, tracked.params.grouping);
+							? resolveFilledOrderBatchResponse(error.response, tracked.params.orders)
+							: resolveOrderBatchResponse(error.response, tracked.params.orders, tracked.params.grouping);
 					if (resolution?.status === "partial" || resolution?.status === "rejected") {
 						getPendingOrderActions().remove(submission.id);
 						throw new OrderBatchResolutionError(resolution);
@@ -288,6 +286,7 @@ function getQueueFeedback(queueId: string | undefined): OrderQueueMetadata | und
 		tpPrice: item.tpPrice,
 		slPrice: item.slPrice,
 		countMode: item.countMode,
+		existingTpSlCancelled: item.existingTpSlCancelled,
 		children: item.children,
 		title: item.title,
 		message: item.message,

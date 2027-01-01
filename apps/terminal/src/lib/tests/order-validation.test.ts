@@ -648,6 +648,7 @@ describe("quiet order validation presentation", () => {
 		slPrice: "",
 		scaleStartPrice: "95",
 		scaleEndPrice: "105",
+		scaleLevels: 4,
 	};
 	it.each([
 		enterSizeValidator,
@@ -815,6 +816,7 @@ describe("order draft feedback timing and ownership", () => {
 		slPrice: "",
 		scaleStartPrice: "",
 		scaleEndPrice: "",
+		scaleLevels: 4,
 	};
 	const ready = { accountReady: true, marketReady: true, positionReady: true, draft: emptyDraft };
 
@@ -896,6 +898,28 @@ describe("order draft feedback timing and ownership", () => {
 			"enter-price-range",
 		);
 		expect(result.canSubmit).toBe(false);
+	});
+
+	it.each([
+		["an emptied field quiet", null, false],
+		["feedback for a typed 0", 0, true],
+		["feedback for one order", 1, true],
+		["feedback above the limit", 101, true],
+	])("blocks an invalid number of Scale orders and keeps %s", (_case, scaleLevels, shown) => {
+		const result = validatePerpOrder(
+			perpContext({
+				scaleOrder: true,
+				scaleStartPriceNum: 95,
+				scaleEndPriceNum: 99,
+				scaleLevelsNum: scaleLevels,
+				scaleSkewNum: 1,
+			}),
+		);
+		expect(result.canSubmit).toBe(false);
+		expect(result.errors.map((error) => error.id)).toContain("scale-levels-range");
+		const draft = { ...emptyDraft, size: "1", scaleStartPrice: "95", scaleEndPrice: "99", scaleLevels };
+		const visible = getOrderValidationPresentation(result.errors, { ...ready, draft }).map((error) => error.id);
+		expect(visible.includes("scale-levels-range")).toBe(shown);
 	});
 
 	it.each(["0", ".", "-1"])("preserves invalid Scale value %s even while the other bound is blank", (value) => {
@@ -1098,6 +1122,7 @@ describe("open-interest cap order validation", () => {
 			slPrice: "",
 			scaleStartPrice: "",
 			scaleEndPrice: "",
+			scaleLevels: 4,
 		};
 
 		expect(

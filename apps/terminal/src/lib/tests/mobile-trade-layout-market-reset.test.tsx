@@ -24,16 +24,10 @@ vi.mock("@/lib/hyperliquid", () => ({
 
 vi.mock("@/components/trade/mobile/mobile-trade-view", async () => {
 	const React = await import("react");
+	const { useOrderEntryActions } = await import("@/stores/use-order-entry-store");
 	return {
-		MobileTradeView: ({
-			active,
-			sizeMode,
-			onSizeModeChange,
-		}: {
-			active?: boolean;
-			sizeMode: "base" | "quote";
-			onSizeModeChange: (sizeMode: "base" | "quote") => void;
-		}) => {
+		MobileTradeView: ({ active, sizeMode }: { active?: boolean; sizeMode: "base" | "quote" }) => {
+			const { setSizeMode } = useOrderEntryActions();
 			const [mountId] = React.useState(() => ++marketState.mountCount);
 			return (
 				<>
@@ -42,7 +36,7 @@ vi.mock("@/components/trade/mobile/mobile-trade-view", async () => {
 						type="button"
 						aria-label="Toggle mobile size mode"
 						data-size-mode={sizeMode}
-						onClick={() => onSizeModeChange(sizeMode === "base" ? "quote" : "base")}
+						onClick={() => setSizeMode(sizeMode === "base" ? "quote" : "base")}
 					/>
 				</>
 			);

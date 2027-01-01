@@ -47,7 +47,6 @@ import {
 	openOrderModifyParamsEqual,
 } from "@/domain/trade/open-order-modification";
 import { isAmbiguousExchangeRequestError } from "@/domain/trade/order-tracking";
-import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import {
 	getToolbarOrderMetrics,
 	getToolbarTriggerConditionOperator,
@@ -73,7 +72,7 @@ import {
 	useMarketsInfo,
 	useSubscription,
 } from "@/lib/hyperliquid";
-import { settleModifyReceipt } from "@/lib/trade/modify-receipt";
+import { isUnknownModifyOutcome, settleModifyReceipt } from "@/lib/trade/modify-receipt";
 import {
 	isClosePositionOrder,
 	isMarketTriggerOrder,
@@ -1009,8 +1008,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 
 		try {
 			const result = await modifyOrders(plan.params);
-			throwIfAnyResponseError(result.response?.data?.statuses);
-			settleModifyReceipt(pendingAction, result.response?.data?.statuses);
+			settleModifyReceipt(pendingAction, result);
 			if (!mountedRef.current || modifyExecutionRef.current !== execution) return;
 			const live = liveModifyContextRef.current;
 			if (
@@ -1031,7 +1029,7 @@ export function OrdersTab({ toolbarTarget }: Props = {}) {
 			}
 			setModifyPhase("awaiting");
 		} catch (cause) {
-			if (execution.guardPasses >= 2 && isAmbiguousExchangeRequestError(cause)) {
+			if (execution.guardPasses >= 2 && isUnknownModifyOutcome(cause)) {
 				getPendingTradingActionActions().markModificationUnconfirmed(execution.actionId);
 				syncPendingTradingActionFeedback({ ...pendingAction, phase: "unconfirmed" }, "modify");
 				if (!mountedRef.current || modifyExecutionRef.current !== execution) return;

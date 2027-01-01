@@ -20,6 +20,7 @@ import {
 	type AgentRegistrationExecutionLease,
 	type AgentRegistrationPreExecutionGuard,
 	captureAgentRegistrationExecutionLease,
+	runPreExecutionGuard,
 	startAgentRegistrationExecution,
 } from "../signing/agent-registration-session";
 import { type HyperliquidOwnerSigner, useHyperliquidOwnerSigner } from "../signing/owner-signer-provider";
@@ -37,6 +38,10 @@ export type ExchangeExecutionGuard<M extends ExchangeMethod> = (params: Exchange
  * `TRADING_PRE_EXECUTION_GUARD_METHODS`, under the signing-session lock after queueing. Funds actions
  * run it inside the cross-tab funds lock, so it sees any funds action another tab completed first.
  * User-signed funds actions await legal verification afterward; trading-signed ones verify it before.
+ * For `updateLeverage` it runs after queueing and the legal check but before the signing-session lock,
+ * so that a slow answer never holds back the requests of another tab; the action can still wait for
+ * that lock, the exchange's clock and the nonce afterwards, so check the age of what the guard learned in
+ * signatureGuard.
  * Use executionGuard for final synchronous SDK-boundary checks. Honor the signal and do not call
  * another Exchange mutation or signing-session API from this guard.
  */
@@ -52,11 +57,23 @@ export type ExchangeMutationOptions<M extends ExchangeMethod> = MutationParamete
 	executionGuard?: ExchangeExecutionGuard<M>;
 	preExecutionGuard?: ExchangePreExecutionGuard<M>;
 	/**
+	 * Runs right before the wallet call that signs this request, after every wait inside the SDK (the exchange's
+	 * clock, the nonce lock), for conditions that must hold at the signature itself. Keep it synchronous; throwing
+	 * stops the request with nothing signed.
+	 */
+	signatureGuard?: ExchangeExecutionGuard<M>;
+	/**
 	 * Called with the params given to `mutate` once every guard has passed, synchronously before the
 	 * SDK call that signs and sends the request. Until it runs, nothing was sent; once it has, the
 	 * request may have reached the exchange. A listener that throws does not affect the request.
 	 */
 	onRequestStart?: (params: ExchangeParams<M>) => void;
+	/**
+	 * Called with the params given to `mutate` right before the signed request is handed to the transport. Before it
+	 * runs the exchange cannot have applied anything, whatever error the request ends with. `expires` says whether the
+	 * exchange must refuse the request at most 15 seconds later; without it the request may be applied at any later time.
+	 */
+	onRequestSend?: (params: ExchangeParams<M>, request: { expires: boolean }) => void;
 };
 
 export type GuardedExchangeMutationOptions<M extends IsolatedManagementExchangeMethod> = Omit<
@@ -96,7 +113,7 @@ type ExchangeMutationResult<M extends ExchangeMethod> = UseMutationResult<
 const EXECUTION_GUARD_REQUIRED_MESSAGE = "An execution guard is required for isolated margin management";
 const ASYNC_EXECUTION_GUARD_MESSAGE = "Execution guards must complete synchronously";
 const PRE_EXECUTION_GUARD_USER_CLIENT_MESSAGE =
-	"Pre-execution guards are supported only for user-signed methods and opted-in trading funds actions";
+	"Pre-execution guards are supported only for user-signed methods, opted-in trading funds actions and updateLeverage";
 
 // Trading-signed funds actions that may re-read account state inside the funds lock before signing.
 const TRADING_PRE_EXECUTION_GUARD_METHODS: ReadonlySet<ExchangeMethod> = new Set([
@@ -105,8 +122,16 @@ const TRADING_PRE_EXECUTION_GUARD_METHODS: ReadonlySet<ExchangeMethod> = new Set
 	"vaultTransfer",
 ]);
 
+/** Trading-signed, outside the funds lock, and available to Agent-only sessions, whose lease takes no guard. */
+function runsGuardBeforeSessionLock(method: ExchangeMethod): boolean {
+	return method === "updateLeverage";
+}
+
 function supportsTradingPreExecutionGuard(method: ExchangeMethod): boolean {
-	return TRADING_PRE_EXECUTION_GUARD_METHODS.has(method) && requiresFundsActionLock(method);
+	return (
+		runsGuardBeforeSessionLock(method) ||
+		(TRADING_PRE_EXECUTION_GUARD_METHODS.has(method) && requiresFundsActionLock(method))
+	);
 }
 
 function requiresExecutionGuard(method: ExchangeMethod): method is IsolatedManagementExchangeMethod {
@@ -171,7 +196,8 @@ export function useExchange<M extends ExchangeMethod>(
 		useHyperliquid();
 	const queryClient = useQueryClient();
 	const portfolioMarginActivationEnabled = usePortfolioMarginActivationPolicy();
-	const { executionGuard, preExecutionGuard, onRequestStart, ...mutationOptions } = options;
+	const { executionGuard, preExecutionGuard, signatureGuard, onRequestStart, onRequestSend, ...mutationOptions } =
+		options;
 
 	const config = getExchangeMethodConfig(method);
 	const exchange = config.client === "user" ? user : trading;
@@ -246,7 +272,7 @@ export function useExchange<M extends ExchangeMethod>(
 		const startWithSessionLease = async (
 			start: Parameters<ExchangeRequestStartGate>[0],
 			signal: AbortSignal,
-			guard: AgentRegistrationPreExecutionGuard | undefined = defaultPreExecutionGuard,
+			guard: AgentRegistrationPreExecutionGuard | undefined,
 		) => {
 			const guarded = await startAgentRegistrationExecution(
 				registrationLease,
@@ -263,7 +289,12 @@ export function useExchange<M extends ExchangeMethod>(
 		const startWithLegalGate: ExchangeRequestStartGate = async (start, signal) => {
 			if (!fundsAction) {
 				await verifyLegalAccess(false, signal);
-				return startWithSessionLease(start, signal);
+				if (!defaultPreExecutionGuard || !runsGuardBeforeSessionLock(method)) {
+					return startWithSessionLease(start, signal, defaultPreExecutionGuard);
+				}
+				if (signal.aborted) return { status: "invalidated" };
+				await runPreExecutionGuard(defaultPreExecutionGuard, signal);
+				return startWithSessionLease(start, signal, undefined);
 			}
 			return runWithFundsActionLock(env, clientKey, async () => {
 				if (signal.aborted) return { status: "invalidated" };
@@ -300,6 +331,12 @@ export function useExchange<M extends ExchangeMethod>(
 			requestGeneration,
 			startWithLegalGate,
 			getExchangeStartDeadlineMs(method),
+			{
+				beforeSignature: signatureGuard
+					? () => assertExecutionAllowed(method, requestParams as ExchangeParams<M>, signatureGuard)
+					: undefined,
+				onSend: onRequestSend ? (request) => onRequestSend(params, request) : undefined,
+			},
 		);
 	};
 

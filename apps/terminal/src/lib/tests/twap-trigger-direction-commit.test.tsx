@@ -298,7 +298,7 @@ describe.each(["desktop", "mobile"] as const)("TWAP trigger direction display-to
 			root.render(
 				<QueryClientProvider client={queryClient}>
 					<I18nProvider i18n={i18n}>
-						{surface === "desktop" ? <TradePanel /> : <MobileTradeView sizeMode="base" onSizeModeChange={() => {}} />}
+						{surface === "desktop" ? <TradePanel /> : <MobileTradeView sizeMode="base" />}
 					</I18nProvider>
 				</QueryClientProvider>,
 			);

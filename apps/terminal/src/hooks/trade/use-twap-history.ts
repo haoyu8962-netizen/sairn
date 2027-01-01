@@ -1,6 +1,7 @@
 import type { TwapHistoryResponse } from "@nktkas/hyperliquid";
 import { useState } from "react";
 import { MAX_HISTORY_ROWS, MAX_TWAP_HISTORY_ROWS, TWAP_HISTORY_PAGE_SIZE } from "@/config/trade";
+import { getTwapActivationTimes } from "@/domain/trade/twap";
 import { useOnlineStatus } from "@/hooks/use-mobile";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { useInfo, useSubscription } from "@/lib/hyperliquid";
@@ -17,10 +18,13 @@ const TWAP_HISTORY_STALE_TIME_MS = 30_000;
 export type TwapHistoryStatus = "idle" | "loading" | "ready" | "error";
 
 interface TwapHistoryResult {
+	/** When each TWAP was activated, read from every loaded event and not only from the rows shown. */
+	activationTimes: ReadonlyMap<number, number>;
 	/**
 	 * Presentation only. True when the device is online, the REST snapshot is the answer to the last request, no
-	 * request is running or paused, and the stream is subscribed and not awaiting a fresh frame, so an empty list is a
-	 * fact. The stream is event-driven and is not marked stale by a disconnect, hence the online check.
+	 * request is running or paused, and the stream is subscribed and this subscription has sent its
+	 * full history, so an empty list is a fact. A disconnect does not mark this event-driven stream stale, hence the
+	 * online check and the separate flag for a subscription that has not sent one.
 	 */
 	canConfirmEmpty: boolean;
 	error: unknown;
@@ -70,10 +74,8 @@ export function useTwapHistory(): TwapHistoryResult {
 	const hasRestSnapshot = restHistory !== undefined && !hasMalformedRest;
 	const validRestHistory = hasMalformedRest || !Array.isArray(restHistory) ? undefined : restHistory;
 	const validRealtimeHistory = hasMalformedRealtime || !Array.isArray(realtimeHistory) ? undefined : realtimeHistory;
-	const mergedHistory = mergeTwapHistoryEventSources(validRestHistory, validRealtimeHistory).slice(
-		0,
-		MAX_TWAP_HISTORY_ROWS,
-	);
+	const loadedHistory = mergeTwapHistoryEventSources(validRestHistory, validRealtimeHistory);
+	const mergedHistory = loadedHistory.slice(0, MAX_TWAP_HISTORY_ROWS);
 	const visibleRows = pagination.user === user ? pagination.visibleRows : TWAP_HISTORY_PAGE_SIZE;
 	const history = mergedHistory.slice(0, visibleRows);
 	const latestHistory = mergeTwapHistorySources(validRestHistory, validRealtimeHistory).slice(0, MAX_HISTORY_ROWS);
@@ -108,13 +110,15 @@ export function useTwapHistory(): TwapHistoryResult {
 	}
 
 	return {
+		activationTimes: getTwapActivationTimes(loadedHistory),
 		canConfirmEmpty:
 			status === "ready" &&
 			isOnline &&
 			!historyQuery.isError &&
 			historyQuery.fetchStatus === "idle" &&
 			historySubscription.status === "active" &&
-			!historySubscription.isStale,
+			!historySubscription.isStale &&
+			!historySubscription.awaitsSnapshot,
 		error:
 			status === "error"
 				? (historyQuery.error ?? (hasMalformedHistory ? new MalformedHistoryPageError() : undefined))

@@ -99,12 +99,27 @@ describe("order history normalization", () => {
 	});
 
 	it("preserves lifecycle events and reports planned or elapsed runtime", () => {
-		const active = createTwapEntry();
-		const finished = createTwapEntry({ status: { status: "finished" }, time: 1_700_000_004 });
+		const state = { ...createTwapEntry().state, trigger: null };
+		const active = createTwapEntry({ state });
+		const finished = createTwapEntry({ state, status: { status: "finished" }, time: 1_700_000_004 });
 
 		expect(mergeTwapHistoryEventSources([active], [active, finished])).toEqual([finished, active]);
-		expect(getTwapHistoryDurationMs(active)).toBe(600_000);
-		expect(getTwapHistoryDurationMs(finished)).toBe(3_000);
+		expect(getTwapHistoryDurationMs(active, new Map())).toBe(600_000);
+		expect(getTwapHistoryDurationMs(finished, new Map())).toBe(3_000);
+	});
+
+	it("measures an ended trigger TWAP from its activation and not from its creation", () => {
+		const ended = createTwapEntry({ status: { status: "finished" }, time: 1_700_004_500 });
+
+		expect(getTwapHistoryDurationMs(ended, new Map([[7, 1_700_002_700_000]]))).toBe(30 * 60_000);
+		expect(getTwapHistoryDurationMs(ended, new Map([[7, 1_700_000_000_000]]))).toBe(4_499_000);
+		expect(getTwapHistoryDurationMs(ended, new Map([[8, 1_700_002_700_000]]))).toBeNull();
+		expect(getTwapHistoryDurationMs({ ...ended, twapId: undefined }, new Map([[7, 1_700_002_700_000]]))).toBeNull();
+	});
+
+	it("keeps the planned running time of a TWAP that waits for its trigger", () => {
+		const waiting = createTwapEntry({ status: { status: "waitingForTrigger" } });
+		expect(getTwapHistoryDurationMs(waiting, new Map())).toBe(600_000);
 	});
 
 	it("computes TWAP average execution price with decimal arithmetic", () => {

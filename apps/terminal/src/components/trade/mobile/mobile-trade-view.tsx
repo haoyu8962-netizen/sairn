@@ -93,6 +93,7 @@ import {
 	useUserPositions,
 } from "@/lib/hyperliquid";
 import { createRetryableLazyComponent } from "@/lib/lazy";
+import { formatBalanceAmount } from "@/lib/trade/balance-format";
 import type { MarginMode } from "@/lib/trade/margin-mode";
 import { isPositive, toBig, toNumber, toNumberOrZero } from "@/lib/trade/numbers";
 import { formatOrderSummaryAmount } from "@/lib/trade/order-summary-units";
@@ -175,16 +176,15 @@ interface Props {
 	className?: string;
 	embedded?: boolean;
 	sizeMode: SizeMode;
-	onSizeModeChange: (sizeMode: SizeMode) => void;
 }
 
 function warmMobileTradeSettingsModals() {
 	warmTradeSettingsModals("mobile");
 }
 
-export function MobileTradeView({ active = true, className, embedded, sizeMode, onSizeModeChange }: Props) {
+export function MobileTradeView({ active = true, className, embedded, sizeMode }: Props) {
 	const numberFormat = useNumberFormat();
-	const { formatPrice, formatSlippageBps, formatToken } = numberFormat;
+	const { formatPrice, formatSlippageBps } = numberFormat;
 	const { t } = useLingui();
 	const validationErrorId = useId();
 	const triggerErrorId = useId();
@@ -348,6 +348,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		requiresAvailableBalance,
 		isOpenInterestCapped,
 		availableBalanceToken,
+		displayAvailableBalance,
 		spotBalance,
 		maxSize,
 		exceedsMaxSize,
@@ -632,6 +633,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 			slPrice,
 			scaleStartPrice: scaleStartPriceInput,
 			scaleEndPrice: scaleEndPriceInput,
+			scaleLevels: scaleLevelsNum,
 		},
 	};
 	const visibleValidationErrors = getOrderValidationPresentation(
@@ -686,7 +688,6 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 
 	function handleSizeModeToggle() {
 		toggleSizeDenomination();
-		onSizeModeChange(sizeMode === "base" ? "quote" : "base");
 	}
 
 	function handleSizeInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -1002,7 +1003,8 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 
 	function formatAvailableBalance(): string {
 		const decimals = isSpotMarket && side === "sell" ? szDecimals : 2;
-		return formatToken(!isConnected || isBalanceAvailabilityBlocked ? "0" : availableBalance, decimals);
+		const balance = !isConnected || isBalanceAvailabilityBlocked ? "0" : displayAvailableBalance;
+		return formatBalanceAmount(balance, { decimals }, numberFormat);
 	}
 
 	const change24h = get24hChange(market?.prevDayPx, market?.markPx);

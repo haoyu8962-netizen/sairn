@@ -37,7 +37,6 @@ import {
 	type OpenOrderModifyFormTarget,
 } from "@/domain/trade/open-order-modification-form";
 import { isAmbiguousExchangeRequestError } from "@/domain/trade/order-tracking";
-import { throwIfAnyResponseError } from "@/domain/trade/orders";
 import {
 	getToolbarOrderMetrics,
 	getToolbarTriggerConditionOperator,
@@ -65,7 +64,7 @@ import {
 	useSubscription,
 } from "@/lib/hyperliquid";
 import { getMarketDexLabel, getMarketListLabel } from "@/lib/hyperliquid/markets/helper";
-import { settleModifyReceipt } from "@/lib/trade/modify-receipt";
+import { isUnknownModifyOutcome, settleModifyReceipt } from "@/lib/trade/modify-receipt";
 import {
 	isClosePositionOrder,
 	isMarketTriggerOrder,
@@ -806,8 +805,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 
 		try {
 			const result = await modifyOrders(plan.params);
-			throwIfAnyResponseError(result.response?.data?.statuses);
-			settleModifyReceipt(pendingAction, result.response?.data?.statuses);
+			settleModifyReceipt(pendingAction, result);
 			if (!mountedRef.current || modifyExecutionRef.current !== execution) return;
 			const live = liveModifyContextRef.current;
 			if (getModifyPhase() !== "submitting" || !isModifyExecutionSessionCurrent(execution, live)) {
@@ -816,7 +814,7 @@ export function MobileOrdersTab({ className, disclosureState, scrollMode = "cont
 			}
 			setModifyPhase("awaiting");
 		} catch (cause) {
-			if (execution.guardPasses >= 2 && isAmbiguousExchangeRequestError(cause)) {
+			if (execution.guardPasses >= 2 && isUnknownModifyOutcome(cause)) {
 				getPendingTradingActionActions().markModificationUnconfirmed(execution.actionId);
 				syncPendingTradingActionFeedback({ ...pendingAction, phase: "unconfirmed" }, "modify");
 				if (

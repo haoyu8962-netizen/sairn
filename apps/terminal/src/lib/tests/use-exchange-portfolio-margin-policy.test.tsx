@@ -565,15 +565,23 @@ describe("useExchange portfolio margin policy", () => {
 		expect(clients.updateIsolatedMargin).not.toHaveBeenCalled();
 	});
 
-	it("rejects asynchronous pre-execution guards on trading-client methods", async () => {
-		let mutateWithPreExecutionGuard: CapturedMutations["updateLeverage"] | null = null;
+	it("rejects asynchronous pre-execution guards on trading-client methods that have not opted in", async () => {
 		const preExecutionGuard = vi.fn(async () => {});
+		const attempts: (() => Promise<unknown>)[] = [];
 		function TradingGuardProbe() {
-			const mutation = useExchange("updateLeverage", {
-				executionGuard: updateLeverageExecutionGuard,
+			const isolatedMargin = useExchange("updateIsolatedMargin", {
+				executionGuard: updateIsolatedMarginExecutionGuard,
 				preExecutionGuard,
 			});
-			mutateWithPreExecutionGuard = mutation.mutateAsync;
+			const order = useExchange("order", { preExecutionGuard });
+			const cancel = useExchange("cancel", { preExecutionGuard });
+			attempts.splice(
+				0,
+				attempts.length,
+				() => isolatedMargin.mutateAsync({ asset: 1, isBuy: true, ntli: 1 }),
+				() => order.mutateAsync({ orders: [], grouping: "na" }),
+				() => cancel.mutateAsync({ cancels: [{ a: 1, o: 1 }] }),
+			);
 			return null;
 		}
 
@@ -587,14 +595,17 @@ describe("useExchange portfolio margin policy", () => {
 			);
 		});
 
+		expect(attempts).toHaveLength(3);
 		await act(async () => {
-			await expect(mutateWithPreExecutionGuard?.({ asset: 1, isCross: false, leverage: 5 })).rejects.toThrow(
-				"Pre-execution guards are supported only for user-signed methods and opted-in trading funds actions",
-			);
+			for (const attempt of attempts) {
+				await expect(attempt()).rejects.toThrow(
+					"Pre-execution guards are supported only for user-signed methods, opted-in trading funds actions and updateLeverage",
+				);
+			}
 		});
 		expect(preExecutionGuard).not.toHaveBeenCalled();
-		expect(updateLeverageExecutionGuard).not.toHaveBeenCalled();
-		expect(clients.updateLeverage).not.toHaveBeenCalled();
+		expect(updateIsolatedMarginExecutionGuard).not.toHaveBeenCalled();
+		expect(clients.updateIsolatedMargin).not.toHaveBeenCalled();
 	});
 
 	it("runs the opted-in agentSetAbstraction pre-execution guard inside the funds and session locks", async () => {

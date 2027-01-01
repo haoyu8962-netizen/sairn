@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { platform } from "node:os";
-import { readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
+import { EXECUTOR_CODE_LIFETIME_MS, readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
-import type { PersonalVenue } from "../hyperliquid/personal-venue.ts";
+import { NotApprovedError, type PersonalVenue } from "../hyperliquid/personal-venue.ts";
 import { AlreadyRunningError } from "../journal/instance-lock.ts";
 import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../keys/agent-key.ts";
-import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
+import { ACTION_SETTLE_MARGIN_MS, NO_BUY_BEFORE_EXPIRY_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
 import { ensure, isRequestId, Refused } from "../personal/contract.ts";
-import { checkAddress, sessionPolicy, usableUntil } from "../personal/profile.ts";
+import { checkAddress, localEnd, type Profile, sessionPolicy, usableUntil } from "../personal/profile.ts";
 import { describeReceipt, TradingService } from "../personal/service.ts";
 import { listenOnSocket } from "../socket/server.ts";
 import { describeExecutorApproval } from "./executor-approval.ts";
@@ -69,6 +69,46 @@ function wallet(directory: string, agent: string) {
 	return key;
 }
 
+/** The account mode is part of the binding, so setup can only start over once it differs. */
+const MODE_CHANGED =
+	"账户模式与绑定时不同，这份绑定不能继续，请勿再次签名。若已签过授权，先在 Sairn 移除 sairn-ai。再重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。";
+
+/** A failed check says nothing about what the person signed: an earlier request may have been approved elsewhere. */
+const UNVERIFIED = "尚未核实授权状态。保留记录，稍后重新选 1 核对，不要直接重签。";
+
+/**
+ * What a new request needs left: entries stop in the last 24 hours, the request can be signed for ten minutes, and
+ * the start that follows may wait one more for the query limit.
+ */
+const TERM_TO_BIND_MS = NO_BUY_BEFORE_EXPIRY_MS + EXECUTOR_CODE_LIFETIME_MS + 60_000;
+
+async function verifySetup(venue: PersonalVenue, p: Profile, clockNote = UNVERIFIED) {
+	try {
+		return await venue.verify(p);
+	} catch (error) {
+		if (!(error instanceof Refused)) throw error;
+		if (error.code === "MODE_CHANGED") throw new Refused(error.code, MODE_CHANGED);
+		if (error.code === "CLOCK") throw new Refused(error.code, error.message + clockNote);
+		throw error;
+	}
+}
+
+/** When the approval of an unfinished binding ends; null when it certainly has none now and its term allows a request. */
+async function findApproval(venue: PersonalVenue, p: Profile) {
+	try {
+		return await verifySetup(venue, p, `本次没有显示新的连接请求。${UNVERIFIED}`);
+	} catch (error) {
+		// Only a certain absence may lead to another signature request. Any other refusal would outlast it.
+		if (!(error instanceof NotApprovedError)) throw error;
+	}
+	ensure(
+		localEnd(p) - venue.now() > TERM_TO_BIND_MS,
+		"BINDING_EXPIRED",
+		"这份未完成的绑定剩余不超过 24 小时 11 分钟或已到期，签完可能来不及新增仓位，不再显示新的连接请求。请重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
+	);
+	return null;
+}
+
 export async function bindAccount({ book, venue: v, directory, prompt, write }: Operator) {
 	const network = book.network;
 	write(`Sairn · ${network} · ${PAGE[network]}\n${RISK}`);
@@ -96,34 +136,45 @@ export async function bindAccount({ book, venue: v, directory, prompt, write }: 
 				"确认后才会创建本机 API 钱包。主钱包签名后将授予账户级交易权限。",
 		);
 		await accept(prompt, `BIND ${network}`);
-		const issuedAt = await prompt.during(v.refresh());
+		ensure(
+			(await prompt.during(v.recheckMode(owner))) === mode,
+			"MODE_CHANGED",
+			"填写期间账户模式已变化，尚未创建 API 钱包，也没有签名。请重新绑定。",
+		);
+		const issuedAt = v.now();
 		book.check();
 		const agent = createAgentKey(directory);
 		book.save({ type: "pending", data: { owner, network, agent, mode, policy, issuedAt, profileId: randomUUID() } });
 	} else {
 		const p = book.current;
 		write("发现未完成的绑定。只核对同一授权，不会生成第二把钥匙。");
-		const until = await prompt.during(v.verify(p).catch(() => null));
+		const until = await prompt.during(findApproval(v, p));
 		if (until !== null) {
 			wallet(directory, p.agent);
 			write(`已有链上授权。核对账户 ${p.owner} 和执行器 ${p.agent}\n${describePolicy(p.policy)}`);
 			await accept(prompt, `RESUME ${network}`);
-			book.save({ type: "approved", data: { until: await prompt.during(v.verify(p)) } });
+			book.save({ type: "approved", data: { until: await prompt.during(verifySetup(v, p)) } });
 			return;
 		}
-		await prompt.during(v.prepareOwner(p.owner));
+		await prompt.during(v.confirmOwner(p.owner));
 		write(
 			`请核对原绑定 · ${network} · ${p.owner}\n${describePolicy(p.policy)}\n` +
 				"重新显示请求会沿用原来的 API 钱包和限额。若限额不符合你的意愿，请退出，不要签名。",
 		);
 		await accept(prompt, `SHOW ${network}`);
+		// The question has no time limit, so nothing that was checked before it still counts.
+		ensure(
+			(await prompt.during(findApproval(v, p))) === null,
+			"ALREADY_APPROVED",
+			"等待期间查到了原授权，没有显示新的请求，请勿再次签名。请重开启动器，选同一网络，用选项 1 核对后继续。",
+		);
 	}
 	const p = book.current;
 	ensure(p, "BOOK", "未能保存绑定。");
 	wallet(directory, p.agent);
 	write(describeExecutorApproval(network, PAGE[network], p.owner, p.agent, "personal"));
 	await prompt.ask("本人在 Sairn 完成签名后按回车核对，未确认时按 Ctrl-C 退出 > ");
-	const until = await prompt.during(v.verify(p));
+	const until = await prompt.during(verifySetup(v, p));
 	book.save({ type: "approved", data: { until } });
 }
 
@@ -220,6 +271,14 @@ export async function runPersonal(
 		return book.withSessionLimits(amounts, () => servePersonal(operator, terminal, allowPreview));
 	}
 	await accept(prompt, `START ${p.network}`);
+	// A resumed setup checks the approval up to three times. Without a pause the first entry would meet the query limit.
+	if (firstSetup)
+		await prompt.during(
+			venue.settle(
+				() => write("绑定时已多次核对授权，正在等待本机查询额度恢复，最多一分钟，随后自动启动。"),
+				prompt.ended,
+			),
+		);
 	return servePersonal(operator, terminal, allowPreview);
 }
 

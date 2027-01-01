@@ -68,6 +68,7 @@ import {
 	reserveOrderAssets,
 	runWithAvailableOrderAssetLocks,
 } from "@/lib/trade/order-asset-lock";
+import { tpSlReplacementNotPlacedMessage } from "@/lib/trade/order-reconciliation-feedback";
 import {
 	getOrderSubmissionFeedback,
 	type OrderSubmissionFeedback,
@@ -772,8 +773,8 @@ function PositionTpSlForm({
 		}
 	}
 
-	function assertCompleteOrderResponse(response: unknown, expectedCount: number): void {
-		const resolution = resolveOrderBatchResponse(response, expectedCount);
+	function assertCompleteOrderResponse(response: unknown, orders: ExchangeParams<"order">["orders"]): void {
+		const resolution = resolveOrderBatchResponse(response, orders);
 		if (resolution?.status === "accepted") return;
 		const uncertain = resolution === null || resolution?.status === "partial";
 		const failure = resolution?.errors.length ? exchangeActionFailure(resolution.errors) : null;
@@ -1141,10 +1142,9 @@ function PositionTpSlForm({
 		if (returnUnit === "roe") {
 			return formatLinkedReturn(calculateRoeMagnitudeFromPriceExact(entryPx, targetPrice, side, type, leverage), 1);
 		}
-		return formatLinkedReturn(
-			calculateEstimatedPnlExact({ referencePrice: entryPx, side, size: effectiveOrderSize }, targetPrice),
-			2,
-		);
+		const pnl = calculateEstimatedPnlExact({ referencePrice: entryPx, side, size: effectiveOrderSize }, targetPrice);
+		const fitsLeg = type === "tp" ? toBig(pnl)?.gt(0) : toBig(pnl)?.lt(0);
+		return fitsLeg ? formatLinkedReturn(pnl, 2) : "";
 	}
 
 	function handlePriceChange(type: "tp" | "sl", value: string) {
@@ -1155,6 +1155,14 @@ function PositionTpSlForm({
 			setSlReturnDraft(null);
 			setSlPriceInput(value);
 		}
+	}
+
+	function handlePriceBlur(type: "tp" | "sl") {
+		const value = type === "tp" ? tpPriceInput : slPriceInput;
+		const normalized = formatPriceForInput(value, priceMarket);
+		if (!toBig(normalized)?.gt(0) || toBig(value)?.eq(normalized)) return;
+		if (type === "tp") setTpPriceInput(normalized);
+		else setSlPriceInput(normalized);
 	}
 
 	function handleLinkedReturnChange(type: "tp" | "sl", value: string) {
@@ -1232,6 +1240,7 @@ function PositionTpSlForm({
 				let completedMutation = false;
 				let activeStep: "place" | "cancel" | null = null;
 				let activeExpectedCount = 0;
+				let placedOrders: ExchangeParams<"order">["orders"] = [];
 				try {
 					const riskContext = { marketKind: "perp", marginMode: position.leverage.type } as const;
 					const replacementCancels = updatePlan.modifies.map((modify) => ({
@@ -1256,6 +1265,7 @@ function PositionTpSlForm({
 						const result = await cancelOrders({ cancels: workflowCancels });
 						assertCompleteCancelResponse(result, activeExpectedCount);
 						completedMutation = true;
+						updateOrderQueueItem(queueId, { existingTpSlCancelled: true });
 						if (!recordCompletedCancels(workflowCancels)) {
 							throw new PositionTpSlMutationResponseError(null, true);
 						}
@@ -1263,6 +1273,7 @@ function PositionTpSlForm({
 					if (workflowOrders.length > 0) {
 						activeStep = "place";
 						activeExpectedCount = workflowOrders.length;
+						placedOrders = workflowOrders;
 						mutationStarted = true;
 						const submission = await submitOrder(
 							{ orders: workflowOrders, grouping: "positionTpsl" },
@@ -1271,6 +1282,9 @@ function PositionTpSlForm({
 								assetLockLease: lease,
 								exclusiveAssetLock: true,
 								riskContext,
+								onResponse: (_response, orders) => {
+									placedOrders = orders;
+								},
 							},
 						);
 						if (submission.state === "blocked") {
@@ -1279,8 +1293,8 @@ function PositionTpSlForm({
 							}
 							return { state: "blocked" } as const;
 						}
-						if (submission.state === "reconciling") return { state: "uncertain" } as const;
-						assertCompleteOrderResponse(submission.result, activeExpectedCount);
+						if (submission.state === "reconciling") return { state: "reconciling" } as const;
+						assertCompleteOrderResponse(submission.result, placedOrders);
 						completedMutation = true;
 					}
 					return { state: "confirmed" } as const;
@@ -1293,7 +1307,7 @@ function PositionTpSlForm({
 						activeExpectedCount > 0 && isApiOrderResponseError(error)
 							? activeStep === "cancel"
 								? resolvePositionTpSlCancelResponse(error.response, activeExpectedCount)
-								: resolveOrderBatchResponse(error.response, activeExpectedCount)
+								: resolveOrderBatchResponse(error.response, placedOrders)
 							: null;
 					const responseUncertain =
 						error instanceof PositionTpSlMutationResponseError
@@ -1343,17 +1357,13 @@ function PositionTpSlForm({
 				});
 			} else if (lockResult.value.state === "blocked") {
 				updateOrderQueueItem(queueId, { status: "failed", error: getSubmitFeedback({ kind: "blocked" }) });
-			} else if (lockResult.value.state === "uncertain") {
-				updateOrderQueueItem(queueId, { status: "confirming" });
 			} else if (lockResult.value.state === "failed") {
 				updateOrderQueueItem(queueId, {
 					status: lockResult.value.uncertain ? "unconfirmed" : "failed",
-					...(lockResult.value.replacementRefused
-						? { message: msg`The existing TP/SL was cancelled, but the new TP/SL was not placed.` }
-						: {}),
+					...(lockResult.value.replacementRefused ? { message: tpSlReplacementNotPlacedMessage } : {}),
 					error: getSubmitFeedback(toSubmitError(lockResult.value.error, lockResult.value.uncertain)),
 				});
-			} else {
+			} else if (lockResult.value.state === "confirmed") {
 				updateOrderQueueItem(queueId, { status: "success", message: msg`Updated` });
 			}
 		} catch (err) {
@@ -1485,6 +1495,8 @@ function PositionTpSlForm({
 						slPrice={slDisplayPrice}
 						onTpPriceChange={(value) => handlePriceChange("tp", value)}
 						onSlPriceChange={(value) => handlePriceChange("sl", value)}
+						onTpPriceBlur={() => handlePriceBlur("tp")}
+						onSlPriceBlur={() => handlePriceBlur("sl")}
 						tpError={shownErrors.tp}
 						slError={shownErrors.sl}
 						quickPercentMode="roe"

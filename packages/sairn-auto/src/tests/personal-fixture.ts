@@ -107,6 +107,8 @@ export class Fixture {
 	promptTexts: string[] = [];
 	confirm?: (description: string, signal: AbortSignal) => Promise<boolean>;
 	calls = 0;
+	/** Runs once a signature exists, before the venue sends it. */
+	signed?: () => void;
 	constructor(network: DraftNetwork = "mainnet", bound = true, policy: Policy = POLICY, mode: Mode = "disabled") {
 		this.network = network;
 		this.mode = mode;
@@ -142,7 +144,14 @@ export class Fixture {
 				this.calls++;
 				const key = readAgentKey(this.directory, this.agent);
 				if (!key) throw new Error("missing test wallet");
-				return key;
+				return {
+					...key,
+					signTypedData: async (message: Parameters<typeof key.signTypedData>[0]) => {
+						const signature = await key.signTypedData(message);
+						this.signed?.();
+						return signature;
+					},
+				} as typeof key;
 			},
 			async (text, signal) => {
 				this.promptTexts.push(text);

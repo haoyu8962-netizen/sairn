@@ -504,11 +504,15 @@ msgstr "Tindakan"
 msgid "Activate DEX"
 msgstr "Aktifkan DEX"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "Aktif saat mark ≤ {triggerPrice}"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "Aktivasi: {price} / Retracement: {retracement}"
 msgid "Active"
 msgstr "Aktif"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "Persentase penutupan harus antara 0 dan 100"
 msgid "Close percentage slider"
 msgstr "Penggeser persentase penutupan"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "Filter validator"
 msgid "Finish"
 msgstr "Selesai"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "Selesai"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "Balikkan arah transfer"
@@ -4062,6 +4076,7 @@ msgstr "Alamat tujuan tidak valid"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Leverage tidak valid"
 
@@ -4229,6 +4244,7 @@ msgstr "Saldo bersih lending"
 msgid "Leverage"
 msgstr "Leverage"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "Leverage berubah sebelum pembaruan mode margin"
@@ -4599,6 +4615,7 @@ msgstr "Batal (margin)"
 msgid "Margin mode"
 msgstr "Mode margin"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Mode margin berubah sebelum pembaruan leverage"
@@ -5841,6 +5858,7 @@ msgstr "Selesai sebagian"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "Terisi sebagian"
@@ -5908,6 +5926,8 @@ msgstr "Tautan staking permanen"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,8 +6411,8 @@ msgstr "Kuotasi diperbarui. Tinjau jumlah baru sebelum mengonfirmasi."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Acak waktu"
+msgid "Randomize size"
+msgstr "Acak ukuran"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -7779,6 +7799,8 @@ msgstr "Sumber"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "Bursa tidak mengembalikan status akhir order. Tinjau order terbuka dan p
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "Bursa tidak mengembalikan status akhir TWAP. Tinjau order TWAP aktif sebelum mencoba lagi."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "TP/SL yang ada telah dibatalkan, tetapi TP/SL baru tidak ditempatkan."
 
@@ -8777,6 +8799,10 @@ msgstr "Rentang 30 hari yang diminta tidak dapat diverifikasi. Riwayat sebagian 
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "Respons tidak dapat diverifikasi. Riwayat order sebagian tidak ditampilkan."
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "Hasil perubahan leverage atau mode margin sebelumnya tidak diketahui. Muat ulang halaman, lalu coba lagi."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "Vault"
 msgid "Verification reference"
 msgstr "Referensi verifikasi"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Saldo dompet terverifikasi: {0}"

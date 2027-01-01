@@ -46,6 +46,7 @@ type SubscriptionEntry = {
 	data?: unknown;
 	error?: unknown;
 	isStale?: boolean;
+	awaitsSnapshot?: boolean;
 	lastMessageAt?: number;
 	monotonicLastMessageAt?: number;
 };
@@ -146,6 +147,21 @@ const FRESH_SNAPSHOT_METHODS = new Set([
 function shouldAwaitFreshSnapshotAfterError(key: string): boolean {
 	const method = getSubscriptionMethodForKey(key);
 	return method !== undefined && FRESH_SNAPSHOT_METHODS.has(method);
+}
+
+// Event histories whose readers need to know whether the present subscription has sent its full history. They are
+// not in `FRESH_SNAPSHOT_METHODS`: their events stay true, so a disconnect does not make them stale.
+const CONNECTION_BOUND_HISTORY_METHODS = new Set(["userTwapHistory"]);
+
+function isConnectionBoundHistory(key: string): boolean {
+	const method = getSubscriptionMethodForKey(key);
+	return method !== undefined && CONNECTION_BOUND_HISTORY_METHODS.has(method);
+}
+
+// Only the snapshot that opens a subscription replaces what was missed; an update that arrives first is merged
+// into the retained events.
+function isSnapshotFrame(data: unknown): boolean {
+	return typeof data === "object" && data !== null && (data as { isSnapshot?: unknown }).isSnapshot === true;
 }
 
 // Streams whose every frame is the complete state, so a frame received for one key is the current
@@ -388,6 +404,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 				status: "active",
 				error: undefined,
 				isStale,
+				awaitsSnapshot: current.awaitsSnapshot && !isSnapshotFrame(buffered.data),
 				lastMessageAt: buffered.receivedAt,
 				monotonicLastMessageAt: buffered.monotonicReceivedAt,
 			});
@@ -427,6 +444,17 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 		return newlyStaleKeys;
 	}
 
+	function markConnectionLost(store: StoreApi<HyperliquidStoreState>): void {
+		markRetainedFreshSnapshotsStale(store);
+		const { subscriptions } = store.getState();
+		const histories = Object.entries(subscriptions).filter(
+			([key, entry]) => isConnectionBoundHistory(key) && !entry.awaitsSnapshot,
+		);
+		if (histories.length === 0) return;
+		const marked = histories.map(([key, entry]) => [key, { ...entry, awaitsSnapshot: true }]);
+		store.setState({ subscriptions: { ...subscriptions, ...Object.fromEntries(marked) } });
+	}
+
 	function attachSingletons(
 		triggerReconnect: (() => void) | undefined,
 		subscribeDisconnect: HyperliquidConfig["subscribeDisconnect"],
@@ -463,12 +491,12 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 		detachNetwork = subscribeNetworkStatus((state) => {
 			if (state === "offline") {
 				wasOffline = true;
-				markRetainedFreshSnapshotsStale(store);
+				markConnectionLost(store);
 				publishTransportStatus(store);
 			} else if (wasOffline) {
 				wasOffline = false;
 				publishTransportStatus(store);
-				markRetainedFreshSnapshotsStale(store);
+				markConnectionLost(store);
 				if (triggerReconnect) {
 					recordRecoveryEvent("network-resume", "reconnect", []);
 					safelyTriggerReconnect(triggerReconnect);
@@ -480,7 +508,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 		// no hidden event, and would otherwise never flush what it buffers until then.
 		wasHidden = getVisibilityState() === "hidden";
 		wasOffline = getNetworkState() === "offline";
-		if (wasOffline) markRetainedFreshSnapshotsStale(store);
+		if (wasOffline) markConnectionLost(store);
 		// The monitor reports a disconnect but not the recovery; the socket's own `open` event is that
 		// signal. Without an observable socket the status never claims a reconnect it cannot see end.
 		const socket = getObservableSocket(wsTransport);
@@ -493,7 +521,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 			detachSocketOpen = () => socket.removeEventListener("open", handleOpen);
 		}
 		detachDisconnect = subscribeDisconnect?.(() => {
-			markRetainedFreshSnapshotsStale(store);
+			markConnectionLost(store);
 			if (!socket) return;
 			transportDisconnected = true;
 			publishTransportStatus(store);
@@ -532,6 +560,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 				status: "error",
 				error,
 				isStale: awaitFresh || current.isStale,
+				awaitsSnapshot: isConnectionBoundHistory(key) || current.awaitsSnapshot,
 			});
 		});
 	}
@@ -631,6 +660,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 
 				const entry: SubscriptionEntry = {
 					status: "subscribing",
+					...(isConnectionBoundHistory(key) && { awaitsSnapshot: true }),
 				};
 
 				return setSubscriptionEntry(state, key, entry);
@@ -942,6 +972,7 @@ export function createHyperliquidStore(initialConfig: HyperliquidConfig): Hyperl
 					status: "active",
 					error: undefined,
 					isStale,
+					awaitsSnapshot: current.awaitsSnapshot && !isSnapshotFrame(data),
 					lastMessageAt: receivedAt,
 					monotonicLastMessageAt: monotonicReceivedAt,
 				};

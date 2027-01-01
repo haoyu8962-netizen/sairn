@@ -8,6 +8,102 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Token balances and available amounts are never shown higher than what you hold. Small differences used to round up, so
+  9.993 could read 10 and an order for 10 was rejected. This covers the order form, Balances, swaps, deposits, withdrawals,
+  vault deposits and your supplied and withdrawable amounts on Earn. What you owe on Earn is never shown lower than it is.
+- The browser tab no longer keeps showing an old price when live prices stop arriving, for example while you are offline or
+  right after you switch markets. It shows the market name alone until a current price is there, also right after the page
+  opens. It no longer replaces the title of a page you just moved to, and names such as PUMP-26/USDC keep their hyphen.
+- Order history now shows "Close Position" as the size of a TP/SL order that covers your whole position, where it used to
+  show 0. Exported files keep the size the exchange sent.
+- When an order only reduces a cross position, the estimated liquidation price in the order summary now uses your account's
+  real equity. With little equity left it used to look much safer than it was, and the warning for a price within 5% did
+  not appear.
+- Disconnect in the "Reconnect wallet" dialog now works after you reload the page while your wallet is locked, removed or
+  switched to another account. It used to fail every time, so you could neither leave the dialog nor log in with the
+  other account.
+- Trade history and TWAP fills no longer show a small fee as zero or round it heavily. A spot buy pays its fee in the
+  coin you bought, so the fee on a $500 BTC buy read 0.00000 BTC; it now reads 0.0000035 BTC. Fees below 0.001 are shown
+  exactly.
+- The TWAP option "Randomize timing" is now called "Randomize size". On Hyperliquid it varies the size of each suborder by
+  up to 20%, while the suborders still go out at a fixed interval. What it does has not changed.
+- A TWAP that is still waiting for its trigger price now says so under TWAP › Current, with the price it waits for.
+  Before, it looked like a running TWAP whose remaining time ran down to zero. The time now counts from its activation,
+  and so does Total Run Time under TWAP › History, which could include the wait. Either one is blank while the
+  activation is not known, and the list says that a TWAP waits only when its history shows it, also after a reconnect
+  or a long history. A TWAP that is known to have ended no longer shows a remaining time or Terminate while the list
+  still names it.
+- A TWAP with a trigger price keeps blocking new orders that add risk in its market while it waits or runs, for up to
+  7 days after it is created. The block used to end two minutes after its running time counted from creation, even when
+  it had not started. A block that an earlier version set and that has not ended yet is lengthened the same way.
+- TWAP sizes on a market that is no longer listed keep every decimal, where a small one used to show as 0.0000, and
+  the trade value of its fills no longer claims to be in USDC. Trade values in USDT0 now read USDT, like the fee.
+- TWAP history no longer calls a TWAP "Filled" when it ended before buying or selling its whole size. It now reads
+  "Partially filled", or "Finished" when nothing was executed, and only a complete one is green.
+- A vault withdrawal in Deposits & Withdrawals and its CSV now shows the amount you received, with the leader commission
+  as the fee. Before, the two were added together and the fee was blank.
+- A Limit Close that the exchange fills only in part at once is now headed "Partially filled" instead of "Filled". It and
+  a partly filled swap show the half-filled icon instead of a warning sign, and the swap is headed "Partially filled"
+  instead of "Partially completed".
+- The TP/SL dialog now rewrites a trigger price with too many digits as soon as you leave the field, so the price you see
+  is the one that is sent. It used to keep showing 88000.5 while sending 88001.
+- Typing a leverage above the maximum, or clearing the field, no longer leaves its first digits selected: the slider goes
+  back to the leverage you had before typing, and so does the field when you leave it or press Esc.
+- A leverage you never chose is no longer left ready to confirm when the account's leverage changes while a rejected
+  number is in the field, and Confirm works again when the maximum changes at that moment.
+- An order reply that contradicts itself, names another order, answers another kind of request, or reports a fill without
+  a valid size or price is no longer shown as a fill or an accepted order: the terminal asks the exchange what happened
+  first, and does not take another order's status as the answer. A reply of another kind to an order change is shown as
+  unconfirmed.
+- When a TP/SL change cancels the old order and the new one turns out to be rejected only after a lost reply, the
+  notification now says that the old TP/SL was cancelled and the new one was not placed, also after a reload.
+- A TP/SL change, a market or limit close, Close All, Reverse or a swap whose reply is lost no longer stays on
+  "Confirming — do not resubmit" when the exchange had already reported the result before the request timed out. The
+  notification now shows that result.
+- In the TP/SL dialog, a stop loss set on the profit side of your entry price, or a take profit on the loss side, no longer
+  shows its amount as an ordinary loss or profit. The amount stays blank, as the percentage already did, so editing it
+  cannot start from a wrong number.
+- TP/SL no longer shows a Risk/Reward ratio when the take profit would also close at a loss. It used to count that loss as
+  the reward.
+- Changing the market while the TP/SL dialog is open no longer lets the dialog, or the page you return to, show another
+  market's price after the browser was in the background. Recent trades can no longer stay empty when you change the market
+  before its first trades arrive.
+- Typing a decimal over a selected number no longer loses its point. With `1.5` selected, typing `.5` gave `5`, ten times
+  the size or price you meant, in the order form and every other number field that uses the same input.
+- The number of orders in a Scale order can be cleared and retyped. Clearing it used to put 4 back at once, so typing `2`
+  gave 42 orders. An empty field now keeps the order button off until you type a number.
+- Number fields that take no negative value now ignore a pasted or inserted minus sign, as they already ignored the key.
+- Switching the size unit no longer keeps the number when it cannot be converted. `0.5` USDC used to become `0.5` BTC. An
+  amount below the smallest order size is now cleared, and the unit stays as it is while no price is available. The same
+  happened with any amount when the browser had no storage space left for the setting; both now change together.
+- Send, Transfer and Withdraw now tell you what happened to a request that was already sent, also when you go back to
+  another page or the legal check fails while it is pending. If your wallet is away when the answer arrives, you see it
+  once the same account is back, unless you reload the page. Before, the result was lost and an empty dialog could come
+  back, as if nothing had been sent.
+- Transfer and Send opened from the Balances tab now work like the same dialogs elsewhere. On phones, Transfer keeps the
+  amount when your wallet briefly reconnects and no longer comes back empty after you sent it. The address and amount you
+  typed are cleared when you switch account or network or sign out.
+- Earn keeps the amount you typed when your wallet briefly reconnects, and tells you what happened to a request that was
+  already sent in the same way, also after you leave the page. Its "status unknown" warning stays through a reconnect.
+- An empty Swap dialog no longer appears on the next page when you leave while a swap is being submitted.
+- In a Manual account, Balances now lists the balance of every perp DEX whatever market you have open, on desktop and on
+  phones. With a HIP-3 market selected, the main trading balance used to disappear, and an account with funds could be
+  told that it had none and should deposit. Each HIP-3 balance carries its DEX's name and is valued in its own collateral.
+  The number on the desktop tab counts every row of the list, also those that Hide small hides, and while a balance the
+  list needs is missing, could not be refreshed or is out of date, both wait instead of asking for a deposit.
+- On desktop, opening Margin mode before your account's settings have loaded no longer offers to switch you to the mode
+  this browser remembered. The dialog waits for the account's own mode and sends a switch only when you choose one. Settings
+  that arrive without a readable mode or leverage count as not loaded on phones too, and cannot be changed.
+- Switching only the margin mode never changes your leverage, on desktop or phones. If your leverage is above the market's
+  current maximum, the switch is refused before signing instead of lowering the leverage without telling you.
+- Before it signs a change of only the margin mode or only the leverage, Sairn now asks Hyperliquid for the other setting
+  and sends nothing if it is not the one you saw, or if there is no answer. Hyperliquid always sets both together, so a
+  setting you had just changed here or on another device could be put back.
+  With Transaction Delay Protection off, a change that got no answer can still be applied later, so Sairn then asks you to
+  reload the page before it sends one that would conflict with it.
+- A liquidation in Deposits & Withdrawals and its CSV no longer shows your account's value at that moment as the amount
+  you lost. Hyperliquid reports no such amount, so it is blank. Liquidations with a negative account value were missing
+  from the list and are now shown.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.
@@ -51,6 +147,22 @@ changes, not evidence that a build has been deployed or accepted on real devices
   changes while the order is being sent.
 - Personal trading now warns when the order cap rules out both perpetual directions or the rolling
   daily cap cannot cover one long and one short. Setup, startup and status checks leave limits unchanged.
+- After trading is stopped, the private preview client is told that the run has stopped and how to look up an order.
+  It used to report that the person had declined, although nobody was asked.
+- Resuming an unfinished personal executor setup no longer asks for a wallet signature that cannot be used. When 24 hours
+  and 11 minutes or less of the original term remain, so that signing could leave no time to open a position, or the
+  account switched between manual and unified mode, it stops first and explains how to start over. It checks again after you confirm, however long that took, and asks for a new signature
+  only when the exchange shows no approval for this executor at that moment. It cannot tell one that you approved and
+  removed before. A first setup also stops if the mode changes meanwhile. When all of this took less than a minute, it
+  waits out the rest of that minute before it starts, so the first quote and order preview are not refused. When the
+  clock check fails, it says that the approval is unverified, never that nothing was signed.
+- The personal executor no longer sends a new position, a spot buy or a leverage change once 24 hours or less of the
+  approval remain. An order confirmed just before that moment could still go out just after it. It now stops when less
+  than five seconds are left before the limit. Closes, stops, take profits, cancels and spot sales are unaffected.
+- A trailing stop still waiting for its activation price no longer makes the personal executor refuse every request.
+  Closes, stops, cancels and order lookups keep working. It is listed as an unsupported order and never counts as a stop.
+- AI tools: a trailing stop still waiting for its activation price is listed without a trigger price, and its status can
+  be looked up. Lists left it out and only counted it, and the status lookup failed.
 - The personal executor now rechecks stop coverage when a client repeats a recorded submission.
   A removed stop could previously appear active. The executor still sends each order only once.
 - Personal trading setup now explains and checks each limit separately. You can correct a market or limit
@@ -107,6 +219,13 @@ changes, not evidence that a build has been deployed or accepted on real devices
   submission attempt finishes.
   The confirmation reminds you to use one device to avoid duplicate orders. Reload your AI app's MCP tools
   or start a new session if it still checks results against the previous format.
+- AI tools: an account's available USDC and token balances are now the total minus what is on hold, as in Sairn. In
+  unified and portfolio margin accounts they could show more than you can spend. A position's funding is negative when
+  you paid it, as in Sairn and the funding history. When a funding period holds too many payments, the answer says to
+  ask for a later start. When you ask for candles older than the 5,000 Hyperliquid keeps, the answer says why they are
+  missing. Reload your AI app's MCP tools or start a new session if it still checks results against the previous format.
+- AI tools: for a unified or portfolio margin account, the answer now says that the perp account value and withdrawable
+  amount are not usable balances, and that portfolio margin orders can spend more than the available amount by borrowing.
 - The local testnet executor honors a repeated stop during renewal, including while it checks the old approval.
   It distinguishes a removed permit from a confirmed stop and reports pending buys and exhausted budgets.
   The stop command keeps the network and pending buy visible when limit settings are invalid.
@@ -1531,7 +1650,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Stacked order options in the trading panel keep each click or tap target inside its own
   28px row. Previously the checkbox's 44px hit layer let a click on the lower edge of
   Reduce Only toggle TP/SL; each label now also answers across the adjacent half gap.
-  Desktop TWAP options (Randomize timing, Reduce Only, Advanced Settings) follow the same
+  Desktop TWAP options (Randomize size, Reduce Only, Advanced Settings) follow the same
   rule, so a click near one option no longer toggles its neighbour.
 
 - Partial fills of market or limit orders that carried TP/SL now add a neutral note stating

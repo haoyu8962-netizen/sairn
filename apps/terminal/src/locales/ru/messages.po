@@ -504,11 +504,15 @@ msgstr "Действия"
 msgid "Activate DEX"
 msgstr "Активация DEX"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "Активация при маркировке ≤ {triggerPrice}"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "Активация: {price} / Откат: {retracement}"
 msgid "Active"
 msgstr "Активен"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "Процент закрытия должен быть от 0 до 100"
 msgid "Close percentage slider"
 msgstr "Ползунок процента закрытия"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "Фильтровать валидаторы"
 msgid "Finish"
 msgstr "Завершить"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "Завершен"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "Поменять направление перевода"
@@ -4062,6 +4076,7 @@ msgstr "Недействительный адрес назначения"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Недопустимое плечо"
 
@@ -4229,6 +4244,7 @@ msgstr "Чистый баланс кредитования"
 msgid "Leverage"
 msgstr "Плечо"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "Плечо изменилось до обновления режима маржи"
@@ -4599,6 +4615,7 @@ msgstr "Отмена: маржа"
 msgid "Margin mode"
 msgstr "Режим маржи"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Режим маржи изменился до обновления плеча"
@@ -5841,6 +5858,7 @@ msgstr "Частично выполнено"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "Частично исполнен"
@@ -5908,6 +5926,8 @@ msgstr "Постоянная привязка стейкинга"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,13 +6411,13 @@ msgstr "Котировка обновлена. Проверьте новую с�
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Случайные интервалы"
+msgid "Randomize size"
+msgstr "Случайный размер"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
 msgid "Randomized"
-msgstr "Случайный интервал"
+msgstr "Случайный размер"
 
 #: src/components/leaderboard/leaderboard-view.tsx
 msgid "Rank"
@@ -7779,6 +7799,8 @@ msgstr "Источник"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "Биржа не вернула итоговый статус ордер�
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "Биржа не вернула итоговый статус TWAP. Проверьте активные ордера TWAP перед повторной попыткой."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "Существующий TP/SL был отменен, но новый TP/SL не был размещен."
 
@@ -8777,6 +8799,10 @@ msgstr "Не удалось проверить запрошенный 30-дне�
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "Не удалось проверить ответ. Частичная история ордеров не отображается."
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "Результат предыдущего изменения плеча или режима маржи неизвестен. Обновите страницу и повторите попытку."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "Хранилища"
 msgid "Verification reference"
 msgstr "Сведения для проверки"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Подтвержденный баланс кошелька: {0}"

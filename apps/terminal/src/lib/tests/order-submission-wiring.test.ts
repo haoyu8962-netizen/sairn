@@ -13,7 +13,7 @@ describe("order submission wiring", () => {
 	it("records modify receipts through the shared parser on both order surfaces", () => {
 		for (const path of ["components/trade/positions/orders-tab.tsx", "components/trade/mobile/mobile-orders-tab.tsx"]) {
 			const source = readFileSync(resolve(SOURCE_ROOT, path), "utf8");
-			expect(source).toContain("settleModifyReceipt(pendingAction, result.response?.data?.statuses);");
+			expect(source).toContain("settleModifyReceipt(pendingAction, result);");
 			expect(source).toMatch(/originalOrigSz: target(\.size)?\.order\.origSz,/);
 			expect(source).not.toContain("markModificationAwaiting(");
 		}
@@ -56,8 +56,12 @@ describe("order submission wiring", () => {
 	it("records every leverage change the page sends before it reaches the exchange", () => {
 		const source = readFileSync(resolve(SOURCE_ROOT, "hooks/trade/use-asset-leverage.ts"), "utf8");
 		expect(source.match(/\bupdateLeverage\(/g)).toHaveLength(1);
-		expect(source).toMatch(/beginLeverageChange\(transactionIdentity\);[\s\S]{0,120}await updateLeverage\(params\);/);
-		expect(source).toContain("onRequestStart: () => leverageChangeRef.current?.markSent(),");
+		expect(source).toMatch(
+			/beginLeverageChange\(transactionIdentity, intent\);[\s\S]{0,120}await updateLeverage\(\{ asset, isCross: intent\.mode === "cross", leverage: intent\.leverage \}\);/,
+		);
+		expect(source).toContain(
+			"onRequestSend: (_params, request) => leverageRequestRef.current?.change.markSent(request),",
+		);
 	});
 
 	it("resolves optional TWAP prices through the shared policy and requires a live mark on both surfaces", () => {

@@ -1,3 +1,4 @@
+import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
 	assertExchangeSigningDeadline,
@@ -13,6 +14,7 @@ import { type Address, formatUnits, parseUnits, zeroAddress } from "viem";
 import { arbitrum, arbitrumSepolia } from "viem/chains";
 import { StatusGlyph } from "@/components/brand/status-glyph";
 import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
+import { OutcomeToastContent } from "@/components/funds-action/outcome-toast-content";
 import { PassiveDataPlaceholder } from "@/components/trade/positions/passive-data-placeholder";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { isCctpExternalDepositEnabled, isCctpSponsoredDepositEnabled } from "@/config/cctp-deposit";
@@ -46,6 +48,7 @@ import { useCctpDepositTracking } from "@/hooks/trade/use-cctp-deposit-tracking"
 import { useCctpWithdrawalFee } from "@/hooks/trade/use-cctp-withdrawal-fee";
 import { useDepositAvailability } from "@/hooks/trade/use-deposit-availability";
 import { FundsActionGeoExecutionError, useFundsActionAvailability } from "@/hooks/trade/use-funds-action-availability";
+import { type FundsRequestAttempt, useFundsRequestOutcome } from "@/hooks/trade/use-funds-request-outcome";
 import { useFundsSessionHold } from "@/hooks/trade/use-funds-session-hold";
 import { usePrivyFiatFundingOffer } from "@/hooks/trade/use-privy-fiat-funding-offer";
 import {
@@ -136,6 +139,7 @@ interface CctpPreTransferReview {
 }
 
 interface WithdrawalPreflightAttempt {
+	outcome: FundsRequestAttempt;
 	controller: AbortController;
 	contextIdentity: string;
 	requestStarted: boolean;
@@ -161,7 +165,6 @@ interface Props {
 export function DepositModal({ onSurfaceChange }: Props) {
 	const { t } = useLingui();
 	const numberFormat = useNumberFormat();
-	const { formatNumber } = numberFormat;
 	const open = useDepositModalOpen();
 	const activeTab = useDepositModalTab();
 	const { close } = useDepositModalActions();
@@ -223,6 +226,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 	const queryClient = useQueryClient();
 	const { clientKey, env, info, sessionMode } = useHyperliquid();
 	const toast = accountOutcomeToast({ env, owner: clientKey });
+	const withdrawalToast = accountOutcomeToast({ env, owner: clientKey }, { waitsForAccount: true });
 	const isTestnet = useIsTestnet();
 	const depositAvailability = useDepositAvailability();
 	const depositTxChain = isTestnet ? arbitrumSepolia : arbitrum;
@@ -370,9 +374,10 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		hasWalletAccess,
 		internalTransfersEnabled: !isQuoteBalanceSharedWithPerps(accountAbstraction),
 	});
+	const exactSpotUsdc = getSpotTransferableValue(getSpotBalance(spotBalances, DEFAULT_QUOTE_TOKEN));
 	const exactWithdrawable = withdrawalBalanceReady
 		? accountSummary.usesSpotStateForPerps
-			? getSpotTransferableValue(getSpotBalance(spotBalances, DEFAULT_QUOTE_TOKEN))
+			? exactSpotUsdc
 			: String(perpWithdrawable)
 		: "0";
 	const withdrawalBalanceExecutionRef = useRef({
@@ -546,11 +551,17 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		enabled: withdrawalQueriesEnabled && withdrawalRoute === "arbitrum-cctp",
 		isTestnet,
 	});
+	const withdrawalOutcome = useFundsRequestOutcome(
+		useHeldWhileResolving(`${env}:${clientKey.toLowerCase()}`, fundsSessionHeld),
+	);
+	const markWithdrawalStarted = () => withdrawalOutcome.markStarted(withdrawalPreflightRef.current?.outcome);
 	const cctpWithdrawal = useExchange("sendToEvmWithData", {
+		onRequestStart: markWithdrawalStarted,
 		executionGuard: (params) => assertWithdrawalExecution("arbitrum-cctp", params),
 		preExecutionGuard: (params, signal) => assertFreshWithdrawalExecution("arbitrum-cctp", params.amount, signal),
 	});
 	const legacyWithdrawal = useExchange("withdraw3", {
+		onRequestStart: markWithdrawalStarted,
 		executionGuard: (params) => assertWithdrawalExecution("arbitrum-legacy", params),
 		preExecutionGuard: (params, signal) => assertFreshWithdrawalExecution("arbitrum-legacy", params.amount, signal),
 	});
@@ -856,6 +867,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		if (contextIdentity !== fundsModalContextIdentity) return null;
 		withdrawalPreflightRef.current?.controller.abort();
 		const attempt = {
+			outcome: withdrawalOutcome.begin(close),
 			contextIdentity,
 			controller: new AbortController(),
 			requestStarted: false,
@@ -1222,42 +1234,48 @@ export function DepositModal({ onSurfaceChange }: Props) {
 			}
 			const ownsAttempt = withdrawalOutcomeOwnerRef.current === attempt;
 			if (ownsAttempt) withdrawalOutcomeOwnerRef.current = null;
+			const settled = withdrawalOutcome.settle(attempt.outcome);
 			const cancelledByReconnect =
-				isExchangeRequestNotSentError(mutationError) && liveSessionTokenRef.current !== attempt.sessionToken;
+				!settled.unmounted &&
+				isExchangeRequestNotSentError(mutationError) &&
+				liveSessionTokenRef.current !== attempt.sessionToken;
 			const stoppedBeforeSending = isExchangeRequestStoppedBeforeSending(mutationError);
-			const reportsOutcome =
-				mutationStarted &&
-				ownsAttempt &&
-				!cancelledByReconnect &&
-				(attemptIsCurrent || mutationSucceeded || !stoppedBeforeSending);
-			if (reportsOutcome) {
+			const ownsOutcome =
+				mutationStarted && ownsAttempt && (attemptIsCurrent || mutationSucceeded || !stoppedBeforeSending);
+			if (!cancelledByReconnect && (ownsOutcome || settled.reports)) {
 				if (mutationSucceeded) {
 					notifyWithdrawalSubmitted(reviewedAmount, submittedRouteFee, submittedActivationFee);
 				} else {
 					notifyWithdrawalFailure(mutationError);
 				}
-				handleClose();
+				if (ownsOutcome || settled.closes) handleClose();
 			}
 		}
 	}
 
 	function notifyWithdrawalSubmitted(amount: string, routeFee: string, activationFee: string) {
-		const netReceived = formatNumber(getWithdrawalNetReceived(amount, routeFee) ?? "0", 2);
-		const chargedActivationFee = isPositiveDecimal(activationFee) ? formatNumber(activationFee, 2) : null;
-		toast.success(t`Withdrawal submitted`, {
+		withdrawalToast.success(<OutcomeToastContent render={(translate) => translate(msg`Withdrawal submitted`)} />, {
 			description: (
-				<span className="flex flex-col gap-1 tabular-nums">
-					<span>
-						<Trans>
-							You'll receive <bdi dir="ltr">${netReceived}</bdi> on Arbitrum after confirmation.
-						</Trans>
-					</span>
-					{chargedActivationFee ? (
-						<span>
-							{t`One-time account activation fee`}: <bdi dir="ltr">${chargedActivationFee}</bdi>
-						</span>
-					) : null}
-				</span>
+				<OutcomeToastContent
+					render={(translate, { formatNumber }) => {
+						const netReceived = formatNumber(getWithdrawalNetReceived(amount, routeFee) ?? "0", 2);
+						const chargedActivationFee = isPositiveDecimal(activationFee) ? formatNumber(activationFee, 2) : null;
+						return (
+							<span className="flex flex-col gap-1 tabular-nums">
+								<span>
+									<Trans>
+										You'll receive <bdi dir="ltr">${netReceived}</bdi> on Arbitrum after confirmation.
+									</Trans>
+								</span>
+								{chargedActivationFee ? (
+									<span>
+										{translate(msg`One-time account activation fee`)}: <bdi dir="ltr">${chargedActivationFee}</bdi>
+									</span>
+								) : null}
+							</span>
+						);
+					}}
+				/>
 			),
 			duration: FUNDS_OUTCOME_TOAST_DURATION_MS,
 		});
@@ -1265,19 +1283,36 @@ export function DepositModal({ onSurfaceChange }: Props) {
 
 	function notifyWithdrawalFailure(error: unknown) {
 		if (error instanceof FundsActionFeedbackCause) {
-			toast.error(formatFundsActionFeedback(error.code, (descriptor) => t(descriptor)));
+			withdrawalToast.error(
+				<OutcomeToastContent render={(translate) => formatFundsActionFeedback(error.code, translate)} />,
+			);
 			return;
 		}
 		if (isAmbiguousExchangeActionError(error)) {
-			toast.warning(t`Withdrawal status unknown`, {
-				icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
-				description: t`Check your balances and the Deposits & Withdrawals history before retrying.`,
-				duration: Infinity,
-				closeButton: true,
-			});
+			withdrawalToast.warning(
+				<OutcomeToastContent render={(translate) => translate(msg`Withdrawal status unknown`)} />,
+				{
+					icon: <StatusGlyph glyph={STATUS_GLYPH_UNKNOWN} />,
+					description: (
+						<OutcomeToastContent
+							render={(translate) =>
+								translate(msg`Check your balances and the Deposits & Withdrawals history before retrying.`)
+							}
+						/>
+					),
+					duration: Infinity,
+					closeButton: true,
+				},
+			);
 			return;
 		}
-		toast.error(formatExchangeActionError(error, t`Withdrawal failed`, (descriptor) => t(descriptor), numberFormat));
+		withdrawalToast.error(
+			<OutcomeToastContent
+				render={(translate, numberFormat) =>
+					formatExchangeActionError(error, translate(msg`Withdrawal failed`), translate, numberFormat)
+				}
+			/>,
+		);
 	}
 
 	async function handleWithdrawalPrerequisiteRetry() {
@@ -1788,7 +1823,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 								canSubmit={canSubmitWithdraw}
 								isPending={isWithdrawPending}
 								onSubmit={handleWithdrawSubmit}
-								spotAvailable={accountSummary.spotUsdcAvailable}
+								spotAvailable={exactSpotUsdc}
 								showSpotFundsNotice={showSpotFundsNotice}
 								onTransferClick={
 									fundsActionAvailability.internalTransfer.available ? handlePerpsSpotTransferClick : undefined

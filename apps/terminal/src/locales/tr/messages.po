@@ -504,11 +504,15 @@ msgstr "İşlemler"
 msgid "Activate DEX"
 msgstr "DEX'i etkinleştir"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "İşaret fiyatı ≤ {triggerPrice} olduğunda etkinleşir"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "Etkinleştirme: {price} / Geri çekilme: {retracement}"
 msgid "Active"
 msgstr "Etkin"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "Kapatma yüzdesi 0 ile 100 arasında olmalıdır"
 msgid "Close percentage slider"
 msgstr "Kapatma yüzdesi kaydırıcısı"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "Doğrulayıcıları filtrele"
 msgid "Finish"
 msgstr "Bitir"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "Sona erdi"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "Transfer yönünü değiştir"
@@ -4062,6 +4076,7 @@ msgstr "Geçersiz hedef adres"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "Geçersiz kaldıraç"
 
@@ -4229,6 +4244,7 @@ msgstr "Borç verme net bakiyesi"
 msgid "Leverage"
 msgstr "Kaldıraç"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "Marjin modu güncellenmeden önce kaldıraç değişti"
@@ -4599,6 +4615,7 @@ msgstr "İptal (marjin)"
 msgid "Margin mode"
 msgstr "Marjin modu"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Kaldıraç güncellenmeden önce marjin modu değişti"
@@ -5841,6 +5858,7 @@ msgstr "Kısmen tamamlandı"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "Kısmen gerçekleşti"
@@ -5908,6 +5926,8 @@ msgstr "Kalıcı Staking bağlantısı"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,8 +6411,8 @@ msgstr "Teklif güncellendi. Onaylamadan önce yeni tutarı inceleyin."
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "Zamanlamayı rastgeleleştir"
+msgid "Randomize size"
+msgstr "Miktarı rastgeleleştir"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -7779,6 +7799,8 @@ msgstr "Kaynak"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "Borsa nihai bir emir durumu döndürmedi. Tekrar denemeden önce açık 
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "Borsa nihai bir TWAP durumu döndürmedi. Tekrar denemeden önce etkin TWAP emirlerini inceleyin."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "Mevcut TP/SL iptal edildi, ancak yeni TP/SL verilmedi."
 
@@ -8777,6 +8799,10 @@ msgstr "İstenen 30 günlük dönem doğrulanamadı. Kısmi geçmiş gösterilme
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "Yanıt doğrulanamadı. Kısmi emir geçmişi gösterilmez."
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "Önceki bir kaldıraç veya marjin modu değişikliğinin sonucu bilinmiyor. Sayfayı yenileyin, ardından tekrar deneyin."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "Kasalar"
 msgid "Verification reference"
 msgstr "Doğrulama referansı"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Doğrulanmış cüzdan bakiyesi: {0}"

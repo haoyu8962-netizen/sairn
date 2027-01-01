@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button, Checkbox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip } from "@sairn/ui";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import { depositModalIntentProps } from "@/components/trade/components/deposit-modal-intent";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
@@ -16,7 +16,13 @@ import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { useSpotTokens } from "@/lib/hyperliquid/markets/use-spot-tokens";
-import { useDepositModalActions, useSwapModalActions } from "@/stores/use-global-modal-store";
+import { formatBalanceAmount } from "@/lib/trade/balance-format";
+import {
+	useDepositModalActions,
+	useSendModalActions,
+	useSwapModalActions,
+	useTransferModalActions,
+} from "@/stores/use-global-modal-store";
 import { useGlobalSettingsActions, useHideSmallBalances } from "@/stores/use-global-settings-store";
 import { AssetDisplay } from "../components/asset-display";
 import {
@@ -35,10 +41,6 @@ import {
 	positionsPanelTableShellClass,
 	positionsPanelTabRootClass,
 } from "./positions-panel-table-styles";
-import { SendModal } from "./send-modal";
-import { TransferModal } from "./transfer-modal";
-
-type TransferDirection = "toSpot" | "toPerp";
 
 interface Props {
 	toolbarTarget?: HTMLElement | null;
@@ -46,7 +48,8 @@ interface Props {
 
 export function BalancesTab({ toolbarTarget }: Props) {
 	const { t } = useLingui();
-	const { formatToken, formatUSD } = useNumberFormat();
+	const numberFormat = useNumberFormat();
+	const { formatUSD } = numberFormat;
 	const { getToken } = useSpotTokens();
 	const hideSmallBalances = useHideSmallBalances();
 	const { setHideSmallBalances } = useGlobalSettingsActions();
@@ -54,23 +57,9 @@ export function BalancesTab({ toolbarTarget }: Props) {
 	const depositAvailability = useDepositAvailability();
 	const { hasWalletAccess, sessionMode } = useWalletSession();
 	const { open: openSwapModal } = useSwapModalActions();
+	const { open: openTransferModal } = useTransferModalActions();
+	const { open: openSendModal } = useSendModalActions();
 	const fundsReasonId = useId();
-	const [transferState, setTransferState] = useState<{
-		open: boolean;
-		direction: TransferDirection;
-	}>({
-		open: false,
-		direction: "toSpot",
-	});
-	const [sendState, setSendState] = useState<{
-		open: boolean;
-		asset: string;
-		accountType: "perp" | "spot";
-	}>({
-		open: false,
-		asset: DEFAULT_QUOTE_TOKEN,
-		accountType: "spot",
-	});
 
 	const {
 		accountAbstraction,
@@ -116,19 +105,11 @@ export function BalancesTab({ toolbarTarget }: Props) {
 
 	function handleTransferClick(row: BalanceRow) {
 		if (row.asset !== DEFAULT_QUOTE_TOKEN) return;
-		const direction: TransferDirection = row.type === "perp" ? "toSpot" : "toPerp";
-		setTransferState({
-			open: true,
-			direction,
-		});
+		openTransferModal(row.type === "perp" ? "toSpot" : "toPerp");
 	}
 
 	function handleSendClick(row: BalanceRow) {
-		setSendState({
-			open: true,
-			asset: row.asset,
-			accountType: row.type,
-		});
+		openSendModal(row.asset, row.type);
 	}
 
 	function renderBalanceRow(row: BalanceRow) {
@@ -136,7 +117,7 @@ export function BalancesTab({ toolbarTarget }: Props) {
 		const decimals = row.type === "perp" ? 2 : (token?.szDecimals ?? 2);
 		const displayAvailable = getBalanceRowDisplayAvailable(row);
 		const hasTransferableBalance = isTradingToolbarBalancePositive(row.transferable);
-		const fundsActionsEnabled = row.type === "spot" || perpFundsActionsEnabled;
+		const fundsActionsEnabled = !row.dex && (row.type === "spot" || perpFundsActionsEnabled);
 		const canTransfer =
 			fundsActionAvailability.internalTransfer.available &&
 			fundsActionsEnabled &&
@@ -172,7 +153,7 @@ export function BalancesTab({ toolbarTarget }: Props) {
 				}
 			: undefined;
 		return (
-			<TableRow key={`${row.type}-${row.asset}`} className={positionsPanelRowHoverClass}>
+			<TableRow key={`${row.type}-${row.dex ?? ""}-${row.asset}`} className={positionsPanelRowHoverClass}>
 				<TableCell size="dense" className={cn(balancesTableCellClass, "font-medium text-market-close-fg")}>
 					<div className="flex min-w-0 items-center gap-2">
 						<AssetDisplay
@@ -183,23 +164,23 @@ export function BalancesTab({ toolbarTarget }: Props) {
 						/>
 						{showBalanceAccountType ? (
 							<span className="shrink-0 text-[10px] font-medium text-market-close-subtle">
-								{row.type === "perp" ? t`Trading` : t`Spot`}
+								{row.dex || (row.type === "perp" ? t`Trading` : t`Spot`)}
 							</span>
 						) : null}
 					</div>
 				</TableCell>
 				<TableCell size="dense" className={cn(balancesTableCellClass, "text-right tabular-nums text-market-close-fg")}>
-					{formatToken(row.total, decimals)}
+					{formatBalanceAmount(row.total, { decimals }, numberFormat)}
 				</TableCell>
 				<TableCell size="dense" className={cn(balancesTableCellClass, "text-right tabular-nums text-market-close-fg")}>
 					{row.tradeAvailable !== undefined ? (
 						<Tooltip content={t`Balance available to trade`} side="top">
 							<span className="cursor-default border-b border-dashed border-market-close-stroke-control">
-								{displayAvailable === null ? "—" : formatToken(displayAvailable, decimals)}
+								{displayAvailable === null ? "—" : formatBalanceAmount(displayAvailable, { decimals }, numberFormat)}
 							</span>
 						</Tooltip>
 					) : (
-						formatToken(displayAvailable, decimals)
+						formatBalanceAmount(displayAvailable, { decimals }, numberFormat)
 					)}
 				</TableCell>
 				<TableCell size="dense" className={cn(balancesTableCellClass, "text-right tabular-nums text-market-close-fg")}>
@@ -356,19 +337,6 @@ export function BalancesTab({ toolbarTarget }: Props) {
 					</div>
 				)}
 			</div>
-
-			<TransferModal
-				open={transferState.open}
-				onOpenChange={(open) => setTransferState((prev) => ({ ...prev, open }))}
-				initialDirection={transferState.direction}
-			/>
-
-			<SendModal
-				open={sendState.open}
-				onOpenChange={(open) => setSendState((prev) => ({ ...prev, open }))}
-				initialAsset={sendState.asset}
-				initialAccountType={sendState.accountType}
-			/>
 		</div>
 	);
 }

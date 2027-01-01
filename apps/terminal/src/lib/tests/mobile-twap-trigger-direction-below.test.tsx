@@ -296,7 +296,7 @@ describe("mobile TWAP downward trigger direction display-to-commit", () => {
 			root.render(
 				<QueryClientProvider client={queryClient}>
 					<I18nProvider i18n={i18n}>
-						<MobileTradeView sizeMode="base" onSizeModeChange={() => {}} />
+						<MobileTradeView sizeMode="base" />
 					</I18nProvider>
 				</QueryClientProvider>,
 			);

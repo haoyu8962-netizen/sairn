@@ -258,8 +258,10 @@ export function usePositionMarketCloseSubmit() {
 						{
 							assetLockLease,
 							queueId,
-							onResponse: (response) =>
-								updateOrderQueueItem(queueId, { children: getCloseOrderFeedbackChildren(targets, response) }),
+							onResponse: (response, orders) =>
+								updateOrderQueueItem(queueId, {
+									children: getCloseOrderFeedbackChildren(targets, orders, response),
+								}),
 							riskContext: { marketKind: "perp", marginMode: fresh.marginMode },
 							exclusiveAssetLock: true,
 							confirmationMode: "filled",
@@ -278,7 +280,6 @@ export function usePositionMarketCloseSubmit() {
 					}
 					if (submission.state === "reconciling") {
 						updateOrderQueueItem(queueId, {
-							status: "confirming",
 							children: getOrderQueueItem(queueId)?.children?.map((child) =>
 								child.status === "pending" ? { ...child, status: "unknown" } : child,
 							),

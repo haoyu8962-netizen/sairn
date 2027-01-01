@@ -83,7 +83,15 @@ Do not collapse these states into one boolean.
   clears the matching active agent-only owner (`hyperliquid_active_agent_owner`)
   before logging out of Privy (`use-wallet-session.ts`,
   `closeAgentRegistrationSessionAndRemove`). If the key cannot be removed, the
-  disconnect fails and does not log out. Another tab's `sessionStorage` cannot
+  disconnect fails and does not log out. The owner is the active one, or the one
+  this page last verified. A page loaded while the external login wallet is
+  locked, has lost its permission or is on another account never verified one;
+  it then takes the exact address the login is bound to
+  (`getExternalWalletIntentAddress`: the address recorded for this login while it
+  is still linked, or the only linked external address when none is recorded),
+  never the first linked or the connected wallet. An identity without such an
+  address is refused and nothing is removed (2027-01-01,
+  `disconnect-after-reload.test.tsx`). Another tab's `sessionStorage` cannot
   be reached from here, so session-scoped keys carry a generation
   (2026-12-03, deep-audit L3a-01): the owner's current one is in `localStorage`
   (`hyperliquid_agent_session_generation_{env}_{owner}`, created by the first
@@ -322,9 +330,18 @@ inspect entry visibility at 375, 1100 and 1440 pixels without exposing a real ke
   cancelled navigation, and preserve provider identity between routes:
   moving between trading, dashboard and legal pages must not remount the
   wallet or market runtime.
-- A departing market title synchronizer may clear only its own last
-  applied title. It must preserve a destination title already installed
-  by the router's head renderer.
+- The market title synchronizer writes only over its own last applied
+  title or the trade page's default title, for every write: the first one,
+  a new price, a stale or recovered stream, and the restore on unmount. A
+  title another route's head has installed stays as it is, even when a
+  price arrives before the trade page unmounts.
+- The tab title shows a price only while the trade header would: the
+  selected market's context must match the market, be active and be within
+  the live-mark limit. When the stream is stale, failed, offline or has not
+  delivered yet, on the first load or for a newly selected market, the
+  title is the pair alone ("HYPE/USDC · Sairn"), and a buffered frame that
+  arrives while the browser reports offline does not bring the price back. A spot pair keeps its name
+  as listed ("PUMP-26/USDC"). `document-title-freshness.test.tsx` covers it.
 - Cover delayed navigation from trading and dashboard routes to every legal
   page, the reverse direction, cancellation and browser history with a real
   router. Mocking only a pathname cannot verify provider/Outlet alignment.
@@ -990,6 +1007,12 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   account data without an explicit architecture decision.
 - On symbol/dex/address changes, unsubscribe the exact old subscription before
   subscribing to the new one.
+- Components that use the same subscription share one store entry, and the first
+  one's subscriber serves it until the last one leaves, also after that
+  component moved to another symbol. Every later subscribe of the entry (page
+  return, retry, stale recovery) therefore uses the parameters and the
+  accumulation buffer captured with its key, never the component's latest
+  render (`useSub`, `useSubscription`; `use-sub.test.tsx`).
 - Do not clear visible orderbook/chart state until a first snapshot for the new
   symbol has arrived, unless the UI explicitly marks a transition state.
 - Account realtime state should use account-level subscriptions where available

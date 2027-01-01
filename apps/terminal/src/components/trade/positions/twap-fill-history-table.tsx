@@ -2,7 +2,6 @@ import { useLingui } from "@lingui/react/macro";
 import { Button } from "@sairn/ui";
 import { TwapHistoryLoadMore, TwapRealtimeRetry } from "@/components/trade/twap-history-feedback";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { getMarketQuoteToken } from "@/domain/trade/balances";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
 import { useTwapFillHistoryCsv } from "@/hooks/trade/use-twap-fill-history-csv";
 import { useTwapSliceFills } from "@/hooks/trade/use-twap-slice-fills";
@@ -11,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { formatDateTime, useNumberFormat } from "@/lib/format";
 import { useMarkets } from "@/lib/hyperliquid";
 import { getMarketPriceFormatOptions } from "@/lib/trade/market-price-format";
-import { getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
+import { formatUserFillFee, getUserFillNotional, getUserFillQuoteToken } from "@/lib/trade/user-fills";
 import { getMarketCloseValueColorClass } from "@/lib/ui/value-color";
 import { PassiveDataPlaceholder } from "./passive-data-placeholder";
 import { ConnectPlaceholder, Placeholder } from "./placeholder";
@@ -88,9 +87,8 @@ export function TwapFillHistoryTable() {
 									const marketLabel = market?.shortName ?? fill.coin;
 									const isBuy = fill.side === "B";
 									const notional = getUserFillNotional(fill);
-									const quoteToken = getMarketQuoteToken(market);
-									const feeToken = markets.getTokenDisplayName(fill.feeToken);
-									const pnlQuote = getUserFillQuoteToken(fill, market);
+									const quoteToken = getUserFillQuoteToken(fill, market);
+									const quoteSymbol = quoteToken === null ? undefined : markets.getTokenDisplayName(quoteToken);
 
 									return (
 										<tr
@@ -128,10 +126,10 @@ export function TwapFillHistoryTable() {
 												{market ? formatNumber(fill.sz, market.szDecimals) : formatDecimalString(fill.sz)} {marketLabel}
 											</td>
 											<td className="p-0 text-right text-market-close-fg tabular-nums">
-												{formatToken(notional, { compact: false, decimals: 2, symbol: quoteToken })}
+												{formatToken(notional, { compact: false, decimals: 2, symbol: quoteSymbol })}
 											</td>
 											<td className="p-0 text-right text-market-close-fg tabular-nums">
-												{formatToken(fill.fee, { compact: false, symbol: feeToken })}
+												{formatUserFillFee(fill, { formatDecimalString, formatToken }, markets.getTokenDisplayName)}
 											</td>
 											<td
 												className={cn(
@@ -143,7 +141,7 @@ export function TwapFillHistoryTable() {
 													compact: false,
 													decimals: 2,
 													signDisplay: "exceptZero",
-													symbol: pnlQuote === null ? undefined : markets.getTokenDisplayName(pnlQuote),
+													symbol: quoteSymbol,
 												})}
 											</td>
 										</tr>

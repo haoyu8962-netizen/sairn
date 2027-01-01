@@ -553,23 +553,11 @@ export interface SpotBalance {
 
 export interface SpotClearinghouseState {
 	balances: SpotBalance[];
-	/** Token index → amount free after maintenance margin; only unified and portfolio-margin accounts send it. */
-	availableAfterMaintenance: Map<number, string>;
 }
 
 export function readSpotClearinghouseState(value: unknown): SpotClearinghouseState {
 	const read = new Reader("spot account");
 	const state = read.record(value);
-	const availableAfterMaintenance = new Map<number, string>();
-	if (state.tokenToAvailableAfterMaintenance !== undefined) {
-		const entries = read.array(state.tokenToAvailableAfterMaintenance).map((entry) => {
-			const pair = read.array(entry);
-			if (pair.length !== 2) read.fail();
-			return [read.integer(pair[0]), read.decimal(pair[1])] as const;
-		});
-		read.unique(entries.map(([token]) => token));
-		for (const [token, amount] of entries) availableAfterMaintenance.set(token, amount);
-	}
 	const balances = read.array(state.balances).map((entry) => {
 		const balance = read.record(entry);
 		const coin = read.name(balance.coin);
@@ -583,7 +571,7 @@ export function readSpotClearinghouseState(value: unknown): SpotClearinghouseSta
 	});
 	read.unique(balances.filter((balance) => balance.token !== null).map((balance) => balance.token));
 	read.unique(balances.filter((balance) => balance.token === null).map((balance) => balance.coin));
-	return { balances, availableAfterMaintenance };
+	return { balances };
 }
 
 export interface FrontendOrder {
@@ -600,6 +588,7 @@ export interface FrontendOrder {
 	isTrigger: boolean;
 	/** A conditional order still waiting for its trigger price: it is not on the order book. */
 	waitingForTrigger: boolean;
+	/** null when the order is not conditional, or is of a kind Sairn does not know and has no trigger price yet. */
 	triggerPx: string | null;
 	reduceOnly: boolean;
 	cloid: string | null;
@@ -659,6 +648,13 @@ function readSide(read: Reader, value: unknown): "buy" | "sell" {
 function readFrontendOrder(read: Reader, value: unknown): FrontendOrder {
 	const order = read.record(value);
 	const isTrigger = read.boolean(order.isTrigger);
+	const orderType = read.known(order.orderType, ORDER_TYPES);
+	let triggerPx: string | null = null;
+	if (isTrigger && orderType.value === null) {
+		// A trailing stop that waits for its activation has no trigger price yet.
+		const price = read.nonNegative(order.triggerPx);
+		triggerPx = NONZERO_DIGIT.test(price) ? price : null;
+	} else if (isTrigger) triggerPx = read.positive(order.triggerPx);
 	return {
 		coin: read.accountCoin(order.coin),
 		side: readSide(read, order.side),
@@ -667,11 +663,11 @@ function readFrontendOrder(read: Reader, value: unknown): FrontendOrder {
 		origSz: read.nonNegative(order.origSz),
 		oid: read.integer(order.oid),
 		timestamp: read.integer(order.timestamp),
-		orderType: read.known(order.orderType, ORDER_TYPES),
+		orderType,
 		tif: order.tif === null || order.tif === undefined ? null : read.known(order.tif, TIME_IN_FORCE),
 		isTrigger,
 		waitingForTrigger: isTrigger && order.triggerCondition !== "Triggered",
-		triggerPx: isTrigger ? read.positive(order.triggerPx) : null,
+		triggerPx,
 		reduceOnly: read.boolean(order.reduceOnly),
 		cloid: read.nullableCloid(order.cloid),
 	};

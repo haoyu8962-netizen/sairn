@@ -20,6 +20,7 @@ function spotBalanceRejection() {
 }
 
 const mocks = vi.hoisted(() => ({
+	listBalances: {} as Record<string, string>,
 	spotTotal: "1000",
 	spotHold: "0",
 	spotAvailableAfterMaintenance: undefined as [number, string][] | undefined,
@@ -85,7 +86,16 @@ vi.mock("@/components/trade/components/asset-display", () => ({
 }));
 
 vi.mock("@/components/trade/components/token-selector-dropdown", () => ({
-	TokenSelectorDropdown: () => null,
+	TokenSelectorDropdown: ({
+		selectedToken,
+		getBalance,
+	}: {
+		selectedToken: string;
+		getBalance: (token: string) => string;
+	}) => {
+		mocks.listBalances[selectedToken] = getBalance(selectedToken);
+		return null;
+	},
 }));
 
 vi.mock("@/components/trade/components/trading-action-button", () => ({
@@ -207,8 +217,16 @@ import { SpotSwapModal } from "@/components/trade/components/spot-swap-modal";
 import { DEFAULT_SWAP_SLIPPAGE_BPS, getMaxSwapInput } from "@/domain/trade/swap";
 import { type ActionFailure, describeActionFailure } from "@/lib/errors/action-error";
 import { getNumberFormatters } from "@/lib/format";
+import { getOrderNotificationCopy } from "@/lib/trade/order-notification-copy";
+import { getOrderNotificationGlyph } from "@/lib/trade/order-notification-glyph";
 import { getSpotSwapFeedback } from "@/lib/trade/spot-swap-feedback";
-import { getOrderQueueItem, getOrderQueueItems, removeOrderQueueItem } from "@/stores/use-order-queue-store";
+import {
+	getOrderQueueItem,
+	getOrderQueueItems,
+	removeOrderQueueItem,
+	updateOrderQueueItem,
+} from "@/stores/use-order-queue-store";
+import { getPendingOrderActions } from "@/stores/use-pending-order-store";
 
 function setInputValue(input: HTMLInputElement, value: string) {
 	const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -273,7 +291,9 @@ describe("SpotSwapModal submission", () => {
 		return {
 			state: "submitted",
 			result: {
+				status: "ok",
 				response: {
+					type: "order",
 					data: {
 						statuses: [
 							{
@@ -391,6 +411,26 @@ describe("SpotSwapModal submission", () => {
 		expect(getMaxSwapInput(Number(exactBalance), true, DEFAULT_SWAP_SLIPPAGE_BPS, 8)).not.toBe(expected);
 	});
 
+	it("shows the available balance cut off at four decimals, never rounded up past what is held", () => {
+		mocks.spotTotal = "99.99996";
+		act(() => root.render(createElement(SpotSwapModal, { key: "rounding" })));
+		const maxButton = [...container.querySelectorAll("button")].find((button) =>
+			button.textContent?.startsWith("Available:"),
+		);
+		expect(maxButton?.textContent).toBe("Available: 99.9999 USDC");
+	});
+
+	it("keeps the balance exact beyond double precision in the balance row and the token list", () => {
+		mocks.spotTotal = "200000001";
+		mocks.spotHold = "0.00000001";
+		act(() => root.render(createElement(SpotSwapModal, { key: "precise" })));
+		const maxButton = [...container.querySelectorAll("button")].find((button) =>
+			button.textContent?.startsWith("Available:"),
+		);
+		expect(maxButton?.textContent).toBe("Available: 200,000,000.9999 USDC");
+		expect(mocks.listBalances.USDC).toBe("200000000.99999999");
+	});
+
 	it("offers only the balance that margin and orders do not hold", () => {
 		mocks.spotTotal = "488.239063";
 		mocks.spotHold = "388.239063";
@@ -459,7 +499,7 @@ describe("SpotSwapModal submission", () => {
 	});
 
 	it.each(["unmount", "identity"])(
-		"records the original account outcome after %s without closing another dialog",
+		"records the original account outcome after %s and ends its own opening at once",
 		async (change) => {
 			let resolveSubmission: ((value: unknown) => void) | undefined;
 			mocks.submitOrder.mockImplementationOnce(
@@ -478,11 +518,12 @@ describe("SpotSwapModal submission", () => {
 				act(() => root.render(createElement(SpotSwapModal, { key: mocks.owner })));
 			}
 			if (change === "unmount") expect(() => guard?.(mocks.submitOrder.mock.calls[0]?.[0])).toThrow();
+			expect(mocks.closeSwap).toHaveBeenCalledOnce();
 			await act(async () => {
 				resolveSubmission?.(filledResponse());
 			});
 			expect(queuedItem()).toMatchObject({ owner: originalOwner, status: "success" });
-			expect(mocks.closeSwap).not.toHaveBeenCalled();
+			expect(mocks.closeSwap).toHaveBeenCalledOnce();
 		},
 	);
 
@@ -693,6 +734,28 @@ describe("SpotSwapModal submission", () => {
 			expect(mocks.sdkOrder).toHaveBeenCalledOnce();
 			expect(getOrderQueueItem(queueId)).toMatchObject({ owner: SESSION_OWNER, status: "success" });
 		});
+
+		it("keeps confirming a swap whose reply names another client order ID", async () => {
+			onTestFinished(() => {
+				getPendingOrderActions().prune(Number.MAX_SAFE_INTEGER);
+				window.localStorage.clear();
+			});
+			const { grant, queueId } = await clickWhileTheLockWaits();
+			mocks.sdkOrder.mockImplementation(async (params: { orders: Array<{ s: string }> }) => ({
+				status: "ok",
+				response: {
+					type: "order",
+					data: {
+						statuses: [
+							{ filled: { totalSz: params.orders[0]?.s, avgPx: "25", oid: 1, cloid: `0x${"ab".repeat(16)}` } },
+						],
+					},
+				},
+			}));
+			await settle(grant);
+
+			expect(getOrderQueueItem(queueId)).toMatchObject({ status: "confirming", children: [{ status: "pending" }] });
+		});
 	});
 
 	it("records a late error after the original controller has unmounted", async () => {
@@ -712,6 +775,42 @@ describe("SpotSwapModal submission", () => {
 			status: "failed",
 			error: { kind: "exchange-error", entries: [{ index: 0, text: SPOT_BALANCE_REJECTION }] },
 		});
+		expect(mocks.closeSwap).toHaveBeenCalledOnce();
+	});
+
+	it("does not come back empty on the next page while its order is in flight, nor after the result", async () => {
+		let resolveSubmission: ((value: unknown) => void) | undefined;
+		mocks.submitOrder.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveSubmission = resolve;
+				}),
+		);
+		mocks.closeSwap.mockImplementationOnce(() => {
+			mocks.modalType = null;
+		});
+		act(() => confirm().click());
+		act(() => root.render(null));
+		act(() => root.render(createElement(SpotSwapModal)));
+		expect(container.querySelector('[role="dialog"]')).toBeNull();
+
+		await act(async () => resolveSubmission?.(filledResponse()));
+		expect(container.querySelector('[role="dialog"]')).toBeNull();
+		expect(mocks.closeSwap).toHaveBeenCalledOnce();
+		expect(queuedItem()).toMatchObject({ status: "success", outcome: "filled" });
+	});
+
+	it("leaves a Swap opened again during the request open when the page unmounts", async () => {
+		mocks.submitOrder.mockImplementationOnce(() => new Promise(() => {}));
+		act(() => confirm().click());
+		mocks.opening = "swap:reopened";
+		act(() => root.render(createElement(SpotSwapModal)));
+		act(() => root.render(null));
+		expect(mocks.closeSwap).not.toHaveBeenCalled();
+	});
+
+	it("leaves an unsubmitted Swap to the store when the page unmounts", () => {
+		act(() => root.render(null));
 		expect(mocks.closeSwap).not.toHaveBeenCalled();
 	});
 
@@ -719,7 +818,10 @@ describe("SpotSwapModal submission", () => {
 		["blocked", "failed"],
 		["reconciling", "confirming"],
 	] as const)("keeps a %s submission in the same notification task", async (state, status) => {
-		mocks.submitOrder.mockResolvedValueOnce({ state });
+		mocks.submitOrder.mockImplementationOnce(async (_params: unknown, options: { queueId: string }) => {
+			if (state === "reconciling") updateOrderQueueItem(options.queueId, { status: "confirming" });
+			return { state };
+		});
 		await act(async () => confirm().click());
 		expect(queuedItem()).toMatchObject({ status });
 		expect(mocks.closeSwap).toHaveBeenCalledOnce();
@@ -728,7 +830,13 @@ describe("SpotSwapModal submission", () => {
 	it("does not describe a partial fill as complete", async () => {
 		mocks.submitOrder.mockImplementationOnce(() => Promise.resolve(filledResponse("1")));
 		await act(async () => confirm().click());
-		expect(queuedItem()).toMatchObject({ status: "partial", children: [{ status: "partial", filledSize: "1" }] });
+		const item = queuedItem();
+		expect(item).toMatchObject({ status: "partial", children: [{ status: "partial", filledSize: "1" }] });
+		if (!item) throw new Error("Expected the swap notification");
+		expect(getOrderNotificationGlyph(item).id).toBe("partial");
+		const copy = getOrderNotificationCopy(item, (descriptor) => i18n._(descriptor), getNumberFormatters());
+		expect(copy.summary).toMatch(/ · Partially filled$/);
+		expect(copy.count).toBeUndefined();
 	});
 
 	it.each([

@@ -41,6 +41,7 @@ import {
 	SOURCE_HASH,
 	VALID_BEFORE,
 } from "./harness/cctp-authorization-chain";
+import { outcomeToastText } from "./harness/outcome-toast";
 import { installScheduledExchange } from "./harness/scheduled-exchange";
 import { unknownStatusToastIcon } from "./harness/status-glyph";
 
@@ -80,8 +81,16 @@ const toastMocks = vi.hoisted(() => ({
 	warning: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: toastMocks }));
-const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
-vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
+const scopedOutcomes = vi.hoisted(() => vi.fn());
+vi.mock("@/components/funds-action/account-outcome-toast", async () => {
+	const { withRenderedTitles } = await import("./harness/outcome-toast");
+	return {
+		accountOutcomeToast: (...args: unknown[]) => {
+			scopedOutcomes(...args);
+			return withRenderedTitles(toastMocks);
+		},
+	};
+});
 const closeDepositModal = vi.hoisted(() => vi.fn());
 type GlobalModalStoreModule = typeof import("@/stores/use-global-modal-store");
 const realGlobalModalStore = vi.hoisted(() => ({ module: null as GlobalModalStoreModule | null }));
@@ -239,7 +248,7 @@ vi.mock("@/domain/trade/balances", async (importOriginal) => {
 			usesSpotStateForPerps: actual.isQuoteBalanceSharedWithPerps(
 				testState.accountAbstraction as Parameters<typeof actual.isQuoteBalanceSharedWithPerps>[0],
 			),
-			spotUsdcAvailable: 0,
+			spotUsdcAvailable: actual.getSpotTransferable(actual.getSpotBalance(testState.spotBalances, "USDC")),
 			withdrawable: Number(testState.withdrawable),
 		}),
 	};
@@ -446,6 +455,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 		options?: {
 			executionGuard?: (params: unknown) => void;
 			preExecutionGuard?: (params?: unknown, signal?: AbortSignal) => Promise<void>;
+			onRequestStart?: (params: unknown) => void;
 		},
 	) => {
 		testState.exchangeGuards.set(method, options?.preExecutionGuard);
@@ -464,6 +474,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 					await options?.preExecutionGuard?.(params, signal);
 					await testState.exchangeFinalWait();
 					options?.executionGuard?.(params);
+					options?.onRequestStart?.(params);
 					return await callSdk(params);
 				} catch (error) {
 					testState.exchangeErrors.set(method, error);
@@ -735,6 +746,7 @@ vi.mock("@/components/trade/tradebox/deposit/withdraw-form", () => ({
 		routingStatus,
 		routingPreflightFailed,
 		showSpotFundsNotice,
+		spotAvailable,
 		prerequisiteError,
 		canSubmit,
 		isPending,
@@ -759,6 +771,7 @@ vi.mock("@/components/trade/tradebox/deposit/withdraw-form", () => ({
 		routingStatus: string;
 		routingPreflightFailed?: boolean;
 		showSpotFundsNotice: boolean;
+		spotAvailable: string;
 	}) => {
 		testState.withdrawSubmit = onSubmit;
 		return createElement(
@@ -770,6 +783,7 @@ vi.mock("@/components/trade/tradebox/deposit/withdraw-form", () => ({
 				"data-max-amount": maxAmount,
 				"data-route-fee": routeFee,
 				"data-show-spot-funds-notice": showSpotFundsNotice,
+				"data-spot-available": spotAvailable,
 				"data-testid": "withdraw-routing-status",
 				"data-status": routingStatus,
 				"data-preflight-failed": routingPreflightFailed,
@@ -1181,6 +1195,18 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 		},
 	);
 
+	it("hands the withdraw form the exact USDC free in the Spot account", async () => {
+		testState.modalOpen = true;
+		testState.activeTab = "withdraw";
+		testState.accountAbstraction = "disabled";
+		testState.withdrawable = "0";
+		testState.spotBalances = [{ coin: "USDC", token: 0, total: "200000001", hold: "0.00000001", entryNtl: "0" }];
+		await rerender();
+		const form = container.querySelector('[data-testid="withdraw-routing-status"]');
+		expect(form?.getAttribute("data-show-spot-funds-notice")).toBe("true");
+		expect(form?.getAttribute("data-spot-available")).toBe("200000000.99999999");
+	});
+
 	it("does not enqueue a withdrawal after its modal lifecycle is invalidated", async () => {
 		testState.modalOpen = true;
 		testState.activeTab = "withdraw";
@@ -1452,7 +1478,7 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 				"Withdrawal submitted",
 				expect.objectContaining({ description: expect.anything() }),
 			);
-			expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER });
+			expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER }, { waitsForAccount: true });
 			expect(getToastText(toastMocks.success.mock.calls[0])).toBe(
 				"Withdrawal submitted You'll receive $1.00 on Arbitrum after confirmation.",
 			);
@@ -1512,7 +1538,7 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			return { resolveSdk: (value: unknown) => resolveSdk(value), submission };
 		}
 
-		it("reports nothing for a withdrawal in flight when the wallet left without resolving and came back, as it did before the hold (E2)", async () => {
+		it("reports a sent withdrawal once and closes the dialog when the wallet left without resolving and came back (E2)", async () => {
 			const { resolveSdk, submission } = await startHeldWithdrawal();
 			testState.walletSession = "away";
 			await rerender();
@@ -1524,9 +1550,12 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			});
 
 			expect(testState.exchangeSdkCalls.get(method)).toHaveBeenCalledOnce();
-			expect(toastMocks.success).not.toHaveBeenCalled();
+			expect(toastMocks.success).toHaveBeenCalledOnce();
+			expect(getToastText(toastMocks.success.mock.calls[0])).toBe(
+				"Withdrawal submitted You'll receive $1.00 on Arbitrum after confirmation.",
+			);
 			expect(toastMocks.error).not.toHaveBeenCalled();
-			expect(closeDepositModal).not.toHaveBeenCalled();
+			expect(closeDepositModal).toHaveBeenCalledOnce();
 		});
 
 		function otherWithdrawalRoute() {
@@ -1578,7 +1607,7 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			] as const;
 
 			it.each(OUTCOMES)(
-				"reports nothing and keeps the dialog for a $outcome of the settled account",
+				"keeps the dialog for a $outcome of the settled account, which waits for that account",
 				async ({ failure }) => {
 					await releaseHeldSdkAfter(async () => {
 						testState.walletSession = "resolving-other-account";
@@ -1586,9 +1615,10 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 					}, failure);
 
 					expect(testState.exchangeSdkCalls.get(method)).toHaveBeenCalledOnce();
-					expect(toastMocks.success).not.toHaveBeenCalled();
-					expect(toastMocks.warning).not.toHaveBeenCalled();
+					expect(toastMocks.success).toHaveBeenCalledTimes(failure ? 0 : 1);
+					expect(toastMocks.warning).toHaveBeenCalledTimes(failure ? 1 : 0);
 					expect(toastMocks.error).not.toHaveBeenCalled();
+					expect(scopedOutcomes).toHaveBeenCalledWith({ env: "Mainnet", owner: OWNER }, { waitsForAccount: true });
 					expect(closeDepositModal).not.toHaveBeenCalled();
 				},
 			);
@@ -1620,14 +1650,84 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			);
 		});
 
-		it("reports nothing for a withdrawal whose dialog was closed while it was pending", async () => {
+		it("reports a sent withdrawal whose dialog was closed while it was pending", async () => {
+			const depositModal = readRealDepositModalActions();
+			depositModal.open("withdraw");
 			await releaseHeldSdkAfter(async () => {
+				depositModal.close();
 				testState.modalOpen = false;
 				await rerender();
 			});
 
-			expect(toastMocks.success).not.toHaveBeenCalled();
+			expect(toastMocks.success).toHaveBeenCalledOnce();
+			expect(getToastText(toastMocks.success.mock.calls[0])).toBe(
+				"Withdrawal submitted You'll receive $1.00 on Arbitrum after confirmation.",
+			);
 			expect(toastMocks.error).not.toHaveBeenCalled();
+			expect(closeDepositModal).not.toHaveBeenCalled();
+		});
+
+		describe("a withdrawal whose dialog unmounts", () => {
+			const UNKNOWN = new HttpRequestError({ detail: "Request timed out" });
+			const unmount = async () => act(() => root.render(null));
+
+			it.each([
+				{ outcome: "success", failure: undefined },
+				{ outcome: "unknown", failure: UNKNOWN },
+				{ outcome: "rejection", failure: new Error("Insufficient balance for withdrawal") },
+			] as const)(
+				"reports a $outcome after the SDK call and ends its opening at once",
+				async ({ outcome, failure }) => {
+					const depositModal = readRealDepositModalActions();
+					depositModal.open("withdraw");
+					await releaseHeldSdkAfter(async () => {
+						await unmount();
+						expect(closeDepositModal).toHaveBeenCalledOnce();
+					}, failure);
+
+					expect(testState.exchangeSdkCalls.get(method)).toHaveBeenCalledOnce();
+					expect(scopedOutcomes).toHaveBeenLastCalledWith({ env: "Mainnet", owner: OWNER }, { waitsForAccount: true });
+					expect(toastMocks.success).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0);
+					expect(toastMocks.warning).toHaveBeenCalledTimes(outcome === "unknown" ? 1 : 0);
+					expect(toastMocks.error).toHaveBeenCalledTimes(outcome === "rejection" ? 1 : 0);
+					if (outcome === "unknown") {
+						expect(toastMocks.warning).toHaveBeenCalledWith(
+							"Withdrawal status unknown",
+							expect.objectContaining({ duration: Number.POSITIVE_INFINITY }),
+						);
+					}
+					expect(closeDepositModal).toHaveBeenCalledOnce();
+				},
+			);
+
+			it("leaves an opening made before the dialog unmounted alone", async () => {
+				const depositModal = readRealDepositModalActions();
+				depositModal.open("withdraw");
+				await releaseHeldSdkAfter(async () => {
+					depositModal.open("deposit");
+					await unmount();
+				});
+
+				expect(toastMocks.success).toHaveBeenCalledOnce();
+				expect(closeDepositModal).not.toHaveBeenCalled();
+			});
+
+			it("sends and reports nothing when the dialog unmounts before the SDK call", async () => {
+				const depositModal = readRealDepositModalActions();
+				depositModal.open("withdraw");
+				const { release, submission } = await pauseAfterPreflight();
+				await unmount();
+				await act(async () => {
+					release();
+					await submission;
+				});
+
+				expect(testState.exchangeSdkCalls.get(method)).not.toHaveBeenCalled();
+				expect(toastMocks.success).not.toHaveBeenCalled();
+				expect(toastMocks.warning).not.toHaveBeenCalled();
+				expect(toastMocks.error).not.toHaveBeenCalled();
+				expect(closeDepositModal).not.toHaveBeenCalled();
+			});
 		});
 
 		it.each([
@@ -1713,21 +1813,24 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 		);
 
 		it.each([null, "unknown"])(
-			"reports nothing for a withdrawal whose SDK call had started before the account mode became %s (pre-existing behaviour)",
+			"reports a withdrawal whose SDK call had started before the account mode became %s and closes the dialog",
 			async (accountAbstraction) => {
 				await releaseHeldSdkAfter(async () => {
 					testState.accountAbstraction = accountAbstraction;
 					await rerender();
 				});
 
-				expect(toastMocks.success).not.toHaveBeenCalled();
+				expect(toastMocks.success).toHaveBeenCalledOnce();
+				expect(getToastText(toastMocks.success.mock.calls[0])).toBe(
+					"Withdrawal submitted You'll receive $1.00 on Arbitrum after confirmation.",
+				);
 				expect(toastMocks.warning).not.toHaveBeenCalled();
 				expect(toastMocks.error).not.toHaveBeenCalled();
-				expect(closeDepositModal).not.toHaveBeenCalled();
+				expect(closeDepositModal).toHaveBeenCalledOnce();
 			},
 		);
 
-		it("reports nothing for a timed-out withdrawal after the account mode changed (pre-existing behaviour)", async () => {
+		it("reports a timed-out withdrawal as unknown after the account mode changed", async () => {
 			await releaseHeldSdkAfter(
 				async () => {
 					testState.accountAbstraction = "unknown";
@@ -1736,10 +1839,13 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 				new HttpRequestError({ detail: "Request timed out" }),
 			);
 
-			expect(toastMocks.warning).not.toHaveBeenCalled();
+			expect(toastMocks.warning).toHaveBeenCalledExactlyOnceWith(
+				"Withdrawal status unknown",
+				expect.objectContaining({ duration: Number.POSITIVE_INFINITY }),
+			);
 			expect(toastMocks.success).not.toHaveBeenCalled();
 			expect(toastMocks.error).not.toHaveBeenCalled();
-			expect(closeDepositModal).not.toHaveBeenCalled();
+			expect(closeDepositModal).toHaveBeenCalledOnce();
 		});
 
 		it("keeps the draft quietly when an account mode change stops the withdrawal before it is sent", async () => {
@@ -2831,10 +2937,14 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 		await vi.waitFor(() =>
 			expect(toastMocks.warning).toHaveBeenCalledExactlyOnceWith("Withdrawal status unknown", {
 				closeButton: true,
-				description: "Check your balances and the Deposits & Withdrawals history before retrying.",
+				description: expect.anything(),
 				duration: Number.POSITIVE_INFINITY,
 				icon: unknownStatusToastIcon(),
 			}),
+		);
+		const options = toastMocks.warning.mock.calls[0]?.[1] as { description: ReactNode };
+		expect(outcomeToastText(options.description)).toBe(
+			"Check your balances and the Deposits & Withdrawals history before retrying.",
 		);
 		expect(toastMocks.error).not.toHaveBeenCalled();
 		expect(closeDepositModal).toHaveBeenCalledOnce();

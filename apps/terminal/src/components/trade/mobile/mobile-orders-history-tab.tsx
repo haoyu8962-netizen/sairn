@@ -24,6 +24,7 @@ import {
 	getFilteredHistoryEmptyPresentation,
 	historySnapshotReachesLive,
 } from "@/lib/trade/history-filter-presentation";
+import { isClosePositionOrder } from "@/lib/trade/open-orders";
 import {
 	buildHistoricalOrderEntries,
 	getOrderHistoryStatusCategory,
@@ -457,7 +458,9 @@ function MobileOrdersHistoryTabContent({
 													<div className="min-w-0">
 														<div className="text-3xs leading-[14px] text-market-close-subtle">{t`Size`}</div>
 														<div className="break-words text-xs font-semibold leading-[17px] text-market-close-fg tabular-nums [overflow-wrap:anywhere]">
-															{formatToken(entry.size, market?.szDecimals)}
+															{isClosePositionOrder(entry.order.order)
+																? t`Close Position`
+																: formatToken(entry.size, market?.szDecimals)}
 														</div>
 													</div>
 													<div className="col-span-2 min-w-0">

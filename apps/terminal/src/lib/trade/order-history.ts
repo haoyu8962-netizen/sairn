@@ -1,7 +1,7 @@
 import type { HistoricalOrdersResponse, TwapHistoryResponse } from "@nktkas/hyperliquid";
 import Big from "big.js";
 import { isCanceledOrderStatus } from "@/domain/trade/order-tracking";
-import { isTerminalTwapStatus } from "@/domain/trade/twap";
+import { getTwapStartedAt, isTerminalTwapStatus } from "@/domain/trade/twap";
 
 const MILLISECONDS_PER_SECOND = 1000;
 
@@ -170,12 +170,36 @@ export function getTwapAverageFillPrice(entry: TwapHistoryEntry): string | null 
 	}
 }
 
-export function getTwapHistoryDurationMs(entry: TwapHistoryEntry): number {
+/**
+ * How much of its size an ended TWAP executed. `finished` only says the running time is over, and the order may not have
+ * caught up with its total size by then, so the status alone never means it was filled.
+ */
+export function getTwapExecution(entry: TwapHistoryEntry): "full" | "partial" | "none" {
+	try {
+		const executedSize = new Big(entry.state.executedSz);
+		if (executedSize.lte(0)) return "none";
+		return executedSize.gte(entry.state.sz) ? "full" : "partial";
+	} catch {
+		return "none";
+	}
+}
+
+export function isFilledTwap(entry: TwapHistoryEntry): boolean {
+	return entry.status.status === "finished" && getTwapExecution(entry) === "full";
+}
+
+/** The planned running time of a live TWAP, or how long an ended one ran; null when its start is not known. */
+export function getTwapHistoryDurationMs(
+	entry: TwapHistoryEntry,
+	activationTimes: ReadonlyMap<number, number>,
+): number | null {
 	if (entry.status.status === "activated" || entry.status.status === "waitingForTrigger") {
 		return entry.state.minutes * 60_000;
 	}
 
-	return Math.max(0, getTwapHistoryTimeMs(entry) - entry.state.timestamp);
+	const activatedAt = entry.twapId === undefined ? undefined : activationTimes.get(entry.twapId);
+	const startedAt = getTwapStartedAt(entry.state, activatedAt);
+	return startedAt === null ? null : Math.max(0, getTwapHistoryTimeMs(entry) - startedAt);
 }
 
 export function getOrderHistoryStatusCategory(entry: OrderHistoryEntry): OrderHistoryStatusCategory {

@@ -65,7 +65,7 @@ interface Props {
 	committedLeverage?: number | null;
 	settingsReady?: boolean;
 	maxLeverage: number;
-	onPendingLeverageChange: (value: number) => void;
+	onPendingLeverageChange: (value: number, followsAccount?: boolean) => void;
 	hasPosition: boolean;
 	positionStateReady: boolean;
 	positionStateLoading?: boolean;
@@ -388,7 +388,7 @@ function MarginModeForm({
 	const { t } = useLingui();
 	const { clientKey, env } = useHyperliquid();
 	const positionUnavailableReasonId = useId();
-	const [modeDraft, setModeDraft] = useState<MarginMode | null>(mobileLayout ? null : currentMode);
+	const [modeDraft, setModeDraft] = useState<MarginMode | null>(null);
 	const selectedMode = modeDraft ?? currentMode;
 	const [leverageInputValid, setLeverageInputValid] = useState(true);
 	const applyInFlightRef = useRef(false);
@@ -405,10 +405,10 @@ function MarginModeForm({
 	const canonicalLeverage = pendingLeverage ?? effectiveLeverage;
 	const displayLeverage = leverageDraft ?? canonicalLeverage;
 
-	function handleLeverageChange(value: number) {
+	function handleLeverageChange(...change: Parameters<FormProps["onPendingLeverageChange"]>) {
 		leverageGestureActiveRef.current = false;
 		onLeverageDraftChange?.(null);
-		onPendingLeverageChange(value);
+		onPendingLeverageChange(...change);
 	}
 
 	function handleLeverageGestureDraftChange(value: number | null) {
@@ -428,6 +428,7 @@ function MarginModeForm({
 	const isPositionStateLoading = positionStateUnavailable && positionStateLoading;
 	const isolatedOnly = !allowsCrossMargin && (!mobileLayout || showLeverage);
 	const modeKnown = settingsReady || appliedLeverage !== null || isolatedOnly;
+	const showsSelectedMode = mobileLayout || modeKnown || modeDraft !== null;
 	const confirmDisabled =
 		!sessionOpen ||
 		!settingsReady ||
@@ -501,11 +502,11 @@ function MarginModeForm({
 									key={option.id}
 									option={option}
 									description={getModeDescription(option.id)}
-									isSelected={selectedMode === option.id}
+									isSelected={showsSelectedMode && selectedMode === option.id}
 									isCurrent={modeKnown && currentMode === option.id}
 									isDisabled={!allowsCrossMargin && option.id === "cross"}
 									isUpdating={isUpdating || !settingsReady}
-									onSelect={() => setModeDraft(mobileLayout && option.id === currentMode ? null : option.id)}
+									onSelect={() => setModeDraft(option.id === currentMode ? null : option.id)}
 								/>
 							))}
 						</div>
@@ -516,6 +517,7 @@ function MarginModeForm({
 					<LeverageEditor
 						key={maxLeverage}
 						value={displayLeverage}
+						followsAccount={pendingLeverage === null}
 						max={maxLeverage}
 						disabled={isUpdating || !sessionOpen}
 						onChange={handleLeverageChange}

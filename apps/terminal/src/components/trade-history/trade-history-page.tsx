@@ -41,6 +41,7 @@ import {
 	type TradeHistoryTypeFilter,
 } from "@/lib/trade/trade-history";
 import {
+	formatUserFillFee,
 	formatUserFillNetPnl,
 	getUserFillKey,
 	getUserFillNetClosedPnl,
@@ -398,7 +399,7 @@ export function TradeHistoryPage({ address }: Props) {
 												</dt>
 												<dd className="mt-0.5 break-words text-xs font-semibold tabular-nums text-fg-muted">
 													<bdi dir="ltr">
-														{formatToken(fill.fee, { symbol: markets.getTokenDisplayName(fill.feeToken) })}
+														{formatUserFillFee(fill, { formatDecimalString, formatToken }, markets.getTokenDisplayName)}
 													</bdi>
 												</dd>
 											</div>
@@ -487,7 +488,6 @@ export function TradeHistoryPage({ address }: Props) {
 										const closedPnl = getUserFillNetClosedPnl(fill, market);
 										const pnlQuote = getUserFillQuoteToken(fill, market);
 										const hasExplorerTransaction = hasUserFillExplorerTransaction(fill);
-										const feeToken = markets.getTokenDisplayName(fill.feeToken);
 										return (
 											<TableRow key={getUserFillKey(fill)} className="h-12 border-stroke-weak hover:bg-fill-hover">
 												<TableCell className="px-5 py-0 font-semibold">
@@ -516,7 +516,9 @@ export function TradeHistoryPage({ address }: Props) {
 													</bdi>
 												</TableCell>
 												<TableCell className="px-3 py-0 text-right text-fg-muted">
-													<bdi dir="ltr">{formatToken(fill.fee, { symbol: feeToken })}</bdi>
+													<bdi dir="ltr">
+														{formatUserFillFee(fill, { formatDecimalString, formatToken }, markets.getTokenDisplayName)}
+													</bdi>
 												</TableCell>
 												<TableCell
 													className={cn(

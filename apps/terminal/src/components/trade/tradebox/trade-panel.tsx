@@ -262,6 +262,7 @@ export function TradePanel() {
 		currentLeverage,
 		pendingLeverage,
 		committedLeverage,
+		hasAccountLeverageSettings,
 		maxLeverage,
 		setPendingLeverage,
 		resetPendingLeverage,
@@ -818,6 +819,7 @@ export function TradePanel() {
 			slPrice: slPriceInput,
 			scaleStartPrice: scaleStartPriceInput,
 			scaleEndPrice: scaleEndPriceInput,
+			scaleLevels: scaleLevelsNum,
 		},
 	};
 	const visibleValidationErrors = getOrderValidationPresentation(
@@ -969,6 +971,7 @@ export function TradePanel() {
 							onOpenChange={handleMarginModalOpenChange}
 							currentMode={marginMode}
 							currentLeverage={currentLeverage}
+							settingsReady={capabilities.isLeveraged && !isResolving && (!isConnected || hasAccountLeverageSettings)}
 							pendingLeverage={pendingLeverage}
 							committedLeverage={committedLeverage}
 							maxLeverage={maxLeverage}

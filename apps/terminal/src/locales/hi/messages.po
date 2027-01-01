@@ -504,11 +504,15 @@ msgstr "कार्रवाई"
 msgid "Activate DEX"
 msgstr "DEX सक्रिय करें"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "मार्क ≤ {triggerPrice} होने पर सक्रिय होता है"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "एक्टिवेशन: {price} / रिट्रेसमेंट
 msgid "Active"
 msgstr "सक्रिय"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "क्लोज़ प्रतिशत 0 और 100 के बीच �
 msgid "Close percentage slider"
 msgstr "क्लोज़ प्रतिशत स्लाइडर"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "वैलिडेटर फ़िल्टर करें"
 msgid "Finish"
 msgstr "समाप्त करें"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "समाप्त"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "ट्रांसफर दिशा पलटें"
@@ -4062,6 +4076,7 @@ msgstr "गंतव्य पता अमान्य है"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "अमान्य लीवरेज"
 
@@ -4229,6 +4244,7 @@ msgstr "शुद्ध उधार शेष"
 msgid "Leverage"
 msgstr "Leverage"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "मार्जिन मोड अपडेट से पहले लीवरेज बदल गया"
@@ -4599,6 +4615,7 @@ msgstr "मार्जिन कम होने से रद्द"
 msgid "Margin mode"
 msgstr "Margin मोड"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "लीवरेज अपडेट से पहले मार्जिन मोड बदल गया"
@@ -5841,6 +5858,7 @@ msgstr "आंशिक रूप से पूरा हुआ"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "आंशिक रूप से निष्पादित"
@@ -5908,6 +5926,8 @@ msgstr "स्थायी स्टेकिंग लिंक"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,8 +6411,8 @@ msgstr "कोट अपडेट हो गया है। पुष्टि 
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "टाइमिंग को रैंडमाइज़ करें"
+msgid "Randomize size"
+msgstr "आकार को रैंडमाइज़ करें"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -7779,6 +7799,8 @@ msgstr "स्रोत"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "एक्सचेंज ने ऑर्डर की अंतिम �
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "एक्सचेंज ने TWAP की अंतिम स्थिति नहीं लौटाई। दोबारा प्रयास करने से पहले सक्रिय TWAP ऑर्डर जाँचें।"
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "मौजूदा TP/SL रद्द कर दिया गया, लेकिन नया TP/SL नहीं लगाया जा सका।"
 
@@ -8777,6 +8799,10 @@ msgstr "अनुरोधित 30-दिन की अवधि सत्य�
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "प्रतिक्रिया सत्यापित नहीं की जा सकी। कोई आंशिक ऑर्डर इतिहास नहीं दिखाया जाता।"
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "लीवरेज या मार्जिन मोड के पिछले बदलाव का परिणाम अज्ञात है। पेज रीलोड करें, फिर दोबारा कोशिश करें।"
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "वॉल्ट"
 msgid "Verification reference"
 msgstr "सत्यापन संदर्भ"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "सत्यापित वॉलेट बैलेंस: {0}"

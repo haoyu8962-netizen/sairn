@@ -28,6 +28,8 @@ import {
 	updatePendingTradingActionFeedback,
 } from "@/lib/trade/pending-trading-action-feedback";
 import {
+	endsBeforeTriggerTwapMay,
+	extendTriggerTwapReservation,
 	getActiveTwapReservationId,
 	listActiveTwapReservations,
 	reconcileTwapOrderAssetReservation,
@@ -49,6 +51,7 @@ import {
 	usePendingTwapActiveSubmissionIds,
 	usePendingTwapSubmissions,
 } from "@/stores/use-pending-twap-store";
+import { useConfirmedTwapFacts } from "@/stores/use-twap-facts-store";
 
 interface TwapCandidate {
 	twapId: number;
@@ -107,6 +110,12 @@ export function TwapReconciliation() {
 		{ user: address ?? "0x0000000000000000000000000000000000000000" },
 		{ enabled: !!address },
 	);
+	useConfirmedTwapFacts({
+		user: address,
+		activeIds: activeTwaps?.states.map(([twapId]) => twapId),
+		isActiveListCurrent: activeTwapsStatus === "active" && !activeTwapsStale,
+		events: twapHistory?.history,
+	});
 	const queueIdsRef = useRef<ReadonlyMap<string, string>>(new Map());
 	const twapHistoryRef = useRef<TwapHistorySnapshot>(undefined);
 	useEffect(() => {
@@ -175,11 +184,14 @@ export function TwapReconciliation() {
 		if (!address || activeTwapsStatus !== "active" || activeTwapsStale || !activeTwaps) return;
 		if (activeTwapsLastMessageAt === undefined || activeTwaps.user.toLowerCase() !== address.toLowerCase()) return;
 		const activeIds = new Set(activeTwaps.states.map(([twapId]) => twapId));
-		for (const { assetId, twapId, createdAt } of listActiveTwapReservations({ env, owner: address })) {
-			if (activeIds.has(twapId)) continue;
-			if (activeTwapsLastMessageAt - createdAt < TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS) continue;
+		for (const reservation of listActiveTwapReservations({ env, owner: address })) {
+			const { assetId, twapId, createdAt } = reservation;
+			const isListed = activeIds.has(twapId);
+			if (isListed && !endsBeforeTriggerTwapMay(reservation)) continue;
+			if (!isListed && activeTwapsLastMessageAt - createdAt < TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS) continue;
 			void runWithAvailableOrderAssetLocks({ env, owner: address, assetIds: [assetId] }, async (lease) => {
-				clearOrderAssetReservations(lease, getActiveTwapReservationId(twapId));
+				if (isListed) extendTriggerTwapReservation(lease, twapId);
+				else clearOrderAssetReservations(lease, getActiveTwapReservationId(twapId));
 			}).catch(() => undefined);
 		}
 	}, [activeTwaps, activeTwapsLastMessageAt, activeTwapsStale, activeTwapsStatus, address, env]);

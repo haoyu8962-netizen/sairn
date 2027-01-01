@@ -37,6 +37,7 @@ function createBalances(overrides: Partial<AccountBalances> = {}): AccountBalanc
 		spotBalances: [],
 		spotStateReceivedAt: 1,
 		spotStateStatus: "success",
+		snapshotAvailability: { perpStateStatus: "success", isDataStale: false, isLoading: false, hasError: false },
 		withdrawable: "90",
 		...overrides,
 	};

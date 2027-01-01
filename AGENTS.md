@@ -245,6 +245,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/exchange-action-expiry.test.ts \
   src/lib/tests/exchange-start-deadline.test.tsx \
   src/lib/tests/exchange-signing-deadline.test.tsx \
+  src/lib/tests/use-exchange-leverage-guard.test.tsx \
+  src/lib/tests/leverage-signing-boundary.test.tsx \
   src/lib/tests/exchange-signer-guard-unwrap.test.ts \
   src/lib/tests/exchange-signer-failure-before-sending.test.ts \
   src/lib/tests/builder-fee-approval.test.tsx \
@@ -317,6 +319,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/client-root-theme-lifecycle.test.tsx \
   src/lib/tests/wallet-modal.test.tsx \
   src/lib/tests/wallet-session.test.tsx \
+  src/lib/tests/disconnect-after-reload.test.tsx \
   src/lib/tests/wallet-session-resolving.test.tsx \
   src/lib/tests/session-resolving-clock.test.ts \
   src/lib/tests/pwa-install.test.tsx \
@@ -352,6 +355,9 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/portfolio-refresh-since-mount.test.tsx \
   src/lib/tests/portfolio.test.ts \
   src/lib/tests/balances.test.ts \
+  src/lib/tests/manual-account-balances.test.tsx \
+  src/lib/tests/dex-balances-rest-fallback.test.tsx \
+  src/lib/tests/use-balance-rows.test.tsx \
   src/lib/tests/market-selector-quote.test.ts \
   src/lib/tests/market-selector-search.test.ts \
   src/lib/tests/token-selector-row.test.tsx \
@@ -372,6 +378,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/fill-filter-presentation.test.ts \
   src/lib/tests/mobile-history-cards.test.tsx \
   src/lib/tests/mobile-twap-history-empty.test.tsx \
+  src/lib/tests/twap-trigger-reconnect.test.tsx \
+  src/lib/tests/twap-trigger-waiting-display.test.tsx \
   src/lib/tests/desktop-twap-history-empty.test.tsx \
   src/lib/tests/position-accessible-values.test.tsx \
   src/lib/tests/twap-activity-hooks.test.tsx \
@@ -474,6 +482,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/price-input.test.tsx \
   src/lib/tests/tpsl.test.ts \
   src/lib/tests/document-title.test.tsx \
+  src/lib/tests/document-title-freshness.test.tsx \
   src/lib/tests/number-format-settings.test.ts \
   src/lib/tests/number-format-reactivity-contract.test.ts \
   src/lib/tests/date-locale-reactivity-contract.test.ts \
@@ -496,6 +505,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/trailing-stop-condition.test.ts \
   src/lib/tests/historical-order-status.test.tsx \
   src/lib/tests/user-fills.test.ts \
+  src/lib/tests/user-fill-fee.test.tsx \
   src/lib/tests/desktop-history-exports.test.tsx \
   src/lib/tests/trade-history-page.test.tsx \
   src/lib/tests/funding-history-page.test.tsx \
@@ -506,7 +516,10 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/mobile-history-cards.test.tsx \
   src/lib/tests/account-ledger-number-format.test.tsx \
   src/lib/tests/mobile-market-bar.test.tsx \
-  src/lib/tests/account-ledger.test.ts
+  src/lib/tests/account-ledger.test.ts \
+  src/lib/tests/account-ledger-vault-withdrawal.test.tsx \
+  src/lib/tests/account-ledger-csv-sub-accounts.test.tsx \
+  src/lib/tests/twap-history-values.test.tsx
 
 # Desktop trading layout and order entry
 pnpm --dir apps/terminal exec vitest run \
@@ -522,6 +535,9 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/orders.test.ts \
   src/lib/tests/mobile-trade-price-field.test.tsx \
   src/lib/tests/trade-form-scale-mid.test.tsx \
+  src/lib/tests/trade-form-scale-levels.test.tsx \
+  src/lib/tests/size-denomination-toggle.test.tsx \
+  src/lib/tests/spot-balance-rounding.test.tsx \
   src/lib/tests/order-entry-store.test.tsx \
   src/lib/tests/order-validation.test.ts \
   src/lib/tests/order-intent.test.ts \
@@ -532,6 +548,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/twap-details.test.ts \
   src/lib/tests/scale-conversion-price.test.ts \
   src/lib/tests/trade-form-twap-advanced.test.tsx \
+  src/lib/tests/twap-randomize-label.test.ts \
   src/lib/tests/trade-form-compact-fields.test.tsx \
   src/lib/tests/trade-form-tp-sl.test.tsx \
   src/lib/tests/limit-price-prefill-contract.test.ts \
@@ -541,6 +558,7 @@ pnpm --dir apps/terminal exec vitest run \
   tests/mobile-trade-session-resolving.test.tsx \
   tests/trade-panel-session-resolving.test.tsx \
   tests/trade-panel-open-interest-cap.test.tsx \
+  tests/margin-mode-dialog-settings.test.tsx \
   src/lib/tests/order-entry-stability-contract.test.ts \
   src/lib/tests/trade-form-tp-sl-remount-property.test.tsx \
   src/lib/tests/order-summary.test.tsx \
@@ -564,12 +582,14 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/position-limit-close-modal.test.tsx \
   src/lib/tests/use-after-press.test.tsx \
   src/lib/tests/position-tpsl-modal.test.tsx \
+  src/lib/tests/position-tpsl-price-commit.test.tsx \
   src/lib/tests/leverage-modal.test.tsx \
   src/lib/tests/margin-mode-modal.test.tsx \
   src/lib/tests/order-submission-wiring.test.ts \
   src/lib/tests/position-close-all-modal.test.tsx \
   src/lib/tests/position-close-all-submit.test.tsx \
   src/lib/tests/position-limit-close-submit.test.tsx \
+  src/lib/tests/limit-close-reply-shape.test.tsx \
   src/lib/tests/position-reverse-submit.test.tsx \
   src/lib/tests/position-reverse-confirmation-controller.test.tsx \
   src/lib/tests/position-reverse-confirmation-modal.test.tsx \
@@ -592,6 +612,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/open-order-modification.test.ts \
   src/lib/tests/open-order-modification-form.test.ts \
   src/lib/tests/order-reconciliation.test.tsx \
+  src/lib/tests/order-update-before-lost-reply.test.tsx \
   src/lib/tests/twap-reconciliation.test.tsx \
   src/lib/tests/twap-cancel-hook.test.tsx \
   src/lib/tests/twap-cancel-queue.test.tsx \
@@ -602,6 +623,8 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/account-mode-modal.test.tsx \
   src/lib/tests/use-asset-leverage.test.tsx \
   src/lib/tests/funds-dialog-display-submit.test.tsx \
+  src/lib/tests/funds-outcome-after-unmount.test.tsx \
+  src/lib/tests/account-outcome-toast.test.tsx \
   src/lib/tests/funds-action-balances.test.tsx \
   src/lib/tests/exchange-action-acknowledgement.test.ts \
   src/lib/tests/funds-destination-rules.test.ts \
@@ -616,6 +639,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/vault-action-domain.test.ts \
   src/lib/tests/vault-detail-page-outcomes.test.tsx \
   src/lib/tests/earn-action-modal.test.tsx \
+  src/lib/tests/earn-session-reconnect.test.tsx \
   src/lib/tests/earn-domain.test.ts \
   src/lib/tests/earn-view.test.tsx \
   src/lib/tests/earn-interest-history.test.ts \
@@ -663,6 +687,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/leverage-slider.test.tsx \
   src/lib/tests/leverage-editor.test.tsx \
   src/lib/tests/leverage-dialog-risk-warning.test.tsx \
+  src/lib/tests/leverage-rejected-text.test.tsx \
   src/lib/tests/use-size-slider-interaction.test.tsx \
   src/lib/tests/size-percent-input.test.tsx \
   src/lib/tests/order-entry-percent-basis.test.tsx

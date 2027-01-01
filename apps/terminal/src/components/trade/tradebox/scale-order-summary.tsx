@@ -15,7 +15,7 @@ interface Props {
 	compact?: boolean;
 	scaleStart: number | null;
 	scaleEnd: number | null;
-	scaleLevels: number;
+	scaleLevels: number | null;
 	scaleSkew: number | null;
 	orderValue: number;
 	marginRequired: number | null;
@@ -59,7 +59,7 @@ export function ScaleOrderSummary({
 			{!compact && (
 				<>
 					<SummaryRow compact={compact} label={t`Number of Orders`}>
-						{scaleLevels > 0 ? formatNumber(scaleLevels) : null}
+						{scaleLevels !== null && scaleLevels > 0 ? formatNumber(scaleLevels) : null}
 					</SummaryRow>
 					<SummaryRow compact={compact} label={t`Size Skew`}>
 						{scaleSkew !== null && scaleSkew > 0

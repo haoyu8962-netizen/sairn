@@ -88,10 +88,6 @@ const PERPS_LOCATION: AccountLedgerLocation = { kind: "perps" };
 const SPOT_LOCATION: AccountLedgerLocation = { kind: "spot" };
 const STAKING_LOCATION: AccountLedgerLocation = { kind: "staking" };
 
-function add(left: string, right: string): string {
-	return Big(left).plus(right).toFixed();
-}
-
 function subtract(left: string, right: string): string {
 	return Big(left).minus(right).toFixed();
 }
@@ -372,20 +368,18 @@ function buildAccountLedgerRowUnchecked(
 				token: "USDC",
 			};
 		}
-		case "liquidation": {
-			const amount = negate(delta.accountValue);
-			if (Big(amount).gt(0)) return null;
+		case "liquidation":
 			return {
 				...base,
 				action: "liquidation",
-				amount,
+				// `accountValue` is the equity at the liquidation, not what the account gained or lost.
+				amount: null,
 				destination: PERPS_LOCATION,
 				explorer: "hyperliquid",
 				fee: null,
 				source: PERPS_LOCATION,
 				token: "USDC",
 			};
-		}
 		case "rewardsClaim":
 			return {
 				...base,
@@ -499,10 +493,10 @@ function buildAccountLedgerRowUnchecked(
 			return {
 				...base,
 				action: "vaultWithdrawal",
-				amount: add(delta.netWithdrawnUsd, delta.commission),
+				amount: delta.netWithdrawnUsd,
 				destination: PERPS_LOCATION,
 				explorer: "hyperliquid",
-				fee: null,
+				fee: createFee(delta.commission, "USDC"),
 				source: PERPS_LOCATION,
 				token: "USDC",
 			};

@@ -504,11 +504,15 @@ msgstr "작업"
 msgid "Activate DEX"
 msgstr "DEX 활성화"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≤ {triggerPrice}"
 msgstr "마크가 ≤ {triggerPrice} 시 활성화"
 
+#: src/components/trade/mobile/mobile-twap-tab.tsx
+#: src/components/trade/positions/twap-tab.tsx
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
 msgid "Activates when mark ≥ {triggerPrice}"
@@ -524,6 +528,8 @@ msgstr "활성화: {price} / 되돌림: {retracement}"
 msgid "Active"
 msgstr "활성"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -1795,8 +1801,12 @@ msgstr "종료 비율은 0에서 100 사이여야 합니다"
 msgid "Close percentage slider"
 msgstr "종료 비율 슬라이더"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -3539,6 +3549,10 @@ msgstr "검증인 필터"
 msgid "Finish"
 msgstr "완료"
 
+#: src/hooks/trade/use-order-display-labels.ts
+msgid "Finished"
+msgstr "종료됨"
+
 #: src/components/trade/positions/transfer-modal.tsx
 msgid "Flip transfer direction"
 msgstr "이체 방향 전환"
@@ -4062,6 +4076,7 @@ msgstr "유효하지 않은 받는 주소"
 
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
+#: src/hooks/trade/use-asset-leverage.ts
 msgid "Invalid leverage"
 msgstr "유효하지 않은 레버리지"
 
@@ -4229,6 +4244,7 @@ msgstr "렌딩 순잔고"
 msgid "Leverage"
 msgstr "레버리지"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "마진 모드 업데이트 전에 레버리지가 변경되었습니다"
@@ -4599,6 +4615,7 @@ msgstr "증거금 부족 취소"
 msgid "Margin mode"
 msgstr "마진 모드"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "레버리지 업데이트 전에 마진 모드가 변경되었습니다"
@@ -5841,6 +5858,7 @@ msgstr "부분 완료"
 
 #: src/components/trade/tradebox/order-toast.tsx
 #: src/hooks/trade/use-order-display-labels.ts
+#: src/hooks/trade/use-order-display-labels.ts
 #: src/lib/trade/order-notification-copy.ts
 msgid "Partially filled"
 msgstr "부분 체결"
@@ -5908,6 +5926,8 @@ msgstr "영구 스테이킹 연결"
 #: src/components/trade/chart/token-selector-trigger.tsx
 #: src/components/trade/components/command-menu.tsx
 #: src/components/trade/components/market-asset-info.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/domain/trade/order-confirmation.ts
@@ -6391,8 +6411,8 @@ msgstr "견적이 업데이트되었습니다. 확인하기 전에 새 금액을
 
 #: src/components/trade/tradebox/trade-form-twap.tsx
 #: src/domain/trade/order-confirmation.ts
-msgid "Randomize timing"
-msgstr "시간 무작위화"
+msgid "Randomize size"
+msgstr "수량 무작위화"
 
 #: src/components/trade/mobile/mobile-twap-history-list.tsx
 #: src/components/trade/positions/twap-history-table.tsx
@@ -7779,6 +7799,8 @@ msgstr "출발지"
 #: src/components/trade/positions/balances-tab.tsx
 #: src/components/trade/positions/transfer-modal.tsx
 #: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
+#: src/components/trade/positions/transfer-modal.tsx
 #: src/config/account-ledger.ts
 #: src/domain/trade/order-confirmation.ts
 msgid "Spot"
@@ -8557,7 +8579,7 @@ msgstr "거래소에서 최종 주문 상태를 반환하지 않았습니다. �
 msgid "The exchange did not return a final TWAP status. Review active TWAP orders before retrying."
 msgstr "거래소에서 최종 TWAP 상태를 반환하지 않았습니다. 다시 시도하기 전에 활성 TWAP 주문을 확인하세요."
 
-#: src/components/trade/positions/position-tpsl-modal.tsx
+#: src/lib/trade/order-reconciliation-feedback.ts
 msgid "The existing TP/SL was cancelled, but the new TP/SL was not placed."
 msgstr "기존 TP/SL은 취소되었으나 새 TP/SL이 등록되지 않았습니다."
 
@@ -8777,6 +8799,10 @@ msgstr "요청한 30일 기간을 확인할 수 없습니다. 불완전한 내�
 #: src/components/historical-orders/historical-orders-page.tsx
 msgid "The response could not be verified. No partial order history is shown."
 msgstr "응답을 확인할 수 없습니다. 불완전한 주문 내역은 표시하지 않습니다."
+
+#: src/hooks/trade/use-asset-leverage.ts
+msgid "The result of an earlier leverage or margin mode change is unknown. Reload the page, then try again."
+msgstr "이전 레버리지 또는 마진 모드 변경의 결과를 알 수 없습니다. 페이지를 새로고침한 후 다시 시도하세요."
 
 #: src/components/funds-action/funds-action-recovery-host.tsx
 msgid "The saved record is malformed or browser storage is unavailable. It may represent a request that reached Hyperliquid, so the application will not overwrite it or enable another funds action."
@@ -10411,7 +10437,7 @@ msgstr "볼트"
 msgid "Verification reference"
 msgstr "검증 참조 정보"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "확인된 지갑 잔고: {0}"

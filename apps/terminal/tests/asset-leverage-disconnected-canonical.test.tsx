@@ -33,6 +33,7 @@ vi.mock("@/stores/use-global-settings-store", () => ({
 
 vi.mock("@/lib/hyperliquid", () => ({
 	getMarketCapabilities: () => ({ isOnlyIsolated: false, allowsCrossMargin: true }),
+	useHyperliquid: () => ({ info: {} }),
 	useExchange: () => ({
 		mutateAsync: vi.fn(),
 		isPending: false,

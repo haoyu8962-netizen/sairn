@@ -27,8 +27,8 @@ export function getAvgPrice(notional: Numeric, size: Numeric): number | null {
 }
 
 export function getRiskRewardRatio(tpPnl: number | null, slPnl: number | null): number | null {
-	if (tpPnl === null || slPnl === null || slPnl >= 0) return null;
-	const reward = toBig(Math.abs(tpPnl));
+	if (tpPnl === null || slPnl === null || tpPnl <= 0 || slPnl >= 0) return null;
+	const reward = toBig(tpPnl);
 	const risk = toBig(Math.abs(slPnl));
 	if (!reward || !risk || risk.eq(0)) return null;
 	return reward.div(risk).toNumber();
