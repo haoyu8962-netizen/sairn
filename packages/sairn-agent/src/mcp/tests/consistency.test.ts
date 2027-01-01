@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { readOpenOrders } from "../upstream.ts";
 import {
 	ACCOUNT,
 	callError,
@@ -694,6 +695,24 @@ describe("conditional orders", () => {
 	test("one that already shows a fill while waiting contradicts itself", async () => {
 		const { one } = await read(stop({ sz: "0.004" }));
 		expect(one).toMatchObject({ status: "unknown", filledSize: null, working: null });
+	});
+
+	test("a trailing stop without a trigger price yet is read, and no price is reported", async () => {
+		const trailing = { orderType: "Trailing Stop Market", triggerPx: "0.0", triggerCondition: "N/A" };
+		const { one, past, open } = await read(stop(trailing));
+		expect(one).toMatchObject({ status: "waiting_for_trigger", orderType: null, triggerPrice: null });
+		expect(past).toMatchObject({ state: "waiting_for_trigger", triggerPrice: null });
+		expect(open).toMatchObject({ waitingForTrigger: true, triggerPrice: null });
+		expect(open.untrustedText).toContain("Trailing Stop Market");
+		expect((await read(stop({ ...trailing, triggerPx: "99000" }))).one).toMatchObject({ triggerPrice: "99000" });
+	});
+
+	test.each([
+		["a known kind without a trigger price", { triggerPx: "0.0" }],
+		["a trailing stop with a negative trigger price", { orderType: "Trailing Stop Market", triggerPx: "-1" }],
+		["a trailing stop without the field", { orderType: "Trailing Stop Market", triggerPx: undefined }],
+	])("%s is still unreadable", (_, overrides) => {
+		expect(readOpenOrders([stop(overrides)])).toEqual({ records: [], skipped: [{ oid: 77, tid: null }] });
 	});
 
 	test("a canceled one is canceled, not waiting", async () => {

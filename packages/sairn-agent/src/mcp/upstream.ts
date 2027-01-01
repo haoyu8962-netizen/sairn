@@ -600,6 +600,7 @@ export interface FrontendOrder {
 	isTrigger: boolean;
 	/** A conditional order still waiting for its trigger price: it is not on the order book. */
 	waitingForTrigger: boolean;
+	/** null when the order is not conditional, or is of a kind Sairn does not know and has no trigger price yet. */
 	triggerPx: string | null;
 	reduceOnly: boolean;
 	cloid: string | null;
@@ -659,6 +660,13 @@ function readSide(read: Reader, value: unknown): "buy" | "sell" {
 function readFrontendOrder(read: Reader, value: unknown): FrontendOrder {
 	const order = read.record(value);
 	const isTrigger = read.boolean(order.isTrigger);
+	const orderType = read.known(order.orderType, ORDER_TYPES);
+	let triggerPx: string | null = null;
+	if (isTrigger && orderType.value === null) {
+		// A trailing stop that waits for its activation has no trigger price yet.
+		const price = read.nonNegative(order.triggerPx);
+		triggerPx = NONZERO_DIGIT.test(price) ? price : null;
+	} else if (isTrigger) triggerPx = read.positive(order.triggerPx);
 	return {
 		coin: read.accountCoin(order.coin),
 		side: readSide(read, order.side),
@@ -667,11 +675,11 @@ function readFrontendOrder(read: Reader, value: unknown): FrontendOrder {
 		origSz: read.nonNegative(order.origSz),
 		oid: read.integer(order.oid),
 		timestamp: read.integer(order.timestamp),
-		orderType: read.known(order.orderType, ORDER_TYPES),
+		orderType,
 		tif: order.tif === null || order.tif === undefined ? null : read.known(order.tif, TIME_IN_FORCE),
 		isTrigger,
 		waitingForTrigger: isTrigger && order.triggerCondition !== "Triggered",
-		triggerPx: isTrigger ? read.positive(order.triggerPx) : null,
+		triggerPx,
 		reduceOnly: read.boolean(order.reduceOnly),
 		cloid: read.nullableCloid(order.cloid),
 	};

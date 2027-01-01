@@ -58,6 +58,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
   explains how to start over.
 - A trailing stop still waiting for its activation price no longer makes the personal executor refuse every request.
   Closes, stops, cancels and order lookups keep working. It is listed as an unsupported order and never counts as a stop.
+- AI tools: a trailing stop still waiting for its activation price is listed without a trigger price, and its status can
+  be looked up. Lists left it out and only counted it, and the status lookup failed.
 - The personal executor now rechecks stop coverage when a client repeats a recorded submission.
   A removed stop could previously appear active. The executor still sends each order only once.
 - Personal trading setup now explains and checks each limit separately. You can correct a market or limit
