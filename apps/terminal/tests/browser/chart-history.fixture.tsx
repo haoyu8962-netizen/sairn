@@ -13,6 +13,7 @@ const MARKETS = {
 	HYPE: { kind: "perp", name: "HYPE", pairName: "HYPE-USDC", shortName: "HYPE", szDecimals: 2, markPx: "30" },
 } as unknown as Record<string, UnifiedMarketInfo>;
 const EXPORT_TIMEOUT_MS = 1_000;
+const YEAR_HIGH_STUDY = "52 Week High/Low";
 
 const frames = new Set<Element>();
 let selectMarket: (name: string) => void = () => {};
@@ -27,11 +28,21 @@ function getChart(): IChartWidgetApi {
 	return inner.tradingViewApi.activeChart();
 }
 
+// This indicator draws lines instead of plots, so `exportData` leaves it out.
+interface StudyWithLines {
+	_study: { graphics: () => { horizlines: () => Map<string, Iterable<{ level: number }>> } };
+}
+function findYearHighStudies() {
+	return getChart()
+		.getAllStudies()
+		.filter((study) => study.name === YEAR_HIGH_STUDY);
+}
+
 // Nothing can be exported before the chart is ready or while it is empty, and the library waits while it loads.
-async function exportChart(includeSeries: boolean) {
+async function exportChart() {
 	const timeout = new Promise<null>((resolve) => setTimeout(resolve, EXPORT_TIMEOUT_MS, null));
 	try {
-		const options = { includeTime: true, includeSeries, includedStudies: "all" as const };
+		const options = { includeTime: true, includeSeries: true, includedStudies: "all" as const };
 		return await Promise.race([getChart().exportData(options), timeout]);
 	} catch {
 		return null;
@@ -39,7 +50,7 @@ async function exportChart(includeSeries: boolean) {
 }
 
 async function readBars(times: number[] = []) {
-	const exported = await exportChart(true);
+	const exported = await exportChart();
 	const volumeColumn = exported?.schema.findIndex((field) => "plotTitle" in field && field.plotTitle === "Volume") ?? -1;
 	const rows = exported?.data.filter((row) => Number.isFinite(row[1])) ?? [];
 	const opens = rows.map(([time]) => time * 1000);
@@ -68,10 +79,16 @@ const probe = {
 		getChart().createMultipointShape(points, { shape: "trend_line" });
 	},
 	addStudy: (name: string) => void getChart().createStudy(name),
+	addYearHigh: () => void getChart().createStudy(YEAR_HIGH_STUDY),
 	countWidgets: () => frames.size,
 	countWork: () => [getChart().getAllStudies().length, getChart().getAllShapes().length],
 	readBars,
-	readStudies: async () => Array.from((await exportChart(false))?.data.at(-1)?.slice(1) ?? []),
+	readYearHighs: () =>
+		findYearHighStudies().map(({ id }) => {
+			const study = getChart().getStudyById(id) as unknown as StudyWithLines;
+			return [...(study._study.graphics().horizlines().get("highest") ?? [])][0]?.level ?? null;
+		}),
+	removeYearHigh: () => getChart().removeEntity(findYearHighStudies()[0].id),
 	scrollBack: (hours: number) => {
 		const to = Math.floor(Date.now() / 1000) - hours * 3_600;
 		const range = { from: to - 6 * 3_600, to } as Parameters<IChartWidgetApi["setVisibleRange"]>[0];

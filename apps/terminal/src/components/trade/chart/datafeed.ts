@@ -550,7 +550,6 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			const isEmptied = () => !periodParams.firstDataRequest && seriesByKey.get(seriesKey) !== series;
 			const isReloaded = () => isEmptied() && seriesByKey.has(seriesKey);
 			const calledAt = Date.now();
-			let sentAt = calledAt;
 			nextHistoryRequestId += 1;
 			const requestId = nextHistoryRequestId;
 			const report = (callback: (identity: HistoryRequestIdentity) => void) => {
@@ -560,13 +559,14 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 				} catch {}
 			};
 
-			const load = async (): Promise<{ bars: Bar[]; noData: boolean }> => {
+			const load = async (): Promise<{ bars: Bar[]; noData: boolean; sentAt: number }> => {
 				const fromMs = Math.max(0, Math.floor(periodParams.from * 1000));
 				// A first load ends at the present, which has moved on when a parked one is sent again.
 				const elapsedMs = periodParams.firstDataRequest ? Date.now() - calledAt : 0;
 				const toMs = Math.max(0, Math.floor(periodParams.to * 1000)) + elapsedMs;
-				if (toMs <= fromMs) return { bars: [], noData: false };
-				if (toMs <= (exhaustedHistoryByStream.get(historyStreamKey) ?? 0)) return { bars: [], noData: true };
+				const emptyUntilMs = exhaustedHistoryByStream.get(historyStreamKey) ?? 0;
+				if (toMs <= fromMs) return { bars: [], noData: false, sentAt: 0 };
+				if (toMs <= emptyUntilMs) return { bars: [], noData: true, sentAt: 0 };
 
 				const countBack = clampCountBack(periodParams);
 				const requestFromMs = getHistoryRequestFromMs(fromMs, toMs, barMs, countBack);
@@ -577,9 +577,10 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 							rateLimitDeadline === null
 								? CHART_HISTORY_REQUEST_TIMEOUT_MS
 								: Math.min(CHART_HISTORY_REQUEST_TIMEOUT_MS, rateLimitDeadline - Date.now());
-						sentAt = Date.now();
+						const sentAt = Date.now();
 						try {
-							return await fetchBars(coin, interval, startTime, endTime, historyRequestContext, timeoutMs);
+							const snapshot = await fetchBars(coin, interval, startTime, endTime, historyRequestContext, timeoutMs);
+							return { ...snapshot, sentAt };
 						} catch (error) {
 							if (!(error instanceof CandleRateLimitError)) throw error;
 							rateLimitDeadline ??= Date.now() + CHART_HISTORY_INLINE_RATE_LIMIT_TIMEOUT_MS;
@@ -590,20 +591,21 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 						}
 					}
 				};
-				let snapshot = await fetchHistorySnapshot(requestFromMs, toMs);
-				if (snapshot.rawCount === 0 && requestFromMs > 0) snapshot = await fetchHistorySnapshot(0, requestFromMs);
-				if (snapshot.rawCount === 0) {
-					exhaustedHistoryByStream.set(
-						historyStreamKey,
-						Math.max(exhaustedHistoryByStream.get(historyStreamKey) ?? 0, toMs),
-					);
+				// Older candles say nothing about the newest ones, so the age of a load is that of its newest range.
+				let { bars, rawCount, sentAt } = await fetchHistorySnapshot(requestFromMs, toMs);
+				if (rawCount === 0 && requestFromMs > emptyUntilMs) {
+					({ bars, rawCount } = await fetchHistorySnapshot(0, requestFromMs));
 				}
-				return { bars: selectHistoryBars(snapshot.bars, fromMs, countBack), noData: snapshot.rawCount === 0 };
+				// A candle that was still open may have had its first trade since.
+				if (rawCount === 0) {
+					exhaustedHistoryByStream.set(historyStreamKey, Math.min(toMs, sentAt - (sentAt % barMs)));
+				}
+				return { bars: selectHistoryBars(bars, fromMs, countBack), noData: rawCount === 0, sentAt };
 			};
 
 			const run = () => {
 				load().then(
-					({ bars, noData }) => {
+					({ bars, noData, sentAt }) => {
 						resolveAsync(() => {
 							if (isReloaded()) return;
 							report((identity) => options.onHistorySuccess?.(historyStreamKey, identity));

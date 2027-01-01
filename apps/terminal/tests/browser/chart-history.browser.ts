@@ -31,6 +31,7 @@ const HISTORY_START = Date.now() - 400 * 24 * HOUR_MS;
 const ANSWER_DELAY_MS = 120;
 
 const trades = new Map<string, Candle>();
+const untradedSince = new Map<string, number>();
 const requests: string[] = [];
 const waiting: Array<() => void> = [];
 const subscriptions = new Set<CandleSubscription>();
@@ -67,6 +68,8 @@ function toCandle(coin: string, interval: string, time: number) {
 
 export const exchange = {
 	failures: () => failures,
+	isSubscribed: (coin: string, interval: string) =>
+		[...subscriptions].some((subscription) => subscription.coin === coin && subscription.interval === interval),
 	openBar: (interval: string) => Math.floor(Date.now() / BAR_MS[interval]) * BAR_MS[interval],
 	reconnect: () => {
 		generation += 1;
@@ -86,6 +89,8 @@ export const exchange = {
 	setOffline: (value: boolean) => {
 		isOffline = value;
 	},
+	// From this moment the market has only the candles that `trade` gives it.
+	setUntraded: (coin: string, since: number) => void untradedSince.set(coin, since),
 	trade: (coin: string, interval: string, time: number, candle: Candle) => {
 		trades.set(`${coin} ${interval} ${time}`, candle);
 		if (isOffline) return;
@@ -107,7 +112,8 @@ export function getInfoClient() {
 			const oldest = Math.max(newest - 4_999 * barMs, HISTORY_START, startTime);
 			const candles: object[] = [];
 			for (let time = Math.ceil(oldest / barMs) * barMs; time <= newest; time += barMs) {
-				candles.push(toCandle(coin, interval, time));
+				const isTraded = time < (untradedSince.get(coin) ?? Infinity) || trades.has(`${coin} ${interval} ${time}`);
+				if (isTraded) candles.push(toCandle(coin, interval, time));
 			}
 			const isFailing = matches(failing, request);
 			requests.push(`${coin} ${interval}`);

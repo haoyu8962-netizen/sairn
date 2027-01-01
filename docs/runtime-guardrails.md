@@ -771,9 +771,11 @@ mobile regressions.
     already under way, and an interruption voids the one under way: an answer
     from before the interruption says nothing about what was missed during it. A
     repair ends only when its snapshot reaches the newest bar any frame has shown.
-  - A subscription that starts more than five seconds after its history was
-    requested is repaired the same way, which covers an interval left while it was
-    loading and a slow answer.
+  - A subscription that starts more than five seconds after the newest part of its
+    history was requested is repaired the same way, which covers an interval left
+    while it was loading and a slow answer. The look back for older candles, sent
+    when that part has no trades, does not count: it says nothing about the newest
+    ones.
   - A failed snapshot is asked for again every five seconds. One that ends before
     the waiting frame is asked for again after one, two, four and then every five
     seconds, so a server that stays behind never costs one request a second. Until
@@ -782,7 +784,9 @@ mobile regressions.
     newest bar, the series is reloaded in full through
     `onResetCacheNeededCallback`, and the chart's data is reset when the series
     belongs to the market on screen. An interrupted series without any bar is
-    reloaded too, because there is no bar to start the snapshot from.
+    reloaded too, because there is no bar to start the snapshot from. An empty
+    answer is remembered only up to the candle that was open when it was asked for,
+    so this reload asks once more, and a first trade later in that candle is found.
   - Until a frame confirms the newest bar, a bar with its time and a smaller
     volume is ignored as older. This relies on the volume of a candle never
     falling, which the exchange does not document: a bar whose volume was
@@ -805,14 +809,22 @@ mobile regressions.
   - After the third retry fails, `giveUpHistory` ends the older-history requests
     of the market on screen with "no data", so live bars continue, and the error
     with Retry appears only when that market's own first load is missing and
-    nothing is drawn, also when it is the full reload of a chart that had bars. Retry sends the parked requests again in the same widget, so
-    indicators and drawings stay. While the chart is ready, a parked request of
-    another market neither hides that error nor is ended by it.
+    nothing is drawn, also when it is the full reload of a chart that had bars.
+    Retry sends the parked requests again in the same widget, so indicators and
+    drawings stay. While the chart is ready, a parked request of another market
+    neither hides that error nor is ended by it.
+  - A parked first load of a market that is left stays until that market is shown
+    again or the chart closes, at most one per market and interval. The library
+    sends no signal when it drops a series it never subscribed to, and it may still
+    be waiting for the answer.
   - Limits: live bars stand still while an older-history request is being retried,
     because the library handles no realtime bar during a history request; once it
     is given up, scrolling left loads nothing more until the series is dropped
     (about ten seconds after leaving it) or the page reloads. An indicator's failed
     daily request has no timer of its own and waits for one of the events above.
+    When a market without any candle gets its first trade during its own first
+    load, that candle appears with the next trade in it, or, when it closes before
+    one, only once the series loads again.
 - These two rules rely on library behavior that TradingView does not document;
   ADR 0087 lists it for 28.3.0. After every library upgrade, or a change to
   `candle-series.ts`, `datafeed.ts` or the recovery in `tradingview-chart.tsx`, run

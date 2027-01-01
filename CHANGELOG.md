@@ -11,7 +11,7 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - A candle that closes while the chart loads, reconnects or shows another market now gets its final open, high, low, close
   and volume. It used to keep the prices it had at that moment until the chart was loaded again.
 - After a reconnect the chart fills in only the candles it missed and keeps the older ones you had scrolled to. When more
-  than 500 were missed, all candles load again.
+  than 500 were missed, all candles load again. A market that had no trades yet shows its first candle too.
 - Switching market or interval while the chart is loading no longer leaves missing hours or a blank chart when you come
   back.
 - A market whose candles failed to load no longer stays blank when you come back to it, and Retry keeps your indicators
