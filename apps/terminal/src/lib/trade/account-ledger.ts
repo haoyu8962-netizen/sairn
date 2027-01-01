@@ -368,20 +368,18 @@ function buildAccountLedgerRowUnchecked(
 				token: "USDC",
 			};
 		}
-		case "liquidation": {
-			const amount = negate(delta.accountValue);
-			if (Big(amount).gt(0)) return null;
+		case "liquidation":
 			return {
 				...base,
 				action: "liquidation",
-				amount,
+				// `accountValue` is the equity at the liquidation, not what the account gained or lost.
+				amount: null,
 				destination: PERPS_LOCATION,
 				explorer: "hyperliquid",
 				fee: null,
 				source: PERPS_LOCATION,
 				token: "USDC",
 			};
-		}
 		case "rewardsClaim":
 			return {
 				...base,

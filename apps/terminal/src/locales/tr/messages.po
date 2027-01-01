@@ -528,6 +528,8 @@ msgstr "Etkinleştirme: {price} / Geri çekilme: {retracement}"
 msgid "Active"
 msgstr "Etkin"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "Borç verme net bakiyesi"
 msgid "Leverage"
 msgstr "Kaldıraç"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "Marjin modu güncellenmeden önce kaldıraç değişti"
@@ -4612,6 +4615,7 @@ msgstr "İptal (marjin)"
 msgid "Margin mode"
 msgstr "Marjin modu"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Kaldıraç güncellenmeden önce marjin modu değişti"

@@ -528,6 +528,8 @@ msgstr "활성화: {price} / 되돌림: {retracement}"
 msgid "Active"
 msgstr "활성"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "렌딩 순잔고"
 msgid "Leverage"
 msgstr "레버리지"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "마진 모드 업데이트 전에 레버리지가 변경되었습니다"
@@ -4612,6 +4615,7 @@ msgstr "증거금 부족 취소"
 msgid "Margin mode"
 msgstr "마진 모드"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "레버리지 업데이트 전에 마진 모드가 변경되었습니다"

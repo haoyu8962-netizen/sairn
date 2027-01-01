@@ -528,6 +528,8 @@ msgstr "Активация: {price} / Откат: {retracement}"
 msgid "Active"
 msgstr "Активен"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "Чистый баланс кредитования"
 msgid "Leverage"
 msgstr "Плечо"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "Плечо изменилось до обновления режима маржи"
@@ -4612,6 +4615,7 @@ msgstr "Отмена: маржа"
 msgid "Margin mode"
 msgstr "Режим маржи"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Режим маржи изменился до обновления плеча"

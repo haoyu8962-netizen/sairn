@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type AccountLedgerUpdate,
 	buildAccountLedgerRow,
+	buildAccountLedgerRows,
 	fetchAccountLedgerHistory,
 	getAccountLedgerSubAccounts,
 	getAccountLedgerUpdateKey,
@@ -422,21 +423,22 @@ describe("account ledger", () => {
 		expect(row?.action).toBe("vaultWithdrawal");
 	});
 
-	it("ignores liquidation rows that would increase account value", () => {
-		const row = buildAccountLedgerRow(
-			createUpdate({
+	it.each(["12", "0", "-1"])(
+		"keeps a liquidation with an account value of %s and does not read the value as the change",
+		(accountValue) => {
+			const update = createUpdate({
 				type: "liquidation",
-				accountValue: "-1",
+				accountValue,
 				leverageType: "Cross",
 				liquidatedNtlPos: "10",
-				liquidatedPositions: [],
-			}),
-			USER,
-			BRIDGE,
-		);
+				liquidatedPositions: [{ coin: "BTC", szi: "0.0001" }],
+			});
+			const row = buildAccountLedgerRow(update, USER, BRIDGE);
 
-		expect(row).toBeNull();
-	});
+			expect(row).toMatchObject({ action: "liquidation", amount: null, fee: null });
+			expect(buildAccountLedgerRows([update], USER, BRIDGE)).toEqual([row]);
+		},
+	);
 
 	it("maps production ledger delta types missing from SDK 0.33.3", () => {
 		const activation = buildAccountLedgerRow(

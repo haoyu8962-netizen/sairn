@@ -528,6 +528,8 @@ msgstr "啟動：{price} / 回調：{retracement}"
 msgid "Active"
 msgstr "有效"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "借貸淨餘額"
 msgid "Leverage"
 msgstr "槓桿"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "更新保證金模式前槓桿已變更"
@@ -4612,6 +4615,7 @@ msgstr "保證金不足已取消"
 msgid "Margin mode"
 msgstr "保證金模式"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "更新槓桿前保證金模式已變更"

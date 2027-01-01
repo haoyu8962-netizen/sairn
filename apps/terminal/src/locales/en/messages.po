@@ -528,6 +528,8 @@ msgstr "Activation: {price} / Retracement: {retracement}"
 msgid "Active"
 msgstr "Active"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "Lending Net Balance"
 msgid "Leverage"
 msgstr "Leverage"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "Leverage changed before margin mode update"
@@ -4612,6 +4615,7 @@ msgstr "Margin Canceled"
 msgid "Margin mode"
 msgstr "Margin mode"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Margin mode changed before leverage update"

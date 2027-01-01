@@ -528,6 +528,8 @@ msgstr "Kích hoạt: {price} / Mức hồi: {retracement}"
 msgid "Active"
 msgstr "Đang hoạt động"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "Số dư cho vay ròng"
 msgid "Leverage"
 msgstr "Đòn bẩy"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "Đòn bẩy đã thay đổi trước khi cập nhật chế độ ký quỹ"
@@ -4612,6 +4615,7 @@ msgstr "Hủy do ký quỹ"
 msgid "Margin mode"
 msgstr "Chế độ ký quỹ"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "Chế độ ký quỹ đã thay đổi trước khi cập nhật đòn bẩy"

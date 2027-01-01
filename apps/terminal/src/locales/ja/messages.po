@@ -528,6 +528,8 @@ msgstr "発動価格：{price} / トレール幅：{retracement}"
 msgid "Active"
 msgstr "有効"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "レンディング純残高"
 msgid "Leverage"
 msgstr "レバレッジ"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "証拠金モードの更新前にレバレッジが変更されました"
@@ -4612,6 +4615,7 @@ msgstr "証拠金不足キャンセル"
 msgid "Margin mode"
 msgstr "証拠金モード"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "レバレッジの更新前に証拠金モードが変更されました"

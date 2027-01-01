@@ -528,6 +528,8 @@ msgstr "Activación: {price} / Retroceso: {retracement}"
 msgid "Active"
 msgstr "Activo"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "Saldo neto de préstamos"
 msgid "Leverage"
 msgstr "Apalancamiento"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "El apalancamiento cambió antes de actualizar el modo de margen"
@@ -4612,6 +4615,7 @@ msgstr "Cancelada por margen"
 msgid "Margin mode"
 msgstr "Modo de margen"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "El modo de margen cambió antes de actualizar el apalancamiento"

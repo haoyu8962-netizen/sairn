@@ -117,6 +117,33 @@ describe("account ledger CSV export", () => {
 		expect(exportedActions()).toEqual(["Send"]);
 	});
 
+	it("exports every liquidation without an amount, whatever the account value was", async () => {
+		mocks.subAccounts.mockResolvedValue([]);
+		const liquidations = ["12", "0", "-1"].map((accountValue, index) => ({
+			delta: {
+				type: "liquidation",
+				accountValue,
+				leverageType: "Cross",
+				liquidatedNtlPos: "10",
+				liquidatedPositions: [{ coin: "BTC", szi: "0.0001" }],
+			},
+			hash: `0x${String(index + 1).repeat(64)}`,
+			time: 1_000 + index,
+		}));
+		mocks.userNonFundingLedgerUpdates.mockImplementation(async ({ startTime }: { startTime: number }) =>
+			liquidations.filter((update) => update.time >= startTime),
+		);
+
+		await act(async () => {
+			await exportCsv?.();
+		});
+
+		const [headers, ...rows] = mocks.downloadCsv.mock.calls.at(-1)?.[1] as string[][];
+		const change = headers?.indexOf("Account Value Change") ?? -1;
+		expect(change).toBeGreaterThan(-1);
+		expect(rows.map((row) => [row[1], row[change]])).toEqual(Array.from({ length: 3 }, () => ["Liquidated", "--"]));
+	});
+
 	it("paces ledger pages at the documented base weight within the shared history budget", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
 		mocks.subAccounts.mockResolvedValue([]);

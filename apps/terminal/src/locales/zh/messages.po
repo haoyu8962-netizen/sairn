@@ -528,6 +528,8 @@ msgstr "激活：{price} / 回撤：{retracement}"
 msgid "Active"
 msgstr "有效"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "借贷净余额"
 msgid "Leverage"
 msgstr "杠杆"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "更新保证金模式前杠杆已变化"
@@ -4612,6 +4615,7 @@ msgstr "保证金不足取消"
 msgid "Margin mode"
 msgstr "保证金模式"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "更新杠杆前保证金模式已变化"

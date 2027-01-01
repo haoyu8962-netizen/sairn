@@ -528,6 +528,8 @@ msgstr "एक्टिवेशन: {price} / रिट्रेसमेंट
 msgid "Active"
 msgstr "सक्रिय"
 
+#: src/domain/trade/resent-margin-setting.ts
+#: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Active asset data is unavailable"
@@ -4242,6 +4244,7 @@ msgstr "शुद्ध उधार शेष"
 msgid "Leverage"
 msgstr "Leverage"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Leverage changed before margin mode update"
 msgstr "मार्जिन मोड अपडेट से पहले लीवरेज बदल गया"
@@ -4612,6 +4615,7 @@ msgstr "मार्जिन कम होने से रद्द"
 msgid "Margin mode"
 msgstr "Margin मोड"
 
+#: src/domain/trade/resent-margin-setting.ts
 #: src/hooks/trade/use-asset-leverage.ts
 msgid "Margin mode changed before leverage update"
 msgstr "लीवरेज अपडेट से पहले मार्जिन मोड बदल गया"
