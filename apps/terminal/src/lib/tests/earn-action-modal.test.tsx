@@ -791,7 +791,7 @@ describe("earn action modal", () => {
 			const maxButton = container.querySelector<HTMLButtonElement>('[data-testid="max"]');
 			act(() => maxButton?.click());
 			const filled = getInput(container).value;
-			expect(Number(filled)).toBe(Number(hypeSupplied));
+			expect(filled.replace(/0$/, "")).toBe(hypeSupplied);
 			expect(maxButton?.textContent?.replaceAll(",", "")).toBe(`Max: ${filled} HYPE`);
 		},
 	);
