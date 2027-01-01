@@ -180,6 +180,54 @@ describe("get_candles", () => {
 		await session.close();
 	});
 
+	describe("past the 5,000 candles the exchange keeps", () => {
+		const MINUTE = 60_000;
+		const OLDEST_KEPT = NOW - 4999 * MINUTE;
+		const kept = (body: Record<string, unknown>) => {
+			const { startTime, endTime } = body.req as { startTime: number; endTime: number };
+			const first = Math.max(OLDEST_KEPT, Math.ceil(startTime / MINUTE) * MINUTE);
+			const count = Math.max(0, Math.floor((Math.min(endTime, NOW) - first) / MINUTE) + 1);
+			return Array.from({ length: count }, (_, index) => candle(first + index * MINUTE));
+		};
+		const read = async (endTime: number, limit = 100) => {
+			const session = await connect({ routes: { candleSnapshot: kept } });
+			const { structured } = await callOk(session, "get_candles", {
+				market: "perp:BTC",
+				interval: "1m",
+				limit,
+				endTime: new Date(endTime).toISOString(),
+			});
+			await session.close();
+			return structured as { candles: unknown[]; note: string | null; olderEndTime: string | null };
+		};
+
+		test.each([
+			["empty answer", NOW - 16 * 24 * 60 * MINUTE, 0],
+			["answer cut short", OLDEST_KEPT + 40 * MINUTE, 41],
+		])("an %s says why", async (_, endTime, count) => {
+			const result = await read(endTime);
+			expect(result.candles).toHaveLength(count);
+			expect(result.olderEndTime).toBeNull();
+			expect(result.note).toContain("5,000 most recent candles");
+			expect(result.note).toContain("longer interval");
+		});
+
+		test("a full page has no note, the last one the exchange keeps included", async () => {
+			expect((await read(NOW)).note).toBeNull();
+			const last = await read(OLDEST_KEPT + 99 * MINUTE);
+			expect(last.candles).toHaveLength(100);
+			expect(last.note).toBeNull();
+			expect((await read(Date.parse(last.olderEndTime as string))).note).toContain("5,000");
+		});
+
+		test("a short answer inside the kept range, as in a new market, is not blamed on the limit", async () => {
+			const session = await connect({ routes: { candleSnapshot: () => [candle(NOW)] } });
+			const { structured } = await callOk(session, "get_candles", { market: "perp:BTC", interval: "1m" });
+			expect(structured).toMatchObject({ note: null, olderEndTime: null });
+			await session.close();
+		});
+	});
+
 	test("a bad time or interval is INVALID_ARGUMENT, a broken candle UPSTREAM_INVALID", async () => {
 		const session = await connect({ routes: { candleSnapshot: () => [{ ...candle(NOW), c: null }] } });
 		expect(

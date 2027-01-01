@@ -6,6 +6,10 @@ import { type Candle, readCandles } from "../upstream.ts";
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
+/** `candleSnapshot` serves only this many of the newest candles of each interval, however far back it is asked. */
+const RETAINED_CANDLES = 5000;
+const RETENTION_NOTE =
+	"Hyperliquid serves only the 5,000 most recent candles of each interval, and part of the time asked for is older. Missing candles there do not mean that there was no trading. For older prices use a longer interval.";
 const MINUTE_MS = 60_000;
 /** Interval lengths; a month is taken as 31 days so the requested window always covers enough candles. */
 export const CANDLE_INTERVALS: Readonly<Record<string, number>> = {
@@ -35,7 +39,7 @@ export const getCandles: ToolDefinition = {
 	name: "get_candles",
 	title: "Get candles",
 	description:
-		"Read OHLCV rows oldest first. Check columns and lastCandleOpen. Use olderEndTime as endTime for earlier candles.",
+		"Read OHLCV rows oldest first. Check columns, lastCandleOpen and note. Use olderEndTime as endTime for earlier candles.",
 	inputSchema: objectArguments(
 		{
 			market: MARKET_ARGUMENT,
@@ -57,6 +61,7 @@ export const getCandles: ToolDefinition = {
 		lastCandleOpen: S.boolean,
 		truncated: S.boolean,
 		olderEndTime: S.nullableString,
+		note: S.nullableString,
 	}),
 	async run(args, context) {
 		const interval = args.interval as string;
@@ -64,13 +69,15 @@ export const getCandles: ToolDefinition = {
 		const now = context.now();
 		const endTime = Math.min(readTimeArgument("endTime", args.endTime) ?? now, now);
 		const { market } = await context.markets.resolve(args.market as string, context.scope);
-		const startTime = Math.max(0, endTime - limit * (CANDLE_INTERVALS[interval] as number));
+		const intervalMs = CANDLE_INTERVALS[interval] as number;
+		const startTime = Math.max(0, endTime - limit * intervalMs);
 		const request = { coin: market.coin, interval, startTime, endTime };
 		const raw = await context.info.post({ type: "candleSnapshot", req: request }, context.scope);
 		const candles = readCandles(raw, request)
 			.filter((candle) => candle.openTime <= endTime)
 			.sort((left, right) => left.openTime - right.openTime)
 			.slice(-limit);
+		const pastRetention = candles.length < limit && startTime < now - RETAINED_CANDLES * intervalMs;
 		const newestFirst = [...candles].reverse();
 		const render = (kept: readonly Candle[]) => {
 			const rows = [...kept].reverse().map(toRow);
@@ -86,6 +93,7 @@ export const getCandles: ToolDefinition = {
 				lastCandleOpen: candles.length > 0 && (candles.at(-1) as Candle).closeTime >= now,
 				truncated,
 				olderEndTime: mayHaveOlder ? new Date((oldest as number) - 1).toISOString() : null,
+				note: pastRetention ? RETENTION_NOTE : null,
 			};
 		};
 		return fitPrefix(newestFirst, render).result;

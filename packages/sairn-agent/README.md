@@ -6,7 +6,7 @@ The seven read-and-draft MCP tools of Sairn for Agents, stage 1 (plan §14; [ADR
 | --- | --- | --- |
 | `get_markets` | `metaAndAssetCtxs`, `spotMetaAndAssetCtxs` | Market IDs, asset IDs, precision, minimum value, `canDraft`; at most 50 per call, `truncated` and `matched` say how many more match |
 | `get_quote` | the two above, `l2Book` | Best bid and ask, mid from the book, mark, oracle, 24h change and volume, hourly funding and the next funding time, up to 20 levels per side |
-| `get_candles` | `candleSnapshot` | Up to 500 rows `[openTimeMs, open, high, low, close, volume]`, oldest first; `olderEndTime` pages back |
+| `get_candles` | `candleSnapshot` | Up to 500 rows `[openTimeMs, open, high, low, close, volume]`, oldest first; `olderEndTime` pages back. The exchange serves only the 5,000 most recent candles of an interval: when the window starts before them and fewer than `limit` came back, `note` says so |
 | `get_account` | `userAbstraction`, `clearinghouseState`, `spotClearinghouseState`, `frontendOpenOrders` | Account mode, equity and its basis, available USDC, spot balances, main-DEX perp positions with liquidation distance and, only when `include` names them, open orders (100 each, `omitted` counts the rest) |
 | `get_history` | `userFills`, `userFunding`, `historicalOrders` | Fills, funding payments or past orders (by the time they were placed), newest first, 200 per call, `nextCursor` (funding's carries the first page's window); `source` marks AI order IDs |
 | `draft_order` | the market lists | `draftId`, a summary that says the order is not submitted, `confirmUrl`, expiry, estimates and warnings |
