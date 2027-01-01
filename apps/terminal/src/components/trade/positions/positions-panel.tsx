@@ -7,7 +7,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { PORTFOLIO_TRANSFERS_TAB } from "@/config/account-ledger";
 import { DEFAULT_QUOTE_TOKEN, HL_ALL_DEXS } from "@/config/app";
 import { POSITIONS_TABS } from "@/config/trade";
-import { getSpotBalance, isQuoteBalanceSharedWithPerps } from "@/domain/trade/balances";
+import {
+	getManualPerpBalanceRows,
+	getPerpDexAccounts,
+	getSpotBalance,
+	isQuoteBalanceSharedWithPerps,
+} from "@/domain/trade/balances";
 import { getFundsAvailabilityNotice, isFundsActionRestricted } from "@/domain/trade/data-presentation";
 import {
 	ALL_POSITION_MARKETS,
@@ -289,7 +294,13 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 		const isSharedQuoteCountedAsSpot =
 			isQuoteBalanceSharedWithPerps(accountAbstraction) &&
 			toNumberOrZero(getSpotBalance(spotBalances, DEFAULT_QUOTE_TOKEN)?.total) > 0;
-		if (perpAccountValue > 0 && !isSharedQuoteCountedAsSpot) count++;
+		if (accountAbstraction === "disabled") {
+			count = getManualPerpBalanceRows({
+				accounts: getPerpDexAccounts(defaultBalances),
+				collateralTokenByDex: new Map(),
+				selectedDex: defaultBalances.dex,
+			}).length;
+		} else if (perpAccountValue > 0 && !isSharedQuoteCountedAsSpot) count++;
 		if (spotBalances.length) {
 			for (const b of spotBalances) {
 				if (toNumberOrZero(b.total) > 0) count++;
@@ -299,9 +310,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 	}, [
 		accountAbstraction,
 		balancesError,
-		defaultBalances.isDataStale,
-		defaultBalances.perpStateStatus,
-		defaultBalances.spotStateStatus,
+		defaultBalances,
 		hasAllDexsSnapshot,
 		hasSpotStateSnapshot,
 		isConnected,

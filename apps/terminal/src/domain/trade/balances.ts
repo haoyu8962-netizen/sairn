@@ -3,7 +3,13 @@ import Big from "big.js";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { isSupportedAccountAbstraction } from "@/domain/trade/account-abstraction";
 import type { AssetAvailabilityStatus } from "@/domain/trade/order/availability";
-import type { AccountAbstraction, MarginSummary, PerpPosition, SpotBalance } from "@/hooks/trade/use-account-balances";
+import type {
+	AccountAbstraction,
+	AccountBalances,
+	MarginSummary,
+	PerpPosition,
+	SpotBalance,
+} from "@/hooks/trade/use-account-balances";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
 import { toBig, toSafeBig } from "@/lib/trade/numbers";
 import type { Side } from "@/lib/trade/types";
@@ -36,6 +42,8 @@ export interface SpotBalanceData {
 export interface BalanceRow {
 	asset: string;
 	type: "perp" | "spot";
+	/** The DEX whose own account the row is, `""` for the main one. Set only in Manual mode, where each DEX has one. */
+	dex?: string;
 	available: string;
 	transferable: string;
 	tradeAvailable?: string | null;
@@ -125,7 +133,7 @@ export function addSpotMarketPriceAliases(
  * holds only while the price stream and the spot catalog are current; before that, the value is unknown (`null`).
  */
 function getSpotUsdValue(
-	balance: SpotBalance,
+	balance: Pick<SpotBalance, "coin" | "total">,
 	tokenUsdPrices?: TokenUsdPrices,
 	tokenUsdPricesReady = true,
 ): string | null {
@@ -725,10 +733,76 @@ export function getPerpBalanceRows(
 			tradeAvailable,
 			inOrder,
 			total: total.toString(),
-			usdValue: total.toString(),
+			usdValue: getSpotUsdValue(
+				{ coin: quoteToken, total: total.toString() },
+				options?.tokenUsdPrices,
+				options?.tokenUsdPricesReady,
+			),
 			entryNtl: total.toString(),
 		},
 	];
+}
+
+export interface PerpDexAccount {
+	dex: string;
+	marginSummary: MarginSummary | null;
+	perpSummary: PerpSummary | null;
+	withdrawable: string;
+}
+
+/** Every DEX account of a snapshot; `balances` supplies its own DEX when only the REST fallback knows it. */
+export function getPerpDexAccounts(
+	balances: Pick<
+		AccountBalances,
+		"allDexClearinghouseStates" | "dex" | "marginSummary" | "perpSummary" | "withdrawable"
+	>,
+): PerpDexAccount[] {
+	const accounts: PerpDexAccount[] = balances.allDexClearinghouseStates.map(([dex, state]) => ({
+		dex,
+		marginSummary: state.marginSummary,
+		perpSummary: state.crossMarginSummary,
+		withdrawable: state.withdrawable,
+	}));
+	if (accounts.some((account) => account.dex === balances.dex)) return accounts;
+	const { dex, marginSummary, perpSummary, withdrawable } = balances;
+	return [...accounts, { dex, marginSummary, perpSummary, withdrawable }];
+}
+
+const UNKNOWN_COLLATERAL_ASSET = "—";
+
+/**
+ * A Manual account holds a separate balance on every DEX, so each one with a value is a row whatever market is
+ * selected. The trade capacity belongs to the selected market, hence to its DEX's row alone. A DEX the market
+ * catalog does not know yet has no token name and no USD value.
+ */
+export function getManualPerpBalanceRows({
+	accounts,
+	collateralTokenByDex,
+	selectedDex,
+	tokenUsdPrices,
+	tokenUsdPricesReady,
+	tradeAvailable,
+}: {
+	accounts: readonly PerpDexAccount[];
+	collateralTokenByDex: ReadonlyMap<string, string>;
+	selectedDex: string;
+	tokenUsdPrices?: TokenUsdPrices;
+	tokenUsdPricesReady?: boolean;
+	tradeAvailable?: string | null;
+}): BalanceRow[] {
+	return accounts.flatMap(({ dex, marginSummary, perpSummary, withdrawable }) => {
+		const collateralToken = collateralTokenByDex.get(dex);
+		const rows = getPerpBalanceRows(perpSummary, undefined, "disabled", withdrawable, {
+			marginSummary,
+			quoteToken: collateralToken,
+			tokenUsdPrices,
+			tokenUsdPricesReady,
+			tradeAvailable: dex === selectedDex ? tradeAvailable : undefined,
+		});
+		return rows.map((row) =>
+			collateralToken ? { ...row, dex } : { ...row, dex, asset: UNKNOWN_COLLATERAL_ASSET, usdValue: null },
+		);
+	});
 }
 
 export function getSpotBalanceRows(

@@ -8,6 +8,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- In a Manual account, Balances now lists the balance of every perp DEX whatever market you have open, on desktop and on
+  phones. With a HIP-3 market selected, the main trading balance used to disappear, and an account with funds could be
+  told that it had none and should deposit. Each HIP-3 balance carries its DEX's name and is valued in its own collateral.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.

@@ -9,6 +9,7 @@ import {
 	getAccountEquityValue,
 	getAvailableFromTotals,
 	getBalanceRowDisplayAvailable,
+	getManualPerpBalanceRows,
 	getPerpBalanceRows,
 	getPerpRiskSummaryUsdValue,
 	getPerpRiskSummaryValue,
@@ -21,6 +22,7 @@ import {
 	getTokenAmountUsdValue,
 	getUnifiedAccountMarginRatioValue,
 	isQuoteBalanceSharedWithPerps,
+	type PerpDexAccount,
 } from "@/domain/trade/balances";
 import type { SpotBalance } from "@/hooks/trade/use-account-balances";
 
@@ -304,6 +306,45 @@ describe("trade balances", () => {
 		expect(unknown.hasSpotFundsWhenPerpWithdrawableZero).toBe(false);
 		expect(getPerpBalanceRows({ accountValue: "10" }, undefined, "dexAbstraction")).toEqual([]);
 		expect(getSpotBalanceRows([settledSpotUsdcBalance], "unknown")).toEqual([]);
+	});
+
+	it("values every DEX of a Manual account in its own collateral and gives trade capacity to the selected one", () => {
+		const account = (dex: string, accountValue: string, withdrawable: string): PerpDexAccount => ({
+			dex,
+			marginSummary: { accountValue, totalMarginUsed: "0", totalNtlPos: "0", totalRawUsd: accountValue },
+			perpSummary: { accountValue, totalMarginUsed: "0", totalNtlPos: "0" },
+			withdrawable,
+		});
+		const rows = getManualPerpBalanceRows({
+			accounts: [
+				account("", "10000", "9000"),
+				account("xyz", "0", "0"),
+				account("flx", "0.0", "0"),
+				account("km", "40", "30"),
+				account("hyna", "7", "7"),
+				account("new", "3", "3"),
+			],
+			collateralTokenByDex: new Map([
+				["", "USDC"],
+				["xyz", "USDC"],
+				["flx", "USDH"],
+				["km", "USDH"],
+				["hyna", "USDE"],
+			]),
+			selectedDex: "xyz",
+			tokenUsdPrices: { USDH: "0.5" },
+			tradeAvailable: "12",
+		});
+
+		expect(
+			rows.map((row) => [row.dex, row.asset, row.total, getBalanceRowDisplayAvailable(row), row.usdValue]),
+		).toEqual([
+			["", "USDC", "10000", "9000", "10000"],
+			["xyz", "USDC", "0", "12", "0"],
+			["km", "USDH", "40", "30", "20"],
+			["hyna", "USDE", "7", "7", "0"],
+			["new", "—", "3", "3", null],
+		]);
 	});
 
 	it("uses the API withdrawable for perp available and derives the open-order hold", () => {

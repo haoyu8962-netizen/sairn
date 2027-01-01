@@ -68,6 +68,7 @@ export function MobileBalancesTab() {
 	function isTransferEligible(row: (typeof balances)[number]): boolean {
 		return (
 			internalTransfersEnabled &&
+			!row.dex &&
 			(row.type === "spot" || perpFundsActionsEnabled) &&
 			row.asset === DEFAULT_QUOTE_TOKEN &&
 			isTradingToolbarBalancePositive(row.transferable)
@@ -138,7 +139,7 @@ export function MobileBalancesTab() {
 
 						return (
 							<article
-								key={`${row.type}-${row.asset}`}
+								key={`${row.type}-${row.dex ?? ""}-${row.asset}`}
 								className="flex min-h-[57px] flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-market-close-stroke-card px-3.5 py-3 transition-colors duration-[120ms] active:bg-market-close-hover"
 							>
 								<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -150,7 +151,7 @@ export function MobileBalancesTab() {
 									/>
 									{showBalanceAccountType ? (
 										<span className="shrink-0 text-[10px] font-medium text-market-close-subtle">
-											{row.type === "perp" ? t`Trading` : t`Spot`}
+											{row.dex || (row.type === "perp" ? t`Trading` : t`Spot`)}
 										</span>
 									) : null}
 								</div>

@@ -19,6 +19,7 @@ const testState = vi.hoisted(() => ({
 	preloadLazyComponent: vi.fn(),
 	setPositionsActiveTab: vi.fn(),
 	snapshotsReady: true,
+	dexAccountValues: {} as Record<string, string>,
 	spotBalances: [{ coin: "USDC", total: "2" }],
 }));
 
@@ -45,11 +46,28 @@ const accountBalances = {
 	portfolioMarginRatio: null,
 };
 
+function getDexState(accountValue: string) {
+	const summary = { accountValue, totalNtlPos: "0", totalMarginUsed: "0", totalRawUsd: accountValue };
+	return { marginSummary: summary, crossMarginSummary: summary, perpSummary: summary, withdrawable: accountValue };
+}
+
+function getMainDexBalances() {
+	const mainValue = testState.dexAccountValues[""];
+	return {
+		...(mainValue === undefined ? undefined : getDexState(mainValue)),
+		allDexClearinghouseStates: Object.entries(testState.dexAccountValues).map(([dex, value]) => [
+			dex,
+			getDexState(value),
+		]),
+	};
+}
+
 vi.mock("@/hooks/trade/use-account-balances", () => ({
 	isSupportedAccountAbstraction: (value: unknown) =>
 		value === "disabled" || value === "unifiedAccount" || value === "portfolioMargin",
 	useDefaultDexBalances: () => ({
 		...accountBalances,
+		...getMainDexBalances(),
 		accountAbstraction: testState.accountAbstraction,
 		spotBalances: testState.spotBalances,
 		hasAllDexsSnapshot: testState.snapshotsReady,
@@ -196,6 +214,7 @@ describe("desktop positions panel shell", () => {
 	beforeEach(() => {
 		testState.accountAbstraction = "disabled";
 		testState.spotBalances = [{ coin: "USDC", total: "2" }];
+		testState.dexAccountValues = {};
 		testState.activeTab = "positions";
 		testState.depositAvailable = true;
 		testState.depositUnavailableReason = null;
@@ -279,8 +298,29 @@ describe("desktop positions panel shell", () => {
 			],
 			label: "Balances(2)",
 		},
-	])("$name", ({ accountAbstraction, spotBalances, label }) => {
-		Object.assign(testState, { accountAbstraction, spotBalances });
+		{
+			name: "counts every funded DEX of a Manual account",
+			accountAbstraction: "disabled" as const,
+			dexAccountValues: { "": "100", xyz: "25", km: "0", flx: "3" },
+			spotBalances: [{ coin: "USDC", total: "2" }],
+			label: "Balances(4)",
+		},
+		{
+			name: "counts the HIP-3 balance of a Manual account whose main DEX is empty",
+			accountAbstraction: "disabled" as const,
+			dexAccountValues: { "": "0", xyz: "25" },
+			spotBalances: [],
+			label: "Balances(1)",
+		},
+		{
+			name: "counts the shared USDC of a unified account once whatever its DEXs hold",
+			accountAbstraction: "unifiedAccount" as const,
+			dexAccountValues: { "": "100", xyz: "25" },
+			spotBalances: [{ coin: "USDC", total: "2" }],
+			label: "Balances(1)",
+		},
+	])("$name", ({ label, ...account }) => {
+		Object.assign(testState, account);
 		render();
 
 		expect(container.querySelector('[role="tab"]')?.textContent).toBe(label);

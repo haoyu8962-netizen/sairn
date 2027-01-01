@@ -1,0 +1,236 @@
+// @vitest-environment jsdom
+
+import { i18n } from "@lingui/core";
+import { act, type ReactNode } from "react";
+import type { Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MobileBalancesTab } from "@/components/trade/mobile/mobile-balances-tab";
+import { BalancesTab } from "@/components/trade/positions/balances-tab";
+import { createI18nRoot } from "./harness/react";
+
+const OWNER = "0x1111111111111111111111111111111111111111";
+const MAIN_MARKET = { kind: "perp", name: "BTC" };
+const XYZ_MARKET = { kind: "builderPerp", name: "xyz:TSLA", dex: "xyz", quoteToken: { index: 0, name: "USDC" } };
+const KM_MARKET = { kind: "builderPerp", name: "km:US500", dex: "km", quoteToken: { index: 360, name: "USDH" } };
+const EMPTY_MESSAGE = "No balances found. Deposit funds to start trading.";
+
+const state = vi.hoisted(() => ({
+	builderPerp: [] as unknown[],
+	dexValues: {} as Record<string, string>,
+	hideSmall: false,
+	market: undefined as unknown,
+	mode: "disabled",
+	prices: {} as Record<string, string>,
+	priceStatus: "success",
+	spotBalances: [] as unknown[],
+	tradeAvailable: "0",
+}));
+
+function dexState(accountValue: string) {
+	const summary = { accountValue, totalNtlPos: "0", totalRawUsd: accountValue, totalMarginUsed: "0" };
+	return {
+		marginSummary: summary,
+		crossMarginSummary: summary,
+		crossMaintenanceMarginUsed: "0",
+		withdrawable: accountValue,
+		assetPositions: [],
+		time: 1,
+	};
+}
+
+vi.mock("@/components/trade/components/asset-display", () => ({
+	AssetDisplay: ({ coin }: { coin: string }) => <span>{coin}</span>,
+}));
+vi.mock("@/components/ui/scroll-area", () => ({
+	ScrollArea: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("@/hooks/wallet/use-wallet-session", () => ({
+	useWalletSession: () => ({
+		address: OWNER,
+		isConnected: true,
+		isResolving: false,
+		hasWalletAccess: true,
+		sessionMode: "wallet",
+	}),
+}));
+vi.mock("@/lib/hyperliquid", () => ({
+	getAccountLedgerRefreshKey: () => undefined,
+	useInfo: (method: string) => ({
+		status: "success",
+		data: method === "userAbstraction" ? state.mode : undefined,
+	}),
+	useMarkets: () => ({ builderPerp: state.builderPerp }),
+	useSubscription: (method: string) => ({
+		data:
+			method === "allDexsClearinghouseState"
+				? {
+						user: OWNER,
+						clearinghouseStates: Object.entries(state.dexValues).map(([dex, value]) => [dex, dexState(value)]),
+					}
+				: method === "spotState"
+					? { user: OWNER, spotState: { balances: state.spotBalances } }
+					: undefined,
+		isStale: false,
+		status: "active",
+		lastMessageAt: 1,
+	}),
+}));
+vi.mock("@/lib/hyperliquid/hooks/useMarketsInfo", () => ({ useSelectedMarketInfo: () => ({ data: state.market }) }));
+vi.mock("@/hooks/trade/use-active-asset-data", () => ({
+	useActiveAssetData: () => ({
+		data: { availableToTrade: [state.tradeAvailable, state.tradeAvailable] },
+		market: state.market,
+		status: "success",
+	}),
+}));
+vi.mock("@/hooks/trade/use-spot-token-usd-prices", () => ({
+	useSpotTokenUsdPriceState: () => ({ prices: state.prices, status: state.priceStatus }),
+}));
+vi.mock("@/hooks/use-geo-restriction", () => ({ useGeoRestriction: () => ({ actionsBlocked: false }) }));
+vi.mock("@/hooks/trade/use-deposit-availability", () => ({
+	useDepositAvailability: () => ({ available: true, path: "external", reason: null }),
+}));
+vi.mock("@/hooks/trade/use-funds-action-availability", () => ({
+	useFundsActionAvailability: () => ({
+		internalTransfer: { available: true, reason: null, unavailableReason: null },
+		withdrawal: { available: true, reason: null, unavailableReason: null },
+	}),
+}));
+vi.mock("@/lib/hyperliquid/markets/use-spot-tokens", () => ({ useSpotTokens: () => ({ getToken: () => undefined }) }));
+vi.mock("@/stores/use-global-modal-store", () => ({
+	useDepositModalActions: () => ({ open: vi.fn() }),
+	useSwapModalActions: () => ({ open: vi.fn() }),
+}));
+vi.mock("@/stores/use-global-settings-store", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/stores/use-global-settings-store")>()),
+	useHideSmallBalances: () => state.hideSmall,
+}));
+vi.mock("@/components/trade/positions/send-modal", () => ({ SendModal: () => null }));
+vi.mock("@/components/trade/positions/transfer-modal", () => ({ TransferModal: () => null }));
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+describe.each([
+	{ surface: "desktop", Tab: BalancesTab, rowSelector: "tbody tr", mainActions: ["To Spot", "Send", "Withdraw"] },
+	{ surface: "phone", Tab: MobileBalancesTab, rowSelector: "article", mainActions: ["Transfer"] },
+])("$surface Balances of a Manual account", ({ surface, Tab, rowSelector, mainActions }) => {
+	let container: HTMLDivElement;
+	let root: Root;
+
+	beforeEach(() => {
+		i18n.loadAndActivate({ locale: "en", messages: {} });
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createI18nRoot(container);
+		state.builderPerp = [XYZ_MARKET, KM_MARKET];
+		state.dexValues = { "": "10000", xyz: "0", km: "0" };
+		state.hideSmall = false;
+		state.market = XYZ_MARKET;
+		state.mode = "disabled";
+		state.prices = {};
+		state.priceStatus = "success";
+		state.spotBalances = [];
+		state.tradeAvailable = "0";
+	});
+
+	afterEach(() => {
+		act(() => root.unmount());
+		container.remove();
+	});
+
+	function renderRows() {
+		act(() => root.render(<Tab />));
+		return [...container.querySelectorAll(rowSelector)].map((row) => ({
+			text: row.textContent ?? "",
+			actions: [...row.querySelectorAll("button")].map((button) => button.textContent?.trim()),
+		}));
+	}
+
+	it("lists the main DEX balance on a main DEX market", () => {
+		state.market = MAIN_MARKET;
+		const rows = renderRows();
+		expect(rows).toHaveLength(1);
+		expect(rows[0].text).toContain("USDCTrading");
+		expect(rows[0].text).toMatch(/\$10(,000|(\.00)?K)/);
+		expect(rows[0].actions).toEqual(mainActions);
+	});
+
+	it("keeps the main DEX balance and its actions when a HIP-3 market is selected", () => {
+		const rows = renderRows();
+		expect(container.textContent).not.toContain(EMPTY_MESSAGE);
+		expect(rows).toHaveLength(1);
+		expect(rows[0].text).toContain("USDCTrading");
+		expect(rows[0].text).toMatch(/\$10(,000|(\.00)?K)/);
+		expect(rows[0].actions).toEqual(mainActions);
+	});
+
+	it("lists every funded DEX under its own name and offers funds actions only for the main DEX", () => {
+		state.dexValues = { "": "10000", xyz: "25", km: "40" };
+		state.prices = { USDH: "0.5" };
+		state.tradeAvailable = "75";
+		const rows = renderRows();
+		expect(rows).toHaveLength(3);
+
+		expect(rows[0].text).toContain("USDCTrading");
+		expect(rows[0].text).toContain("10,000.00");
+		expect(rows[1].text).toContain("USDCxyz");
+		expect(rows[1].text).toContain("75.00");
+		expect(rows[1].text).toContain("$25.00");
+		expect(rows[2].text).toContain("USDHkm");
+		expect(rows[2].text).toContain("40.00");
+		expect(rows[2].text).toContain("$20.00");
+		expect(rows.map((row) => row.actions)).toEqual([mainActions, [], []]);
+	});
+
+	it("lists the same rows whichever market is selected", () => {
+		state.dexValues = { "": "10000", xyz: "25", km: "40" };
+		state.prices = { USDH: "0.5" };
+		state.tradeAvailable = "1";
+		const names = [MAIN_MARKET, XYZ_MARKET, KM_MARKET].map((market) => {
+			state.market = market;
+			return renderRows().map((row) => /^(USD[CH])(Trading|xyz|km)/.exec(row.text)?.[0]);
+		});
+		expect(names).toEqual(Array(3).fill(["USDCTrading", "USDCxyz", "USDHkm"]));
+	});
+
+	it("leaves the value of a DEX unknown until its collateral has a price or a name", () => {
+		state.dexValues = { "": "0", xyz: "0", km: "40", new: "7" };
+		state.priceStatus = "loading";
+		const rows = renderRows();
+		expect(rows).toHaveLength(2);
+		expect(rows[0].text).toContain("USDHkm");
+		expect(rows[1].text).toContain("—new");
+		for (const row of rows) expect(row.text).not.toContain("$");
+	});
+
+	it("does not call the account empty from a snapshot without the main DEX", () => {
+		state.dexValues = { xyz: "0", km: "0" };
+		expect(renderRows()).toEqual([]);
+		expect(container.textContent).not.toContain(EMPTY_MESSAGE);
+		expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+	});
+
+	it("still calls an account with nothing on any DEX empty", () => {
+		state.dexValues = { "": "0", xyz: "0", km: "0.0" };
+		expect(renderRows()).toEqual([]);
+		expect(container.textContent).toContain(EMPTY_MESSAGE);
+	});
+
+	it("keeps one shared row in unified mode", () => {
+		state.mode = "unifiedAccount";
+		state.dexValues = { "": "100", xyz: "200", km: "300" };
+		state.spotBalances = [{ coin: "USDC", token: 0, total: "500", hold: "0", entryNtl: "0" }];
+		const rows = renderRows();
+		expect(rows).toHaveLength(1);
+		expect(rows[0].text).toContain("$500.00");
+		expect(rows[0].text).not.toMatch(/Trading|xyz|km/);
+	});
+
+	it("hides a small DEX balance by its USD value where Hide small exists", () => {
+		state.hideSmall = true;
+		state.dexValues = { "": "10000", xyz: "6", km: "6" };
+		state.prices = { USDH: "0.5" };
+		const names = renderRows().map((row) => /^USD[CH](Trading|xyz|km)/.exec(row.text)?.[1]);
+		expect(names).toEqual(surface === "desktop" ? ["Trading", "xyz"] : ["Trading", "xyz", "km"]);
+	});
+});
