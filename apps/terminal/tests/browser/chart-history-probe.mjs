@@ -182,6 +182,33 @@ async function openChart(outsideRequests) {
 	return chart;
 }
 
+function returnSoonAfterEmptyLoad(resolution, interval, barMs) {
+	return async (chart) => {
+		const { call, closeBar, hasNoError, loaded, requested, shows, subscribed } = chart;
+		await call("setUntraded", "HYPE", 0);
+		await call("setResolution", resolution);
+		await loaded("BTC", resolution);
+		await call("setHeld", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await requested(`HYPE ${interval}`);
+		await call("setMarket", "BTC");
+		await loaded("BTC", resolution);
+		await call("release");
+		await pause(1_000);
+		const bar = await call("openBar", interval);
+		await call("trade", "HYPE", interval, bar, CLOSED);
+		await call("setMarket", "HYPE");
+		await subscribed("HYPE", interval);
+		await closeBar(barMs);
+		await call("trade", "HYPE", interval, bar + barMs, SECOND);
+		await shows("the next trade brings the first one with it", [bar, bar + barMs], [CLOSED, SECOND], 2);
+		await pause(3_000);
+		const asked = (await call("requests")).filter((request) => request === `HYPE ${interval}`).length;
+		check(asked === 3, "the market is loaded once more", asked);
+		await hasNoError("no error covers the chart");
+	};
+}
+
 const scenarios = {
 	"a bar closes during a first load": async ({ call, closeBar, loaded, requested, shows }) => {
 		await call("setHeld", { interval: "3m" });
@@ -266,6 +293,10 @@ const scenarios = {
 		check(asked === 3, "the market is loaded once more", asked);
 		await hasNoError("no error covers the chart");
 	},
+
+	"a market trades first between its empty load and a quick return": returnSoonAfterEmptyLoad("1", "1m", MINUTE),
+
+	"a market trades first between its empty daily load and a quick return": returnSoonAfterEmptyLoad("1D", "1d", DAY),
 
 	"the language changes while a daily chart loads": async (chart) => {
 		const { advance, call, requested, shows } = chart;
