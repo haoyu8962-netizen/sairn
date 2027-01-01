@@ -18,6 +18,7 @@ const testState = vi.hoisted(() => ({
 	builderFeeStatus: "resolved" as "resolved" | "loading" | "refreshing" | "paused" | "failed" | "failedRefresh",
 	signerMode: "owner" as "owner" | "agent",
 	availableBalance: 100,
+	displayAvailableBalance: undefined as string | number | undefined,
 	baseAvailable: 100,
 	availabilityStatus: "success" as "success" | "loading" | "stale" | "error",
 	isAwaitingFirstDeposit: false,
@@ -161,6 +162,7 @@ vi.mock("@/hooks/trade/use-order-entry-data", () => ({
 			availabilityReceivedAt: Date.now(),
 			availabilityStatus: testState.availabilityStatus,
 			availableBalance: testState.availableBalance,
+			displayAvailableBalance: testState.displayAvailableBalance ?? testState.availableBalance,
 			availableBalanceToken: testState.side === "sell" && testState.kind === "spot" ? "BTC" : "USDC",
 			baseToken: "BTC",
 			capabilities: {
@@ -349,6 +351,7 @@ vi.mock("@/stores/use-orderbook-actions-store", () => ({
 }));
 
 import { MobileTradeView } from "@/components/trade/mobile/mobile-trade-view";
+import { deriveOrderEntry } from "@/domain/trade/order/derive";
 import { EntryExecutionError } from "@/domain/trade/order/entry-execution-guard";
 import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
 import { LOADING_INDICATOR_SELECTOR } from "@/lib/tests/harness/loading-indicator";
@@ -739,6 +742,59 @@ describe("MobileTradeView order-size validation accessibility", () => {
 		const available = container.querySelector<HTMLButtonElement>('button[title="Use max available balance"]');
 		expect(available?.getAttribute("aria-label")).toBeNull();
 		expect(available?.textContent).toMatch(/^Available \S+ USDC$/);
+	});
+
+	it.each([
+		["sell", 1.9996, "Available 1.999 BTC"],
+		["sell", 1.5, "Available 1.500 BTC"],
+		["buy", 99.996, "Available 99.99 USDC"],
+	] as const)("never rounds the spot balance a %s can use up past %s", async (side, balance, expected) => {
+		activateLocale("en");
+		testState.kind = "spot";
+		testState.side = side;
+		testState.availableBalance = balance;
+		await renderView(root);
+		const available = container.querySelector<HTMLButtonElement>('button[title="Use max available balance"]');
+		expect(available?.textContent).toBe(expected);
+	});
+
+	it.each([
+		["sell", "Available 200000000.999 BTC"],
+		["buy", "Available 200000000.99 USDC"],
+	] as const)("keeps the balance a spot %s can use exact beyond double precision", async (side, expected) => {
+		activateLocale("en");
+		const { availableBalance, displayAvailableBalance } = deriveOrderEntry({
+			isConnected: true,
+			market: {
+				assetId: 10_000,
+				kind: "spot",
+				name: "BTC/USDC",
+				pairName: "BTC/USDC",
+				quoteToken: { name: "USDC" },
+				szDecimals: 3,
+				tokensInfo: [{ name: "BTC" }, { name: "USDC" }],
+			} as never,
+			side,
+			conversionPrice: 20,
+			markPx: 20,
+			sizeMode: "base",
+			sizeInput: "",
+			spotBalances: [
+				{ coin: "BTC", token: 1, total: "200000001", hold: "0.00000001", entryNtl: "1" },
+				{ coin: "USDC", token: 0, total: "200000001", hold: "0.00000001", entryNtl: "0" },
+			] as never,
+			accountAbstraction: "unifiedAccount",
+			maxTradeSzs: null,
+			availableToTrade: null,
+			marketOrderSizing: null,
+		});
+		testState.kind = "spot";
+		testState.side = side;
+		testState.availableBalance = availableBalance;
+		testState.displayAvailableBalance = displayAvailableBalance;
+		await renderView(root);
+		const available = container.querySelector<HTMLButtonElement>('button[title="Use max available balance"]');
+		expect(available?.textContent?.replaceAll(",", "")).toBe(expected);
 	});
 
 	it("lets the Privy owner enable trading without any wagmi client", async () => {
@@ -1289,6 +1345,7 @@ function setValidPerpScenario() {
 	testState.isSubmitting = false;
 	testState.registerStatus = "idle";
 	testState.availableBalance = 100;
+	testState.displayAvailableBalance = undefined;
 	testState.baseAvailable = 100;
 	testState.availabilityStatus = "success";
 	testState.isAwaitingFirstDeposit = false;

@@ -5,6 +5,7 @@ import {
 	type AccountAbstraction,
 	getAvailableBalanceToken,
 	getSpotBalanceData,
+	getSpotBalanceValues,
 	type SpotBalanceData,
 } from "@/domain/trade/balances";
 import {
@@ -17,6 +18,7 @@ import {
 import type { SpotBalance } from "@/hooks/trade/use-account-balances";
 import { getMarketCapabilities, type MarketCapabilities } from "@/lib/hyperliquid";
 import type { UnifiedMarketInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
+import { toNumberOrZero } from "@/lib/trade/numbers";
 import type { Side, SizeMode } from "@/lib/trade/types";
 import { type EntryPositionSnapshot, getReduceOnlyCapacity, type ReduceOnlyCapacity } from "./reduce-only";
 
@@ -50,7 +52,7 @@ export interface OrderEntryInputs {
 	/** Max trade sizes in base token: [buy, sell]. */
 	maxTradeSzs: [number, number] | null;
 	/** Available to trade in quote token: [buy, sell]. */
-	availableToTrade: [number, number] | null;
+	availableToTrade: readonly [buy: string | number, sell: string | number] | null;
 	marketOrderSizing: MarketOrderSizingInput | null;
 }
 
@@ -63,7 +65,8 @@ export interface OrderEntryDerived {
 	szDecimals: number;
 	availableBalance: number;
 	availableBalanceToken: string;
-	displayAvailableBalance: number;
+	/** `availableBalance` with every digit the exchange sent; a number loses the last ones of a large balance. */
+	displayAvailableBalance: string | number;
 	displayAvailableBalanceToken: string;
 	spotBalance: SpotBalanceData;
 	maxSize: number;
@@ -84,17 +87,14 @@ export interface OrderEntryDerived {
 	sizeModeLabel: string;
 }
 
-function getAvailableBalance(
-	isSpotMarket: boolean,
-	isBuy: boolean,
-	spotBalance: SpotBalanceData,
-	availableLong: number,
-	availableShort: number,
-): number {
+function getExactAvailableBalance(inputs: OrderEntryInputs, isSpotMarket: boolean, isBuy: boolean): string | number {
 	if (isSpotMarket) {
-		return isBuy ? spotBalance.quoteAvailable : spotBalance.baseAvailable;
+		const values = getSpotBalanceValues(inputs.spotBalances, inputs.market, inputs.accountAbstraction, inputs.markPx);
+		return isBuy ? values.quoteAvailable : values.baseAvailable;
 	}
-	return isBuy ? availableLong : availableShort;
+	// Perp availability is authoritative per user, coin, and direction. Shared collateral is not a
+	// substitute because it does not include market-specific caps or the current position state.
+	return inputs.availableToTrade?.[isBuy ? 0 : 1] ?? 0;
 }
 
 function getMaxSizePrice(
@@ -126,11 +126,8 @@ export function deriveOrderEntry(inputs: OrderEntryInputs): OrderEntryDerived {
 		: { baseToken: "", quoteToken: "" };
 	const spotBalance = getSpotBalanceData(inputs.spotBalances, inputs.market, inputs.accountAbstraction, inputs.markPx);
 	const availableBalanceToken = getAvailableBalanceToken(inputs.market, inputs.side);
-	// Perp availability is authoritative per user, coin, and direction. Shared collateral is not a
-	// substitute because it does not include market-specific caps or the current position state.
-	const [availableLong, availableShort] = inputs.availableToTrade ?? [0, 0];
-	const availableBalance = getAvailableBalance(isSpotMarket, isBuy, spotBalance, availableLong, availableShort);
-	const displayAvailableBalance = availableBalance;
+	const displayAvailableBalance = getExactAvailableBalance(inputs, isSpotMarket, isBuy);
+	const availableBalance = toNumberOrZero(displayAvailableBalance);
 	const maxSizePrice = getMaxSizePrice(inputs, isSpotMarket, isBuy, szDecimals);
 
 	const reduceOnlyCapacity = getReduceOnlyCapacity(

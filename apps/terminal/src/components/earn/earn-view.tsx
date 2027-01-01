@@ -30,6 +30,7 @@ import type { EarnData } from "@/hooks/earn/use-earn-data";
 import { cn } from "@/lib/cn";
 import { formatDateTime, type NumberFormatters, useNumberFormat } from "@/lib/format";
 import type { AccountLedgerRow } from "@/lib/trade/account-ledger";
+import { formatBalanceAmount, formatDebtAmount } from "@/lib/trade/balance-format";
 
 type EarnTab = "supplyBorrow" | "interest" | "history";
 
@@ -449,6 +450,18 @@ function getCells(
 ): Cell[] {
 	const amount = (value: string | undefined) =>
 		row ? formatAssetAmount(accountReady && value !== undefined ? value : "0", row, numberFormat) : PLACEHOLDER;
+	const position = (value: string | undefined, formatAmount: typeof formatBalanceAmount) =>
+		row ? (
+			<bdi dir="ltr">
+				{formatAmount(
+					accountReady && value !== undefined ? value : "0",
+					{ decimals: row.amountDecimals, symbol: row.displayName },
+					numberFormat,
+				)}
+			</bdi>
+		) : (
+			PLACEHOLDER
+		);
 	const cells: Cell[] = [];
 	cells.push({
 		key: "ltv",
@@ -482,7 +495,11 @@ function getCells(
 					translate(msg`N/A`)
 				),
 		});
-		cells.push({ key: "supplied", label: translate(msg`Your Supplied`), value: amount(row?.supplied) });
+		cells.push({
+			key: "supplied",
+			label: translate(msg`Your Supplied`),
+			value: position(row?.supplied, formatBalanceAmount),
+		});
 		if (showInterest) {
 			cells.push({
 				key: "interest",
@@ -497,7 +514,11 @@ function getCells(
 		});
 		return cells;
 	}
-	cells.push({ key: "borrowed", label: translate(msg`Your Borrowed`), value: amount(row?.borrowed) });
+	cells.push({
+		key: "borrowed",
+		label: translate(msg`Your Borrowed`),
+		value: position(row?.borrowed, formatDebtAmount),
+	});
 	if (showInterest) {
 		cells.push({ key: "interest", label: translate(msg`Your Interest Owed`), value: amount(row?.borrowedInterest) });
 	}

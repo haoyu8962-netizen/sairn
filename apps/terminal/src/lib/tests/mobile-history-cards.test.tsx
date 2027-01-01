@@ -889,6 +889,51 @@ describe("mobile history disclosure cards", () => {
 		expect(container.textContent?.match(/Canceled due to insufficient margin/g)).toHaveLength(1);
 	});
 
+	it.each([
+		{ name: "a whole-position stop loss", order: { isPositionTpsl: true, origSz: "0.0" }, shown: "Close Position" },
+		{ name: "a fixed-size stop loss", order: { isPositionTpsl: true, origSz: "0.5" }, shown: "0.5000" },
+		{ name: "a zero size that closes no position", order: { isPositionTpsl: false, origSz: "0.0" }, shown: "0.0000" },
+		{
+			name: "a whole-position take profit limit",
+			order: { orderType: "Take Profit Limit", isPositionTpsl: true, origSz: "0.000000" },
+			shown: "Close Position",
+		},
+		{
+			name: "a trailing stop",
+			order: { orderType: "Trailing Stop Market", isPositionTpsl: true, origSz: "0" },
+			shown: "0.0000",
+		},
+	])("shows the size of $name as $shown and exports it as sent", ({ order, shown }) => {
+		mocks.orders = [
+			{
+				status: "canceled",
+				statusTimestamp: 1_754_350_600_000,
+				order: {
+					coin: "BTC",
+					isTrigger: true,
+					limitPx: "54000",
+					oid: 9,
+					orderType: "Stop Market",
+					reduceOnly: true,
+					side: "A",
+					timestamp: 1_754_350_400_000,
+					triggerPx: "60000",
+					...order,
+				},
+			},
+		];
+		render(<MobileOrdersHistoryTab scrollMode="page" />);
+		act(() => getDisclosureButtons()[0]?.click());
+
+		const label = Array.from(container.querySelectorAll("div")).find(
+			(node) => node.children.length === 0 && node.textContent === "Size",
+		);
+		expect(label?.nextElementSibling?.textContent).toBe(shown);
+		clickButton("Export CSV");
+		const rows = mocks.downloadCsv.mock.calls.at(-1)?.[1] as string[][];
+		expect(rows[1]?.[rows[0]?.indexOf("Size") ?? -1]).toBe(order.origSz);
+	});
+
 	it("keeps full order export available when the recent mobile snapshot is empty", () => {
 		mocks.orders = [];
 		render(<MobileOrdersHistoryTab scrollMode="page" />);

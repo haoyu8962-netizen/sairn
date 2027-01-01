@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
 				coin: string;
 				user: string;
 				leverage: { type: "cross" | "isolated"; value: number; rawUsd?: string };
+				availableToTrade?: [string, string];
 		  }
 		| undefined,
 	isConnected: true,
@@ -213,6 +214,12 @@ describe("useAssetLeverage", () => {
 		if (!mocks.executionGuard) throw new Error("Expected updateLeverage execution guard");
 		return mocks.executionGuard;
 	}
+
+	it("keeps the exchange's exact available-to-trade amounts", () => {
+		setActiveAsset("ETH", "cross");
+		if (mocks.activeAssetData) mocks.activeAssetData.availableToTrade = ["200000000.99999999", "300000000.99999999"];
+		expect(renderHook().availableToTrade).toEqual(["200000000.99999999", "300000000.99999999"]);
+	});
 
 	it.each([corePerp(), builderPerp()])(
 		"sends confirmed $name leverage through the installed SDK exactly once",

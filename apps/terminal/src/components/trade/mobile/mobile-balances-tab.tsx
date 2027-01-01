@@ -14,11 +14,13 @@ import { useFundsActionAvailability } from "@/hooks/trade/use-funds-action-avail
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { useNumberFormat } from "@/lib/format";
 import { useSpotTokens } from "@/lib/hyperliquid/markets/use-spot-tokens";
+import { formatBalanceAmount } from "@/lib/trade/balance-format";
 import { useDepositModalActions, useTransferModalActions } from "@/stores/use-global-modal-store";
 import { AssetDisplay } from "../components/asset-display";
 
 export function MobileBalancesTab() {
-	const { formatToken, formatUSD } = useNumberFormat();
+	const numberFormat = useNumberFormat();
+	const { formatUSD } = numberFormat;
 	const { t } = useLingui();
 	const { getToken } = useSpotTokens();
 	const { open: openDepositModal } = useDepositModalActions();
@@ -141,7 +143,10 @@ export function MobileBalancesTab() {
 											{formatUSD(row.usdValue, { compact: true })}
 										</div>
 										<div className="break-words text-[10px] text-market-close-subtle tabular-nums [overflow-wrap:anywhere]">
-											{t`Available`} {displayAvailable === null ? "—" : formatToken(displayAvailable, decimals)}
+											{t`Available`}{" "}
+											{displayAvailable === null
+												? "—"
+												: formatBalanceAmount(displayAvailable, { decimals }, numberFormat)}
 										</div>
 									</div>
 									{canTransfer || showsDisabledTransfer ? (

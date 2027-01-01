@@ -9,7 +9,7 @@ import { labelTypographyClass } from "@/components/ui/field-label";
 import { NumberInput } from "@/components/ui/number-input";
 import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import { TRADE_PANEL_LABELS } from "@/config/trade-panel-labels";
-import { getSpotBalance, getSpotTransferable, getSpotTransferableValue } from "@/domain/trade/balances";
+import { getSpotBalance, getSpotTransferableValue } from "@/domain/trade/balances";
 import { getCloseOrderFeedbackChildren } from "@/domain/trade/close-order-feedback";
 import type { TrackedOrderParams } from "@/domain/trade/order-tracking";
 import { throwIfAnyResponseError } from "@/domain/trade/orders";
@@ -39,6 +39,7 @@ import { cn } from "@/lib/cn";
 import { useNumberFormat } from "@/lib/format";
 import { type ExchangeParams, useHyperliquid } from "@/lib/hyperliquid";
 import { useMarketsInfo } from "@/lib/hyperliquid/hooks/useMarketsInfo";
+import { formatBalanceAmount } from "@/lib/trade/balance-format";
 import { deriveOrderOutcome } from "@/lib/trade/extract-order-status";
 import { toBig } from "@/lib/trade/numbers";
 import { orderSubmissionFeedback } from "@/lib/trade/order-submission-feedback";
@@ -156,14 +157,6 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 
 	const getTokenBalance = useCallback(
 		(token: string) => {
-			if (!accountDataReady) return 0;
-			const balance = getSpotBalance(spotBalances, token);
-			return getSpotTransferable(balance);
-		},
-		[accountDataReady, spotBalances],
-	);
-	const getTokenBalanceExact = useCallback(
-		(token: string) => {
 			if (!accountDataReady) return "0";
 			const balance = getSpotBalance(spotBalances, token);
 			return getSpotTransferableValue(balance);
@@ -173,7 +166,6 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 
 	const fromBalance = getTokenBalance(fromToken);
 	const toBalance = getTokenBalance(toToken);
-	const fromBalanceExact = getTokenBalanceExact(fromToken);
 
 	const spotMarket = useMemo(() => {
 		if (!fromToken || !toToken) return null;
@@ -249,7 +241,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		bookReceivedAt: orderbookReceivedAt,
 		bookMonotonicReceivedAt: orderbookMonotonicReceivedAt,
 		balanceReceivedAt: spotStateReceivedAt,
-		currentBalance: fromBalanceExact,
+		currentBalance: fromBalance,
 		requiredInput,
 		expectedOrder,
 	});
@@ -267,7 +259,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		bookReceivedAt: orderbookReceivedAt,
 		bookMonotonicReceivedAt: orderbookMonotonicReceivedAt,
 		balanceReceivedAt: spotStateReceivedAt,
-		currentBalance: fromBalanceExact,
+		currentBalance: fromBalance,
 		requiredInput,
 		expectedOrder,
 	};
@@ -333,7 +325,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 	}
 
 	function handleMaxClick() {
-		setAmount(getMaxSwapInput(fromBalanceExact, isBuying, DEFAULT_SWAP_SLIPPAGE_BPS, fromTokenInfo?.szDecimals ?? 6));
+		setAmount(getMaxSwapInput(fromBalance, isBuying, DEFAULT_SWAP_SLIPPAGE_BPS, fromTokenInfo?.szDecimals ?? 6));
 	}
 
 	function handleAmountChange(value: string) {
@@ -417,7 +409,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		}
 	}
 
-	const insufficientBalance = accountDataReady && (toBig(requiredInput)?.gt(fromBalanceExact) ?? false);
+	const insufficientBalance = accountDataReady && (toBig(requiredInput)?.gt(fromBalance) ?? false);
 	const noPairAvailable = fromToken && toToken && !spotMarket;
 	const quoteUnavailable = hasPositiveAmount && Boolean(spotMarket) && Boolean(liveOrderbook) && !quote;
 	const belowMinimumNotional = Boolean(quote?.isBelowMinimumNotional);
@@ -647,7 +639,7 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 interface TokenPanelProps {
 	label: string;
 	inputAmountLabel?: string;
-	balance: number;
+	balance: string;
 	balanceToken: string;
 	balanceLabel: string;
 	amount: string;
@@ -752,15 +744,15 @@ function TokenBalance({
 	show: boolean;
 	editable: boolean;
 	label: string;
-	balance: number;
+	balance: string;
 	balanceToken: string;
 	onMaxClick?: () => void;
 	disabled?: boolean;
 }) {
-	const { formatToken } = useNumberFormat();
+	const numberFormat = useNumberFormat();
 	if (!show) return null;
 
-	const formattedBalance = formatToken(balance, { decimals: 4, symbol: balanceToken });
+	const formattedBalance = formatBalanceAmount(balance, { decimals: 4, symbol: balanceToken }, numberFormat);
 	if (!editable) {
 		return <span className="text-3xs text-fg-muted tabular-nums leading-none">{`${label}: ${formattedBalance}`}</span>;
 	}

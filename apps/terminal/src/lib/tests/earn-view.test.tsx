@@ -246,6 +246,25 @@ describe("earn view", () => {
 		expect(rowActions.every((button) => button.getAttribute("aria-disabled") === "true")).toBe(true);
 	});
 
+	it("cuts your supplied amount down, rounds your debt up and keeps pool totals rounded", () => {
+		const data = createData("ready");
+		const reserves = parseEarnReserves([
+			[0, { ...(RESERVES[0]?.[1] as object), totalSupplied: "500.006", totalBorrowed: "300.004" }],
+		]);
+		const userState = parseEarnUserState({
+			tokenToState: [
+				[0, { borrow: { basis: "10.004", value: "10.004" }, supply: { basis: "99.996", value: "99.996" } }],
+			],
+			healthFactor: null,
+		});
+		if (!reserves || !userState) throw new Error("fixture must parse");
+		render({ ...data, snapshot: buildEarnSnapshot({ reserves, userState, ...data.snapshotInputs }) });
+		const amounts = [...container.querySelectorAll("tbody td")]
+			.map((cell) => cell.textContent)
+			.filter((text) => text?.endsWith(" USDC"));
+		expect(amounts).toEqual(["99.99 USDC", "0.00 USDC", "500.01 USDC", "10.01 USDC", "0.00 USDC", "300.00 USDC"]);
+	});
+
 	it("rewrites reserve and summary figures in place when the number format changes", () => {
 		render(createData("ready"));
 		const table = container.querySelector("table");

@@ -239,7 +239,7 @@ vi.mock("@/domain/trade/balances", async (importOriginal) => {
 			usesSpotStateForPerps: actual.isQuoteBalanceSharedWithPerps(
 				testState.accountAbstraction as Parameters<typeof actual.isQuoteBalanceSharedWithPerps>[0],
 			),
-			spotUsdcAvailable: 0,
+			spotUsdcAvailable: actual.getSpotTransferable(actual.getSpotBalance(testState.spotBalances, "USDC")),
 			withdrawable: Number(testState.withdrawable),
 		}),
 	};
@@ -737,6 +737,7 @@ vi.mock("@/components/trade/tradebox/deposit/withdraw-form", () => ({
 		routingStatus,
 		routingPreflightFailed,
 		showSpotFundsNotice,
+		spotAvailable,
 		prerequisiteError,
 		canSubmit,
 		isPending,
@@ -761,6 +762,7 @@ vi.mock("@/components/trade/tradebox/deposit/withdraw-form", () => ({
 		routingStatus: string;
 		routingPreflightFailed?: boolean;
 		showSpotFundsNotice: boolean;
+		spotAvailable: string;
 	}) => {
 		testState.withdrawSubmit = onSubmit;
 		return createElement(
@@ -772,6 +774,7 @@ vi.mock("@/components/trade/tradebox/deposit/withdraw-form", () => ({
 				"data-max-amount": maxAmount,
 				"data-route-fee": routeFee,
 				"data-show-spot-funds-notice": showSpotFundsNotice,
+				"data-spot-available": spotAvailable,
 				"data-testid": "withdraw-routing-status",
 				"data-status": routingStatus,
 				"data-preflight-failed": routingPreflightFailed,
@@ -1182,6 +1185,18 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 			expect(testState.exchangeErrors.get("sendToEvmWithData")).toBeUndefined();
 		},
 	);
+
+	it("hands the withdraw form the exact USDC free in the Spot account", async () => {
+		testState.modalOpen = true;
+		testState.activeTab = "withdraw";
+		testState.accountAbstraction = "disabled";
+		testState.withdrawable = "0";
+		testState.spotBalances = [{ coin: "USDC", token: 0, total: "200000001", hold: "0.00000001", entryNtl: "0" }];
+		await rerender();
+		const form = container.querySelector('[data-testid="withdraw-routing-status"]');
+		expect(form?.getAttribute("data-show-spot-funds-notice")).toBe("true");
+		expect(form?.getAttribute("data-spot-available")).toBe("200000000.99999999");
+	});
 
 	it("does not enqueue a withdrawal after its modal lifecycle is invalidated", async () => {
 		testState.modalOpen = true;

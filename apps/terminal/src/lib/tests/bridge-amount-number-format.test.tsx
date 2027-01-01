@@ -8,7 +8,7 @@ import { AssetSelectionScreen } from "@/components/trade/tradebox/bridge/asset-s
 import { ConfirmationScreen } from "@/components/trade/tradebox/bridge/confirmation-screen";
 import { SuccessScreen } from "@/components/trade/tradebox/bridge/success-screen";
 import { type NumberFormatLocale, numberSeparatorsByFormatLocale } from "@/config/i18n";
-import { formatSendAmount } from "@/lib/bridge/format";
+import { formatSendAmount, formatTokenBalance } from "@/lib/bridge/format";
 import { getNumberFormatters } from "@/lib/format";
 import type { BridgeToken } from "@/lib/lifi/use-balances";
 import type { BridgeQuote } from "@/lib/lifi/use-quote";
@@ -87,6 +87,28 @@ describe("bridge send amount", () => {
 		["0.000123456789", "0.00012345"],
 	])("keeps %s to five significant digits as %s", (amount, expected) => {
 		expect(formatSendAmount(amount, getNumberFormatters())).toBe(expected);
+	});
+});
+
+describe("bridge wallet balance", () => {
+	it.each([
+		["999999", "0.9999"],
+		["999999999", "999.999"],
+		["1234999999", "1,234.99"],
+		["1500000", "1.500"],
+		["999", "<0.001"],
+	])("never shows %s micro-USDC as more than it is", (amount, expected) => {
+		expect(formatTokenBalance(amount, 6, getNumberFormatters())).toBe(expected);
+	});
+
+	it.each([
+		["9".repeat(24), 24, "0.9999"],
+		[`999${"9".repeat(24)}`, 24, "999.999"],
+		[`999${"9".repeat(30)}`, 30, "999.999"],
+		[`1${"0".repeat(24)}`, 24, "1.000"],
+		["5", 0, "5.000"],
+	])("never rounds %s atomic units of a %s-decimal token up", (amount, decimals, expected) => {
+		expect(formatTokenBalance(amount, decimals, getNumberFormatters())).toBe(expected);
 	});
 });
 
@@ -239,11 +261,11 @@ describe("bridge amounts", () => {
 		act(() => root.render(<AssetSelectionScreen address={ADDRESS} onSelect={vi.fn()} />));
 		const balances = () =>
 			[...container.querySelectorAll("button div.text-right > div:first-child")].map((node) => node.textContent);
-		expect(balances()).toEqual(["1,234.57", "<0.001"]);
+		expect(balances()).toEqual(["1,234.56", "<0.001"]);
 
 		testState.formatLocale = "de-DE";
 		act(() => notifyNumberFormatChange());
-		expect(balances()).toEqual(["1.234,57", "<0,001"]);
+		expect(balances()).toEqual(["1.234,56", "<0,001"]);
 
 		act(() =>
 			root.render(

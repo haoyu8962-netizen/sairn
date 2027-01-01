@@ -23,7 +23,9 @@
 10. **精确小数串只经 `formatDecimalString` 换分隔符**（[ADR 0037](adr/0037-exact-decimal-display-separators.md)）。
    - 已经按调用方规则取整或截断好的纯小数串用 `useNumberFormat()` 返回的 `formatDecimalString(value, { trimTrailingZeros? })` 显示，包括 Big.js 的 `toFixed` 结果、协议价格与数量、viem `formatUnits` 的结果。它按设置插入分组符、替换小数点，数字一位不改，所以超过双精度的值与调用方的舍入方向（如按 `Big.roundDown` 截断的可用余额）都保留；整数部分多余的前导 0 会去掉，免得 `0005` 分组后读成 `0,005`；不是纯小数串时返回占位符。用户输入的金额（金库确认、充值进行中）先经 `toPlainDecimal` 规范成提交时的写法再显示。本来就是 JS 数字的（滑点及其范围、规模偏斜、耗时）用 `formatNumber`。
    - 不把 `toFixed`、`toPrecision` 的结果直接拼进文本，也不手写分组正则：它们固定输出 `.` 小数点，没有分组或只有 `,` 分组。展示 helper 接收 `NumberFormatters`（规则 9）；协议串在显示处格式化，原始值继续用于输入框、计算与提交，输入框的值仍是 `.` 协议串（规则 6）。Lingui 消息里的占位名保持原变量名、只换成格式化后的值，消息 ID 与译文不变。
+   - 持有量与可用余额只向下取到显示位数，不四舍五入：9.993 显示 `9` 或 `9.99`，不显示 `10`，否则照着显示值下单会被拒。代币余额经 `formatBalanceAmount`（`lib/trade/balance-format.ts`，位数由调用方给出，未知值是占位符；负余额即欠款，按绝对值向上取，不少报）；Earn 的已存入与可取出数量用同一个函数，已借数量经 `formatDebtAmount` 向上取，不少报；钱包余额经 `formatTokenBalance`（`lib/bridge/format.ts`），原子数量按小数位移位换算，不做除法。从账户数据到这一步都用十进制串，不先转成 JS 数字：200000001 中锁定 0.00000001 时，转成数字会变回 200,000,001（下单表单用 `displayAvailableBalance`，数字 `availableBalance` 只供判断）。Earn 的 Max 标签显示点击后填入的同一个数（`formatDecimalString`）。余额折算的美元估值、预计到账数量、Earn 的资金池总量与累计利息、推荐奖励不是照着填写的数量，仍四舍五入。`spot-balance-rounding`、`earn-action-modal` 与 `earn-view` 固定这条规则。
    - 使用方：
+     - 下单面板、手机下单页、余额表与卡片、兑换弹窗和代币选择列表的代币余额，Earn 的已存入、可取出与已借数量；
      - 质押、金库、跨链（到账、发送、钱包余额）；
      - 手机行情条与手机下单页的涨跌、下单与规模摘要的费率、TP/SL 风险收益比；
      - 下单通知与子订单的数量、划转与发送的可用余额、下单面板持仓数量、提现最低额；

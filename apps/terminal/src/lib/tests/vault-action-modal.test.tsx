@@ -182,11 +182,11 @@ describe("Vault action modal", () => {
 		act(() =>
 			root.render(<VaultActionModal {...props({ stage: "input", result: undefined, availableAmount: "12345.678" })} />),
 		);
-		expect(hint()).toBe("Verified wallet balance: $12,345.68");
+		expect(hint()).toBe("Verified wallet balance: $12,345.678");
 
 		numberFormatSetting.locale = "de-DE";
 		act(() => notifyNumberFormatChange());
-		expect(hint()).toBe("Verified wallet balance: $12.345,68");
+		expect(hint()).toBe("Verified wallet balance: $12.345,678");
 
 		act(() => root.render(<VaultActionModal {...props({ stage: "review", result: undefined, amount: "1234.5 " })} />));
 		const commission = [...container.querySelectorAll("dt")].find((term) => term.textContent === "Leader commission");

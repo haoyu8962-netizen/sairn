@@ -1799,8 +1799,12 @@ msgstr "क्लोज़ प्रतिशत 0 और 100 के बीच �
 msgid "Close percentage slider"
 msgstr "क्लोज़ प्रतिशत स्लाइडर"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -10420,7 +10424,7 @@ msgstr "वॉल्ट"
 msgid "Verification reference"
 msgstr "सत्यापन संदर्भ"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "सत्यापित वॉलेट बैलेंस: {0}"

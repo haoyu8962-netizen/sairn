@@ -612,16 +612,24 @@ export function getSpotSellAvailableValue({
 	return repayable.gt(transferable) ? repayable.toString() : transferable;
 }
 
-export function getSpotBalanceData(
+interface SpotBalanceValues {
+	baseAvailable: string;
+	quoteAvailable: string;
+	baseName: string;
+	quoteName: string;
+}
+
+/** The same balances as `getSpotBalanceData` with every digit kept, for display. */
+export function getSpotBalanceValues(
 	spotBalances: SpotBalance[] | null | undefined,
 	market: UnifiedMarketInfo | undefined,
 	accountAbstraction?: AccountAbstraction | null,
 	markPx?: number,
-): SpotBalanceData {
+): SpotBalanceValues {
 	const quoteName = getMarketQuoteToken(market);
 
 	if (!market) {
-		return { baseAvailable: 0, quoteAvailable: 0, baseName: "", quoteName };
+		return { baseAvailable: "0", quoteAvailable: "0", baseName: "", quoteName };
 	}
 
 	if (market.kind === "spot") {
@@ -630,15 +638,13 @@ export function getSpotBalanceData(
 		const quoteBalance = getSpotBalance(spotBalances, quoteName);
 
 		return {
-			baseAvailable: toSafeBig(
-				getSpotSellAvailableValue({
-					accountAbstraction,
-					baseBalance,
-					quoteBalance,
-					price: market.markPriceStatus === "success" ? markPx : undefined,
-				}),
-			).toNumber(),
-			quoteAvailable: getSpotTransferable(quoteBalance),
+			baseAvailable: getSpotSellAvailableValue({
+				accountAbstraction,
+				baseBalance,
+				quoteBalance,
+				price: market.markPriceStatus === "success" ? markPx : undefined,
+			}),
+			quoteAvailable: getSpotTransferableValue(quoteBalance),
 			baseName,
 			quoteName,
 		};
@@ -647,14 +653,28 @@ export function getSpotBalanceData(
 	if (market.kind === "perp" || market.kind === "builderPerp") {
 		const quoteBalance = getSpotBalance(spotBalances, quoteName);
 		return {
-			baseAvailable: 0,
-			quoteAvailable: getSpotTransferable(quoteBalance),
+			baseAvailable: "0",
+			quoteAvailable: getSpotTransferableValue(quoteBalance),
 			baseName: "",
 			quoteName,
 		};
 	}
 
-	return { baseAvailable: 0, quoteAvailable: 0, baseName: "", quoteName };
+	return { baseAvailable: "0", quoteAvailable: "0", baseName: "", quoteName };
+}
+
+export function getSpotBalanceData(
+	spotBalances: SpotBalance[] | null | undefined,
+	market: UnifiedMarketInfo | undefined,
+	accountAbstraction?: AccountAbstraction | null,
+	markPx?: number,
+): SpotBalanceData {
+	const values = getSpotBalanceValues(spotBalances, market, accountAbstraction, markPx);
+	return {
+		...values,
+		baseAvailable: toSafeBig(values.baseAvailable).toNumber(),
+		quoteAvailable: toSafeBig(values.quoteAvailable).toNumber(),
+	};
 }
 
 export function getAvailableBalanceToken(market: UnifiedMarketInfo | undefined, side: Side): string {

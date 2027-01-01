@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { buildCsvRows } from "@/lib/csv";
 import { formatDateTime, shortenAddress, useNumberFormat } from "@/lib/format";
 import { useMarkets } from "@/lib/hyperliquid";
+import { isClosePositionOrder } from "@/lib/trade/open-orders";
 import { getOrderHistoryStatusCategory, getOrderHistoryTriggerPrice } from "@/lib/trade/order-history";
 import {
 	DEFAULT_ORDER_HISTORY_PAGE_SIZE,
@@ -384,7 +385,11 @@ export function HistoricalOrdersPage({ address }: Props) {
 													<Trans>Size</Trans>
 												</dt>
 												<dd className="mt-0.5 text-xs font-semibold tabular-nums text-fg">
-													<bdi dir="ltr">{formatToken(entry.size, market?.szDecimals)}</bdi>
+													{isClosePositionOrder(entry.order.order) ? (
+														t`Close Position`
+													) : (
+														<bdi dir="ltr">{formatToken(entry.size, market?.szDecimals)}</bdi>
+													)}
 												</dd>
 											</div>
 											<div>
@@ -491,7 +496,11 @@ export function HistoricalOrdersPage({ address }: Props) {
 													<HistoricalOrderPrice market={market} order={entry.order.order} />
 												</TableCell>
 												<TableCell className="px-3 py-0 text-right text-fg">
-													<bdi dir="ltr">{formatToken(entry.size, market?.szDecimals)}</bdi>
+													{isClosePositionOrder(entry.order.order) ? (
+														t`Close Position`
+													) : (
+														<bdi dir="ltr">{formatToken(entry.size, market?.szDecimals)}</bdi>
+													)}
 												</TableCell>
 												<TableCell className="px-3 py-0">
 													<HistoricalOrderStatusBadge

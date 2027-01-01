@@ -126,6 +126,9 @@ describe("buildTpSlOrdersByCoin", () => {
 	it("keeps isClosePositionOrder limited to dynamic whole-position orders", () => {
 		expect(isClosePositionOrder(openOrder({ origSz: "0" }))).toBe(true);
 		expect(isClosePositionOrder(openOrder({ origSz: "1", sz: "1" }))).toBe(false);
+		expect(isClosePositionOrder(openOrder({ orderType: "Trailing Stop Market" as OpenOrder["orderType"] }))).toBe(
+			false,
+		);
 	});
 });
 

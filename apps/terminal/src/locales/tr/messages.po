@@ -1799,8 +1799,12 @@ msgstr "Kapatma yüzdesi 0 ile 100 arasında olmalıdır"
 msgid "Close percentage slider"
 msgstr "Kapatma yüzdesi kaydırıcısı"
 
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/historical-orders/historical-orders-page.tsx
+#: src/components/trade/mobile/mobile-orders-history-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
 #: src/components/trade/mobile/mobile-orders-tab.tsx
+#: src/components/trade/positions/orders-history-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 #: src/components/trade/positions/orders-tab.tsx
 msgid "Close Position"
@@ -10420,7 +10424,7 @@ msgstr "Kasalar"
 msgid "Verification reference"
 msgstr "Doğrulama referansı"
 
-#. placeholder {0}: formatVaultUsd(availableAmount, numberFormat)
+#. placeholder {0}: formatVaultWithdrawalLimit(availableAmount, numberFormat)
 #: src/components/vaults/vault-action-modal.tsx
 msgid "Verified wallet balance: {0}"
 msgstr "Doğrulanmış cüzdan bakiyesi: {0}"

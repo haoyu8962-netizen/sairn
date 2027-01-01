@@ -144,7 +144,7 @@ interface UseAssetLeverageReturn {
 	/** Exact protocol max trade sizes in base token: [buy, sell]. */
 	maxTradeSzsRaw: [string, string] | null;
 	/** Available to trade in quote token: [buy, sell]. */
-	availableToTrade: [number, number] | null;
+	availableToTrade: readonly [buy: string, sell: string] | null;
 	isUpdating: boolean;
 	updateError: Error | null;
 	subscriptionStatus: AssetAvailabilityStatus;
@@ -608,14 +608,11 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 	const maxTradeSzsRaw: [string, string] | null =
 		maxTradeSzs && rawMaxTradeSzs ? [String(rawMaxTradeSzs[0]), String(rawMaxTradeSzs[1])] : null;
 
-	function computeAvailableToTrade(): [number, number] | null {
-		const raw = currentActiveAssetData?.availableToTrade;
-		if (!raw) return null;
-		const buy = toNumber(raw[0]);
-		const sell = toNumber(raw[1]);
-		return buy !== null && sell !== null ? [buy, sell] : null;
-	}
-	const availableToTrade = computeAvailableToTrade();
+	const rawAvailableToTrade = currentActiveAssetData?.availableToTrade;
+	const availableToTrade =
+		rawAvailableToTrade && toNumber(rawAvailableToTrade[0]) !== null && toNumber(rawAvailableToTrade[1]) !== null
+			? rawAvailableToTrade
+			: null;
 
 	const isUpdating = isPending && operationTypeRef.current === "leverage";
 	const isSwitchingMode = isPending && operationTypeRef.current === "mode";
