@@ -76,6 +76,14 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Earn keeps the amount you typed when your wallet briefly reconnects, and tells you what happened to a request that was
   already sent in the same way, also after you leave the page. Its "status unknown" warning stays through a reconnect.
 - An empty Swap dialog no longer appears on the next page when you leave while a swap is being submitted.
+- In a Manual account, Balances now lists the balance of every perp DEX whatever market you have open, on desktop and on
+  phones. With a HIP-3 market selected, the main trading balance used to disappear, and an account with funds could be
+  told that it had none and should deposit. Each HIP-3 balance carries its DEX's name and is valued in its own collateral.
+  The number on the desktop tab counts every row of the list, also those that Hide small hides, and while a balance the
+  list needs is missing, could not be refreshed or is out of date, both wait instead of asking for a deposit.
+- On desktop, opening Margin mode before your account's settings have loaded no longer offers to switch you to the mode
+  this browser remembered. The dialog waits for the account's own mode and sends a switch only when you choose one. Settings
+  that arrive without a readable mode or leverage count as not loaded on phones too, and cannot be changed.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.

@@ -17,6 +17,7 @@ import {
 	type PositionMarketIdentity,
 } from "@/domain/trade/position-toolbar";
 import { useAccountOverview } from "@/hooks/trade/use-account-overview";
+import { useBalanceRows } from "@/hooks/trade/use-balance-rows";
 import { useDepositAvailability } from "@/hooks/trade/use-deposit-availability";
 import { useFundsActionAvailability } from "@/hooks/trade/use-funds-action-availability";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
@@ -126,6 +127,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 	const positionMarketFilter = positionFilters.ownerKey === ownerKey ? positionFilters.market : ALL_POSITION_MARKETS;
 	const markets = useMarkets();
 	const { accountAbstraction, defaultBalances, fundsActionsReady } = useAccountOverview();
+	const { balances: balanceRows, isDataReady: balanceRowsReady } = useBalanceRows();
 	const fundsActionAvailability = useFundsActionAvailability({
 		accountDataReady: fundsActionsReady,
 		accountAbstraction,
@@ -274,6 +276,7 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 	}, [activeTab, toolbarTarget]);
 
 	const balancesCount = useMemo(() => {
+		if (accountAbstraction === "disabled") return isConnected && balanceRowsReady ? balanceRows.length : null;
 		if (
 			!isConnected ||
 			balancesError ||
@@ -298,10 +301,10 @@ export function PositionsPanel({ includeTransfers = false, autoHeight = false }:
 		return count;
 	}, [
 		accountAbstraction,
+		balanceRows.length,
+		balanceRowsReady,
 		balancesError,
-		defaultBalances.isDataStale,
-		defaultBalances.perpStateStatus,
-		defaultBalances.spotStateStatus,
+		defaultBalances,
 		hasAllDexsSnapshot,
 		hasSpotStateSnapshot,
 		isConnected,

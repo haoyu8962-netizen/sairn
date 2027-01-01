@@ -111,7 +111,7 @@ export function BalancesTab({ toolbarTarget }: Props) {
 		const decimals = row.type === "perp" ? 2 : (token?.szDecimals ?? 2);
 		const displayAvailable = getBalanceRowDisplayAvailable(row);
 		const hasTransferableBalance = isTradingToolbarBalancePositive(row.transferable);
-		const fundsActionsEnabled = row.type === "spot" || perpFundsActionsEnabled;
+		const fundsActionsEnabled = !row.dex && (row.type === "spot" || perpFundsActionsEnabled);
 		const canTransfer =
 			fundsActionAvailability.internalTransfer.available &&
 			fundsActionsEnabled &&
@@ -147,7 +147,7 @@ export function BalancesTab({ toolbarTarget }: Props) {
 				}
 			: undefined;
 		return (
-			<TableRow key={`${row.type}-${row.asset}`} className={positionsPanelRowHoverClass}>
+			<TableRow key={`${row.type}-${row.dex ?? ""}-${row.asset}`} className={positionsPanelRowHoverClass}>
 				<TableCell size="dense" className={cn(balancesTableCellClass, "font-medium text-market-close-fg")}>
 					<div className="flex min-w-0 items-center gap-2">
 						<AssetDisplay
@@ -158,7 +158,7 @@ export function BalancesTab({ toolbarTarget }: Props) {
 						/>
 						{showBalanceAccountType ? (
 							<span className="shrink-0 text-[10px] font-medium text-market-close-subtle">
-								{row.type === "perp" ? t`Trading` : t`Spot`}
+								{row.dex || (row.type === "perp" ? t`Trading` : t`Spot`)}
 							</span>
 						) : null}
 					</div>

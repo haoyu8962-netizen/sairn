@@ -353,6 +353,9 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/portfolio-refresh-since-mount.test.tsx \
   src/lib/tests/portfolio.test.ts \
   src/lib/tests/balances.test.ts \
+  src/lib/tests/manual-account-balances.test.tsx \
+  src/lib/tests/dex-balances-rest-fallback.test.tsx \
+  src/lib/tests/use-balance-rows.test.tsx \
   src/lib/tests/market-selector-quote.test.ts \
   src/lib/tests/market-selector-search.test.ts \
   src/lib/tests/token-selector-row.test.tsx \
@@ -546,6 +549,7 @@ pnpm --dir apps/terminal exec vitest run \
   tests/mobile-trade-session-resolving.test.tsx \
   tests/trade-panel-session-resolving.test.tsx \
   tests/trade-panel-open-interest-cap.test.tsx \
+  tests/margin-mode-dialog-settings.test.tsx \
   src/lib/tests/order-entry-stability-contract.test.ts \
   src/lib/tests/trade-form-tp-sl-remount-property.test.tsx \
   src/lib/tests/order-summary.test.tsx \

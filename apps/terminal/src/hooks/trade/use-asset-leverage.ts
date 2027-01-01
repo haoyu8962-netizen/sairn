@@ -11,7 +11,7 @@ import type { AssetAvailabilityStatus } from "@/domain/trade/order/availability"
 import { LocalizedActionError } from "@/lib/errors/localized-action-error";
 import { type ExchangeParams, getMarketCapabilities, useExchange, useUserPositions } from "@/lib/hyperliquid";
 import { beginLeverageChange, type LeverageChangeHandle } from "@/lib/trade/leverage-change-tracker";
-import { getMarginModeFromLeverage, type MarginMode, readExactMarginSettings } from "@/lib/trade/margin-mode";
+import { type MarginMode, readExactMarginSettings } from "@/lib/trade/margin-mode";
 import { toNumber } from "@/lib/trade/numbers";
 import { useGlobalSettingsActions, useMarginMode, useNetwork } from "@/stores/use-global-settings-store";
 import { useActiveAssetData } from "./use-active-asset-data";
@@ -226,14 +226,17 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		useState<CommittedLeverageSettings | null>(null);
 	const [disconnectedLeverageState, setDisconnectedLeverageState] = useState<DisconnectedLeverageState | null>(null);
 
-	const onChainLeverage = currentActiveAssetData?.leverage?.value ?? null;
-	const onChainMarginMode = getMarginModeFromLeverage(currentActiveAssetData?.leverage);
+	const exactOnChainSettings = readExactMarginSettings(currentActiveAssetData?.leverage);
+	const onChainMarginMode = exactOnChainSettings.marginMode;
+	const onChainLeverage = isOnlyIsolated
+		? (currentActiveAssetData?.leverage?.value ?? null)
+		: exactOnChainSettings.leverage;
 
 	function computeAuthoritativeMarginMode(): MarginMode {
 		if (isOnlyIsolated) {
 			return "isolated";
 		}
-		if (isConnected && currentActiveAssetData?.leverage) {
+		if (isConnected && onChainMarginMode !== null) {
 			return onChainMarginMode;
 		}
 		return storedMarginMode;
@@ -241,9 +244,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 	const authoritativeMarginMode = computeAuthoritativeMarginMode();
 	const activeAssetStateReady = !isConnected || subscriptionStatus === "success";
 	const marginModeStateReady =
-		isOnlyIsolated ||
-		!isConnected ||
-		(subscriptionStatus === "success" && currentActiveAssetData?.leverage !== undefined);
+		isOnlyIsolated || !isConnected || (subscriptionStatus === "success" && onChainMarginMode !== null);
 
 	const positionDex = market ? getPositionDex(market) : undefined;
 	const hasPosition = baseToken ? userPositions.getPosition(baseToken, positionDex) !== null : false;
@@ -385,10 +386,10 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		if (
 			committedSettings?.transactionIdentity !== transactionIdentity ||
 			subscriptionStatus !== "success" ||
-			currentActiveAssetData?.leverage === undefined
+			onChainLeverage === null
 		)
 			return;
-		const subscribedLeverage = normalizeLeverage(currentActiveAssetData.leverage.value, maxLeverage);
+		const subscribedLeverage = normalizeLeverage(onChainLeverage, maxLeverage);
 		const subscribedMode = isOnlyIsolated ? "isolated" : onChainMarginMode;
 		const committedLeverageValue = normalizeLeverage(committedSettings.leverage, maxLeverage);
 		const subscriptionMatches =
@@ -405,6 +406,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		currentActiveAssetData,
 		isOnlyIsolated,
 		maxLeverage,
+		onChainLeverage,
 		onChainMarginMode,
 		subscriptionReceivedAt,
 		subscriptionStatus,
@@ -644,7 +646,7 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			changeKey: transactionIdentity,
 			accountAddress,
 			assetId,
-			...readExactMarginSettings(currentActiveAssetData?.leverage),
+			...exactOnChainSettings,
 		},
 		marginMode,
 		hasPosition,

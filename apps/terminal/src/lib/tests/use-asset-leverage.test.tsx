@@ -354,6 +354,53 @@ describe("useAssetLeverage", () => {
 		expect(renderHook()).toMatchObject({ hasAccountLeverageSettings: true, marginMode: "cross", displayLeverage: 2 });
 	});
 
+	it.each([
+		["no margin mode", { value: 4 }],
+		["an unknown margin mode", { type: "portfolio", value: 4 }],
+		["leverage 0", { type: "cross", value: 0 }],
+	])("treats settings with %s as unknown and refuses to change them", async (_case, leverage) => {
+		mocks.storedMarginMode = "isolated";
+		mocks.activeAssetData = { coin: "ETH", user: USER, leverage: leverage as never };
+		expect(renderHook()).toMatchObject({
+			hasAccountLeverageSettings: false,
+			marginMode: "isolated",
+			displayLeverage: 10,
+		});
+		for (const isCross of [true, false]) {
+			expect(() => currentExecutionGuard()({ asset: 1, isCross, leverage: 4 })).toThrow(
+				"Margin mode data is unavailable",
+			);
+		}
+		await act(async () => {
+			await expect(currentHook().applyMarginAndLeverage("cross", 5)).rejects.toThrow("Margin mode data is unavailable");
+		});
+		expect(mocks.executeLeverage).not.toHaveBeenCalled();
+	});
+
+	it("keeps a committed change on screen until settings it can read replace it", async () => {
+		renderHook();
+		await act(async () => {
+			await currentHook().applyMarginAndLeverage("isolated", 5);
+		});
+		mocks.activeAssetData = { coin: "ETH", user: USER, leverage: { value: 7 } as never };
+		mocks.activeAssetReceivedAt += 1;
+		expect(renderHook()).toMatchObject({ committedLeverage: 5, marginMode: "isolated", displayLeverage: 5 });
+		setActiveAsset("ETH", "cross", 7);
+		renderHook();
+		expect(currentHook()).toMatchObject({ committedLeverage: null, marginMode: "cross", displayLeverage: 7 });
+	});
+
+	it("still reads an isolated-only market's leverage without a margin mode", () => {
+		mocks.market = builderPerp();
+		mocks.activeAssetData = { coin: "xyz:SMSN", user: USER, leverage: { value: 4 } as never };
+		expect(renderHook()).toMatchObject({
+			hasAccountLeverageSettings: true,
+			marginMode: "isolated",
+			displayLeverage: 4,
+		});
+		expect(() => currentExecutionGuard()({ asset: 120_031, isCross: false, leverage: 5 })).not.toThrow();
+	});
+
 	it("does not discard a mobile draft when it happens to match the loading fallback", () => {
 		setActiveAsset("ETH", "isolated", 4);
 		renderHook("mobile");

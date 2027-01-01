@@ -57,6 +57,9 @@ export interface AccountBalances {
 	hasError: boolean;
 }
 
+const DEX_FALLBACK_REFETCH_INTERVAL_MS = 10_000;
+const DEX_FALLBACK_STALE_TIME_MS = 30_000;
+
 const EMPTY_SPOT_BALANCES: SpotBalance[] = [];
 const EMPTY_PERP_POSITIONS: PerpPosition[] = [];
 const EMPTY_SPOT_AVAILABLE_AFTER_MAINTENANCE: SpotAvailableAfterMaintenance = [];
@@ -253,6 +256,16 @@ export function useAllDexsAccountState(): AllDexsAccountState {
 	};
 }
 
+/** A cached answer outlives a failed or overdue refetch, so its presence alone never makes the fallback current. */
+function getDexFallbackStatus(fallback: {
+	isStale: boolean;
+	status: "pending" | "success" | "error";
+}): AssetAvailabilityStatus {
+	if (fallback.status === "error") return "error";
+	if (fallback.status === "pending") return "loading";
+	return fallback.isStale ? "stale" : "success";
+}
+
 export function useDexBalances(dex: string | null | undefined): AccountBalances {
 	const {
 		clearinghouseStates,
@@ -266,12 +279,10 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 		accountAbstraction,
 		perpsAtOpenInterestCap,
 		spotStateStatus,
-		perpStateStatus,
+		perpStateStatus: snapshotStatus,
 		spotStateReceivedAt,
-		perpStateReceivedAt,
-		isPerpStateStale,
+		perpStateReceivedAt: snapshotReceivedAt,
 		isSpotStateStale,
-		isDataStale,
 		isLoading,
 		hasError,
 	} = useAllDexsAccountState();
@@ -280,13 +291,19 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 
 	const selectedDex = normalizeDex(dex);
 	const clearinghouseParams = selectedDex ? { user: address ?? "", dex: selectedDex } : { user: address ?? "" };
-	const { data: infoDexState, status: infoDexStatus } = useInfo("clearinghouseState", clearinghouseParams, {
+	const wsDexState = clearinghouseStates.find(([entryDex]) => entryDex === selectedDex)?.[1];
+	const usesDexFallback = enabled && snapshotStatus === "success" && !wsDexState;
+	const dexFallback = useInfo("clearinghouseState", clearinghouseParams, {
 		enabled,
-		staleTime: 10_000,
+		staleTime: DEX_FALLBACK_STALE_TIME_MS,
+		refetchInterval: usesDexFallback ? DEX_FALLBACK_REFETCH_INTERVAL_MS : false,
 		retry: 1,
 	});
-	const wsDexState = clearinghouseStates.find(([entryDex]) => entryDex === selectedDex)?.[1];
-	const dexState = wsDexState ?? infoDexState;
+	const infoDexStatus = dexFallback.status;
+	const dexState = wsDexState ?? dexFallback.data;
+	const perpStateStatus = usesDexFallback ? getDexFallbackStatus(dexFallback) : snapshotStatus;
+	const perpStateReceivedAt = usesDexFallback ? dexFallback.dataUpdatedAt || undefined : snapshotReceivedAt;
+	const isPerpStateStale = perpStateStatus === "stale";
 	const marginSummary = dexState?.marginSummary ?? null;
 	const perpSummary = dexState?.crossMarginSummary ?? null;
 	const perpPositions = dexState?.assetPositions ?? EMPTY_PERP_POSITIONS;
@@ -316,9 +333,9 @@ export function useDexBalances(dex: string | null | undefined): AccountBalances 
 		perpStateReceivedAt,
 		isPerpStateStale,
 		isSpotStateStale,
-		isDataStale,
+		isDataStale: isPerpStateStale || isSpotStateStale,
 		isLoading: enabled && !dexState ? isLoading || infoDexStatus === "pending" : isLoading,
-		hasError: hasError || (!dexState && infoDexStatus === "error"),
+		hasError: hasError || perpStateStatus === "error" || (!dexState && infoDexStatus === "error"),
 	};
 }
 

@@ -3,13 +3,17 @@ import { DEFAULT_QUOTE_TOKEN } from "@/config/app";
 import type { AccountModeSetupKind } from "@/domain/trade/account-mode-setup";
 import {
 	type BalanceRow,
+	getManualPerpBalanceRows,
 	getMarketQuoteToken,
 	getPerpBalanceRows,
+	getPerpDexAccounts,
 	getSpotBalanceRows,
+	isManualMainDexMissing,
 	isQuoteBalanceSharedWithPerps,
 } from "@/domain/trade/balances";
 import { getDirectionalAvailableToTrade } from "@/domain/trade/order/availability";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
+import { useMarkets } from "@/lib/hyperliquid";
 import { useOrderSide } from "@/stores/use-order-entry-store";
 import { type AccountAbstraction, isSupportedAccountAbstraction, useSelectedDexBalances } from "./use-account-balances";
 import { useAccountModeSetupKind } from "./use-account-mode-setup";
@@ -30,6 +34,7 @@ interface BalanceRowsState {
 	isDataStale: boolean;
 	isLoading: boolean;
 	isPending: boolean;
+	/** For the shared row and the main DEX's row: a HIP-3 DEX's row never offers funds actions. */
 	perpFundsActionsEnabled: boolean;
 	perpBalances: BalanceRow[];
 	showBalanceAccountType: boolean;
@@ -40,8 +45,10 @@ export function useBalanceRows(): BalanceRowsState {
 	const { address, isConnected } = useWalletSession();
 	const side = useOrderSide();
 	const { data: activeAssetData, market, status: activeAssetStatus } = useActiveAssetData();
+	const { builderPerp } = useMarkets();
 	const {
 		dex,
+		allDexClearinghouseStates,
 		hasAllDexsSnapshot,
 		marginSummary,
 		perpSummary,
@@ -66,37 +73,66 @@ export function useBalanceRows(): BalanceRowsState {
 			: null;
 	const accountModeReady = isSupportedAccountAbstraction(accountAbstraction);
 	const accountModeSetup = useAccountModeSetupKind(accountAbstraction, address);
-	const accountDataReady = perpStateStatus === "success" && spotStateStatus === "success" && !hasError;
+	const isManualAccount = accountAbstraction === "disabled";
+	const isMainDexMissing = isManualMainDexMissing({
+		accountAbstraction,
+		allDexClearinghouseStates,
+		perpStateStatus,
+	});
+	const accountDataReady =
+		perpStateStatus === "success" && spotStateStatus === "success" && !hasError && !isMainDexMissing;
 	const isDataReady =
 		!hasError &&
 		!isLoading &&
 		!isDataStale &&
 		(accountModeReady || accountModeSetup === "awaiting-funds") &&
 		accountDataReady;
-	const isPending = isLoading || (!accountModeReady && accountModeSetup === "pending");
+	const isPending = isLoading || isMainDexMissing || (!accountModeReady && accountModeSetup === "pending");
 	const quoteBalanceShared = isQuoteBalanceSharedWithPerps(accountAbstraction);
 
-	const perpBalances = useMemo(
+	const collateralTokenByDex = useMemo(
 		() =>
-			getPerpBalanceRows(perpSummary, spotBalances, accountAbstraction, withdrawable, {
+			new Map([
+				["", DEFAULT_QUOTE_TOKEN],
+				...builderPerp.flatMap((entry): [string, string][] =>
+					entry.quoteToken ? [[entry.dex, entry.quoteToken.name]] : [],
+				),
+			]),
+		[builderPerp],
+	);
+	const perpBalances = useMemo(() => {
+		if (!isManualAccount) {
+			return getPerpBalanceRows(perpSummary, spotBalances, accountAbstraction, withdrawable, {
 				marginSummary,
 				quoteToken: perpQuoteToken,
 				tokenUsdPrices,
 				tokenUsdPricesReady,
 				tradeAvailable,
-			}),
-		[
-			accountAbstraction,
-			marginSummary,
+			});
+		}
+		return getManualPerpBalanceRows({
+			accounts: getPerpDexAccounts({ allDexClearinghouseStates, dex, marginSummary, perpSummary, withdrawable }),
+			collateralTokenByDex,
+			selectedDex: dex,
 			tokenUsdPrices,
 			tokenUsdPricesReady,
-			perpSummary,
-			perpQuoteToken,
-			spotBalances,
 			tradeAvailable,
-			withdrawable,
-		],
-	);
+		});
+	}, [
+		accountAbstraction,
+		allDexClearinghouseStates,
+		collateralTokenByDex,
+		dex,
+		isManualAccount,
+		marginSummary,
+		tokenUsdPrices,
+		tokenUsdPricesReady,
+		perpSummary,
+		perpQuoteToken,
+		spotBalances,
+		tradeAvailable,
+		withdrawable,
+	]);
 	const spotBalanceRows = useMemo(
 		() => getSpotBalanceRows(spotBalances, accountAbstraction, tokenUsdPrices, perpQuoteToken, tokenUsdPricesReady),
 		[accountAbstraction, perpQuoteToken, spotBalances, tokenUsdPrices, tokenUsdPricesReady],
@@ -117,7 +153,7 @@ export function useBalanceRows(): BalanceRowsState {
 		isDataStale,
 		isLoading,
 		isPending,
-		perpFundsActionsEnabled: accountDataReady && accountModeReady && (quoteBalanceShared || dex === ""),
+		perpFundsActionsEnabled: accountDataReady && accountModeReady,
 		perpBalances,
 		showBalanceAccountType: accountModeReady && !quoteBalanceShared,
 		spotBalanceRows,

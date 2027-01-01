@@ -104,6 +104,14 @@ vi.mock("@/components/trade/components/asset-display", () => ({
 	),
 }));
 
+function getDexState(marginValue: string, crossValue: string) {
+	return {
+		marginSummary: { accountValue: marginValue, totalMarginUsed: "0", totalRawUsd: marginValue },
+		crossMarginSummary: { accountValue: crossValue, totalMarginUsed: "0" },
+		withdrawable: marginValue,
+	};
+}
+
 vi.mock("@/hooks/trade/use-account-balances", () => ({
 	isSupportedAccountAbstraction: (value: unknown) =>
 		value === "disabled" || value === "unifiedAccount" || value === "portfolioMargin",
@@ -129,6 +137,10 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 	}),
 	useSelectedDexBalances: () => ({
 		dex: state.selectedDex,
+		allDexClearinghouseStates: [
+			["", getDexState(state.defaultDexPerpValue, state.defaultDexPerpValue)],
+			[state.selectedDex, getDexState(state.selectedDexMarginValue, state.selectedDexCrossValue)],
+		],
 		accountAbstraction: state.accountAbstraction,
 		perpSummary: { accountValue: state.selectedDexCrossValue, totalMarginUsed: "0" },
 		marginSummary: {
@@ -151,6 +163,7 @@ vi.mock("@/hooks/trade/use-account-balances", () => ({
 
 vi.mock("@/lib/hyperliquid", () => ({
 	useHyperliquid: () => ({ env: "Mainnet" as const }),
+	useMarkets: () => ({ builderPerp: [{ dex: state.selectedDex, quoteToken: { name: "USDC" } }] }),
 	useSubscription: (type: string) => ({
 		data: type === "twapStates" ? { states: [] } : { orders: [] },
 		isStale: false,
@@ -224,6 +237,15 @@ describe("Mobile balances tab count consistency (B1-03) and non-truncating rows 
 		expect(visibleRows).toHaveLength(1);
 		const balancesTab = container.querySelector<HTMLElement>('[data-mobile-account-tab="balances"]');
 		expect(balancesTab?.textContent).toBe("Balances(1)");
+	});
+
+	it("counts the main DEX and the selected HIP-3 DEX of a Manual account once each", () => {
+		state.defaultDexPerpValue = "10000";
+		renderView();
+
+		expect(container.querySelectorAll("article")).toHaveLength(2);
+		const balancesTab = container.querySelector<HTMLElement>('[data-mobile-account-tab="balances"]');
+		expect(balancesTab?.textContent).toBe("Balances(2)");
 	});
 
 	it("matches the merged row count in unifiedAccount mode instead of double-counting shared USDC (B1-03)", () => {
