@@ -217,6 +217,44 @@ describe("TWAP history values", () => {
 			expect(text).not.toContain("Partially filled");
 		});
 
+		describe("total run time of a TWAP with a trigger", () => {
+			const CREATED = 1_700_000_000;
+			const MINUTE = 60;
+
+			function createEvent(status: "activated" | "finished" | "terminated" | "waitingForTrigger", minute: number) {
+				const [entry] = createHistory(
+					{ minutes: 30, timestamp: CREATED * 1000, trigger: { px: "60000", above: false } },
+					{ status },
+				);
+				return { ...entry, time: CREATED + minute * MINUTE } as TwapHistoryResponse[number];
+			}
+
+			function getNewestRunTime() {
+				const row = container.querySelector("tbody tr, article");
+				const label = Array.from(row?.querySelectorAll("div") ?? []).find(
+					(element) => element.textContent === "Total Run Time",
+				);
+				return (label?.nextElementSibling ?? row?.querySelectorAll("td")[5])?.textContent;
+			}
+
+			it("leaves out the wait", () => {
+				render(List, [createEvent("finished", 75), createEvent("activated", 45), createEvent("waitingForTrigger", 0)]);
+				expect(getNewestRunTime()).toBe("00:30:00");
+			});
+
+			it.each([
+				["was terminated while it waited", [createEvent("terminated", 20), createEvent("waitingForTrigger", 0)]],
+				["has no known activation", [createEvent("finished", 75)]],
+			])("is a placeholder when it %s", (_case, events) => {
+				render(List, events);
+				expect(getNewestRunTime()).toBe("-");
+			});
+		});
+
+		it("still measures a TWAP without a trigger from its listed time", () => {
+			expect(render(List, createHistory({}))).toContain("00:16:40");
+		});
+
 		it("keeps the exact sizes of a delisted market", () => {
 			const text = render(
 				List,

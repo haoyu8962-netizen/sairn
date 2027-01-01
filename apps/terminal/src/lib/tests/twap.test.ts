@@ -86,22 +86,40 @@ describe("TWAP activation", () => {
 		return { twapId, time, status: { status } };
 	}
 
-	it("waits while nothing says the trigger was hit", () => {
-		expect(getTwapActivation(42, listed, undefined)).toEqual(waiting);
-		expect(getTwapActivation(42, listed, [])).toEqual(waiting);
-		expect(getTwapActivation(42, listed, [event("waitingForTrigger", 1_000)])).toEqual(waiting);
-		expect(getTwapActivation(42, listed, [event("activated", 1_000, 7)])).toEqual(waiting);
+	function current(...events: ReturnType<typeof event>[]) {
+		return { events, isCurrent: true };
+	}
+
+	function notCurrent(...events: ReturnType<typeof event>[]) {
+		return { events, isCurrent: false };
+	}
+
+	it("waits while a current history does not say the trigger was hit", () => {
+		expect(getTwapActivation(42, listed, current())).toEqual(waiting);
+		expect(getTwapActivation(42, listed, current(event("waitingForTrigger", 1_000)))).toEqual(waiting);
+		expect(getTwapActivation(42, listed, current(event("activated", 1_000, 7)))).toEqual(waiting);
+	});
+
+	it("does not say that it waits while the history is missing or no longer current", () => {
+		const unknown = { kind: "unknown" };
+		expect(getTwapActivation(42, listed, { events: undefined, isCurrent: false })).toEqual(unknown);
+		expect(getTwapActivation(42, listed, notCurrent())).toEqual(unknown);
+		expect(getTwapActivation(42, listed, notCurrent(event("waitingForTrigger", 1_000)))).toEqual(unknown);
+		expect(getTwapActivation(42, listed, notCurrent(event("activated", 4_000)))).toEqual({
+			kind: "running",
+			startedAt: 4_000_000,
+		});
 	});
 
 	it("starts at the activation event, also when it shares its second with the waiting one", () => {
 		const running = { kind: "running", startedAt: 4_000_000 };
-		expect(getTwapActivation(42, listed, [event("activated", 4_000), event("waitingForTrigger", 1_000)])).toEqual(
-			running,
-		);
-		expect(getTwapActivation(42, listed, [event("waitingForTrigger", 4_000), event("activated", 4_000)])).toEqual(
-			running,
-		);
-		expect(getTwapActivation(42, listed, [event("activated", 1_000)])).toEqual({
+		expect(
+			getTwapActivation(42, listed, current(event("activated", 4_000), event("waitingForTrigger", 1_000))),
+		).toEqual(running);
+		expect(
+			getTwapActivation(42, listed, current(event("waitingForTrigger", 4_000), event("activated", 4_000))),
+		).toEqual(running);
+		expect(getTwapActivation(42, listed, current(event("activated", 1_000)))).toEqual({
 			kind: "running",
 			startedAt: listed.timestamp,
 		});
@@ -110,19 +128,21 @@ describe("TWAP activation", () => {
 	it("runs once any size is executed, whatever the history still says, without guessing its start", () => {
 		const executed = { ...listed, executedSz: "0.001" };
 		const unknownStart = { kind: "running", startedAt: null };
-		expect(getTwapActivation(42, executed, undefined)).toEqual(unknownStart);
-		expect(getTwapActivation(42, executed, [event("waitingForTrigger", 1_000)])).toEqual(unknownStart);
+		expect(getTwapActivation(42, executed, { events: undefined, isCurrent: false })).toEqual(unknownStart);
+		expect(getTwapActivation(42, executed, current(event("waitingForTrigger", 1_000)))).toEqual(unknownStart);
 	});
 
 	it("does not call an ended TWAP waiting while the active list still names it", () => {
-		expect(getTwapActivation(42, listed, [event("terminated", 2_000), event("waitingForTrigger", 1_000)])).toEqual({
+		expect(
+			getTwapActivation(42, listed, current(event("terminated", 2_000), event("waitingForTrigger", 1_000))),
+		).toEqual({
 			kind: "running",
 			startedAt: null,
 		});
 	});
 
 	it("keeps the listed time of a TWAP without a trigger", () => {
-		expect(getTwapActivation(42, { ...listed, trigger: null }, [event("activated", 4_000)])).toEqual({
+		expect(getTwapActivation(42, { ...listed, trigger: null }, current(event("activated", 4_000)))).toEqual({
 			kind: "running",
 			startedAt: listed.timestamp,
 		});

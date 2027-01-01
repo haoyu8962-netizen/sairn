@@ -305,6 +305,16 @@ describe("TWAP activity hooks", () => {
 		expect(fillsResult?.hasMore).toBe(false);
 	});
 
+	it("knows when a TWAP was activated although that event is below the visible rows", () => {
+		mocks.historyQuery.data = Array.from({ length: 250 }, (_, index) => createTwapHistory(index)).map((entry, index) =>
+			index === 0 ? { ...entry, status: { status: "activated" }, twapId: 9_000 } : entry,
+		);
+		const { history } = renderHooks();
+
+		expect(history.history.some((entry) => entry.twapId === 9_000)).toBe(false);
+		expect(history.activationTimes.get(9_000)).toBe((mocks.historyQuery.data[0]?.time ?? 0) * 1000);
+	});
+
 	it("resets the visible window when the connected user changes", () => {
 		mocks.historyQuery.data = Array.from({ length: 250 }, (_, index) => createTwapHistory(index));
 		mocks.fillsQuery.data = Array.from({ length: 250 }, (_, index) => createTwapFill(index));

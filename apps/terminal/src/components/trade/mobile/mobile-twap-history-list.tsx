@@ -29,7 +29,7 @@ export function MobileTwapHistoryList({ className, scrollMode = "contained" }: P
 	const { formatDecimalString, formatNumber, formatPrice } = useNumberFormat();
 	const { i18n, t } = useLingui();
 	const locale = i18n.locale;
-	const { canConfirmEmpty, hasMore, history, isConnected, loadMore, status } = useTwapHistory();
+	const { activationTimes, canConfirmEmpty, hasMore, history, isConnected, loadMore, status } = useTwapHistory();
 	const { getTwapHistoryStatusLabel } = useOrderDisplayLabels();
 	const navigateToMarket = useMarketNavigation();
 	const { setActiveTab } = useMobileTerminalTab();
@@ -78,6 +78,7 @@ export function MobileTwapHistoryList({ className, scrollMode = "contained" }: P
 				}
 				const priceOptions = getMarketPriceFormatOptions(market);
 				const averageFillPrice = getTwapAverageFillPrice(entry);
+				const runTimeMs = getTwapHistoryDurationMs(entry, activationTimes);
 				const statusLabel = getTwapHistoryStatusLabel(entry);
 				const isFilled = isFilledTwap(entry);
 				const eventKey = `${entry.twapId ?? entry.state.timestamp}:${entry.time}:${entry.status.status}`;
@@ -143,7 +144,7 @@ export function MobileTwapHistoryList({ className, scrollMode = "contained" }: P
 							<div className="min-w-0">
 								<div className="break-words text-[10px] text-market-close-subtle">{t`Total Run Time`}</div>
 								<div className="break-words text-xs font-semibold text-market-close-fg tabular-nums">
-									{formatClockDuration(getTwapHistoryDurationMs(entry))}
+									{runTimeMs === null ? FALLBACK_VALUE_PLACEHOLDER : formatClockDuration(runTimeMs)}
 								</div>
 							</div>
 							<div className="min-w-0">

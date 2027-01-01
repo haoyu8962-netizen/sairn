@@ -1,6 +1,7 @@
 import type { TwapHistoryResponse } from "@nktkas/hyperliquid";
 import { useState } from "react";
 import { MAX_HISTORY_ROWS, MAX_TWAP_HISTORY_ROWS, TWAP_HISTORY_PAGE_SIZE } from "@/config/trade";
+import { getTwapActivationTimes } from "@/domain/trade/twap";
 import { useOnlineStatus } from "@/hooks/use-mobile";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { useInfo, useSubscription } from "@/lib/hyperliquid";
@@ -17,6 +18,8 @@ const TWAP_HISTORY_STALE_TIME_MS = 30_000;
 export type TwapHistoryStatus = "idle" | "loading" | "ready" | "error";
 
 interface TwapHistoryResult {
+	/** When each TWAP was activated, read from every loaded event and not only from the rows shown. */
+	activationTimes: ReadonlyMap<number, number>;
 	/**
 	 * Presentation only. True when the device is online, the REST snapshot is the answer to the last request, no
 	 * request is running or paused, and the stream is subscribed and not awaiting a fresh frame, so an empty list is a
@@ -108,6 +111,7 @@ export function useTwapHistory(): TwapHistoryResult {
 	}
 
 	return {
+		activationTimes: getTwapActivationTimes(mergedHistory),
 		canConfirmEmpty:
 			status === "ready" &&
 			isOnline &&

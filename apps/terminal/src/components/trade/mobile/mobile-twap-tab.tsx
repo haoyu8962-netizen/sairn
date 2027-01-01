@@ -41,11 +41,11 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
 		{ enabled: isConnected && !!address },
 	);
-	const { data: twapHistoryEvent } = useSubscription(
-		"userTwapHistory",
-		{ user: address ?? "0x0" },
-		{ enabled: isConnected && !!address },
-	);
+	const {
+		data: twapHistoryEvent,
+		status: historyStatus,
+		isStale: isHistoryStale,
+	} = useSubscription("userTwapHistory", { user: address ?? "0x0" }, { enabled: isConnected && !!address });
 	const markets = useMarkets();
 	const { cancelTwap, cancellingTwapId, feedback } = useTwapCancel();
 
@@ -59,6 +59,13 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 	);
 
 	const viewState = getTwapViewState({ isConnected, status, hasData: twapStatesEvent !== undefined, isStale });
+	const historyViewState = getTwapViewState({
+		isConnected,
+		status: historyStatus,
+		hasData: twapHistoryEvent !== undefined,
+		isStale: isHistoryStale,
+	});
+	const activationHistory = { events: twapHistoryEvent?.history, isCurrent: historyViewState === "ready" };
 	const isPageScroll = scrollMode === "page";
 	const renderTimeMs = Date.now();
 
@@ -111,7 +118,7 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 						const priceOptions: FormatPriceOptions = market
 							? { szDecimals: market.szDecimals, marketType: market.kind === "spot" ? "spot" : "perp" }
 							: getMarketPriceFormatOptions(market);
-						const activation = getTwapActivation(twapId, state, twapHistoryEvent?.history);
+						const activation = getTwapActivation(twapId, state, activationHistory);
 						const startedAt = activation.kind === "running" ? activation.startedAt : null;
 						const metrics = getToolbarTwapMetrics({
 							sz: state.sz,

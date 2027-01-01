@@ -13,7 +13,8 @@ const MINUTE = 60_000;
 
 const mocks = vi.hoisted(() => ({
 	cancelTwap: vi.fn(),
-	history: undefined as unknown,
+	history: [] as unknown,
+	historyStale: false,
 	historyStatus: "active",
 	states: [] as unknown[],
 }));
@@ -34,7 +35,7 @@ vi.mock("@/lib/hyperliquid", () => ({
 			: {
 					data: mocks.history === undefined ? undefined : { user: OWNER, history: mocks.history },
 					error: null,
-					isStale: false,
+					isStale: mocks.historyStale,
 					status: mocks.historyStatus,
 				},
 }));
@@ -93,7 +94,8 @@ describe.each([
 		beforeEach(() => {
 			vi.useFakeTimers({ now: NOW });
 			mocks.cancelTwap.mockReset();
-			mocks.history = undefined;
+			mocks.history = [];
+			mocks.historyStale = false;
 			mocks.historyStatus = "active";
 			mocks.states = [[42, state()]];
 			container = document.body.appendChild(document.createElement("div"));
@@ -114,7 +116,7 @@ describe.each([
 		it.each([
 			["the history says it waits", () => [event("waitingForTrigger", 45)]],
 			["the history has nothing about it", () => [event("activated", 45, 7)]],
-			["there is no history yet", () => undefined],
+			["the history is empty", () => []],
 		])("shows the trigger condition instead of a countdown when %s", (_name, history) => {
 			mocks.history = history();
 			const text = render();
@@ -123,6 +125,31 @@ describe.each([
 			expect(text).not.toMatch(COUNTDOWN);
 			act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Terminate TWAP order"]')?.click());
 			expect(mocks.cancelTwap).toHaveBeenCalledWith("BTC", 42);
+		});
+
+		it.each([
+			["has not arrived", undefined, "subscribing", false],
+			["failed before it arrived", undefined, "error", false],
+			["failed after it said the TWAP waits", [event("waitingForTrigger", 45)], "error", false],
+			["failed after it arrived without the TWAP", [], "error", false],
+			["is stale and said the TWAP waits", [event("waitingForTrigger", 45)], "active", true],
+		])("says neither that it waits nor how long it runs while the history %s", (_name, history, status, isStale) => {
+			mocks.history = history;
+			mocks.historyStatus = status;
+			mocks.historyStale = isStale;
+			const text = render();
+
+			expect(text).not.toContain("Activates when");
+			expect(text).not.toMatch(COUNTDOWN);
+			expect(text).toContain(unknownTime);
+			act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Terminate TWAP order"]')?.click());
+			expect(mocks.cancelTwap).toHaveBeenCalledWith("BTC", 42);
+		});
+
+		it("keeps the countdown from a known activation after the history failed", () => {
+			mocks.history = [event("activated", 10), event("waitingForTrigger", 45)];
+			mocks.historyStatus = "error";
+			expect(render()).toContain("00:20:00");
 		});
 
 		it("names a trigger above the mark", () => {

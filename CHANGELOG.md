@@ -9,7 +9,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 ### Fixed
 
 - A TWAP that is still waiting for its trigger price now says so under TWAP › Current, with the price it waits for.
-  Before, it looked like a running TWAP whose remaining time ran down to zero. The time now counts from its activation.
+  Before, it looked like a running TWAP whose remaining time ran down to zero. The time now counts from its activation,
+  and so does Total Run Time under TWAP › History, which could include the wait. Either one is blank while the
+  activation is not known.
 - A TWAP with a trigger price keeps blocking new orders that add risk in its market while it waits or runs. The block
   used to end two minutes after its running time counted from creation, even when it had not started.
 - TWAP sizes on a market that is no longer listed keep every decimal, where a small one used to show as 0.0000, and

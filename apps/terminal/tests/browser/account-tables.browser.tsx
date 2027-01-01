@@ -819,7 +819,7 @@ const historyPage = {
 };
 
 export function useTwapHistory() {
-	return { ...historyPage, history: TWAP_HISTORY, latestHistory: TWAP_HISTORY };
+	return { ...historyPage, activationTimes: new Map(), history: TWAP_HISTORY, latestHistory: TWAP_HISTORY };
 }
 
 export function useTwapSliceFills() {

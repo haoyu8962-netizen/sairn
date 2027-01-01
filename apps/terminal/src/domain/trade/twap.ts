@@ -118,7 +118,10 @@ export function selectTwapLifecycle<T extends TwapLifecycleEvidence>(evidence: r
 	return endings[0] ?? latest.find((entry) => entry.status === "activated") ?? latest[0];
 }
 
-export type TwapActivation = { kind: "waiting"; trigger: TwapTrigger } | { kind: "running"; startedAt: number | null };
+export type TwapActivation =
+	| { kind: "waiting"; trigger: TwapTrigger }
+	| { kind: "running"; startedAt: number | null }
+	| { kind: "unknown" };
 
 interface TwapActivationEvent {
 	twapId?: number;
@@ -126,26 +129,50 @@ interface TwapActivationEvent {
 	status: { status: TwapLifecycleStatus };
 }
 
+interface TwapActivationHistory {
+	events: readonly TwapActivationEvent[] | undefined;
+	/** Whether the events are a received snapshot that is still kept up to date. */
+	isCurrent: boolean;
+}
+
+/** When each TWAP was first activated, in milliseconds (event times are in seconds). */
+export function getTwapActivationTimes(events: readonly TwapActivationEvent[]): ReadonlyMap<number, number> {
+	const times = new Map<number, number>();
+	for (const event of events) {
+		if (event.twapId === undefined || event.status.status !== "activated") continue;
+		const time = event.time * 1000;
+		times.set(event.twapId, Math.min(time, times.get(event.twapId) ?? time));
+	}
+	return times;
+}
+
+/**
+ * When a TWAP began to run. The `timestamp` of a TWAP with a trigger may be its creation time, so only its activation
+ * event tells; null while that event is not known.
+ */
+export function getTwapStartedAt(
+	state: Pick<TwapStateLike, "trigger"> & { timestamp: number },
+	activatedAt: number | undefined,
+): number | null {
+	if (!state.trigger) return state.timestamp;
+	return activatedAt === undefined ? null : Math.max(state.timestamp, activatedAt);
+}
+
 /**
  * Whether a listed TWAP still waits for its trigger price, and when its running time began. The active list does not
- * say so: it shows a waiting TWAP like a running one, and its `timestamp` may be the creation time. An executed size
- * proves it runs; otherwise its own history decides, and without any it waits. `startedAt` is null for a running
- * trigger TWAP whose activation event is not known.
+ * say so: it shows a waiting TWAP like a running one. An executed size proves it runs; otherwise its own history
+ * decides. Only a current history can say that it waits, by its newest event or by having none; a missing or outdated
+ * one leaves that unknown, because the activation may be what it lacks.
  */
 export function getTwapActivation(
 	twapId: number,
 	state: Pick<TwapStateLike, "trigger"> & { executedSz: string; timestamp: number },
-	history: readonly TwapActivationEvent[] | undefined,
+	history: TwapActivationHistory,
 ): TwapActivation {
-	if (!state.trigger) return { kind: "running", startedAt: state.timestamp };
-	const events = (history ?? [])
-		.filter((event) => event.twapId === twapId)
-		.map((event) => ({ status: event.status.status, time: event.time }));
-	const isWaiting = events.length === 0 || selectTwapLifecycle(events)?.status === "waitingForTrigger";
-	if (isWaiting && !toBig(state.executedSz)?.gt(0)) return { kind: "waiting", trigger: state.trigger };
-	const activatedAt = events.filter((event) => event.status === "activated").map((event) => event.time * 1000);
-	return {
-		kind: "running",
-		startedAt: activatedAt.length > 0 ? Math.max(state.timestamp, Math.min(...activatedAt)) : null,
-	};
+	const events = (history.events ?? []).filter((event) => event.twapId === twapId);
+	const startedAt = getTwapStartedAt(state, getTwapActivationTimes(events).get(twapId));
+	if (!state.trigger || toBig(state.executedSz)?.gt(0)) return { kind: "running", startedAt };
+	const lifecycle = selectTwapLifecycle(events.map(({ status, time }) => ({ status: status.status, time })));
+	if (events.length > 0 && lifecycle?.status !== "waitingForTrigger") return { kind: "running", startedAt };
+	return history.isCurrent ? { kind: "waiting", trigger: state.trigger } : { kind: "unknown" };
 }

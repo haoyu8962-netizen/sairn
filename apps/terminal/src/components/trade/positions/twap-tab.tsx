@@ -39,11 +39,11 @@ export function TwapTab() {
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
 		{ enabled: isConnected && !!address },
 	);
-	const { data: twapHistoryEvent } = useSubscription(
-		"userTwapHistory",
-		{ user: address ?? "0x0" },
-		{ enabled: isConnected && !!address },
-	);
+	const {
+		data: twapHistoryEvent,
+		status: historyStatus,
+		isStale: isHistoryStale,
+	} = useSubscription("userTwapHistory", { user: address ?? "0x0" }, { enabled: isConnected && !!address });
 	const markets = useMarkets();
 	const { cancelTwap, cancellingTwapId, feedback } = useTwapCancel();
 	const { setOrderType } = useOrderEntryActions();
@@ -55,6 +55,13 @@ export function TwapTab() {
 		[twapStates],
 	);
 	const viewState = getTwapViewState({ isConnected, status, hasData: twapStatesEvent !== undefined, isStale });
+	const historyViewState = getTwapViewState({
+		isConnected,
+		status: historyStatus,
+		hasData: twapHistoryEvent !== undefined,
+		isStale: isHistoryStale,
+	});
+	const activationHistory = { events: twapHistoryEvent?.history, isCurrent: historyViewState === "ready" };
 
 	function renderPlaceholder() {
 		if (!isConnected) return <ConnectPlaceholder>{t`Connect your wallet to view TWAP orders.`}</ConnectPlaceholder>;
@@ -146,7 +153,7 @@ export function TwapTab() {
 										const priceOptions: FormatPriceOptions = market
 											? { szDecimals: market.szDecimals, marketType: market.kind === "spot" ? "spot" : "perp" }
 											: getMarketPriceFormatOptions(market);
-										const activation = getTwapActivation(twapId, state, twapHistoryEvent?.history);
+										const activation = getTwapActivation(twapId, state, activationHistory);
 										const startedAt = activation.kind === "running" ? activation.startedAt : null;
 										const metrics = getToolbarTwapMetrics({
 											sz: state.sz,
