@@ -281,12 +281,15 @@ function SpotSwapModalContent({ initialFromToken, initialToToken, mode, opening,
 		};
 	}, [executionSessionIdentity]);
 	const mountedRef = useRef(false);
+	const { close: closeSwap } = useSwapModalActions();
 	useLayoutEffect(() => {
 		mountedRef.current = true;
 		return () => {
 			mountedRef.current = false;
+			const submitted = submittedOpeningRef.current;
+			if (submitted !== null && submitted === getGlobalModalOpening()) closeSwap();
 		};
-	}, []);
+	}, [closeSwap]);
 	const executionGuard = useCallback(
 		(params: ExchangeParams<"order">) => {
 			if (!isSubmissionSessionCurrent(submissionSessionRef, liveSessionTokenRef)) {

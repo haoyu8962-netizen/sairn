@@ -459,7 +459,7 @@ describe("SpotSwapModal submission", () => {
 	});
 
 	it.each(["unmount", "identity"])(
-		"records the original account outcome after %s without closing another dialog",
+		"records the original account outcome after %s and ends its own opening at once",
 		async (change) => {
 			let resolveSubmission: ((value: unknown) => void) | undefined;
 			mocks.submitOrder.mockImplementationOnce(
@@ -478,11 +478,12 @@ describe("SpotSwapModal submission", () => {
 				act(() => root.render(createElement(SpotSwapModal, { key: mocks.owner })));
 			}
 			if (change === "unmount") expect(() => guard?.(mocks.submitOrder.mock.calls[0]?.[0])).toThrow();
+			expect(mocks.closeSwap).toHaveBeenCalledOnce();
 			await act(async () => {
 				resolveSubmission?.(filledResponse());
 			});
 			expect(queuedItem()).toMatchObject({ owner: originalOwner, status: "success" });
-			expect(mocks.closeSwap).not.toHaveBeenCalled();
+			expect(mocks.closeSwap).toHaveBeenCalledOnce();
 		},
 	);
 
@@ -712,6 +713,42 @@ describe("SpotSwapModal submission", () => {
 			status: "failed",
 			error: { kind: "exchange-error", entries: [{ index: 0, text: SPOT_BALANCE_REJECTION }] },
 		});
+		expect(mocks.closeSwap).toHaveBeenCalledOnce();
+	});
+
+	it("does not come back empty on the next page while its order is in flight, nor after the result", async () => {
+		let resolveSubmission: ((value: unknown) => void) | undefined;
+		mocks.submitOrder.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveSubmission = resolve;
+				}),
+		);
+		mocks.closeSwap.mockImplementationOnce(() => {
+			mocks.modalType = null;
+		});
+		act(() => confirm().click());
+		act(() => root.render(null));
+		act(() => root.render(createElement(SpotSwapModal)));
+		expect(container.querySelector('[role="dialog"]')).toBeNull();
+
+		await act(async () => resolveSubmission?.(filledResponse()));
+		expect(container.querySelector('[role="dialog"]')).toBeNull();
+		expect(mocks.closeSwap).toHaveBeenCalledOnce();
+		expect(queuedItem()).toMatchObject({ status: "success", outcome: "filled" });
+	});
+
+	it("leaves a Swap opened again during the request open when the page unmounts", async () => {
+		mocks.submitOrder.mockImplementationOnce(() => new Promise(() => {}));
+		act(() => confirm().click());
+		mocks.opening = "swap:reopened";
+		act(() => root.render(createElement(SpotSwapModal)));
+		act(() => root.render(null));
+		expect(mocks.closeSwap).not.toHaveBeenCalled();
+	});
+
+	it("leaves an unsubmitted Swap to the store when the page unmounts", () => {
+		act(() => root.render(null));
 		expect(mocks.closeSwap).not.toHaveBeenCalled();
 	});
 
