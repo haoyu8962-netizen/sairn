@@ -38,6 +38,7 @@ import {
 } from "@/stores/use-pending-trading-action-store";
 import * as pendingTwaps from "@/stores/use-pending-twap-store";
 import { createPendingTwapStore, getPendingTwapActions, hasPendingTwapForAsset } from "@/stores/use-pending-twap-store";
+import { useConfirmedTwapFacts } from "@/stores/use-twap-facts-store";
 import { createPendingTwapStore as createLegacyTwapStore } from "../../../tests/fixtures/twap-9a1b4e8e/use-pending-twap-store";
 import { createI18nRoot } from "./harness/react";
 
@@ -2991,6 +2992,146 @@ describe("TwapReconciliation", () => {
 			installExclusiveLockManager();
 			await receiveActiveTwaps(131_000);
 			expect(hasActiveTwapReservation(42)).toBe(false);
+		});
+	});
+
+	it("remembers the start of a listed TWAP for a list of running TWAPs that is opened later", async () => {
+		let facts: ReturnType<typeof useConfirmedTwapFacts> | undefined;
+		function LaterTab() {
+			facts = useConfirmedTwapFacts({ user: USER, activeIds: [42], isActiveListCurrent: true, events: [] });
+			return null;
+		}
+		const renderHost = (isTabOpen: boolean) =>
+			createElement(Fragment, null, createReconciliation(), isTabOpen ? createElement(LaterTab) : null);
+		mocks.activeData = { dex: "", user: USER, states: [[42, createTwapState()]] };
+		mocks.historyData = {
+			user: USER,
+			isSnapshot: true,
+			history: [{ twapId: 42, time: 1_000, state: createTwapState(), status: { status: "activated" } }],
+		};
+		await act(async () => root.render(renderHost(false)));
+		mocks.historyData = { user: USER, isSnapshot: true, history: [] };
+		await act(async () => root.render(renderHost(false)));
+
+		await act(async () => root.render(renderHost(true)));
+
+		expect(facts?.get(42)).toEqual({ activatedAt: 1_000_000, hasEnded: false });
+	});
+
+	describe("an active reservation the previous version wrote for a TWAP with a trigger", () => {
+		const SEVEN_DAYS = 7 * 24 * 60 * 60_000;
+		const MARGIN = TWAP_RECONCILIATION_CONFIRMATION_WINDOW_MS;
+		const TRIGGER = "60000:below";
+		let reservedAt: number;
+
+		async function writeLegacy(trigger = TRIGGER, minutes = 5, env: "Mainnet" | "Testnet" = "Mainnet") {
+			await runWithOrderAssetLocks({ env, owner: USER, assetIds: [7] }, async (lease) => {
+				reserveOrderAssets(lease, {
+					submissionId: getActiveTwapReservationId(42),
+					intentKey: `twap:7:xyz:GOLD:B:1.25:${minutes}:increase:random:no-stop:${trigger}`,
+					exclusiveAssetLock: false,
+					isRiskReducing: false,
+					createdAt: reservedAt,
+					expiresAt: reservedAt + minutes * 60_000 + MARGIN,
+				});
+			});
+		}
+
+		async function receive(ageMs: number, twapIds: number[] = [42], user: `0x${string}` = USER) {
+			vi.setSystemTime(reservedAt + ageMs);
+			mocks.activeLastMessageAt = Date.now();
+			mocks.activeData = {
+				dex: "",
+				user,
+				states: twapIds.map((id) => [id, createTwapState({ minutes: 5, trigger: { px: "60000", above: false } })]),
+			} as typeof mocks.activeData;
+			await act(async () => root.render(createReconciliation()));
+		}
+
+		function readRecord(env = "mainnet") {
+			const key = Object.keys(localStorage).find((entry) =>
+				entry.startsWith(`sairn-order-asset-reservations-v1:${env}:`),
+			);
+			const record = key ? JSON.parse(localStorage.getItem(key) ?? "{}") : { reservations: [] };
+			return record.reservations.find(
+				(entry: { submissionId: string }) => entry.submissionId === getActiveTwapReservationId(42),
+			);
+		}
+
+		async function readBuy() {
+			const read = await runWithOrderAssetLocks({ env: "Mainnet", owner: USER, assetIds: [7] }, async (lease) =>
+				getOrderAssetReservationState(lease, { intentKey: "buy", exclusiveAssetLock: false, isRiskReducing: false }),
+			);
+			return read.supported ? read.value : null;
+		}
+
+		beforeEach(() => {
+			reservedAt = Date.now();
+		});
+
+		it("keeps blocking past its planned running time while the TWAP is listed, and no longer", async () => {
+			await writeLegacy();
+			await receive(6 * 60_000);
+			await receive(7 * 60_000 + 1_000);
+			expect(await readBuy()).toBe("conflict");
+
+			await receive(8 * 60_000, []);
+			expect(await readBuy()).toBe("clear");
+		});
+
+		it("is corrected once, from its own creation time, whatever number of snapshots follows", async () => {
+			await writeLegacy();
+			const write = vi.spyOn(Storage.prototype, "setItem");
+			for (const minute of [1, 2, 3, 30]) await receive(minute * 60_000);
+
+			expect(readRecord()).toMatchObject({ createdAt: reservedAt, expiresAt: reservedAt + SEVEN_DAYS + MARGIN });
+			expect(write.mock.calls.filter(([key]) => String(key).startsWith("sairn-order-asset-reservations"))).toHaveLength(
+				1,
+			);
+			write.mockRestore();
+
+			await receive(SEVEN_DAYS + MARGIN + 1);
+			expect(await readBuy()).toBe("clear");
+		});
+
+		it("waits for the next snapshot while the asset lock is busy", async () => {
+			await writeLegacy();
+			const waiting = holdAssetLockRequests();
+			await receive(60_000);
+			expect(waiting).toHaveLength(0);
+			expect(readRecord().expiresAt).toBe(reservedAt + 7 * 60_000);
+
+			installExclusiveLockManager();
+			await receive(2 * 60_000);
+			expect(readRecord().expiresAt).toBe(reservedAt + SEVEN_DAYS + MARGIN);
+		});
+
+		it.each([
+			["the TWAP has no trigger", () => writeLegacy("no-trigger"), () => receive(60_000)],
+			[
+				"the snapshot is stale",
+				() => writeLegacy(),
+				() => {
+					mocks.activeStale = true;
+					return receive(60_000);
+				},
+			],
+			[
+				"the snapshot belongs to another account",
+				() => writeLegacy(),
+				() => receive(60_000, [42], `0x${"2".repeat(40)}`),
+			],
+			["the snapshot lists another TWAP only", () => writeLegacy(), () => receive(60_000, [43])],
+		])("is left alone when %s", async (_name, write, arrive) => {
+			await write();
+			await arrive();
+			expect(readRecord().expiresAt).toBe(reservedAt + 7 * 60_000);
+		});
+
+		it("is left alone when it was made on another network", async () => {
+			await writeLegacy(TRIGGER, 5, "Testnet");
+			await receive(60_000);
+			expect(readRecord("testnet").expiresAt).toBe(reservedAt + 7 * 60_000);
 		});
 	});
 });

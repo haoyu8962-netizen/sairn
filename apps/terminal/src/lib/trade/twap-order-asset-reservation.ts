@@ -6,6 +6,7 @@ import {
 } from "@/domain/trade/twap";
 import {
 	clearOrderAssetReservations,
+	extendOrderAssetReservations,
 	listOrderAssetReservations,
 	type OrderAssetLockIdentity,
 	type OrderAssetLockLease,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/trade/order-asset-lock";
 
 const ACTIVE_TWAP_RESERVATION_PREFIX = "active-twap";
+const NO_TRIGGER_KEY = "no-trigger";
 
 export function getTwapOrderAssetReservationIntent(intent: TwapIntent): OrderAssetReservationIntent {
 	return {
@@ -28,7 +30,7 @@ export function getTwapOrderAssetReservationIntent(intent: TwapIntent): OrderAss
 			intent.reduceOnly ? "reduce" : "increase",
 			intent.randomize ? "random" : "linear",
 			intent.stopPx ?? "no-stop",
-			intent.trigger ? `${intent.trigger.px}:${intent.trigger.above ? "above" : "below"}` : "no-trigger",
+			intent.trigger ? `${intent.trigger.px}:${intent.trigger.above ? "above" : "below"}` : NO_TRIGGER_KEY,
 		].join(":"),
 		exclusiveAssetLock: false,
 		isRiskReducing: intent.reduceOnly,
@@ -102,17 +104,43 @@ export async function releaseActiveTwapOrderAssetReservation(
 	return releaseOrderAssetReservations(identity, getActiveTwapReservationId(twapId));
 }
 
+/**
+ * Whether an active reservation was written before 2027-01-01, when a TWAP with a trigger was still reserved for its
+ * planned running time from its creation. Later ones last at least the longest running time, so one correction is enough.
+ */
+export function endsBeforeTriggerTwapMay(reservation: {
+	intentKey: string;
+	createdAt: number;
+	expiresAt: number;
+}): boolean {
+	return (
+		reservation.intentKey.startsWith("twap:") &&
+		!reservation.intentKey.endsWith(`:${NO_TRIGGER_KEY}`) &&
+		reservation.expiresAt - reservation.createdAt < TWAP_ACTIVE_RESERVATION_MAX_AGE_MS
+	);
+}
+
+/** Gives such a reservation the expiry a new one gets, counted from its own creation. */
+export function extendTriggerTwapReservation(lease: OrderAssetLockLease, twapId: number): void {
+	extendOrderAssetReservations(lease, getActiveTwapReservationId(twapId), (reservation) =>
+		endsBeforeTriggerTwapMay(reservation)
+			? getActiveTwapReservationExpiry(reservation.createdAt, TWAP_MINUTES_MAX, Date.now())
+			: reservation.expiresAt,
+	);
+}
+
 export function listActiveTwapReservations(
 	identity: Omit<OrderAssetLockIdentity, "assetIds">,
-): { assetId: number; twapId: number; intentKey: string; createdAt: number }[] {
+): { assetId: number; twapId: number; intentKey: string; createdAt: number; expiresAt: number }[] {
 	const prefix = `${ACTIVE_TWAP_RESERVATION_PREFIX}:`;
 	return listOrderAssetReservations(identity)
 		.filter(({ submissionId }) => submissionId.startsWith(prefix))
-		.map(({ assetId, submissionId, intentKey, createdAt }) => ({
+		.map(({ assetId, submissionId, intentKey, createdAt, expiresAt }) => ({
 			assetId,
 			twapId: Number(submissionId.slice(prefix.length)),
 			intentKey,
 			createdAt,
+			expiresAt,
 		}));
 }
 

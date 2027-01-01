@@ -8,6 +8,7 @@ import { TWAP_SUBORDER_INTERVAL_SECONDS } from "@/config/trade";
 import { getToolbarTwapMetrics } from "@/domain/trade/trading-toolbar-metrics";
 import { getTwapActivation, getTwapViewState } from "@/domain/trade/twap";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
+import { useTwapActivationHistory } from "@/hooks/trade/use-twap-activation-history";
 import { useTwapCancel } from "@/hooks/trade/use-twap-cancel";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
@@ -39,11 +40,6 @@ export function TwapTab() {
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
 		{ enabled: isConnected && !!address },
 	);
-	const {
-		data: twapHistoryEvent,
-		status: historyStatus,
-		isStale: isHistoryStale,
-	} = useSubscription("userTwapHistory", { user: address ?? "0x0" }, { enabled: isConnected && !!address });
 	const markets = useMarkets();
 	const { cancelTwap, cancellingTwapId, feedback } = useTwapCancel();
 	const { setOrderType } = useOrderEntryActions();
@@ -55,13 +51,12 @@ export function TwapTab() {
 		[twapStates],
 	);
 	const viewState = getTwapViewState({ isConnected, status, hasData: twapStatesEvent !== undefined, isStale });
-	const historyViewState = getTwapViewState({
+	const activationHistory = useTwapActivationHistory({
+		address,
 		isConnected,
-		status: historyStatus,
-		hasData: twapHistoryEvent !== undefined,
-		isStale: isHistoryStale,
+		activeTwaps: twapStatesEvent?.states,
+		isActiveListCurrent: viewState === "ready",
 	});
-	const activationHistory = { events: twapHistoryEvent?.history, isCurrent: historyViewState === "ready" };
 
 	function renderPlaceholder() {
 		if (!isConnected) return <ConnectPlaceholder>{t`Connect your wallet to view TWAP orders.`}</ConnectPlaceholder>;
@@ -254,16 +249,18 @@ export function TwapTab() {
 													{renderRemainingTime()}
 												</td>
 												<td className="flex justify-end p-0">
-													<button
-														type="button"
-														className="h-[27px] min-h-0 whitespace-nowrap rounded-[7px] border border-stroke-error-weak px-3 text-xs font-semibold text-market-close-danger transition-colors duration-[120ms] hover:border-market-close-danger hover:bg-market-close-danger hover:text-market-close-danger-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
-														aria-label={t`Terminate TWAP order`}
-														aria-busy={cancellingTwapId === twapId}
-														disabled={cancellingTwapId !== null}
-														onClick={() => void cancelTwap(state.coin, twapId)}
-													>
-														{t`Terminate`}
-													</button>
+													{activation.kind === "ended" ? null : (
+														<button
+															type="button"
+															className="h-[27px] min-h-0 whitespace-nowrap rounded-[7px] border border-stroke-error-weak px-3 text-xs font-semibold text-market-close-danger transition-colors duration-[120ms] hover:border-market-close-danger hover:bg-market-close-danger hover:text-market-close-danger-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:opacity-50"
+															aria-label={t`Terminate TWAP order`}
+															aria-busy={cancellingTwapId === twapId}
+															disabled={cancellingTwapId !== null}
+															onClick={() => void cancelTwap(state.coin, twapId)}
+														>
+															{t`Terminate`}
+														</button>
+													)}
 												</td>
 											</tr>
 										);

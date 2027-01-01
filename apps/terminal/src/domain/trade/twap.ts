@@ -1,5 +1,5 @@
 import Big from "big.js";
-import { TWAP_MINUTES_MAX } from "@/config/trade";
+import { MAX_TWAP_HISTORY_ROWS, TWAP_MINUTES_MAX } from "@/config/trade";
 import type { SubscriptionStatus } from "@/lib/hyperliquid";
 import { toBig } from "@/lib/trade/numbers";
 
@@ -121,22 +121,32 @@ export function selectTwapLifecycle<T extends TwapLifecycleEvidence>(evidence: r
 export type TwapActivation =
 	| { kind: "waiting"; trigger: TwapTrigger }
 	| { kind: "running"; startedAt: number | null }
+	| { kind: "ended" }
 	| { kind: "unknown" };
 
-interface TwapActivationEvent {
+export interface TwapEvent {
 	twapId?: number;
 	time: number;
 	status: { status: TwapLifecycleStatus };
 }
 
-interface TwapActivationHistory {
-	events: readonly TwapActivationEvent[] | undefined;
-	/** Whether the events are a received snapshot that is still kept up to date. */
+/** What a TWAP's history has shown and no later loss of its events can undo. */
+export interface TwapFacts {
+	/** When it was first activated, in milliseconds. */
+	activatedAt?: number;
+	hasEnded: boolean;
+}
+
+export interface TwapActivationHistory {
+	events: readonly TwapEvent[] | undefined;
+	/** Whether the events are a snapshot received on the present connection that is still kept up to date. */
 	isCurrent: boolean;
+	/** Facts read earlier from events the history may no longer hold. */
+	confirmed?: ReadonlyMap<number, TwapFacts>;
 }
 
 /** When each TWAP was first activated, in milliseconds (event times are in seconds). */
-export function getTwapActivationTimes(events: readonly TwapActivationEvent[]): ReadonlyMap<number, number> {
+export function getTwapActivationTimes(events: readonly TwapEvent[]): ReadonlyMap<number, number> {
 	const times = new Map<number, number>();
 	for (const event of events) {
 		if (event.twapId === undefined || event.status.status !== "activated") continue;
@@ -158,21 +168,50 @@ export function getTwapStartedAt(
 	return activatedAt === undefined ? null : Math.max(state.timestamp, activatedAt);
 }
 
+/** The facts about one TWAP from its events, and from what was known before some of them were lost. */
+export function readTwapFacts(twapId: number, events: readonly TwapEvent[], known?: TwapFacts): TwapFacts {
+	const own = events.filter((event) => event.twapId === twapId);
+	if (own.length === 0) return known ?? { hasEnded: false };
+	const latest = selectTwapLifecycle(own.map(({ status, time }) => ({ status: status.status, time })));
+	const activations = [getTwapActivationTimes(own).get(twapId), known?.activatedAt].filter(
+		(time) => time !== undefined,
+	);
+	return {
+		activatedAt: activations.length > 0 ? Math.min(...activations) : undefined,
+		hasEnded: latest === null || isTerminalTwapStatus(latest.status),
+	};
+}
+
 /**
- * Whether a listed TWAP still waits for its trigger price, and when its running time began. The active list does not
- * say so: it shows a waiting TWAP like a running one. An executed size proves it runs; otherwise its own history
- * decides. Only a current history can say that it waits, by its newest event or by having none; a missing or outdated
- * one leaves that unknown, because the activation may be what it lacks.
+ * Whether a listed TWAP still waits for its trigger price, runs (and since when) or has ended. The active list does not
+ * say so: it shows a waiting TWAP like a running one and can still name one that has ended. A known ending or activation
+ * holds however old it is, and an executed size proves that the TWAP runs. Only a current history that reaches back to
+ * the last time the TWAP was known to wait can say that it still does; otherwise the activation may be what it lacks.
  */
 export function getTwapActivation(
 	twapId: number,
 	state: Pick<TwapStateLike, "trigger"> & { executedSz: string; timestamp: number },
 	history: TwapActivationHistory,
 ): TwapActivation {
-	const events = (history.events ?? []).filter((event) => event.twapId === twapId);
-	const startedAt = getTwapStartedAt(state, getTwapActivationTimes(events).get(twapId));
-	if (!state.trigger || toBig(state.executedSz)?.gt(0)) return { kind: "running", startedAt };
-	const lifecycle = selectTwapLifecycle(events.map(({ status, time }) => ({ status: status.status, time })));
-	if (events.length > 0 && lifecycle?.status !== "waitingForTrigger") return { kind: "running", startedAt };
-	return history.isCurrent ? { kind: "waiting", trigger: state.trigger } : { kind: "unknown" };
+	const events = history.events ?? [];
+	const { activatedAt, hasEnded } = readTwapFacts(twapId, events, history.confirmed?.get(twapId));
+	if (hasEnded) return { kind: "ended" };
+	if (!state.trigger || activatedAt !== undefined || toBig(state.executedSz)?.gt(0)) {
+		return { kind: "running", startedAt: getTwapStartedAt(state, activatedAt) };
+	}
+	const waitingTimes = events.filter((event) => event.twapId === twapId).map((event) => event.time);
+	const waitedAt = waitingTimes.length > 0 ? Math.max(...waitingTimes) : Math.floor(state.timestamp / 1000);
+	return history.isCurrent && reachesBackTo(events, waitedAt)
+		? { kind: "waiting", trigger: state.trigger }
+		: { kind: "unknown" };
+}
+
+/**
+ * Whether the history holds every event since a time in seconds. It keeps the newest events up to a limit, and the
+ * first snapshot may be shorter than that; a full history may have lost events of its oldest second.
+ */
+function reachesBackTo(events: readonly TwapEvent[], time: number): boolean {
+	if (events.length === 0) return true;
+	if (events.length >= MAX_TWAP_HISTORY_ROWS) return events.some((event) => event.time < time);
+	return events.some((event) => event.time <= time);
 }

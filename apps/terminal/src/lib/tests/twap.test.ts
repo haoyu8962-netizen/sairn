@@ -135,10 +135,22 @@ describe("TWAP activation", () => {
 	it("does not call an ended TWAP waiting while the active list still names it", () => {
 		expect(
 			getTwapActivation(42, listed, current(event("terminated", 2_000), event("waitingForTrigger", 1_000))),
-		).toEqual({
-			kind: "running",
-			startedAt: null,
+		).toEqual({ kind: "ended" });
+	});
+
+	it("keeps what was confirmed before its event left the history", () => {
+		const confirmed = (facts: { activatedAt?: number; hasEnded: boolean }) => ({
+			...current(event("finished", 9_000, 7)),
+			confirmed: new Map([[42, facts]]),
 		});
+		expect(getTwapActivation(42, listed, confirmed({ activatedAt: 4_000_000, hasEnded: false }))).toEqual({
+			kind: "running",
+			startedAt: 4_000_000,
+		});
+		expect(getTwapActivation(42, listed, confirmed({ activatedAt: 4_000_000, hasEnded: true }))).toEqual({
+			kind: "ended",
+		});
+		expect(getTwapActivation(7, listed, { ...confirmed({ hasEnded: true }), events: [] })).toEqual(waiting);
 	});
 
 	it("keeps the listed time of a TWAP without a trigger", () => {

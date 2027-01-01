@@ -7,6 +7,7 @@ import { FALLBACK_VALUE_PLACEHOLDER, HL_ALL_DEXS } from "@/config/app";
 import { getToolbarTwapMetrics } from "@/domain/trade/trading-toolbar-metrics";
 import { getTwapActivation, getTwapViewState } from "@/domain/trade/twap";
 import { useMarketNavigation } from "@/hooks/trade/use-market-navigation";
+import { useTwapActivationHistory } from "@/hooks/trade/use-twap-activation-history";
 import { useTwapCancel } from "@/hooks/trade/use-twap-cancel";
 import { useWalletSession } from "@/hooks/wallet/use-wallet-session";
 import { cn } from "@/lib/cn";
@@ -41,11 +42,6 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 		{ user: address ?? "0x0", dex: HL_ALL_DEXS },
 		{ enabled: isConnected && !!address },
 	);
-	const {
-		data: twapHistoryEvent,
-		status: historyStatus,
-		isStale: isHistoryStale,
-	} = useSubscription("userTwapHistory", { user: address ?? "0x0" }, { enabled: isConnected && !!address });
 	const markets = useMarkets();
 	const { cancelTwap, cancellingTwapId, feedback } = useTwapCancel();
 
@@ -59,13 +55,12 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 	);
 
 	const viewState = getTwapViewState({ isConnected, status, hasData: twapStatesEvent !== undefined, isStale });
-	const historyViewState = getTwapViewState({
+	const activationHistory = useTwapActivationHistory({
+		address,
 		isConnected,
-		status: historyStatus,
-		hasData: twapHistoryEvent !== undefined,
-		isStale: isHistoryStale,
+		activeTwaps: twapStatesEvent?.states,
+		isActiveListCurrent: viewState === "ready",
 	});
-	const activationHistory = { events: twapHistoryEvent?.history, isCurrent: historyViewState === "ready" };
 	const isPageScroll = scrollMode === "page";
 	const renderTimeMs = Date.now();
 
@@ -232,16 +227,20 @@ export function MobileTwapTab({ className, scrollMode = "contained" }: Props) {
 									</div>
 								</div>
 
-								<button
-									type="button"
-									aria-label={t`Terminate TWAP order`}
-									aria-busy={isCancelling}
-									disabled={cancellingTwapId !== null}
-									onClick={() => void cancelTwap(state.coin, twapId)}
-									className="min-h-11 w-full rounded-8 border border-transparent bg-surface px-3 text-xs font-semibold text-market-close-danger outline-none transition-colors duration-[120ms] active:bg-market-close-hover focus-visible:border-market-close-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:bg-fill-weak disabled:text-fg-disabled"
-								>
-									{t`Terminate`}
-								</button>
+								{activation.kind === "ended" ? (
+									<div aria-hidden="true" className="min-h-11" />
+								) : (
+									<button
+										type="button"
+										aria-label={t`Terminate TWAP order`}
+										aria-busy={isCancelling}
+										disabled={cancellingTwapId !== null}
+										onClick={() => void cancelTwap(state.coin, twapId)}
+										className="min-h-11 w-full rounded-8 border border-transparent bg-surface px-3 text-xs font-semibold text-market-close-danger outline-none transition-colors duration-[120ms] active:bg-market-close-hover focus-visible:border-market-close-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-market-close-focus disabled:cursor-not-allowed disabled:bg-fill-weak disabled:text-fg-disabled"
+									>
+										{t`Terminate`}
+									</button>
+								)}
 							</article>
 						);
 					})}

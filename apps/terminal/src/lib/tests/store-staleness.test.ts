@@ -206,6 +206,42 @@ describe("store staleness integration", () => {
 		store.getState().releaseSubscription(key);
 	});
 
+	it("tells a TWAP history kept from before a disconnect from one of the present connection, without calling it stale", async () => {
+		let notifyDisconnect: (() => void) | undefined;
+		const store = createHyperliquidStore({
+			ssr: false,
+			triggerReconnect: vi.fn(),
+			subscribeDisconnect: (listener) => {
+				notifyDisconnect = listener;
+				return () => {};
+			},
+		});
+		const keys = ["userTwapHistory", "userTwapSliceFills", "userNonFundingLedgerUpdates", "twapStates"].map((method) =>
+			JSON.stringify(["hl", "subscription", method, { user: "0xabc" }]),
+		);
+		const history = keys[0] ?? "";
+		const read = (key: string) => store.getState().subscriptions[key];
+		for (const key of keys) {
+			store.getState().acquireSubscription(key, async () => ({ unsubscribe: vi.fn(async () => {}) }) as never);
+			await vi.advanceTimersByTimeAsync(0);
+			store.getState().setSubscriptionData(key, { isSnapshot: true });
+			expect(read(key)?.isFromPreviousConnection).toBeFalsy();
+		}
+
+		notifyDisconnect?.();
+
+		expect(read(history)).toMatchObject({ isFromPreviousConnection: true, isStale: false, status: "active" });
+		expect(keys.slice(1).map((key) => Boolean(read(key)?.isFromPreviousConnection))).toEqual([false, false, false]);
+		expect(keys.map((key) => read(key)?.isStale)).toEqual([false, false, false, true]);
+
+		store.getState().setSubscriptionData(history, { history: [] });
+		expect(read(history)?.isFromPreviousConnection).toBe(true);
+		store.getState().setSubscriptionData(history, { history: [], isSnapshot: true });
+		expect(read(history)?.isFromPreviousConnection).toBe(false);
+
+		for (const key of keys) store.getState().releaseSubscription(key);
+	});
+
 	it("resubscribes a watchdog-stale market stream without reconnecting for transport-stale snapshots", async () => {
 		let notifyDisconnect: (() => void) | undefined;
 		const triggerReconnect = vi.fn();

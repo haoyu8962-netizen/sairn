@@ -160,6 +160,32 @@ export function clearOrderAssetReservations(lease: OrderAssetLockLease, submissi
 	}
 }
 
+/** Lengthens one reservation that still exists, under the lock the caller holds; a failed write leaves it as it was. */
+export function extendOrderAssetReservations(
+	lease: OrderAssetLockLease,
+	submissionId: string,
+	getExpiresAt: (reservation: { createdAt: number; expiresAt: number; intentKey: string }) => number,
+): void {
+	if (!activeLeases.has(lease) || typeof window === "undefined") return;
+
+	for (const assetId of lease.assetIds) {
+		try {
+			const key = getOrderAssetReservationKey(lease, assetId);
+			const current = readReservationsForKey(key, Date.now());
+			if (!current) continue;
+			const next = current.map((entry) =>
+				entry.submissionId === submissionId
+					? { ...entry, expiresAt: Math.max(entry.expiresAt, getExpiresAt(entry)) }
+					: entry,
+			);
+			if (next.every((entry, index) => entry.expiresAt === current[index]?.expiresAt)) continue;
+			writeReservationsForKey(key, next);
+		} catch {
+			// The next snapshot tries again.
+		}
+	}
+}
+
 export async function releaseOrderAssetReservations(
 	identity: OrderAssetLockIdentity,
 	submissionId: string,
@@ -177,7 +203,7 @@ export async function releaseOrderAssetReservations(
 /** Reads without the asset lock and never writes: for presentation and for finding records to release under the lock. */
 export function listOrderAssetReservations(
 	identity: Omit<OrderAssetLockIdentity, "assetIds">,
-): { assetId: number; submissionId: string; intentKey: string; createdAt: number }[] {
+): { assetId: number; submissionId: string; intentKey: string; createdAt: number; expiresAt: number }[] {
 	if (typeof window === "undefined") return [];
 	const prefix = `${ORDER_ASSET_RESERVATION_PREFIX}:${identity.env.toLowerCase()}:${identity.owner.toLowerCase()}:`;
 	const now = Date.now();
@@ -189,7 +215,13 @@ export function listOrderAssetReservations(
 			const assetId = Number(key.slice(prefix.length));
 			return parsed.reservations
 				.filter((reservation) => reservation.expiresAt > now)
-				.map(({ submissionId, intentKey, createdAt }) => ({ assetId, submissionId, intentKey, createdAt }));
+				.map(({ submissionId, intentKey, createdAt, expiresAt }) => ({
+					assetId,
+					submissionId,
+					intentKey,
+					createdAt,
+					expiresAt,
+				}));
 		});
 	} catch {
 		return [];

@@ -7,9 +7,11 @@ import type {
 	UserTwapSliceFillsResponse,
 	UserTwapSliceFillsWsEvent,
 } from "@nktkas/hyperliquid";
+import { getAccumulateConfig } from "@sairn/hl-react/registries/subscription";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MAX_TWAP_HISTORY_ROWS } from "@/config/trade";
 import { useTwapHistory } from "@/hooks/trade/use-twap-history";
 import { useTwapSliceFills } from "@/hooks/trade/use-twap-slice-fills";
 
@@ -36,6 +38,7 @@ const mocks = vi.hoisted(() => ({
 	historySubscription: {
 		data: undefined as UserTwapHistoryWsEvent | undefined,
 		error: undefined as unknown,
+		isFromPreviousConnection: false,
 		isStale: false,
 		status: "active" as "idle" | "subscribing" | "active" | "error",
 	},
@@ -313,6 +316,32 @@ describe("TWAP activity hooks", () => {
 
 		expect(history.history.some((entry) => entry.twapId === 9_000)).toBe(false);
 		expect(history.activationTimes.get(9_000)).toBe((mocks.historyQuery.data[0]?.time ?? 0) * 1000);
+	});
+
+	it("knows when a TWAP was activated although newer events fill the whole displayed history", () => {
+		const activated = { ...createTwapHistory(0), status: { status: "activated" as const }, twapId: 9_000 };
+		mocks.historyQuery.data = [
+			activated,
+			...Array.from({ length: MAX_TWAP_HISTORY_ROWS }, (_, index) => createTwapHistory(index + 1)),
+		];
+		const { history } = renderHooks();
+
+		expect(history.activationTimes.get(9_000)).toBe(activated.time * 1000);
+	});
+
+	it("uses the history limit the subscription keeps, which decides whether an event may have been pushed out", () => {
+		expect(getAccumulateConfig("userTwapHistory")?.buffer.maxSize).toBe(MAX_TWAP_HISTORY_ROWS);
+	});
+
+	it("does not confirm an empty list from a stream history kept from before a disconnect", () => {
+		expect(renderHooks().history.canConfirmEmpty).toBe(true);
+		mocks.historySubscription.isFromPreviousConnection = true;
+		try {
+			act(() => root.render(null));
+			expect(renderHooks().history.canConfirmEmpty).toBe(false);
+		} finally {
+			mocks.historySubscription.isFromPreviousConnection = false;
+		}
 	});
 
 	it("resets the visible window when the connected user changes", () => {
