@@ -6,7 +6,7 @@ import { ACTION_LIFETIME_MS, ACTION_SETTLE_MARGIN_MS, READ_TIMEOUT_MS, SNAPSHOT_
 import { ensure, type Intent, type Market, Refused } from "../personal/contract.ts";
 import { type Inputs, increasesRisk, isProtected, type Plan } from "../personal/plan.ts";
 import type { ActiveProfile, Mode, Profile } from "../personal/profile.ts";
-import { localEnd, usableUntil } from "../personal/profile.ts";
+import { entriesUntil, localEnd, usableUntil } from "../personal/profile.ts";
 import { readAgents, readLegalAllowed, readOwner, readRequestBudget } from "./account-answers.ts";
 import { readInteger, readList, readObject } from "./fields.ts";
 import { createPost, getRegion, NoAnswerError, type Post, TESTNET_ORIGIN } from "./http.ts";
@@ -362,11 +362,7 @@ export class PersonalVenue {
 			const [until] = await Promise.all([this.#authorization(p, signal, false, trade), this.refresh(signal)]);
 			ensure(until === p.approvedUntil && usableUntil(p) > this.now(), "EXPIRED", "授权已失效。");
 		}
-		ensure(
-			!opening || usableUntil(p) - this.now() > 86_400_000,
-			"EXPIRING",
-			"授权不足 24 小时，仅接受降低风险的操作。",
-		);
+		ensure(!opening || this.now() <= entriesUntil(p), "EXPIRING", "授权剩余不超过 24 小时，仅接受降低风险的操作。");
 		const [market, account] = await Promise.all([
 			this.#market(p, intent.market, signal, intent.action),
 			this.#account(p.owner, signal),

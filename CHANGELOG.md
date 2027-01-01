@@ -60,6 +60,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
   removed before. A first setup also stops if the mode changes meanwhile. When all of this took less than a minute, it
   waits out the rest of that minute before it starts, so the first quote and order preview are not refused. When the
   clock check fails, it says that the approval is unverified, never that nothing was signed.
+- The personal executor no longer sends a new position, a spot buy or a leverage change once 24 hours or less of the
+  approval remain. An order confirmed just before that moment could still go out just after it. It now stops when less
+  than five seconds are left before the limit. Closes, stops, take profits, cancels and spot sales are unaffected.
 - A trailing stop still waiting for its activation price no longer makes the personal executor refuse every request.
   Closes, stops, cancels and order lookups keep working. It is listed as an unsupported order and never counts as a stop.
 - AI tools: a trailing stop still waiting for its activation price is listed without a trigger price, and its status can

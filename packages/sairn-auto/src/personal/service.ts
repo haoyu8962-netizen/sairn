@@ -18,8 +18,8 @@ import {
 	readScope,
 	validInput,
 } from "./contract.ts";
-import { type Decision, decide, describePlan, openingLimitWarning, previewDetails } from "./plan.ts";
-import { type ActiveProfile, usableUntil } from "./profile.ts";
+import { type Decision, decide, describePlan, increasesRisk, openingLimitWarning, previewDetails } from "./plan.ts";
+import { type ActiveProfile, entriesUntil, usableUntil } from "./profile.ts";
 
 type AbstractWallet = Parameters<PersonalVenue["send"]>[0];
 const PREVIEW_MS = 120_000;
@@ -370,9 +370,16 @@ export class TradingService {
 		ensure(JSON.stringify(fresh.plan) === JSON.stringify(plan), "CHANGED", "仓位、杠杆或订单条件变化，请重新预览。");
 		const now = v.now(),
 			nonce = book.nextNonce(now),
-			expiresAfter = Math.min(now + ACTION_LIFETIME_MS, usableUntil(p));
+			opening = increasesRisk(plan.intent),
+			// A signature of an entry must not outlive the time for entries either.
+			expiresAfter = Math.min(now + ACTION_LIFETIME_MS, opening ? entriesUntil(p) : usableUntil(p));
 		const check = () => {
 			checkPreview();
+			ensure(
+				!opening || entriesUntil(p) - v.now() >= ACTION_MIN_REMAINING_MS,
+				"EXPIRING",
+				"授权即将只剩 24 小时，来不及安全提交，未提交。仅接受降低风险的操作。",
+			);
 			ensure(
 				ageOf(start, v.clock) <= SNAPSHOT_MAX_AGE_MS && expiresAfter - v.now() >= ACTION_MIN_REMAINING_MS,
 				"EXPIRED",

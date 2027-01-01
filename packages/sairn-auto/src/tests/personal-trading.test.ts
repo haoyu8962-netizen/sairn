@@ -505,6 +505,105 @@ describe("single-market full exit and private draft controls", () => {
 	});
 });
 
+describe("the last 24 hours of an approval", () => {
+	const DAY = 86_400_000;
+	const SHORT = { ...LONG, action: "open_short", stopLoss: "104000", requestId: "short" };
+	const entries = [LONG, SHORT, SPOT, SET];
+	const exits = [
+		{ action: "close_long", market: LONG.market, requestId: "exit", size: LONG.size },
+		{ action: "stop_loss", market: LONG.market, requestId: "exit", triggerPrice: "97000" },
+		{ action: "take_profit", market: LONG.market, requestId: "exit", triggerPrice: "110000" },
+		{ action: "sell_spot", market: SPOT.market, requestId: "exit", size: "0.00015" },
+		CANCEL,
+	];
+	/** An account whose approval leaves `spare` more than 24 hours. */
+	function nearTheEnd(network: "mainnet" | "testnet", spare: number) {
+		const f = new Fixture(network);
+		f.now = f.until - DAY - spare;
+		return f;
+	}
+	function laterOnce(f: Fixture, type: string, ms: number) {
+		f.infoOverride = (q) => {
+			if (q.type !== type) return undefined;
+			f.infoOverride = undefined;
+			f.now += ms;
+			return undefined;
+		};
+	}
+
+	describe.each(["mainnet", "testnet"] as const)("on %s", (network) => {
+		it.each(entries)("sends no $action when they begin while the account is read", async (intent) => {
+			const f = nearTheEnd(network, 5_000);
+			f.confirm = async () => {
+				f.now += 4_500;
+				laterOnce(f, "frontendOpenOrders", 750);
+				return true;
+			};
+			const result = await f.place(intent);
+			expect(result).toMatchObject({ isError: true, data: { code: "EXPIRING" } });
+			expect(f.submitted).toEqual([]);
+			expect(f.calls).toBe(0);
+			expect(f.book.find(intent.requestId)).toBeUndefined();
+		});
+		it.each(exits)("still sends $action then", async (intent) => {
+			const f = nearTheEnd(network, 5_000);
+			f.position = intent.action === "sell_spot" ? "0" : LONG.size;
+			if (intent.action === "cancel") f.orders.push(f.order());
+			f.confirm = async () => {
+				f.now += 4_500;
+				laterOnce(f, "frontendOpenOrders", 750);
+				return true;
+			};
+			expect((await f.place(intent)).isError).toBe(false);
+			expect(f.submitted).toHaveLength(1);
+			expect(f.submitted[0].expiresAfter).toBe(f.now + 15_000);
+		});
+		it.each(entries)("lets no signature of $action outlive the time for it", async (intent) => {
+			const f = nearTheEnd(network, 5_001);
+			expect((await f.place(intent)).isError).toBe(false);
+			expect(f.submitted).toHaveLength(1);
+			expect(f.submitted[0].expiresAfter).toBe(f.until - DAY - 1);
+		});
+	});
+	it.each(entries)("does not start to send $action with less than five seconds to go", async (intent) => {
+		const f = nearTheEnd("mainnet", 5_000);
+		expect((await f.place(intent)).data.code).toBe("EXPIRING");
+		expect(f.submitted).toEqual([]);
+		expect(f.calls).toBe(0);
+	});
+	it.each(["the order is being written down", "the wallet signs"])(
+		"records an entry as not sent when they come too close while %s",
+		async (moment) => {
+			const f = nearTheEnd("mainnet", 5_500);
+			const params = await f.preview(LONG);
+			if (moment === "the wallet signs")
+				f.signed = () => {
+					f.now += 1_000;
+				};
+			else {
+				const save = f.book.save.bind(f.book);
+				f.book.save = (event) => {
+					save(event);
+					if (event.type === "reserved") f.now += 1_000;
+				};
+			}
+			expect((await f.send("place_order", params)).data).toMatchObject({ state: "not_sent" });
+			expect(f.submitted).toEqual([]);
+			expect((await f.send("place_order", params)).data).toMatchObject({ state: "not_sent" });
+			expect(f.submitted).toEqual([]);
+			expect(f.promptTexts).toHaveLength(1);
+			expect(f.book.unresolved).toEqual([]);
+		},
+	);
+	it("names the limit as it is, also when exactly 24 hours are left", async () => {
+		const f = nearTheEnd("mainnet", 0);
+		const result = await f.send("preview_order", LONG);
+		expect(result).toMatchObject({ data: { code: "EXPIRING" }, text: expect.stringContaining("不超过 24 小时") });
+		f.now -= 1;
+		expect((await f.send("preview_order", { ...LONG, requestId: "before" })).data.state).toBe("not_submitted");
+	});
+});
+
 describe("a trailing stop that waits for its activation", () => {
 	const close = { action: "close_long", market: LONG.market, requestId: "exit", size: LONG.size };
 	const trailing = (f: Fixture, props: Record<string, unknown> = {}) =>
