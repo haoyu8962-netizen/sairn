@@ -432,12 +432,16 @@ describe("the foreground delivery path", () => {
 		});
 		expect(f.submitted).toHaveLength(1);
 	});
+	/** The latest moment of a seven-day term at which a new request is still shown. */
+	const LAST_START = 6 * 86_400_000 - 11 * 60_000 - 1;
 	it.each([
-		["right after it", 0, undefined],
-		["after a quote", 0, {}],
-		["with the smallest entry that a quote returned", 0, { minimumFor: "open_long", stopLoss: "96000" }],
-		["after a quote when signing took a minute", 60_001, {}],
-	] as const)("opens a position within the minute budget of a resumed setup, %s", async (_, signing, quoted) => {
+		["right after it", 86_400_000, 0, undefined],
+		["after a quote", 86_400_000, 0, {}],
+		["with the smallest entry that a quote returned", 86_400_000, 0, { minimumFor: "open_long", stopLoss: "96000" }],
+		["after a quote when signing took a minute", 86_400_000, 60_001, {}],
+		["when the term is almost too short", LAST_START, 10_000, {}],
+		["when the term is almost too short and signing took all the time it may", LAST_START, 599_999, {}],
+	] as const)("opens a position within the minute budget after resuming, %s", async (_, elapsed, signing, quoted) => {
 		const f = new Fixture("mainnet", false),
 			first = new Operator();
 		f.approved = false;
@@ -452,7 +456,7 @@ describe("the foreground delivery path", () => {
 			PromptClosedError,
 		);
 		f.agent = listAgents(f.directory)[0];
-		f.now += 86_400_000;
+		f.now += elapsed;
 		const before = f.weight;
 		const panel = new Operator();
 		let waited = 0;
@@ -492,8 +496,8 @@ describe("the foreground delivery path", () => {
 			}
 			const ready = await requestPersonal(socketPath(f.directory), { ...f.message("preview_order", order), profileId });
 			expect(ready.data).toMatchObject({ state: "not_submitted" });
-			expect(waited).toBe(signing ? 0 : 60_000);
-			expect(panel.lines.some((line) => line.includes("查询额度"))).toBe(!signing);
+			expect(waited).toBe(Math.max(0, 60_000 - signing));
+			expect(panel.lines.some((line) => line.includes("查询额度"))).toBe(waited > 0);
 		} finally {
 			panel.close();
 			await running;

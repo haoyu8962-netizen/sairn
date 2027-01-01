@@ -4,7 +4,8 @@ import type { DraftNetwork } from "./market-ids.ts";
 
 export const EXECUTOR_AGENT_NAME = "sairn-ai";
 export const EXECUTOR_APPROVAL_DAYS = { mainnet: 7, testnet: 30 } as const;
-const LIFETIME_MS = 600_000;
+/** How long an account code and a connection request are accepted. */
+export const EXECUTOR_CODE_LIFETIME_MS = 600_000;
 const CLOCK_SKEW_MS = 30_000;
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -16,7 +17,7 @@ export function createExecutorAccountCode(network: DraftNetwork, owner: string, 
 		(network !== "mainnet" && network !== "testnet") ||
 		!ADDRESS.test(address) ||
 		address === ZERO ||
-		!Number.isSafeInteger(issuedAt + LIFETIME_MS) ||
+		!Number.isSafeInteger(issuedAt + EXECUTOR_CODE_LIFETIME_MS) ||
 		issuedAt <= 0
 	)
 		throw new RangeError("Invalid account code");
@@ -28,7 +29,7 @@ export function readExecutorAccountCode(code: string, network: DraftNetwork, now
 	if (code.length > 120 || !Number.isSafeInteger(now)) return null;
 	const [, , , timestamp, address] = code.split(":");
 	const issuedAt = Number(timestamp);
-	if (!address || issuedAt > now + CLOCK_SKEW_MS || now >= issuedAt + LIFETIME_MS) return null;
+	if (!address || issuedAt > now + CLOCK_SKEW_MS || now >= issuedAt + EXECUTOR_CODE_LIFETIME_MS) return null;
 	try {
 		return createExecutorAccountCode(network, address, issuedAt) === code ? address : null;
 	} catch {
@@ -59,7 +60,7 @@ export function createExecutorPairing(
 		address === ZERO ||
 		!Number.isSafeInteger(issuedAt) ||
 		issuedAt <= 0 ||
-		!Number.isSafeInteger(issuedAt + LIFETIME_MS)
+		!Number.isSafeInteger(issuedAt + EXECUTOR_CODE_LIFETIME_MS)
 	)
 		throw new RangeError("Invalid executor pairing");
 	const prefix = `${EXECUTOR_AGENT_NAME}:1:${network}:${issuedAt}:${address}`;
@@ -77,7 +78,7 @@ export function readExecutorPairing(
 	if (input.request.length > 112 || !/^[0-9a-f]{8}$/i.test(input.check) || !Number.isSafeInteger(now)) return null;
 	const [, , , timestamp, address] = input.request.split(":");
 	const issuedAt = Number(timestamp);
-	const expiresAt = issuedAt + LIFETIME_MS;
+	const expiresAt = issuedAt + EXECUTOR_CODE_LIFETIME_MS;
 	if (!address || issuedAt > now + CLOCK_SKEW_MS || now >= expiresAt) return null;
 	try {
 		const expected = createExecutorPairing(network, owner, address, issuedAt);

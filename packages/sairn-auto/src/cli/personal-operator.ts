@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { platform } from "node:os";
-import { readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
+import { EXECUTOR_CODE_LIFETIME_MS, readExecutorAccountCode } from "@sairn/hl-core/executor-pairing";
 import type { DraftNetwork } from "@sairn/hl-core/market-ids";
 import { NotApprovedError, type PersonalVenue } from "../hyperliquid/personal-venue.ts";
 import { AlreadyRunningError } from "../journal/instance-lock.ts";
 import { createAgentKey, deleteAgentKey, listAgents, readAgentKey } from "../keys/agent-key.ts";
-import { ACTION_SETTLE_MARGIN_MS } from "../limits.ts";
+import { ACTION_SETTLE_MARGIN_MS, NO_BUY_BEFORE_EXPIRY_MS } from "../limits.ts";
 import type { PersonalBook } from "../personal/book.ts";
 import { ensure, isRequestId, Refused } from "../personal/contract.ts";
 import { checkAddress, localEnd, type Profile, sessionPolicy, usableUntil } from "../personal/profile.ts";
@@ -73,11 +73,16 @@ function wallet(directory: string, agent: string) {
 const MODE_CHANGED =
 	"账户模式与绑定时不同，这份绑定不能继续，请勿再次签名。若已签过授权，先在 Sairn 移除 sairn-ai。再重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。";
 
-const NOTHING_SIGNED = "本次没有显示请求，也没有签名。稍后重新选 1 核对。";
-/** Once a request was shown, or an approval found, a failed check says nothing about what the person signed. */
-const MAYBE_SIGNED = "尚未核实授权状态。保留记录，稍后重新选 1 核对，不要直接重签。";
+/** A failed check says nothing about what the person signed: an earlier request may have been approved elsewhere. */
+const UNVERIFIED = "尚未核实授权状态。保留记录，稍后重新选 1 核对，不要直接重签。";
 
-async function verifySetup(venue: PersonalVenue, p: Profile, clockNote = MAYBE_SIGNED) {
+/**
+ * What a new request needs left: entries stop in the last 24 hours, the request can be signed for ten minutes, and
+ * the start that follows may wait one more for the query limit.
+ */
+const TERM_TO_BIND_MS = NO_BUY_BEFORE_EXPIRY_MS + EXECUTOR_CODE_LIFETIME_MS + 60_000;
+
+async function verifySetup(venue: PersonalVenue, p: Profile, clockNote = UNVERIFIED) {
 	try {
 		return await venue.verify(p);
 	} catch (error) {
@@ -91,15 +96,15 @@ async function verifySetup(venue: PersonalVenue, p: Profile, clockNote = MAYBE_S
 /** When the approval of an unfinished binding ends; null when it certainly has none now and its term allows a request. */
 async function findApproval(venue: PersonalVenue, p: Profile) {
 	try {
-		return await verifySetup(venue, p, NOTHING_SIGNED);
+		return await verifySetup(venue, p, `本次没有显示新的连接请求。${UNVERIFIED}`);
 	} catch (error) {
 		// Only a certain absence may lead to another signature request. Any other refusal would outlast it.
 		if (!(error instanceof NotApprovedError)) throw error;
 	}
 	ensure(
-		localEnd(p) - venue.now() > 86_400_000,
+		localEnd(p) - venue.now() > TERM_TO_BIND_MS,
 		"BINDING_EXPIRED",
-		"这份未完成的绑定剩余不超过 24 小时或已到期，不再显示请求，本次没有签名。请重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
+		"这份未完成的绑定剩余不超过 24 小时 11 分钟或已到期，签完可能来不及新增仓位，不再显示新的连接请求。请重开启动器，选同一网络，用选项 4 清理，再用选项 1 重新绑定。",
 	);
 	return null;
 }

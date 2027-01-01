@@ -228,7 +228,11 @@ describe("personal trading limits", () => {
 			f.now += days * DAY;
 			const { ui, outcome, signed } = await resume();
 			expect(signed).toBe(0);
-			expect(outcome).toMatchObject({ code: "BINDING_EXPIRED", message: expect.stringContaining("没有签名") });
+			expect(outcome).toMatchObject({
+				code: "BINDING_EXPIRED",
+				message: expect.stringMatching(/不再显示.*选项 4 清理/),
+			});
+			expect(outcome.message).not.toContain("没有签名");
 			expect(ui.questions).toEqual([]);
 			expect(ui.output.join("\n")).not.toContain("sairn-ai:");
 			expect(f.book.current).toEqual(saved);
@@ -313,10 +317,45 @@ describe("personal trading limits", () => {
 			f.now += 60_001;
 			expect(await resume()).toMatchObject({ outcome: "bound", signed: 1 });
 		});
+		/** A shown request can be approved for ten minutes, and the start may then wait one more. */
+		const TO_BIND = 11 * 60_000;
 		const MODE_CHANGED = {
 			code: "MODE_CHANGED",
 			message: expect.stringMatching(/移除 sairn-ai.*选项 4 清理.*选项 1 重新绑定/),
 		};
+		/** An earlier request may have been approved elsewhere, so a failed clock check must not say that nothing was. */
+		const UNVERIFIED_CLOCK = {
+			code: "CLOCK",
+			message: expect.stringMatching(/^(?!.*没有签名).*没有显示新的.*尚未核实授权状态.*不要直接重签/),
+		};
+		it.each([
+			["mainnet", "arrives after 2,001 ms", 2_001, 0],
+			["mainnet", "is 31 seconds behind this computer", 0, 31_000],
+			["testnet", "is 31 seconds behind this computer", 0, 31_000],
+		] as const)(
+			"on %s does not deny an earlier request approved during SHOW when the exchange time %s",
+			async (network, _, delay, behind) => {
+				const { f, operator, refuses } = await unfinished(network);
+				await refuses(UNVERIFIED_CLOCK, 1, () => {
+					f.approved = true;
+					f.until = f.now + (network === "mainnet" ? 7 : 30) * DAY;
+					f.infoOverride = (q) =>
+						q.type === "exchangeStatus"
+							? new Promise((resolve) =>
+									setTimeout(() => {
+										f.now += delay;
+										resolve({ time: f.now - behind });
+									}, 10),
+								)
+							: undefined;
+				});
+				f.infoOverride = undefined;
+				f.now += 60_001;
+				await bindAccount({ ...operator, ...input(`RESUME ${network}`) });
+				expect(f.book.active).toMatchObject({ agent: f.agent });
+				expect(f.submitted).toEqual([]);
+			},
+		);
 		it("refuses a mode that changed between the first check and the request", async () => {
 			const { f, refuses } = await unfinished("mainnet");
 			let reads = 0;
@@ -337,7 +376,7 @@ describe("personal trading limits", () => {
 					f.infoOverride = (q) => (q.type === "exchangeStatus" ? { time: f.now - 5_000 - ahead } : undefined);
 				};
 				if (asked === 0) behind();
-				await refuses({ code: "CLOCK", message: expect.stringContaining("没有签名") }, asked, behind);
+				await refuses(UNVERIFIED_CLOCK, asked, behind);
 			}
 		});
 		it.each([
@@ -402,16 +441,16 @@ describe("personal trading limits", () => {
 			"on %s refuses a term of %s days that ran short while SHOW waited (%#)",
 			async (network, days, spare, wait) => {
 				const { f, saved, refuses } = await unfinished(network);
-				f.now = (saved?.issuedAt ?? 0) + (days - 1) * DAY - spare;
+				f.now = (saved?.issuedAt ?? 0) + (days - 1) * DAY - TO_BIND - spare;
 				await refuses({ code: "BINDING_EXPIRED" }, 1, () => {
 					f.now += wait;
 				});
 			},
 		);
-		it("still binds after a long wait that leaves more than 24 hours", async () => {
+		it("still binds after a long wait that leaves time to sign before the last 24 hours", async () => {
 			const { f, saved, resume } = await unfinished("mainnet");
 			const wait = () => {
-				f.now = (saved?.issuedAt ?? 0) + 6 * DAY - 1;
+				f.now = (saved?.issuedAt ?? 0) + 6 * DAY - TO_BIND - 1;
 			};
 			expect(await resume(wait)).toMatchObject({ outcome: "bound", signed: 1 });
 			expect(f.book.active).toMatchObject({ ...saved, approvedUntil: f.until });
@@ -424,11 +463,7 @@ describe("personal trading limits", () => {
 				{ message: "lost late" },
 			],
 			["is unreadable", () => ({ time: "soon" }), {}],
-			[
-				"disagrees with this computer",
-				(f: Fixture) => ({ time: f.now - 60_000 }),
-				{ code: "CLOCK", message: expect.stringContaining("没有签名") },
-			],
+			["disagrees with this computer", (f: Fixture) => ({ time: f.now - 60_000 }), UNVERIFIED_CLOCK],
 		] as const)("refuses when the exchange time after SHOW %s", async (_, answer, expected) => {
 			const { f, refuses } = await unfinished("mainnet");
 			await refuses(expected, 1, () => {
