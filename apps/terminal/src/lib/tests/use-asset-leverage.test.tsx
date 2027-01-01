@@ -911,6 +911,29 @@ describe("useAssetLeverage", () => {
 		expect(mocks.updateLeverage.mock.calls).toEqual([[{ asset: 1, isCross: false, leverage: 40 }]]);
 	});
 
+	it.each([
+		["cross", "isolated"],
+		["isolated", "cross"],
+	] as const)("does not take an older %s snapshot at the new maximum for the applied leverage", async (from, to) => {
+		setActiveAsset("ETH", from, 20);
+		renderHook();
+		await act(async () => currentHook().applyMarginAndLeverage(from, 40));
+		mocks.updateLeverage.mockClear();
+
+		mocks.market = { ...corePerp(), maxLeverage: 20 };
+		renderHook();
+		await act(async () => {
+			await expect(currentHook().switchMarginMode(to)).rejects.toThrow("Invalid leverage");
+			await expect(currentHook().applyMarginAndLeverage(to, 20)).rejects.toThrow("Invalid leverage");
+		});
+		expect(mocks.updateLeverage).not.toHaveBeenCalled();
+
+		mocks.market = { ...corePerp(), maxLeverage: 50 };
+		renderHook();
+		await act(async () => currentHook().switchMarginMode(to));
+		expect(mocks.updateLeverage.mock.calls).toEqual([[{ asset: 1, isCross: to === "cross", leverage: 40 }]]);
+	});
+
 	it("keeps modal action references stable across unrelated subscription renders", () => {
 		const first = renderHook();
 		const firstSetPending = first.setPendingLeverage;

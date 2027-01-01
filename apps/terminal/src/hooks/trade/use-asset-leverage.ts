@@ -397,11 +397,9 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 			onChainLeverage === null
 		)
 			return;
-		const subscribedLeverage = normalizeLeverage(onChainLeverage, maxLeverage);
 		const subscribedMode = isOnlyIsolated ? "isolated" : onChainMarginMode;
-		const committedLeverageValue = normalizeLeverage(committedSettings.leverage, maxLeverage);
 		const subscriptionMatches =
-			committedLeverageValue === subscribedLeverage && committedSettings.mode === subscribedMode;
+			committedSettings.appliedLeverage === onChainLeverage && committedSettings.mode === subscribedMode;
 		const hasDifferentReceipt =
 			subscriptionReceivedAt !== undefined &&
 			(committedSettings.observedReceivedAt === undefined ||
@@ -413,7 +411,6 @@ export function useAssetLeverage(layout: "desktop" | "mobile" = "desktop"): UseA
 		committedLeverageSettingsState,
 		currentActiveAssetData,
 		isOnlyIsolated,
-		maxLeverage,
 		onChainLeverage,
 		onChainMarginMode,
 		subscriptionReceivedAt,
