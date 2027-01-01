@@ -330,14 +330,17 @@ inspect entry visibility at 375, 1100 and 1440 pixels without exposing a real ke
   cancelled navigation, and preserve provider identity between routes:
   moving between trading, dashboard and legal pages must not remount the
   wallet or market runtime.
-- A departing market title synchronizer may clear only its own last
-  applied title. It must preserve a destination title already installed
-  by the router's head renderer.
+- The market title synchronizer writes only over its own last applied
+  title or the trade page's default title, for every write: the first one,
+  a new price, a stale or recovered stream, and the restore on unmount. A
+  title another route's head has installed stays as it is, even when a
+  price arrives before the trade page unmounts.
 - The tab title shows a price only while the trade header would: the
   selected market's context must match the market, be active and be within
   the live-mark limit. When the stream is stale, failed, offline or has not
-  delivered for a newly selected market, the title is the pair alone
-  ("HYPE/USDC · Sairn"). `document-title-freshness.test.tsx` covers it.
+  delivered yet, on the first load or for a newly selected market, the
+  title is the pair alone ("HYPE/USDC · Sairn"). A spot pair keeps its name
+  as listed ("PUMP-26/USDC"). `document-title-freshness.test.tsx` covers it.
 - Cover delayed navigation from trading and dashboard routes to every legal
   page, the reverse direction, cancellation and browser history with a real
   router. Mocking only a pathname cannot verify provider/Outlet alignment.

@@ -444,10 +444,26 @@ describe("HistoricalOrdersPage", () => {
 		{ name: "a whole-position stop loss", order: { isPositionTpsl: true, origSz: "0.0" }, shown: "Close Position" },
 		{ name: "a fixed-size stop loss", order: { isPositionTpsl: true, origSz: "0.5" }, shown: "0.50000" },
 		{ name: "a zero size that closes no position", order: { isPositionTpsl: false, origSz: "0.0" }, shown: "0.00000" },
+		{
+			name: "a whole-position take profit limit",
+			order: { orderType: "Take Profit Limit", isPositionTpsl: true, origSz: "0.000000" },
+			shown: "Close Position",
+		},
+		{
+			name: "a trailing stop",
+			order: { orderType: "Trailing Stop Market", isPositionTpsl: true, origSz: "0" },
+			shown: "0.00000",
+		},
 	])("shows the size of $name as $shown in the table and on the card", ({ order, shown }) => {
 		const base = createOrder(0);
 		mocks.history.entries = buildOrderHistoryEntries(
-			[{ ...base, status: "canceled", order: { ...base.order, orderType: "Stop Market", reduceOnly: true, ...order } }],
+			[
+				{
+					...base,
+					status: "canceled",
+					order: { ...base.order, orderType: "Stop Market", reduceOnly: true, ...order } as typeof base.order,
+				},
+			],
 			[],
 		).filter((entry): entry is OrdinaryOrderHistoryEntry => entry.kind === "order");
 		renderPage();

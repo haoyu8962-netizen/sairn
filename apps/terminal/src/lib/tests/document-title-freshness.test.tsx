@@ -4,7 +4,16 @@ import type { ISubscription } from "@nktkas/hyperliquid";
 import type { CompactSubscriptionClient } from "@sairn/hl-react";
 import { HyperliquidContext, type HyperliquidContextValue, HyperliquidStoreContext } from "@sairn/hl-react/provider";
 import { createHyperliquidStore } from "@sairn/hl-react/store";
-import { act } from "react";
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	HeadContent,
+	Outlet,
+	RouterProvider,
+} from "@tanstack/react-router";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEO_DEFAULTS } from "@/config/seo";
@@ -31,6 +40,7 @@ const STALE_AFTER_MS = 600_000;
 describe("market document title freshness", () => {
 	let root: Root;
 	let renderTitle: () => Promise<void>;
+	let withHyperliquid: (children: ReactNode) => ReactNode;
 	const listeners = new Map<string, (event: unknown) => void>();
 
 	beforeEach(() => {
@@ -69,15 +79,14 @@ describe("market document title freshness", () => {
 			},
 			enforceLegalActions: false,
 		} as unknown as HyperliquidContextValue;
+		withHyperliquid = (children) => (
+			<HyperliquidStoreContext.Provider value={store}>
+				<HyperliquidContext.Provider value={{ ...context }}>{children}</HyperliquidContext.Provider>
+			</HyperliquidStoreContext.Provider>
+		);
 		renderTitle = () =>
 			act(async () => {
-				root.render(
-					<HyperliquidStoreContext.Provider value={store}>
-						<HyperliquidContext.Provider value={{ ...context }}>
-							<TabTitleSync />
-						</HyperliquidContext.Provider>
-					</HyperliquidStoreContext.Provider>,
-				);
+				root.render(withHyperliquid(<TabTitleSync />));
 				await vi.advanceTimersByTimeAsync(0);
 			});
 	});
@@ -175,6 +184,81 @@ describe("market document title freshness", () => {
 		document.title = "Terms of Service | Sairn";
 		await wait(STALE_AFTER_MS);
 		expect(document.title).toBe("Terms of Service | Sairn");
+	});
+
+	it.each([HYPE, HYPE_SPOT])("names a known $kind market before its first frame arrives", async (market) => {
+		state.market = market;
+		await renderTitle();
+		expect(document.title).toBe("HYPE/USDC · Sairn");
+		await receive(market.coin, "61.12");
+		expect(document.title).toBe("61.120 HYPE/USDC · Sairn");
+		act(() => root.render(null));
+		expect(document.title).toBe(SEO_DEFAULTS.defaultTitle);
+	});
+
+	it.each(["before the first frame", "after a live price", "after the price went stale"])(
+		"never writes over a title another route set %s",
+		async (moment) => {
+			await renderTitle();
+			if (moment !== "before the first frame") await receive("HYPE", "60001");
+			document.title = "Terms of Service | Sairn";
+			if (moment === "after the price went stale") await wait(STALE_AFTER_MS);
+			await receive("HYPE", "60002");
+			expect(document.title).toBe("Terms of Service | Sairn");
+			act(() => root.render(null));
+			expect(document.title).toBe("Terms of Service | Sairn");
+		},
+	);
+
+	it("shares the title with the router when the user leaves the trade page and comes back", async () => {
+		const rootRoute = createRootRoute({
+			component: () => (
+				<>
+					<HeadContent />
+					<Outlet />
+				</>
+			),
+		});
+		const page = (path: string, title: string, component: () => ReactNode) =>
+			createRoute({ getParentRoute: () => rootRoute, path, head: () => ({ meta: [{ title }] }), component });
+		const router = createRouter({
+			routeTree: rootRoute.addChildren([
+				page("/trade", SEO_DEFAULTS.defaultTitle, () => <TabTitleSync />),
+				page("/terms", "Terms of Service | Sairn", () => null),
+			]),
+			history: createMemoryHistory({ initialEntries: ["/terms"] }),
+		});
+		const go = (to: string) =>
+			act(async () => {
+				void router.navigate({ to });
+				await vi.advanceTimersByTimeAsync(100);
+			});
+		document.title = "";
+		await act(async () => {
+			await router.load();
+			root.render(withHyperliquid(<RouterProvider router={router as never} />));
+			await vi.advanceTimersByTimeAsync(100);
+		});
+		expect(document.title).toBe("Terms of Service | Sairn");
+
+		for (const price of ["61.12", "62.12"]) {
+			await go("/trade");
+			expect(document.title).toMatch(/HYPE\/USDC · Sairn$/);
+			await receive("HYPE", price);
+			expect(document.title).toBe(`${price}0 HYPE/USDC · Sairn`);
+			await go("/terms");
+			expect(document.title).toBe("Terms of Service | Sairn");
+		}
+	});
+
+	it("names the market again once the trade page's own title is back", async () => {
+		await renderTitle();
+		await receive("HYPE", "61.12");
+		document.title = "Terms of Service | Sairn";
+		await receive("HYPE", "62");
+		document.title = SEO_DEFAULTS.defaultTitle;
+		await receive("HYPE", "63");
+		expect(document.title).toBe("63.000 HYPE/USDC · Sairn");
 	});
 
 	it("gives its own price-free title back on unmount", async () => {

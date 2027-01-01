@@ -239,7 +239,7 @@ describe("WithdrawForm UI", () => {
 	});
 
 	it("never rounds the USDC held in the Spot account up", async () => {
-		await renderForm({ showSpotFundsNotice: true, spotAvailable: 1234.999 });
+		await renderForm({ showSpotFundsNotice: true, spotAvailable: "1234.999" });
 		expect(container.textContent).toContain("Funds are in Spot account: 1,234.99 USDC");
 	});
 

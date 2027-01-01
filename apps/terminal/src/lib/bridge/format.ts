@@ -1,8 +1,9 @@
 import Big from "big.js";
 import type { NumberFormatters } from "@/lib/format";
+import { formatAtomicTokenAmount } from "@/lib/lifi/bridge-amount";
 
 export function formatTokenBalance(amount: string, decimals: number, numberFormat: NumberFormatters): string {
-	const value = Big(amount).div(Big(10).pow(decimals));
+	const value = Big(formatAtomicTokenAmount(Big(amount), decimals));
 	if (value.lt(0.001)) return `<${numberFormat.formatDecimalString("0.001")}`;
 	if (value.lt(1)) return numberFormat.formatDecimalString(value.toFixed(4, Big.roundDown));
 	if (value.lt(1000)) return numberFormat.formatDecimalString(value.toFixed(3, Big.roundDown));

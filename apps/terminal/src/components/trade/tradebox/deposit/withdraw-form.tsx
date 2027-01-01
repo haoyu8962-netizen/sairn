@@ -42,7 +42,7 @@ interface Props {
 	canSubmit: boolean;
 	isPending: boolean;
 	onSubmit: () => void;
-	spotAvailable?: number;
+	spotAvailable?: string;
 	showSpotFundsNotice?: boolean;
 	onTransferClick?: () => void;
 }
@@ -71,7 +71,7 @@ export function WithdrawForm({
 	canSubmit,
 	isPending,
 	onSubmit,
-	spotAvailable = 0,
+	spotAvailable = "0",
 	showSpotFundsNotice = false,
 	onTransferClick,
 }: Props) {

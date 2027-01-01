@@ -45,8 +45,7 @@ export function useDocumentTitle() {
 	const szDecimals = market?.szDecimals;
 
 	useEffect(() => {
-		const hasLivePrice = markPx !== undefined && !!pairName;
-		if (!hasLivePrice && document.title !== lastWrittenTitleRef.current) return;
+		if (document.title !== lastWrittenTitleRef.current && document.title !== SEO_DEFAULTS.defaultTitle) return;
 		const title = getMarketTitle(
 			markPx && formatPrice(markPx, { szDecimals, marketType: isSpot ? "spot" : "perp", style: "decimal" }),
 			pairName,

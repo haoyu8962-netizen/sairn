@@ -370,9 +370,10 @@ export function DepositModal({ onSurfaceChange }: Props) {
 		hasWalletAccess,
 		internalTransfersEnabled: !isQuoteBalanceSharedWithPerps(accountAbstraction),
 	});
+	const exactSpotUsdc = getSpotTransferableValue(getSpotBalance(spotBalances, DEFAULT_QUOTE_TOKEN));
 	const exactWithdrawable = withdrawalBalanceReady
 		? accountSummary.usesSpotStateForPerps
-			? getSpotTransferableValue(getSpotBalance(spotBalances, DEFAULT_QUOTE_TOKEN))
+			? exactSpotUsdc
 			: String(perpWithdrawable)
 		: "0";
 	const withdrawalBalanceExecutionRef = useRef({
@@ -1788,7 +1789,7 @@ export function DepositModal({ onSurfaceChange }: Props) {
 								canSubmit={canSubmitWithdraw}
 								isPending={isWithdrawPending}
 								onSubmit={handleWithdrawSubmit}
-								spotAvailable={accountSummary.spotUsdcAvailable}
+								spotAvailable={exactSpotUsdc}
 								showSpotFundsNotice={showSpotFundsNotice}
 								onTransferClick={
 									fundsActionAvailability.internalTransfer.available ? handlePerpsSpotTransferClick : undefined

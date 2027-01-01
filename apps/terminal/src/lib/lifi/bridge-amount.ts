@@ -15,7 +15,7 @@ function floorDivNonNegative(numerator: Big, denominator: Big): Big {
 	return quotient;
 }
 
-function formatAtomicTokenAmount(atomicAmount: Big, decimals: number): string {
+export function formatAtomicTokenAmount(atomicAmount: Big, decimals: number): string {
 	const digits = toFixed(atomicAmount, 0);
 	if (decimals <= 0) return digits;
 	const padded = digits.padStart(decimals + 1, "0");

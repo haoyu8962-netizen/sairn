@@ -308,6 +308,16 @@ describe("desktop order history direction semantics", () => {
 		{ name: "a whole-position stop loss", order: { isPositionTpsl: true, origSz: "0.0" }, shown: "Close Position" },
 		{ name: "a fixed-size stop loss", order: { isPositionTpsl: true, origSz: "0.5" }, shown: "0.500" },
 		{ name: "a zero size that closes no position", order: { isPositionTpsl: false, origSz: "0.0" }, shown: "0.000" },
+		{
+			name: "a whole-position take profit limit",
+			order: { orderType: "Take Profit Limit", isPositionTpsl: true, origSz: "0.000000" },
+			shown: "Close Position",
+		},
+		{
+			name: "a trailing stop",
+			order: { orderType: "Trailing Stop Market", isPositionTpsl: true, origSz: "0" },
+			shown: "0.000",
+		},
 	])("shows the size of $name as $shown and exports it as sent", ({ order, shown }) => {
 		mocks.orders = [
 			{

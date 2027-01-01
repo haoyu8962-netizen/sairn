@@ -9,7 +9,7 @@ interface Props {
 	tokens: SpotToken[];
 	selectedToken: string;
 	onSelect: (token: string) => void;
-	getBalance: (token: string) => number;
+	getBalance: (token: string) => string;
 	disabled?: boolean;
 	className?: string;
 }

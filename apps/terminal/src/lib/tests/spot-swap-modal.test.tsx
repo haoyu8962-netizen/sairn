@@ -20,6 +20,7 @@ function spotBalanceRejection() {
 }
 
 const mocks = vi.hoisted(() => ({
+	listBalances: {} as Record<string, string>,
 	spotTotal: "1000",
 	spotHold: "0",
 	spotAvailableAfterMaintenance: undefined as [number, string][] | undefined,
@@ -85,7 +86,16 @@ vi.mock("@/components/trade/components/asset-display", () => ({
 }));
 
 vi.mock("@/components/trade/components/token-selector-dropdown", () => ({
-	TokenSelectorDropdown: () => null,
+	TokenSelectorDropdown: ({
+		selectedToken,
+		getBalance,
+	}: {
+		selectedToken: string;
+		getBalance: (token: string) => string;
+	}) => {
+		mocks.listBalances[selectedToken] = getBalance(selectedToken);
+		return null;
+	},
 }));
 
 vi.mock("@/components/trade/components/trading-action-button", () => ({
@@ -403,6 +413,17 @@ describe("SpotSwapModal submission", () => {
 			button.textContent?.startsWith("Available:"),
 		);
 		expect(maxButton?.textContent).toBe("Available: 99.9999 USDC");
+	});
+
+	it("keeps the balance exact beyond double precision in the balance row and the token list", () => {
+		mocks.spotTotal = "200000001";
+		mocks.spotHold = "0.00000001";
+		act(() => root.render(createElement(SpotSwapModal, { key: "precise" })));
+		const maxButton = [...container.querySelectorAll("button")].find((button) =>
+			button.textContent?.startsWith("Available:"),
+		);
+		expect(maxButton?.textContent).toBe("Available: 200,000,000.9999 USDC");
+		expect(mocks.listBalances.USDC).toBe("200000000.99999999");
 	});
 
 	it("offers only the balance that margin and orders do not hold", () => {

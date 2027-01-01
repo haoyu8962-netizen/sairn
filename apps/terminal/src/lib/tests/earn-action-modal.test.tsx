@@ -272,6 +272,7 @@ function createUsdcData(
 		reserveBalance?: string;
 		basis?: string;
 		hypeSupplied?: string;
+		hypeReserve?: string;
 	} = {},
 ): EarnData {
 	const {
@@ -281,12 +282,14 @@ function createUsdcData(
 		reserveBalance,
 		basis = supplied,
 		hypeSupplied = "100",
+		hypeReserve,
 	} = options;
 	const base = createData();
 	const reserves = parseEarnReserves(
-		RESERVES.map(([token, state]) =>
-			token === 0 && reserveBalance ? [token, { ...(state as object), balance: reserveBalance }] : [token, state],
-		),
+		RESERVES.map(([token, state]) => {
+			const balance = token === 0 ? reserveBalance : hypeReserve;
+			return [token, balance ? { ...(state as object), balance } : state];
+		}),
 	);
 	const userState = parseEarnUserState({
 		tokenToState: [
@@ -780,6 +783,18 @@ describe("earn action modal", () => {
 		await flush();
 		expect(testState.borrowLend).not.toHaveBeenCalledWith(expect.objectContaining({ amount: null }));
 	});
+
+	it.each(["200000000.99999999", "1234.5", "0.00000009"])(
+		"labels Max with exactly the amount it fills for a supply of %s",
+		(hypeSupplied) => {
+			render("withdraw", 150, createUsdcData({ hypeSupplied, hypeReserve: "900000000" }));
+			const maxButton = container.querySelector<HTMLButtonElement>('[data-testid="max"]');
+			act(() => maxButton?.click());
+			const filled = getInput(container).value;
+			expect(Number(filled)).toBe(Number(hypeSupplied));
+			expect(maxButton?.textContent?.replaceAll(",", "")).toBe(`Max: ${filled} HYPE`);
+		},
+	);
 
 	it("goes back to an exact amount once the user edits the Max value", async () => {
 		render("withdraw", 0, createUsdcData({ supplied: "29.9410999" }));

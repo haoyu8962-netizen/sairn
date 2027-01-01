@@ -349,6 +349,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 		requiresAvailableBalance,
 		isOpenInterestCapped,
 		availableBalanceToken,
+		displayAvailableBalance,
 		spotBalance,
 		maxSize,
 		exceedsMaxSize,
@@ -1003,7 +1004,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 
 	function formatAvailableBalance(): string {
 		const decimals = isSpotMarket && side === "sell" ? szDecimals : 2;
-		const balance = !isConnected || isBalanceAvailabilityBlocked ? "0" : availableBalance;
+		const balance = !isConnected || isBalanceAvailabilityBlocked ? "0" : displayAvailableBalance;
 		return formatBalanceAmount(balance, { decimals }, numberFormat);
 	}
 

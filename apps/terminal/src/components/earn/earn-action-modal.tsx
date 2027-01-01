@@ -92,7 +92,7 @@ export function EarnActionModal({ open, sessionId, operation, initialToken, data
 
 function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange }: Props) {
 	const { t } = useLingui();
-	const { formatNumber } = useNumberFormat();
+	const { formatDecimalString } = useNumberFormat();
 	const translate = (descriptor: MessageDescriptor) => t(descriptor);
 	const isMobile = useIsMobile();
 	const { hasWalletAccess, walletAddress } = useWalletSession();
@@ -455,7 +455,7 @@ function EarnActionModalBody({ open, operation, initialToken, data, onOpenChange
 									<>
 										{operation === "borrow" ? t`Estimated max` : t`Max`}:{" "}
 										<bdi dir="ltr" className="underline decoration-dashed underline-offset-2 decoration-stroke-weak">
-											{formatNumber(maxAmount)} {row.displayName}
+											{formatDecimalString(maxAmount)} {row.displayName}
 										</bdi>
 									</>
 								) : null

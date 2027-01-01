@@ -100,6 +100,16 @@ describe("bridge wallet balance", () => {
 	])("never shows %s micro-USDC as more than it is", (amount, expected) => {
 		expect(formatTokenBalance(amount, 6, getNumberFormatters())).toBe(expected);
 	});
+
+	it.each([
+		["9".repeat(24), 24, "0.9999"],
+		[`999${"9".repeat(24)}`, 24, "999.999"],
+		[`999${"9".repeat(30)}`, 30, "999.999"],
+		[`1${"0".repeat(24)}`, 24, "1.000"],
+		["5", 0, "5.000"],
+	])("never rounds %s atomic units of a %s-decimal token up", (amount, decimals, expected) => {
+		expect(formatTokenBalance(amount, decimals, getNumberFormatters())).toBe(expected);
+	});
 });
 
 describe("bridge amounts", () => {

@@ -94,10 +94,10 @@ const MARKET = {
 	tokensInfo: [{ name: "PURR" }, { name: "USDC" }],
 };
 
-function deriveSpotEntry(side: "buy" | "sell", purr: string, usdc: string, szDecimals: number) {
+function deriveSpotEntry(side: "buy" | "sell", purr: string, usdc: string, szDecimals: number, hold = "0") {
 	const spotBalances = [
-		{ coin: "PURR", token: 1, total: purr, hold: "0", entryNtl: "1" },
-		{ coin: "USDC", token: 0, total: usdc, hold: "0", entryNtl: "0" },
+		{ coin: "PURR", token: 1, total: purr, hold, entryNtl: "1" },
+		{ coin: "USDC", token: 0, total: usdc, hold, entryNtl: "0" },
 	] as never;
 	state.szDecimals = szDecimals;
 	state.spotRows = getSpotBalanceRows(spotBalances, "unifiedAccount", { PURR: "20" });
@@ -215,6 +215,35 @@ describe("held and available balances never read above the real balance", () => 
 		expect(renderFormAvailable("buy")).toBe("99.99 USDC");
 	});
 
+	it("keeps an available balance beyond double precision exact from the account data to the order form", () => {
+		deriveSpotEntry("sell", "200000001", "0", 0, "0.00000001");
+		expect(renderFormAvailable("sell")).toBe("200,000,000 PURR");
+		deriveSpotEntry("buy", "0", "200000001", 0, "0.00000001");
+		expect(renderFormAvailable("buy")).toBe("200,000,000.99 USDC");
+	});
+
+	it.each([
+		["buy", "200,000,000.99 USDC"],
+		["sell", "300,000,000.99 USDC"],
+	] as const)("shows the exact amount a perp %s can use", (side, shown) => {
+		const derived = deriveOrderEntry({
+			isConnected: true,
+			market: { assetId: 0, kind: "perp", name: "BTC", pairName: "BTC-USDC", szDecimals: 5 } as never,
+			side,
+			conversionPrice: 20,
+			markPx: 20,
+			sizeMode: "base",
+			sizeInput: "",
+			spotBalances: [],
+			accountAbstraction: "unifiedAccount",
+			maxTradeSzs: [10, 10],
+			availableToTrade: ["200000000.99999999", "300000000.99999999"],
+			marketOrderSizing: null,
+		});
+		state.orderEntry = { ...derived, leverage: 1, isBalanceAvailabilityBlocked: false };
+		expect(renderFormAvailable(side)).toBe(shown);
+	});
+
 	it.each([
 		{ tradeAvailable: null, available: "—" },
 		{ tradeAvailable: "99.996", available: "99.99" },
@@ -250,7 +279,7 @@ describe("held and available balances never read above the real balance", () => 
 					tokens={[{ name: "PURR", displayName: "PURR" } as never]}
 					selectedToken="PURR"
 					onSelect={vi.fn()}
-					getBalance={() => 0.99999}
+					getBalance={() => "0.99999"}
 				/>,
 			),
 		);
