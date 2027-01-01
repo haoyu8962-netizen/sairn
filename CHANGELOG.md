@@ -8,6 +8,9 @@ changes, not evidence that a build has been deployed or accepted on real devices
 
 ### Fixed
 
+- Changing the market while the TP/SL dialog is open no longer lets the dialog, or the page you return to, show another
+  market's price after the browser was in the background. Recent trades can no longer stay empty when you change the market
+  before its first trades arrive.
 - The phone's Manage TP/SL sheet no longer runs its two options together: "Configure amount" and "Limit execution" now
   have a column each and stay there when you tick one. Prices, returns, shortcuts and buttons share the same edges, the
   two limit prices are labelled, and the position summary scrolls with the form, so small and landscape phones have room.

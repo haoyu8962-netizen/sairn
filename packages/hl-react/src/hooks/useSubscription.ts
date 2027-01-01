@@ -39,6 +39,7 @@ export function useSubscription<M extends SubMethod>(
 		bufferRef.current = null;
 		bufferKeyRef.current = null;
 	}
+	const buffer = bufferRef.current;
 
 	return useSub(
 		key,
@@ -50,7 +51,6 @@ export function useSubscription<M extends SubMethod>(
 			if (accConfig) {
 				const wrappedListener = (event: SubEvent<M>) => {
 					if (!acceptEvent(event)) return;
-					const buffer = bufferRef.current;
 					if (!buffer) return;
 					if (accConfig.isSnapshot(event)) {
 						buffer.clear();

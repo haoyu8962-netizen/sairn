@@ -990,6 +990,12 @@ transport. Adding account subscriptions must not disturb market subscriptions.
   account data without an explicit architecture decision.
 - On symbol/dex/address changes, unsubscribe the exact old subscription before
   subscribing to the new one.
+- Components that use the same subscription share one store entry, and the first
+  one's subscriber serves it until the last one leaves, also after that
+  component moved to another symbol. Every later subscribe of the entry (page
+  return, retry, stale recovery) therefore uses the parameters and the
+  accumulation buffer captured with its key, never the component's latest
+  render (`useSub`, `useSubscription`; `use-sub.test.tsx`).
 - Do not clear visible orderbook/chart state until a first snapshot for the new
   symbol has arrived, unless the UI explicitly marks a transition state.
 - Account realtime state should use account-level subscriptions where available
