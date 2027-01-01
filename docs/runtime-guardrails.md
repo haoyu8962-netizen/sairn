@@ -752,17 +752,19 @@ mobile regressions.
   just left, so such an answer leaves a missing indicator, a gap or a blank chart
   that is still there when the user returns. The history target (the market and
   interval on screen) decides only what may change the chart's rate-limit notice,
-  its error and its retry state, and which request waits inline for the rate
-  limit. Until the chart is ready every request counts, because the library may
-  still be loading the market it was created with. The target is compared with
-  the resolution the library asks for
+  its error and its retry state, which request waits inline for the rate limit,
+  which parked requests are sent now and whether a reloaded series resets the
+  chart. Until the chart is ready every request counts for these, except that only
+  the target's waits inline, because the library may still be loading the market
+  it was created with. The target is compared with the resolution the library asks for
   (`getDatafeedRequestResolution`: `1D` for daily, weekly and monthly charts),
   never with the chart's own resolution: with `1W` or `1M` a failure on those
   charts would never be retried or shown (the same mismatch dropped their
-  requests in the 2026-10-30 audit, C1). One answer is treated differently: that
-  of an older-history request whose series the library has emptied since. It never
-  says "no data", which would mark the empty series as complete, and it is not
-  delivered once the series is loading again.
+  requests in the 2026-10-30 audit, C1). One answer is treated differently: an
+  older-history request whose series the library has emptied since gets no bars and
+  never "no data", which would mark the empty series as complete. The library then
+  loads the series afresh; it sends no second request for a series before the first
+  one is answered.
 - The library can replace its newest bar and append newer ones, nothing else:
   [TradingView](https://www.tradingview.com/charting-library-docs/v28/connecting_data/datafeed-api/required-methods/)
   says "You cannot update a historical bar using this method. Otherwise, you get
@@ -774,7 +776,10 @@ mobile regressions.
     the newest bar the library has. Loaded history confirms nothing. When the
     first frame is already a later bar it waits: one `candleSnapshot` that starts
     at the library's newest bar brings that bar's final prices and every bar after
-    it, and then the waiting frame follows.
+    it, and then the waiting frame follows. The snapshot ends at a fixed time far
+    ahead (`NEWEST_CANDLE_END_MS`), never at one computed from the device clock: a
+    device a few seconds slow would cut off the candle that has just opened, and
+    nothing would bring it back while the market stays quiet.
   - A reconnect takes the confirmations back (`handleConnectionLoss`): every
     candle stream subscribes again, including one that waits out the store's
     five-second release, and every series the library is subscribed to is repaired
@@ -782,14 +787,18 @@ mobile regressions.
     range, indicators and drawings stay. A repair never joins a request that is
     already under way, and an interruption voids the one under way: an answer
     from before the interruption says nothing about what was missed during it. A
-    repair ends only when its snapshot reaches the newest bar any frame has shown.
+    repair ends when a frame confirms the library's newest bar or its snapshot
+    reaches the newest bar any frame has shown. An indicator that throws while it
+    takes a bar does not stop the repair.
   - A subscription that starts more than five seconds after the newest part of its
     history was requested is repaired the same way, which covers an interval left
     while it was loading and a slow answer. The look back for older candles, sent
     when that part has no trades, does not count: it says nothing about the newest
     ones. A chart that joins another chart's request takes the time that request was
     sent, not the time it joined: a daily chart built again for a new language asks
-    for the same range and would take candles from before for current ones.
+    for the same range and would take candles from before for current ones. Ranges
+    are computed in whole seconds, so that a clock that moves on by a millisecond
+    while the range is prepared does not send the same request twice.
   - A market without any candle has no bar a frame could confirm, so its first frame
     waits too: one snapshot from the beginning brings every candle since the first
     trade in order, and the library appends them to its empty series. A reconnect
@@ -804,10 +813,15 @@ mobile regressions.
   - When the snapshot has more than 500 bars or does not begin with the library's
     newest bar, the series is reloaded in full through
     `onResetCacheNeededCallback`, and the chart's data is reset when the series
-    belongs to the market on screen. An empty answer is remembered only up to one
-    candle before the one that was open when it was asked for (the device clock may
-    be ahead), so loading the series again asks once more, and a first trade later
-    in that candle is found.
+    belongs to the market on screen, whatever its interval. A reload ends one minute
+    after the device's present, so on a device further behind the exchange it would
+    stop at the same bar again and again: when the newest bar is later than that,
+    the bars are added in place whatever their number. A first load never asks
+    beyond the library's range, because TradingView wants bars in `[from, to)` only.
+  - A first load always asks the exchange. An empty answer is remembered only for
+    the ranges before it, and a first load that finds candles forgets it: a market
+    may have had its first trade since, and the library's range follows the device
+    clock, which cannot tell up to which candle the market was empty.
   - Until a frame confirms the newest bar, a bar with its time and a smaller
     volume is ignored as older. This relies on the volume of a candle never
     falling, which the exchange does not document: a bar whose volume was
@@ -820,7 +834,10 @@ mobile regressions.
   datafeed parks the request and sends it again. A first load then ends at the
   present, not at the moment of the first attempt, which can be hours old:
   - 2, 5 and 10 seconds after a failure of the chart's own request
-    (`history-recovery.ts`).
+    (`history-recovery.ts`), and every five seconds for any other request of the
+    market on screen: an indicator's daily candles, or the older history of an
+    interval just left. While an indicator waits for data the library asks for no
+    older history of the chart's own, so scrolling left would find nothing.
   - Also when the page returns to the foreground or the network returns, when
     the rate-limit gate opens, when the chart panel is shown again, when the market
     or interval changes, and on Retry.
@@ -832,8 +849,10 @@ mobile regressions.
     with Retry appears only when that market's own first load is missing and
     nothing is drawn, also when it is the full reload of a chart that had bars.
     Retry sends the parked requests again in the same widget, so indicators and
-    drawings stay. While the chart is ready, a parked request of another market
-    neither hides that error nor is ended by it.
+    drawings stay; only a chart that never became ready is built again. A market
+    picked before the chart is ready gets its own automatic retry. While the chart
+    is ready, a parked request of another market neither hides that error nor is
+    ended by it.
   - A parked first load of a market that is left stays until that market is shown
     again or the chart closes, at most one per market and interval. The library
     sends no signal when it drops a series it never subscribed to, and it may still
@@ -841,11 +860,15 @@ mobile regressions.
   - Limits: live bars stand still while an older-history request is being retried,
     because the library handles no realtime bar during a history request; once it
     is given up, scrolling left loads nothing more until the series is dropped
-    (about ten seconds after leaving it) or the page reloads. An indicator's failed
-    daily request has no timer of its own and waits for one of the events above.
+    (about ten seconds after leaving it) or the page reloads. A series left during
+    such a request is dropped only after it is shown and left again, and costs one
+    snapshot per reconnect until then.
     A trade between the snapshot and the start of the stream, when they are less
     than five seconds apart, appears with the market's next trade, also the first
     trade of a market. That first trade is shown after one round trip, not at once.
+    A first load ends where the library says, one minute after the device's present,
+    so on a device more than a minute slow the newest candles wait for the next
+    trade too, which brings all of them.
 - These two rules rely on library behavior that TradingView does not document;
   ADR 0087 lists it for 28.3.0. After every library upgrade, or a change to
   `candle-series.ts`, `datafeed.ts` or the recovery in `tradingview-chart.tsx`, run

@@ -65,7 +65,10 @@ async function getMeta(): Promise<MetaResponse> {
 const allMidsCache = new Map<string, { value: AllMidsResponse; fetchedAt: number }>();
 const allMidsPromise = new Map<string, Promise<AllMidsResponse>>();
 const HYPERLIQUID_MAX_CANDLES = 5_000;
+// Asks for everything up to the newest candle: a device behind the exchange cannot name its time.
+const NEWEST_CANDLE_END_MS = Date.UTC(2100, 0);
 const CHART_HISTORY_INLINE_RATE_LIMIT_TIMEOUT_MS = 25_000;
+const INDICATOR_HISTORY_RETRY_MS = 5_000;
 let datafeedInstanceCount = 0;
 
 export interface HistoryRequestIdentity {
@@ -307,7 +310,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const seriesByKey = new Map<string, CandleSeries>();
 	const parkedHistoryRequests = new Map<
 		() => void,
-		{ coin: string; resolution: ResolutionString; seriesKey: string; skip?: () => void }
+		{ coin: string; resolution: ResolutionString; skip?: () => void }
 	>();
 	const canRequest = options.canRequest ?? (() => true);
 	const isChartReady = options.isChartReady ?? (() => true);
@@ -317,12 +320,12 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		activeRequests: activeHistoryRequests,
 		isDestroyed: () => destroyed,
 	};
-	const resolveAsync = (callback: () => void) => {
+	const resolveAsync = (callback: () => void, delayMs = 0) => {
 		if (destroyed) return;
 		const timeoutId = setTimeout(() => {
 			pendingCallbacks.delete(timeoutId);
 			if (!destroyed) callback();
-		}, 0);
+		}, delayMs);
 		pendingCallbacks.add(timeoutId);
 	};
 	const getHistoryTargetGeneration = () => options.getHistoryTargetGeneration?.() ?? 0;
@@ -360,17 +363,13 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		return undefined;
 	};
 
-	const getSeries = (key: string, coin: string, interval: CandleInterval, barMs: number): CandleSeries => {
+	const getSeries = (key: string, coin: string, interval: CandleInterval): CandleSeries => {
 		let series = seriesByKey.get(key);
 		if (!series) {
 			series = createCandleSeries({
 				canRequest,
-				fetchFrom: async (time) => {
-					const windowMs = HYPERLIQUID_MAX_CANDLES * barMs;
-					const windowCount = Math.max(1, Math.ceil((Date.now() - time) / windowMs));
-					const toMs = time + windowCount * windowMs;
-					return (await fetchBars(coin, interval, time, toMs, historyRequestContext, undefined, false)).bars;
-				},
+				fetchFrom: async (time) =>
+					(await fetchBars(coin, interval, time, NEWEST_CANDLE_END_MS, historyRequestContext, undefined, false)).bars,
 			});
 			seriesByKey.set(key, series);
 		}
@@ -540,17 +539,11 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 
 			const historyStreamKey = streamKey(coin, interval);
 			const seriesKey = cacheKey(symbolInfo, resolution);
-			if (periodParams.firstDataRequest) {
-				seriesByKey.delete(seriesKey);
-				for (const [retry, parked] of parkedHistoryRequests) {
-					if (parked.seriesKey === seriesKey) parkedHistoryRequests.delete(retry);
-				}
-			}
-			const series = getSeries(seriesKey, coin, interval, barMs);
-			// The library empties a series when it leaves or reloads it. "No data" for an older range would then mark the
-			// empty series as complete, and older bars that arrive before a reload would be shown as the newest ones.
+			if (periodParams.firstDataRequest) seriesByKey.delete(seriesKey);
+			const series = getSeries(seriesKey, coin, interval);
+			// The library empties a series it has left or reloads, and asks for it again only once this request is answered.
+			// Older bars would then stand as the newest ones, and "no data" would mark the empty series as complete.
 			const isEmptied = () => !periodParams.firstDataRequest && seriesByKey.get(seriesKey) !== series;
-			const isReloaded = () => isEmptied() && seriesByKey.has(seriesKey);
 			const calledAt = Date.now();
 			nextHistoryRequestId += 1;
 			const requestId = nextHistoryRequestId;
@@ -563,10 +556,12 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 
 			const load = async (): Promise<{ bars: Bar[]; noData: boolean; sentAt: number }> => {
 				const fromMs = Math.max(0, Math.floor(periodParams.from * 1000));
-				// A first load ends at the present, which has moved on when a parked one is sent again.
-				const elapsedMs = periodParams.firstDataRequest ? Date.now() - calledAt : 0;
+				// A first load ends at the present, which has moved on when a parked one is sent again. In whole seconds, as in
+				// the library's range, so that two charts that ask for the same range at once share one request.
+				const elapsedMs = periodParams.firstDataRequest ? Math.floor((Date.now() - calledAt) / 1_000) * 1_000 : 0;
 				const toMs = Math.max(0, Math.floor(periodParams.to * 1000)) + elapsedMs;
-				const emptyUntilMs = exhaustedHistoryByStream.get(historyStreamKey) ?? 0;
+				// A first load always asks: a market may have traded since, and its range follows the device clock.
+				const emptyUntilMs = periodParams.firstDataRequest ? 0 : (exhaustedHistoryByStream.get(historyStreamKey) ?? 0);
 				if (toMs <= fromMs) return { bars: [], noData: false, sentAt: 0 };
 				if (toMs <= emptyUntilMs) return { bars: [], noData: true, sentAt: 0 };
 
@@ -596,10 +591,8 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 				if (rawCount === 0 && requestFromMs > emptyUntilMs) {
 					({ bars, rawCount } = await fetchHistorySnapshot(0, requestFromMs));
 				}
-				// A candle that was still open may have had its first trade since, and the device clock may be one candle ahead.
-				if (rawCount === 0) {
-					exhaustedHistoryByStream.set(historyStreamKey, Math.min(toMs, sentAt - (sentAt % barMs) - barMs));
-				}
+				if (rawCount === 0) exhaustedHistoryByStream.set(historyStreamKey, toMs);
+				else if (periodParams.firstDataRequest) exhaustedHistoryByStream.delete(historyStreamKey);
 				return { bars: selectHistoryBars(bars, fromMs, countBack), noData: rawCount === 0, sentAt };
 			};
 
@@ -607,22 +600,29 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 				load().then(
 					({ bars, noData, sentAt }) => {
 						resolveAsync(() => {
-							if (isReloaded()) return;
 							report((identity) => options.onHistorySuccess?.(historyStreamKey, identity));
+							if (isEmptied()) {
+								onResult([], { noData: false });
+								return;
+							}
 							const lastBar = bars.at(-1);
 							if (lastBar || periodParams.firstDataRequest) series.load(lastBar && { ...lastBar }, sentAt);
-							onResult(cloneBars(bars), { noData: noData && !isEmptied() });
+							onResult(cloneBars(bars), { noData });
 						});
 					},
 					(error: unknown) => {
-						if (destroyed || isReloaded()) return;
+						if (destroyed) return;
 						parkedHistoryRequests.set(run, {
 							coin,
 							resolution,
-							seriesKey,
 							skip: periodParams.firstDataRequest ? undefined : () => onResult([], { noData: !isEmptied() }),
 						});
 						report((identity) => options.onHistoryError?.(error, historyStreamKey, identity));
+						if (!isChartReady() || matchesHistoryTarget(coin, resolution)) return;
+						// The chart loads no older history of its own while an indicator still waits for data.
+						resolveAsync(() => {
+							if (canRequest() && isTargetMarket(coin) && parkedHistoryRequests.delete(run)) run();
+						}, INDICATOR_HISTORY_RETRY_MS);
 					},
 				);
 			};
@@ -647,7 +647,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			datafeed.unsubscribeBars(listenerGuid);
 			const seriesKey = cacheKey(symbolInfo, resolution);
 			const key = streamKey(coin, interval);
-			const series = getSeries(seriesKey, coin, interval, barMs);
+			const series = getSeries(seriesKey, coin, interval);
 
 			const realtimeSubscription: ActiveRealtimeSubscription = {
 				streamKey: key,

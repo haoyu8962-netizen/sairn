@@ -928,6 +928,7 @@ export function TradingViewChart({
 					widget: IChartingLibraryWidget;
 					widgetEpoch: number;
 					automaticRetryCount: number;
+					targetGeneration: number;
 					remainingMs: number;
 					startedAt: number;
 					timeout: ReturnType<typeof setTimeout> | null;
@@ -1169,7 +1170,8 @@ export function TradingViewChart({
 			) {
 				return;
 			}
-			retryOrFail("ready-timeout", watchdog.automaticRetryCount);
+			const isSameTarget = watchdog.targetGeneration === historyTargetGenerationRef.current;
+			retryOrFail("ready-timeout", isSameTarget ? watchdog.automaticRetryCount : 0);
 		};
 
 		const armReadyWatchdog = (watchdog: NonNullable<typeof readyWatchdog>) => {
@@ -1404,6 +1406,7 @@ export function TradingViewChart({
 					widget,
 					widgetEpoch,
 					automaticRetryCount,
+					targetGeneration: historyTargetGenerationRef.current,
 					remainingMs: CHART_READY_TIMEOUT_MS,
 					startedAt: 0,
 					timeout: null,

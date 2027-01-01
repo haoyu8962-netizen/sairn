@@ -41,11 +41,14 @@ let held: RequestFilter[] = [];
 let failures = 0;
 let generation = 0;
 let isOffline = false;
+let deviceLeadMs = 0;
+
+const now = () => Date.now() - deviceLeadMs;
 
 function matches(filters: RequestFilter[], request: CandleRequest) {
 	return filters.some(
 		({ coin = request.coin, interval = request.interval, older = false }) =>
-			coin === request.coin && interval === request.interval && (!older || request.endTime < Date.now() - HOUR_MS),
+			coin === request.coin && interval === request.interval && (!older || request.endTime < now() - HOUR_MS),
 	);
 }
 
@@ -70,7 +73,7 @@ export const exchange = {
 	failures: () => failures,
 	isSubscribed: (coin: string, interval: string) =>
 		[...subscriptions].some((subscription) => subscription.coin === coin && subscription.interval === interval),
-	openBar: (interval: string) => Math.floor(Date.now() / BAR_MS[interval]) * BAR_MS[interval],
+	openBar: (interval: string) => Math.floor(now() / BAR_MS[interval]) * BAR_MS[interval],
 	reconnect: () => {
 		generation += 1;
 		for (const listener of [...reconnectListeners]) listener(generation);
@@ -80,6 +83,10 @@ export const exchange = {
 		for (const answer of waiting.splice(0)) answer();
 	},
 	requests: () => requests,
+	// The device's clock is this far ahead of the exchange's; a negative number puts it behind.
+	setDeviceLead: (milliseconds: number) => {
+		deviceLeadMs = milliseconds;
+	},
 	setFailing: (...filters: RequestFilter[]) => {
 		failing = filters;
 	},
@@ -108,7 +115,7 @@ export function getInfoClient() {
 		candleSnapshot: async (request: CandleRequest) => {
 			const { coin, interval, startTime, endTime } = request;
 			const barMs = BAR_MS[interval];
-			const newest = Math.min(Math.floor(Date.now() / barMs) * barMs, endTime);
+			const newest = Math.min(Math.floor(now() / barMs) * barMs, endTime);
 			const oldest = Math.max(newest - 4_999 * barMs, HISTORY_START, startTime);
 			const candles: object[] = [];
 			for (let time = Math.ceil(oldest / barMs) * barMs; time <= newest; time += barMs) {

@@ -4,6 +4,7 @@ const RETRY_MS = 5_000;
 const BEHIND_RETRY_MS = 1_000;
 const LOAD_FRESH_MS = 5_000;
 const MAX_CATCH_UP_BARS = 500;
+const LIBRARY_FIRST_LOAD_LEAD_MS = 60_000;
 
 interface Options {
 	canRequest: () => boolean;
@@ -40,7 +41,10 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 	const deliver = (bar: Bar) => {
 		if (!confirmed && last?.time === bar.time && (bar.volume ?? 0) < (last.volume ?? 0)) return;
 		last = bar;
-		sink?.onBar({ ...bar });
+		// The library keeps the bar before it hands it to an indicator that may throw, and the next bars still follow.
+		try {
+			sink?.onBar({ ...bar });
+		} catch {}
 	};
 	const retry = (delayMs: number) => {
 		timer = setTimeout(catchUp, delayMs);
@@ -59,7 +63,10 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 			(bars) => {
 				if (attempt !== current) return;
 				const newest = bars.at(-1);
-				if (newest && (bars[0].time !== (from ?? bars[0].time) || bars.length > MAX_CATCH_UP_BARS)) {
+				const isGapTooWide = bars.length > MAX_CATCH_UP_BARS || bars[0]?.time !== (from ?? bars[0]?.time);
+				// The library ends a full reload one minute after the device's present. On a device far behind the exchange it
+				// would stop at the same old bar every time, so the bars are added in place whatever their number.
+				if (newest && isGapTooWide && newest.time < Date.now() + LIBRARY_FIRST_LOAD_LEAD_MS) {
 					settle();
 					sink?.onReload();
 					return;
