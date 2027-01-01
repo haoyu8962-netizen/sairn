@@ -133,9 +133,9 @@ export function TradeFormScale({
 						label={inline ? undefined : levelsLabel}
 						aria-label={levelsLabel}
 						labelValue={levelsRange}
-						placeholder="4"
-						value={String(scaleLevelsNum)}
-						onChange={(e) => setScaleLevels(Number(e.target.value) || 4)}
+						placeholder="0"
+						value={scaleLevelsNum === null ? "" : String(scaleLevelsNum)}
+						onChange={(e) => setScaleLevels(e.target.value === "" ? null : Number(e.target.value))}
 						allowDecimals={false}
 						min={SCALE_LEVELS_MIN}
 						max={SCALE_LEVELS_MAX}

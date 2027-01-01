@@ -632,6 +632,7 @@ export function MobileTradeView({ active = true, className, embedded, sizeMode, 
 			slPrice,
 			scaleStartPrice: scaleStartPriceInput,
 			scaleEndPrice: scaleEndPriceInput,
+			scaleLevels: scaleLevelsNum,
 		},
 	};
 	const visibleValidationErrors = getOrderValidationPresentation(

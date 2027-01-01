@@ -36,4 +36,33 @@ for (const width of [1440, 390]) {
 		await expect(size).toHaveValue(".5");
 		expect(Number((await submitLong(page, width)).sizeForOrder)).toBe(0.5);
 	});
+
+	test(`a Scale count typed after clearing the field is the count submitted at ${width}px`, async ({ page }) => {
+		const form = await open(page, width);
+		await form.locator('button[aria-haspopup="menu"]').first().click();
+		await page.getByRole("menuitem", { name: "Scale", exact: true }).click();
+		await form.getByRole("textbox", { name: "Start Price", exact: true }).fill("95");
+		await form.getByRole("textbox", { name: "End Price", exact: true }).fill("99");
+		await form.getByRole("textbox", { name: "Size", exact: true }).fill("5");
+		const levels = form.getByRole("textbox", { name: "Number of Orders", exact: true });
+		const submit = form.getByRole("button", { name: width <= 1000 ? "Long" : "Place Long Order", exact: true });
+		const range = form.getByText("Scale levels must be 2-100");
+		await expect(submit).toBeEnabled();
+
+		await levels.click();
+		await page.keyboard.press("ControlOrMeta+a");
+		await page.keyboard.press("Backspace");
+		await expect(levels).toHaveValue("");
+		await expect(submit).toBeDisabled();
+		await expect(range).toHaveCount(0);
+
+		await page.keyboard.type("0");
+		await expect(levels).toHaveValue("0");
+		await expect(range).toBeVisible();
+
+		await page.keyboard.press("Backspace");
+		await page.keyboard.type("2");
+		await expect(levels).toHaveValue("2");
+		expect((await submitLong(page, width)).scaleLevelsNum).toBe(2);
+	});
 }
