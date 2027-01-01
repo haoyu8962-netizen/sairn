@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { createHash } from "node:crypto";
 import { i18n } from "@lingui/core";
 import { ApiRequestError, HttpRequestError } from "@nktkas/hyperliquid";
 import { ExchangeRequestInvalidatedError } from "@sairn/hl-react/internal/exchange/request-scheduler";
@@ -19,6 +20,7 @@ import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-to
 import { GlobalModals } from "@/components/trade/components/global-modals";
 import { MobileBalancesTab } from "@/components/trade/mobile/mobile-balances-tab";
 import { BalancesTab } from "@/components/trade/positions/balances-tab";
+import { defaultNumberFormatLocale } from "@/config/i18n";
 import {
 	getGlobalModalOpening,
 	useDepositModalActions,
@@ -26,6 +28,7 @@ import {
 	useSendModalActions,
 	useTransferModalActions,
 } from "@/stores/use-global-modal-store";
+import { useGlobalSettingsActions } from "@/stores/use-global-settings-store";
 import { getSendDraft, resetSendDraft } from "@/stores/use-send-draft-store";
 import { createI18nRoot } from "./harness/react";
 import {
@@ -43,13 +46,13 @@ const ALLOWED = { acceptedTerms: true, userAllowed: true, restrictions: "n" };
 const DESTINATION = "0x4444444444444444444444444444444444444444";
 
 const notices = vi.hoisted(() => ({
-	list: [] as Array<{ id: string; kind: string; title: unknown }>,
+	list: [] as Array<{ id: string; kind: string; title: unknown; description: unknown }>,
 	dismissed: [] as string[],
 	listeners: new Set<() => void>(),
 }));
 vi.mock("sonner", () => {
-	const publish = (kind: string) => (title: unknown, options?: { id?: string }) => {
-		notices.list = [...notices.list, { id: options?.id ?? "", kind, title }];
+	const publish = (kind: string) => (title: unknown, options?: { id?: string; description?: unknown }) => {
+		notices.list = [...notices.list, { id: options?.id ?? "", kind, title, description: options?.description }];
 		for (const listener of notices.listeners) listener();
 	};
 	return {
@@ -342,9 +345,11 @@ interface ModalActions {
 
 let modalActions: ModalActions;
 let storedModal: string | null = null;
+let setNumberFormatLocale: ReturnType<typeof useGlobalSettingsActions>["setNumberFormatLocale"];
 
 function Page() {
 	storedModal = useGlobalModalType();
+	setNumberFormatLocale = useGlobalSettingsActions().setNumberFormatLocale;
 	modalActions = {
 		send: useSendModalActions(),
 		transfer: useTransferModalActions(),
@@ -378,7 +383,12 @@ function Notices() {
 		"aside",
 		null,
 		list.map((notice, index) =>
-			createElement("p", { key: `${notice.id}:${index}`, "data-kind": notice.kind }, notice.title as ReactNode),
+			createElement(
+				"div",
+				{ key: `${notice.id}:${index}` },
+				createElement("p", { "data-kind": notice.kind }, notice.title as ReactNode),
+				createElement("small", null, notice.description as ReactNode),
+			),
 		),
 	);
 }
@@ -394,6 +404,46 @@ const DIALOG_NAMES = Object.keys(DIALOGS) as Dialog[];
 const OUTCOMES: Outcome[] = ["success", "unknown", "rejection"];
 const REJECTION = "Exchange says no";
 const STOPPED = "The active wallet or network changed. Review the account and try again.";
+const CHECK_HISTORY = "Check your balances and the Deposits & Withdrawals history before retrying.";
+
+function messageId(message: string): string {
+	return createHash("sha256").update(`${message}\x1f`).digest("base64").slice(0, 6);
+}
+
+const CHINESE = {
+	[messageId("Sent {sentAmount} {sentToken}")]: [["sentAmount"], " ", ["sentToken"], " 已发送"],
+	[messageId("Send status unknown")]: "发送状态未知",
+	[messageId("Transfer confirmed")]: "划转已确认",
+	[messageId("Transfer status unknown")]: "划转状态未知",
+	[messageId("Perp")]: "永续",
+	[messageId("Spot")]: "现货",
+	[messageId("Withdrawal submitted")]: "提款已提交",
+	[messageId("Withdrawal status unknown")]: "提款状态未知",
+	[messageId(`You'll receive <0>\${netReceived}</0> on Arbitrum after confirmation.`)]: [
+		"您将收到 <0>$",
+		["netReceived"],
+		"</0>。",
+	],
+	[messageId(CHECK_HISTORY)]: "重试前请核对记录。",
+	[messageId(STOPPED)]: "当前钱包或网络已变化。",
+};
+const CHINESE_NOTICES: Record<Dialog, Record<"success" | "unknown" | "stopped", [string, string]>> = {
+	Send: {
+		success: ["success: 12,5 USDC 已发送", ""],
+		unknown: ["warning: 发送状态未知", "重试前请核对记录。"],
+		stopped: ["error: 当前钱包或网络已变化。", ""],
+	},
+	Transfer: {
+		success: ["success: 划转已确认", "12,5 USDC · 现货 → 永续"],
+		unknown: ["warning: 划转状态未知", "重试前请核对记录。"],
+		stopped: ["error: 当前钱包或网络已变化。", ""],
+	},
+	Withdraw: {
+		success: ["success: 提款已提交", "您将收到 $11,50。"],
+		unknown: ["warning: 提款状态未知", "重试前请核对记录。"],
+		stopped: ["error: 当前钱包或网络已变化。", ""],
+	},
+};
 
 describe("a funds request in flight while its dialog unmounts", () => {
 	let container: HTMLDivElement;
@@ -509,16 +559,24 @@ describe("a funds request in flight while its dialog unmounts", () => {
 		);
 	}
 
-	async function openAndSubmit(dialog: Dialog) {
+	function shownDescriptions() {
+		return [...container.querySelectorAll("aside small")].map((description) => description.textContent);
+	}
+
+	async function openAndSubmit(dialog: Dialog, amount = "10") {
 		act(() => openDialog(dialog));
 		await flush();
 		if (dialog === "Send") type("Destination address", DESTINATION);
-		type("Amount", "10");
+		type("Amount", amount);
 		press(dialog);
 		await flush();
 	}
 
-	async function submitHeld(dialog: Dialog, method: keyof typeof sdk.user = DIALOGS[dialog].method) {
+	async function submitHeld(
+		dialog: Dialog,
+		method: keyof typeof sdk.user = DIALOGS[dialog].method,
+		amount: string | undefined = undefined,
+	) {
 		const call = sdk.user[method];
 		call.mockReturnValue(
 			new Promise((resolve, reject) => {
@@ -530,7 +588,7 @@ describe("a funds request in flight while its dialog unmounts", () => {
 				};
 			}),
 		);
-		await openAndSubmit(dialog);
+		await openAndSubmit(dialog, amount);
 		expect(call).toHaveBeenCalledOnce();
 		expect(notices.list).toEqual([]);
 		return async (outcome: Outcome) => {
@@ -673,6 +731,34 @@ describe("a funds request in flight while its dialog unmounts", () => {
 			);
 		},
 	);
+
+	describe("when the language and the number format change while a result waits for its account", () => {
+		afterEach(() => act(() => setNumberFormatLocale(defaultNumberFormatLocale)));
+
+		it.each(
+			DIALOG_NAMES.flatMap((dialog) =>
+				(["success", "unknown", "stopped"] as const).map((outcome) => [dialog, outcome] as const),
+			),
+		)("%s writes a %s in the language and number format it is shown in", async (dialog, outcome) => {
+			const settle = await submitHeld(dialog, DIALOGS[dialog].method, "12.5");
+			await goBack();
+			act(() => setWalletSessionStage("connected-other-owner"));
+			await flush();
+			await settle(outcome);
+			expect(notices.list).toEqual([]);
+
+			act(() => {
+				i18n.loadAndActivate({ locale: "zh", messages: CHINESE });
+				setNumberFormatLocale("de-DE");
+			});
+			act(() => setWalletSessionStage("connected"));
+			await flush();
+
+			const [title, description] = CHINESE_NOTICES[dialog][outcome];
+			expect(shownNotices()).toEqual([title]);
+			expect(shownDescriptions()).toEqual([description]);
+		});
+	});
 
 	it.each(DIALOG_NAMES)("%s reports a started request that stops unsent after its dialog unmounts", async (dialog) => {
 		const settle = await submitHeld(dialog);

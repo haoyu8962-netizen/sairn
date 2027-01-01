@@ -260,6 +260,18 @@ describe("account-scoped funds receipts", () => {
 		expectShownOnce();
 	});
 
+	it("does not show an outcome while the same wallet resolves on another network than the one it was held on", async () => {
+		setIdentity({ ...initial, env: "Testnet" });
+		publishSentOutcome();
+		setIdentity({ ...initial, clientKey: "disconnected", held: true });
+		await flush(1000);
+		expect(container.textContent).toBe("");
+
+		setIdentity(initial);
+		await flush(1000);
+		expectShownOnce();
+	});
+
 	it("mounts a waiting outcome while its own account resolves", async () => {
 		setIdentity({ ...initial, clientKey: "0xdef" });
 		publishSentOutcome();

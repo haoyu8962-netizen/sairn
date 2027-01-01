@@ -7,7 +7,7 @@ interface Props {
 	render: (translate: (descriptor: MessageDescriptor) => string, numberFormat: NumberFormatters) => ReactNode;
 }
 
-export function EarnOutcomeToastContent({ render }: Props) {
+export function OutcomeToastContent({ render }: Props) {
 	const { t } = useLingui();
 	const numberFormat = useNumberFormat();
 	return <>{render((descriptor) => t(descriptor), numberFormat)}</>;

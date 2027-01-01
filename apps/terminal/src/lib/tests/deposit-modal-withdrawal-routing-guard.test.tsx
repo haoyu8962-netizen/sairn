@@ -41,6 +41,7 @@ import {
 	SOURCE_HASH,
 	VALID_BEFORE,
 } from "./harness/cctp-authorization-chain";
+import { outcomeToastText } from "./harness/outcome-toast";
 import { installScheduledExchange } from "./harness/scheduled-exchange";
 import { unknownStatusToastIcon } from "./harness/status-glyph";
 
@@ -80,8 +81,16 @@ const toastMocks = vi.hoisted(() => ({
 	warning: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: toastMocks }));
-const scopedOutcomes = vi.hoisted(() => vi.fn(() => toastMocks));
-vi.mock("@/components/funds-action/account-outcome-toast", () => ({ accountOutcomeToast: scopedOutcomes }));
+const scopedOutcomes = vi.hoisted(() => vi.fn());
+vi.mock("@/components/funds-action/account-outcome-toast", async () => {
+	const { withRenderedTitles } = await import("./harness/outcome-toast");
+	return {
+		accountOutcomeToast: (...args: unknown[]) => {
+			scopedOutcomes(...args);
+			return withRenderedTitles(toastMocks);
+		},
+	};
+});
 const closeDepositModal = vi.hoisted(() => vi.fn());
 type GlobalModalStoreModule = typeof import("@/stores/use-global-modal-store");
 const realGlobalModalStore = vi.hoisted(() => ({ module: null as GlobalModalStoreModule | null }));
@@ -2913,10 +2922,14 @@ describe("DepositModal withdrawal route pre-execution guard wiring", () => {
 		await vi.waitFor(() =>
 			expect(toastMocks.warning).toHaveBeenCalledExactlyOnceWith("Withdrawal status unknown", {
 				closeButton: true,
-				description: "Check your balances and the Deposits & Withdrawals history before retrying.",
+				description: expect.anything(),
 				duration: Number.POSITIVE_INFINITY,
 				icon: unknownStatusToastIcon(),
 			}),
+		);
+		const options = toastMocks.warning.mock.calls[0]?.[1] as { description: ReactNode };
+		expect(outcomeToastText(options.description)).toBe(
+			"Check your balances and the Deposits & Withdrawals history before retrying.",
 		);
 		expect(toastMocks.error).not.toHaveBeenCalled();
 		expect(closeDepositModal).toHaveBeenCalledOnce();
