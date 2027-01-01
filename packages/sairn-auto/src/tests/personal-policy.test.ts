@@ -333,6 +333,14 @@ describe("personal trading limits", () => {
 				{ code: "ALREADY_APPROVED", message: expect.stringContaining("请勿再次签名") },
 				(f: Fixture) => Object.assign(f, { approved: true, until: f.now + 7 * DAY }),
 			],
+			[
+				"another named wallet was added",
+				{ code: "AGENT_EXISTS" },
+				(f: Fixture) => {
+					const other = { address: `0x${"d".repeat(40)}`, name: "other", validUntil: f.now + 7 * DAY };
+					f.infoOverride = (q) => (q.type === "extraAgents" ? [other] : undefined);
+				},
+			],
 		])("checks everything again after SHOW: %s", async (_, expected, change) => {
 			const { f, refuses } = await unfinished("mainnet");
 			await refuses(expected, 1, () => change(f));

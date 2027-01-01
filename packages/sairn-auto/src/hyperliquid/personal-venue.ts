@@ -45,6 +45,7 @@ export function personalVenue(network: DraftNetwork) {
 	return new PersonalVenue(network, createPost(exchange), (signal) => getRegion(region, signal));
 }
 
+const OTHER_NAMED = "已有具名 API 钱包，请先在 Sairn 确认其用途。本机不会覆盖授权。";
 const NOT_CONFIRMED = "未能确认该账户的唯一 sairn-ai 授权和归属，请在 Sairn 核对，避免重复签名。";
 
 /** The list and the key's own role agree that this key was never approved. Nothing else allows a request for it. */
@@ -142,7 +143,7 @@ export class PersonalVenue {
 			this.refresh(signal),
 		]);
 		ensure(readObject(role).role === "user", "OWNER", "需要本人的普通主账户。");
-		ensure(agents.length === 0, "AGENT_EXISTS", "已有具名 API 钱包，请先在 Sairn 确认其用途。本机不会覆盖授权。");
+		ensure(agents.length === 0, "AGENT_EXISTS", OTHER_NAMED);
 		return mode;
 	}
 	/** The mode and the exchange's time once more, for after a question that a person may leave open for days. */
@@ -165,7 +166,10 @@ export class PersonalVenue {
 		ensure(mode === p.mode, "MODE_CHANGED", "账户模式已变化，请本人核对。");
 		// Other named wallets must never mask a replacement or duplicate of this binding.
 		const matches = agents.filter((a) => a.name.toLowerCase() === EXECUTOR_AGENT_NAME || a.address === p.agent);
-		if (verifyOwner && matches.length === 0 && readObject(role).role === "missing") return null;
+		if (verifyOwner && matches.length === 0 && readObject(role).role === "missing") {
+			ensure(!exclusive || agents.length === 0, "AGENT_EXISTS", OTHER_NAMED);
+			return null;
+		}
 		const listed = matches[0];
 		ensure(
 			(!verifyOwner || readOwner(role) === p.owner) &&
