@@ -183,6 +183,10 @@ describe.each(SURFACES)("rejected leverage text in the $name", ({ render }) => {
 		}
 	}
 
+	function showsRiskWarning(): boolean {
+		return document.body.textContent?.includes("High leverage significantly increases liquidation risk") ?? false;
+	}
+
 	function press(key: string) {
 		act(() => {
 			textInput().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key }));
@@ -226,6 +230,35 @@ describe.each(SURFACES)("rejected leverage text in the $name", ({ render }) => {
 	])("returns to the leverage before the edit on blur: %s", async (_label, texts) => {
 		type(...texts);
 		expect(confirmButton().disabled).toBe(true);
+		act(() => textInput().blur());
+		await expectNothingToConfirm();
+	});
+
+	it.each(["blur", "Escape"])("returns to the leverage before the first of several valid digits on %s", async (end) => {
+		type("1", "12", "125");
+		if (end === "blur") act(() => textInput().blur());
+		else press(end);
+		await expectNothingToConfirm();
+	});
+
+	it.each([
+		["10", ["1", "12", "125"], false],
+		["25", ["5", "50"], true],
+	] as const)("keeps the risk warning as it is when rejected text from %sx ends", async (start, texts, warned) => {
+		type(start);
+		act(() => textInput().blur());
+		type(...texts);
+		expect(textInput().getAttribute("aria-invalid")).toBe("true");
+		expect(showsRiskWarning()).toBe(warned);
+		act(() => textInput().blur());
+		expect(textInput().value).toBe(start);
+		expect(showsRiskWarning()).toBe(warned);
+	});
+
+	it("commits the text again once it is corrected, and still remembers the leverage before the edit", async () => {
+		type("1", "12", "125", "12");
+		expect(confirmButton().disabled).toBe(false);
+		type("125");
 		act(() => textInput().blur());
 		await expectNothingToConfirm();
 	});

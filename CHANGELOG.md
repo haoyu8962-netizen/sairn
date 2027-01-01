@@ -11,8 +11,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - A Limit Close that the exchange fills only in part at once is now headed "Partially filled" instead of "Filled".
 - The TP/SL dialog now rewrites a trigger price with too many digits as soon as you leave the field, so the price you see
   is the one that is sent. It used to keep showing 88000.5 while sending 88001.
-- Typing a leverage above the maximum, or clearing the field, no longer leaves its first digit selected: leaving the field
-  or pressing Esc brings back the leverage you had before typing.
+- Typing a leverage above the maximum, or clearing the field, no longer leaves its first digits selected: the slider goes
+  back to the leverage you had before typing, and so does the field when you leave it or press Esc.
 - When a TP/SL change cancels the old order and the new one turns out to be rejected only after a lost reply, the
   notification now says that the old TP/SL was cancelled and the new one was not placed, also after a reload.
 - A TP/SL change, a market or limit close, Close All, Reverse or a swap whose reply is lost no longer stays on

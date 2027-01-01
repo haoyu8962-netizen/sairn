@@ -76,7 +76,6 @@ export function LeverageEditor({
 	}
 
 	function handleSliderInteractionStart(startValue: number) {
-		endTextEdit();
 		setHeldHighLeverageWarning(showHighLeverageWarning);
 		onDraftChange?.(startValue);
 	}
@@ -91,7 +90,11 @@ export function LeverageEditor({
 		onDraftChange?.(null);
 		const parsed = parseLeverageInput(text, max);
 		onInputValidityChange?.(parsed !== null);
-		if (parsed === null) return;
+		if (parsed === null) {
+			const valueBeforeTextEdit = valueBeforeTextEditRef.current;
+			if (valueBeforeTextEdit !== null && valueBeforeTextEdit !== value) onChange(valueBeforeTextEdit);
+			return;
+		}
 		valueBeforeTextEditRef.current ??= value;
 		onChange(parsed);
 	}
@@ -103,19 +106,12 @@ export function LeverageEditor({
 		onInputValidityChange?.(true);
 	}
 
-	function endTextEdit() {
-		const valueBeforeTextEdit = valueBeforeTextEditRef.current;
-		const isRejected = draftText !== null && parseLeverageInput(draftText, max) === null;
-		clearTextDraft();
-		if (isRejected && valueBeforeTextEdit !== null && valueBeforeTextEdit !== value) onChange(valueBeforeTextEdit);
-	}
-
 	function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
 		if (event.key !== "Escape" && event.key !== "Enter") return;
 		event.preventDefault();
 		event.stopPropagation();
 		if (event.key === "Enter" && draftText !== null && parseLeverageInput(draftText, max) === null) return;
-		endTextEdit();
+		clearTextDraft();
 	}
 
 	return (
@@ -141,7 +137,7 @@ export function LeverageEditor({
 					mobileSafe={isSheet}
 					value={draftText ?? String(value)}
 					onChange={(e) => handleInputChange(e.target.value)}
-					onBlur={endTextEdit}
+					onBlur={clearTextDraft}
 					onKeyDown={handleInputKeyDown}
 					aria-invalid={draftText !== null && parseLeverageInput(draftText, max) === null}
 					className="h-9 min-w-0 flex-1 bg-transparent px-0 text-base font-semibold tabular-nums text-trading-panel-fg"

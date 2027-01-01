@@ -238,10 +238,13 @@ cancels the gesture, so holding its presence also holds its height. Typed values
 native range input are not gestures and update the warning at once. The warning has no part in
 Confirm, which keeps using the ref lock and the committed pending leverage.
 
-Typing in the same field commits each valid number at once, so `50` under a 40x maximum first commits `5`. When the
-edit ends on a text the editor rejects (blur, Escape, or a slider press taking the focus), the editor commits the value
-it had before the edit again, so no leading digit stays behind as the pending leverage. Enter on a rejected text keeps
-it for correction.
+Typing in the same field commits each valid number at once, so `125` from 10x under a 40x maximum first commits `1` and
+`12`. As soon as the text is one the editor rejects, the editor commits the value it had before the edit again: the
+slider, the max position row and the high-leverage warning show that value while the rejected text is still in the
+field, and no leading digit stays behind as the pending leverage. Ending the edit (blur, Escape, or a slider press
+taking the focus) then only clears the text. It must not change the leverage: a press blurs the field at pointer down,
+and when the value was restored at that moment the warning came or went, the dialog moved by 34.5px under the pointer
+and Cancel or × missed the click. Enter on a rejected text keeps it for correction.
 
 ## Quantity and execution boundaries
 
@@ -335,7 +338,9 @@ Regression coverage includes:
   script-invoked slider callbacks, not physical input).
 - A rejected leverage text returning to the value before the edit, in the leverage dialog, the margin mode dialog and
   the phone leverage drawer, and Confirm staying locked when a slider press ends the edit
-  (`leverage-rejected-text.test.tsx`; jsdom).
+  (`leverage-rejected-text.test.tsx`; jsdom). `leverage-rejected-text.pw.ts` (in `test:browser:locale-dialogs`) presses
+  Cancel and × near both edges from rejected text at 1440 and 390px, across the warning in both directions, and
+  requires the control to stay put while held and the dialog to close (Chromium, Playwright mouse input).
 - Real Chromium pointer/touch interactions, 390/1000/1001/1333/1920px layouts in both
   themes, exact geometry, no horizontal clipping, and the existing all-order-form
   desktop layout suite.
