@@ -137,4 +137,6 @@ F-11 由验收方发现，基线已有；严重级别沿用验收方的判定，
 - 金库与质押弹窗的结果归属与发送、划转相同的问题，已在 `docs/confirmation-surfaces.md` 登记为待处理。
 - 从未在线上读过的协议字段：等待触发的 TWAP 的 `state.timestamp` 含义、`userTwapHistory` 首帧是否总带 `isSnapshot`（没有就一直显示占位）、追踪止损的触发价取值。
 
+**后续（同日补记）**：图表批次（G-2-1、b、c）与上面「与官方文档不符、基线已有、没有改」的 7 项，已在[图表历史补齐与官方文档不符各项的处理](2027-01-01-official-docs-followups.md)里逐项处理；上文保留当时的状态。
+
 `docs/agents/` 没有改：本次没有改变其中描述的权限、限额与流程，`auto-trading.md` 已写明到期前 24 小时停止开仓。没有取代任何旧记录。`earn-outcome-toast.tsx` 改名为 `funds-action/outcome-toast-content.tsx`，因此 `2026-10-02-number-format-reactive-formatters` 的来源路径随之更新，正文未动。
