@@ -596,9 +596,9 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 				if (rawCount === 0 && requestFromMs > emptyUntilMs) {
 					({ bars, rawCount } = await fetchHistorySnapshot(0, requestFromMs));
 				}
-				// A candle that was still open may have had its first trade since.
+				// A candle that was still open may have had its first trade since, and the device clock may be one candle ahead.
 				if (rawCount === 0) {
-					exhaustedHistoryByStream.set(historyStreamKey, Math.min(toMs, sentAt - (sentAt % barMs)));
+					exhaustedHistoryByStream.set(historyStreamKey, Math.min(toMs, sentAt - (sentAt % barMs) - barMs));
 				}
 				return { bars: selectHistoryBars(bars, fromMs, countBack), noData: rawCount === 0, sentAt };
 			};
