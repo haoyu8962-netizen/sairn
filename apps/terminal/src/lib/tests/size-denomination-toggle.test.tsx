@@ -155,6 +155,52 @@ describe("switching the size unit of an entered size", () => {
 		});
 	});
 
+	describe.each(switches)("through %s while the browser refuses to store the unit", (_entry, switchUnit) => {
+		beforeEach(() => {
+			vi.spyOn(console, "warn").mockImplementation(() => {});
+		});
+
+		afterEach(() => {
+			vi.restoreAllMocks();
+		});
+
+		function refuseWrites() {
+			return vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+				throw new DOMException("Storage full", "QuotaExceededError");
+			});
+		}
+
+		it.each([
+			["0.5", "quote", "base", "", false],
+			["0.5", "quote", "base", "", true],
+			["150", "quote", "base", "0.001", false],
+			["150", "quote", "base", "0.001", true],
+			["0.001", "base", "quote", "100.00", false],
+			["0.001", "base", "quote", "100.00", true],
+		] as const)(
+			"changes %s %s to %s together with its amount (%s, reduce only: %s)",
+			(size, from, to, expected, reduceOnly) => {
+				enter(size, from, { reduceOnly });
+				const write = refuseWrites();
+				act(() => switchUnit(to));
+				expect(write).toHaveBeenCalled();
+				expect(form).toMatchObject({ sizeMode: to, size: expected });
+			},
+		);
+
+		it("keeps the exact base quantity of a reduce-only selection", () => {
+			enter("", "quote", { reduceOnly: true });
+			act(() => form.order.applySizePercent(50));
+			refuseWrites();
+			act(() => switchUnit("base"));
+			expect(form).toMatchObject({ sizeMode: "base", size: "1.000" });
+			act(() => root.render(createElement(Form, { markPx: 123.456, reduceOnly: true })));
+			act(() => switchUnit("quote"));
+			act(() => switchUnit("base"));
+			expect(form).toMatchObject({ sizeMode: "base", size: "1.000" });
+		});
+	});
+
 	it("converts with the limit price when the mark price is missing", () => {
 		enter("500", "quote", { markPx: 0, limitPx: 50_000 });
 		act(() => form.order.toggleSizeDenomination());

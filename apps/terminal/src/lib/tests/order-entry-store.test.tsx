@@ -428,15 +428,12 @@ describe("order entry store persistence", () => {
 			throw new DOMException("storage unavailable", "QuotaExceededError");
 		});
 
-		let storageError: unknown;
-		act(() => {
-			try {
-				actions.setOrderType("stopMarket");
-			} catch (error) {
-				storageError = error;
-			}
-		});
-		expect(storageError).toBeInstanceOf(DOMException);
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		act(() => actions.setOrderType("stopMarket"));
+		expect(setItemSpy.mock.results.at(-1)?.type).toBe("throw");
+		expect(warn).toHaveBeenCalledOnce();
+		warn.mockRestore();
 		expect(snapshot).toEqual({ orderType: "stopMarket", reduceOnly: false, tpSlEnabled: false });
 	});
 });

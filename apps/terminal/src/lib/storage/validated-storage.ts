@@ -29,7 +29,12 @@ export function createValidatedStorage<T>(schema: ZodType<T>, label: string): St
 		},
 		setItem: (name: string, value: string): void => {
 			if (!canUseLocalStorage) return;
-			localStorage.setItem(name, value);
+			try {
+				localStorage.setItem(name, value);
+			} catch (err) {
+				// The store already holds the new value. Throwing here would stop the caller halfway through its own update.
+				console.warn(`[${label}] could not be persisted, kept for this page only`, err);
+			}
 		},
 		removeItem: (name: string): void => {
 			if (!canUseLocalStorage) return;

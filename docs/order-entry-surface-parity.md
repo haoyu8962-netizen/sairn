@@ -167,8 +167,8 @@ pnpm --dir apps/terminal exec playwright test \
 
 - 桌面订单簿控制行与手机分栏簿芯片行的单位下拉，选项依次为计价币、基础币。选择后写一次请求（`requestSizeMode`），桌面 `TradePanel` 与手机 `MobileTradeView` 用 `useBookSizeModeRequest` 消费：先按对象身份领取请求（`takeSizeModeRequest`，所以 StrictMode 重复执行效果或请求早于表单挂载时也只处理一次），别的市场的请求丢弃，单位相同不处理，否则调用表单自己的 `toggleSizeDenomination`。已填数量的换算、只减仓的数量来源与表单单位切换完全相同。
 - 手机下单表单在「行情」页签显示分栏簿时仍挂载（只是不可见），所以分栏簿里选的单位立即作用到下单数量。
-- **换不出来的数量不改名（2027-01-01）。** 已填的数量大于 0 而换算没有结果时，原数字从不留在新单位下：没有可用价格（标记价与限价都没有）就保留原单位和原数量；有价格但金额不够一个最小数量单位，就切换单位并清空数量。此前 `0.5 USDC` 会变成 `0.5 BTC`。只减仓按同一规则处理，由百分比选出的基础币数量已知，没有价格也能切回基础币。空值与 `0` 照常切换。表单的单位按钮和订单簿的单位菜单走同一个 `toggleSizeDenomination`，手机表单不再另写一次单位。回归：`size-denomination-toggle.test.tsx`、浏览器 `order-entry-typing.pw.ts`。
-- 与官方的差异：表单既有换算优先用标记价（`getConversionPrice`），官方有限价时用限价。这是表单原有行为，本次未改。
+- **换不出来的数量不改名（2027-01-01）。** 已填的数量大于 0 而换算没有结果时，原数字从不留在新单位下：没有可用价格（标记价与限价都没有）就保留原单位和原数量；有价格但金额不够一个最小数量单位，就切换单位并清空数量。此前 `0.5 USDC` 会变成 `0.5 BTC`。只减仓按同一规则处理，由百分比选出的基础币数量已知，没有价格也能切回基础币。空值与 `0` 照常切换。表单的单位按钮和订单簿的单位菜单走同一个 `toggleSizeDenomination`，手机表单不再另写一次单位。浏览器拒绝写入本地存储时（例如空间已满），单位和数量仍在本页一起切换，只是这次偏好不会保留到下次打开。回归：`size-denomination-toggle.test.tsx`、浏览器 `order-entry-typing.pw.ts`。
+- 换算价格（`getConversionPrice`）：有有效限价时用限价，Scale 用各档加权均价，否则用标记价。有限价时用限价，这一点与官方一致。此处 2026-11-01 曾误写为优先用标记价，2027-01-01 按代码更正。
 
 回归：`src/lib/tests/book-size-mode-request.test.tsx` 用真实的下单与订单簿两个 store 核对：只换算一次、之后改单位或重新渲染不重放、请求早于表单挂载时在 StrictMode 下也只换算一次、单位相同不换算、别的市场的请求丢弃；`tests/trade-panel-open-interest-cap.test.tsx`（桌面）与 `tests/mobile-trade-size-validation-a11y.test.tsx`（手机）核对两端都接上了这条路径；`orderbook-panel-safety.test.tsx` 与 `mobile-orderbook-subscription.test.tsx` 核对两处单位下拉写出的请求。
 
