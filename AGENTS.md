@@ -353,6 +353,7 @@ pnpm --dir apps/terminal exec vitest run \
   src/lib/tests/portfolio.test.ts \
   src/lib/tests/balances.test.ts \
   src/lib/tests/manual-account-balances.test.tsx \
+  src/lib/tests/dex-balances-rest-fallback.test.tsx \
   src/lib/tests/use-balance-rows.test.tsx \
   src/lib/tests/market-selector-quote.test.ts \
   src/lib/tests/market-selector-search.test.ts \

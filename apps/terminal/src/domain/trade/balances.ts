@@ -769,15 +769,14 @@ export function getPerpDexAccounts(
 }
 
 /**
- * With a HIP-3 market selected only the all-DEX snapshot can hold a Manual account's main balance, so a snapshot
- * without it has not arrived yet: neither the list nor its count may present the other rows as complete.
+ * The Balances list and its count need a Manual account's main balance from the all-DEX snapshot whatever market is
+ * selected, so a snapshot without it has not arrived yet: the other rows are not complete and prove nothing empty.
  */
 export function isManualMainDexMissing(
-	balances: Pick<AccountBalances, "accountAbstraction" | "allDexClearinghouseStates" | "dex" | "perpStateStatus">,
+	balances: Pick<AccountBalances, "accountAbstraction" | "allDexClearinghouseStates" | "perpStateStatus">,
 ): boolean {
 	return (
 		balances.accountAbstraction === "disabled" &&
-		balances.dex !== "" &&
 		balances.perpStateStatus === "success" &&
 		!balances.allDexClearinghouseStates.some(([dex]) => dex === "")
 	);

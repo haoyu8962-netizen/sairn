@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
 	mode: "disabled",
 	prices: {} as Record<string, string>,
 	priceStatus: "success",
+	restIsStale: false,
 	restStatus: "success" as "success" | "pending" | "error",
 	restValues: {} as Record<string, string>,
 	spotBalances: [] as unknown[],
@@ -62,8 +63,8 @@ vi.mock("@/lib/hyperliquid", () => ({
 		if (method === "userAbstraction") return { status: "success", data: state.mode };
 		const restValue = state.restValues[params?.dex ?? ""];
 		if (method !== "clearinghouseState" || restValue === undefined)
-			return { status: state.restStatus, data: undefined };
-		return { status: "success", data: dexState(restValue) };
+			return { status: state.restStatus, data: undefined, isStale: true, dataUpdatedAt: 0 };
+		return { status: state.restStatus, data: dexState(restValue), isStale: state.restIsStale, dataUpdatedAt: 1 };
 	},
 	useMarkets: () => ({
 		builderPerp: state.builderPerp,
@@ -131,6 +132,7 @@ function resetState() {
 	state.mode = "disabled";
 	state.prices = {};
 	state.priceStatus = "success";
+	state.restIsStale = false;
 	state.restStatus = "success";
 	state.restValues = {};
 	state.spotBalances = [];
@@ -229,6 +231,38 @@ describe.each([
 		expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
 	});
 
+	it("waits for the main DEX in the snapshot with a main DEX market selected too", () => {
+		state.market = MAIN_MARKET;
+		state.dexValues = { xyz: "0", km: "0" };
+		state.restValues = { "": "0" };
+		expect(renderRows()).toEqual([]);
+		expect(container.textContent).not.toContain(EMPTY_MESSAGE);
+		expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+	});
+
+	it.each([
+		{ answer: "failed to refresh", restStatus: "error", restIsStale: true },
+		{ answer: "is out of date", restStatus: "success", restIsStale: true },
+	] as const)("neither lists nor calls empty a selected DEX whose cached REST answer $answer", (rest) => {
+		state.dexValues = { "": "0" };
+		state.restStatus = rest.restStatus;
+		state.restIsStale = rest.restIsStale;
+		for (const cached of ["0", "25"]) {
+			state.restValues = { xyz: cached };
+			expect(renderRows()).toEqual([]);
+			expect(container.textContent).not.toContain(EMPTY_MESSAGE);
+		}
+	});
+
+	it("ignores a failed REST answer about a DEX the snapshot holds", () => {
+		state.dexValues = { "": "0", xyz: "0" };
+		state.restValues = { xyz: "25" };
+		state.restStatus = "error";
+		state.restIsStale = true;
+		expect(renderRows()).toEqual([]);
+		expect(container.textContent).toContain(EMPTY_MESSAGE);
+	});
+
 	it("still calls an account with nothing on any DEX empty", () => {
 		state.dexValues = { "": "0", xyz: "0", km: "0.0" };
 		expect(renderRows()).toEqual([]);
@@ -289,9 +323,30 @@ describe("desktop Balances count of a Manual account", () => {
 		expect(await renderPanel()).toEqual({ label: "Balances(2)", rows: 2, pending: false });
 	});
 
-	it("shows no count while the snapshot lacks the main DEX and the list is pending", async () => {
+	it("counts a selected DEX that holds nothing but can trade, as the list does", async () => {
+		state.dexValues = { "": "10000", xyz: "0" };
+		state.tradeAvailable = "12";
+		expect(await renderPanel()).toEqual({ label: "Balances(2)", rows: 2, pending: false });
+	});
+
+	it.each([
+		{ selected: "a HIP-3", market: XYZ_MARKET },
+		{ selected: "the main DEX", market: MAIN_MARKET },
+	])("shows no count while the snapshot lacks the main DEX with $selected market selected", async ({ market }) => {
+		state.market = market;
 		state.dexValues = { xyz: "25" };
 		state.restValues = { "": "10000" };
+		expect(await renderPanel()).toMatchObject({ label: "Balances", pending: true });
+	});
+
+	it.each([
+		{ answer: "failed to refresh", restStatus: "error" },
+		{ answer: "is out of date", restStatus: "success" },
+	] as const)("shows no count while the cached REST answer for the selected DEX $answer", async ({ restStatus }) => {
+		state.dexValues = { "": "10000" };
+		state.restValues = { xyz: "25" };
+		state.restStatus = restStatus;
+		state.restIsStale = true;
 		expect(await renderPanel()).toMatchObject({ label: "Balances", pending: true });
 	});
 

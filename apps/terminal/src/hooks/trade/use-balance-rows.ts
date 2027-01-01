@@ -77,7 +77,6 @@ export function useBalanceRows(): BalanceRowsState {
 	const isMainDexMissing = isManualMainDexMissing({
 		accountAbstraction,
 		allDexClearinghouseStates,
-		dex,
 		perpStateStatus,
 	});
 	const accountDataReady =

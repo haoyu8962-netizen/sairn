@@ -19,7 +19,7 @@ const testState = vi.hoisted(() => ({
 	preloadLazyComponent: vi.fn(),
 	setPositionsActiveTab: vi.fn(),
 	snapshotsReady: true,
-	dexAccountValues: {} as Record<string, string>,
+	dexAccountValues: { "": "100" } as Record<string, string>,
 	spotBalances: [{ coin: "USDC", total: "2" }],
 }));
 
@@ -130,8 +130,9 @@ vi.mock("@/lib/hyperliquid", () => ({
 		getToken: () => ({ index: 0 }),
 	}),
 	useSelectedMarketInfo: () => ({ data: { name: "xyz:GOOGL", kind: "builderPerp", dex: "xyz" } }),
-	useSubscription: (name: string) =>
-		name === "openOrders"
+	useSubscription: (name: string) => {
+		if (name === "activeAssetData") return { data: undefined, status: "subscribing", isStale: false };
+		return name === "openOrders"
 			? {
 					data: { orders: [{ oid: 1 }, { oid: 2 }] },
 					status: testState.snapshotsReady ? "active" : "subscribing",
@@ -141,7 +142,8 @@ vi.mock("@/lib/hyperliquid", () => ({
 					data: { states: [[45, {}]] },
 					status: testState.snapshotsReady ? "active" : "subscribing",
 					isStale: false,
-				},
+				};
+	},
 	useInfo: () => ({
 		data: undefined,
 		dataUpdatedAt: 0,
@@ -215,7 +217,7 @@ describe("desktop positions panel shell", () => {
 	beforeEach(() => {
 		testState.accountAbstraction = "disabled";
 		testState.spotBalances = [{ coin: "USDC", total: "2" }];
-		testState.dexAccountValues = {};
+		testState.dexAccountValues = { "": "100" };
 		testState.activeTab = "positions";
 		testState.depositAvailable = true;
 		testState.depositUnavailableReason = null;
