@@ -47,6 +47,7 @@ import { cn } from "@/lib/cn";
 import { formatExchangeActionError, isAmbiguousExchangeActionError } from "@/lib/errors/format";
 import { type NumberFormatters, useNumberFormat } from "@/lib/format";
 import { type ExchangeParams, useExchange, useHyperliquid } from "@/lib/hyperliquid";
+import { formatBalanceAmount, formatDebtAmount } from "@/lib/trade/balance-format";
 import {
 	FundsActionFeedbackCause,
 	formatFundsActionFeedback,
@@ -518,7 +519,10 @@ function EarnActionSummary({ operation, row, maxAmount }: SummaryProps) {
 	if (operation === "repay") {
 		return (
 			<InfoRowGroup>
-				<InfoRow label={t`Total Borrowed`} value={formatAssetAmount(row.borrowed, row, numberFormat)} />
+				<InfoRow
+					label={t`Total Borrowed`}
+					value={formatAssetAmount(row.borrowed, row, formatDebtAmount, numberFormat)}
+				/>
 			</InfoRowGroup>
 		);
 	}
@@ -534,10 +538,13 @@ function EarnActionSummary({ operation, row, maxAmount }: SummaryProps) {
 		return (
 			<div className="space-y-1.5">
 				<InfoRowGroup>
-					<InfoRow label={t`Total Supplied`} value={formatAssetAmount(row.supplied, row, numberFormat)} />
+					<InfoRow
+						label={t`Total Supplied`}
+						value={formatAssetAmount(row.supplied, row, formatBalanceAmount, numberFormat)}
+					/>
 					<InfoRow
 						label={t`Available to Withdraw`}
-						value={maxAmount === null ? "-" : formatAssetAmount(maxAmount, row, numberFormat)}
+						value={maxAmount === null ? "-" : formatAssetAmount(maxAmount, row, formatBalanceAmount, numberFormat)}
 					/>
 				</InfoRowGroup>
 				{row.isCollateral ? (
@@ -549,11 +556,14 @@ function EarnActionSummary({ operation, row, maxAmount }: SummaryProps) {
 	return null;
 }
 
-function formatAssetAmount(value: string, row: EarnAssetRow, numberFormat: NumberFormatters) {
+function formatAssetAmount(
+	value: string,
+	row: EarnAssetRow,
+	formatAmount: typeof formatBalanceAmount,
+	numberFormat: NumberFormatters,
+) {
 	return (
-		<bdi dir="ltr">
-			{numberFormat.formatNumber(value, row.amountDecimals)} {row.displayName}
-		</bdi>
+		<bdi dir="ltr">{formatAmount(value, { decimals: row.amountDecimals, symbol: row.displayName }, numberFormat)}</bdi>
 	);
 }
 

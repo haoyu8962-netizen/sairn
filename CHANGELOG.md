@@ -9,8 +9,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 ### Fixed
 
 - Token balances and available amounts are never shown higher than what you hold. Small differences used to round up, so
-  9.993 could read 10 and an order for 10 was rejected. This covers the order form, Balances, swaps, deposits, withdrawals
-  and vault deposits.
+  9.993 could read 10 and an order for 10 was rejected. This covers the order form, Balances, swaps, deposits, withdrawals,
+  vault deposits and your supplied and withdrawable amounts on Earn. What you owe on Earn is never shown lower than it is.
 - The browser tab no longer keeps showing an old price when live prices stop arriving, for example while you are offline or
   right after you switch markets. It shows the market name alone until a current price is back.
 - Order history now shows "Close Position" as the size of a TP/SL order that covers your whole position, where it used to

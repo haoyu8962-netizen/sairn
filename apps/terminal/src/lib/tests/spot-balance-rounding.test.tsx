@@ -75,7 +75,7 @@ import { type BalanceRow, getSpotBalanceRows } from "@/domain/trade/balances";
 import { deriveOrderEntry } from "@/domain/trade/order/derive";
 import { getNumberFormatters } from "@/lib/format";
 import { notifyNumberFormatChange } from "@/lib/number-format-reactivity";
-import { formatBalanceAmount } from "@/lib/trade/balance-format";
+import { formatBalanceAmount, formatDebtAmount } from "@/lib/trade/balance-format";
 import { useOrderEntryActions } from "@/stores/use-order-entry-store";
 import { createI18nRoot } from "./harness/react";
 
@@ -279,5 +279,19 @@ describe("formatBalanceAmount", () => {
 
 	it.each([null, undefined, "", "abc", Number.NaN])("returns the placeholder for %s", (value) => {
 		expect(formatBalanceAmount(value, { decimals: 2, symbol: "USDC" }, numberFormat)).toBe("-");
+	});
+});
+
+describe("formatDebtAmount", () => {
+	const numberFormat = getNumberFormatters();
+
+	it.each([
+		{ value: "10.004", shown: "10.01 USDC" },
+		{ value: "10.01", shown: "10.01 USDC" },
+		{ value: "0.00000001", shown: "0.01 USDC" },
+		{ value: "0", shown: "0.00 USDC" },
+		{ value: undefined, shown: "-" },
+	])("shows a debt of $value as $shown", ({ value, shown }) => {
+		expect(formatDebtAmount(value, { decimals: 2, symbol: "USDC" }, numberFormat)).toBe(shown);
 	});
 });

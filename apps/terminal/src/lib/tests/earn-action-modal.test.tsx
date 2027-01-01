@@ -265,9 +265,23 @@ function createData(
 }
 
 function createUsdcData(
-	options: { supplied?: string; borrowed?: string; spotUsdc?: string; reserveBalance?: string; basis?: string } = {},
+	options: {
+		supplied?: string;
+		borrowed?: string;
+		spotUsdc?: string;
+		reserveBalance?: string;
+		basis?: string;
+		hypeSupplied?: string;
+	} = {},
 ): EarnData {
-	const { supplied = "0", borrowed = "0", spotUsdc = "700", reserveBalance, basis = supplied } = options;
+	const {
+		supplied = "0",
+		borrowed = "0",
+		spotUsdc = "700",
+		reserveBalance,
+		basis = supplied,
+		hypeSupplied = "100",
+	} = options;
 	const base = createData();
 	const reserves = parseEarnReserves(
 		RESERVES.map(([token, state]) =>
@@ -277,7 +291,7 @@ function createUsdcData(
 	const userState = parseEarnUserState({
 		tokenToState: [
 			[0, { borrow: { basis: borrowed, value: borrowed }, supply: { basis, value: supplied } }],
-			[150, { borrow: { basis: "0", value: "0" }, supply: { basis: "100", value: "100" } }],
+			[150, { borrow: { basis: "0", value: "0" }, supply: { basis: hypeSupplied, value: hypeSupplied } }],
 		],
 		healthFactor: null,
 	});
@@ -730,6 +744,31 @@ describe("earn action modal", () => {
 		expect(toastText(title)).toBe("Withdrew entire USDC supply");
 		expect(options.description).toBeUndefined();
 		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+
+	it.each([
+		{ supplied: "99.996", reserveBalance: "1000", total: "99.99", available: "99.99" },
+		{ supplied: "99.99", reserveBalance: "1000", total: "99.99", available: "99.99" },
+		{ supplied: "99.996", reserveBalance: "50.006", total: "99.99", available: "50.00" },
+		{ supplied: "0", reserveBalance: "1000", total: "0.00", available: "0.00" },
+	])("never shows more than the $supplied supplied and withdrawable", ({ total, available, ...position }) => {
+		render("withdraw", 0, createUsdcData(position));
+		expect(container.textContent).toContain(`Total Supplied${total} USDC`);
+		expect(container.textContent).toContain(`Available to Withdraw${available} USDC`);
+	});
+
+	it("cuts withdrawable collateral to the token's own decimals", () => {
+		render("withdraw", 150, createUsdcData({ hypeSupplied: "9.996" }));
+		expect(container.textContent).toContain("Total Supplied9.99 HYPE");
+		expect(container.textContent).toContain("Available to Withdraw9.99 HYPE");
+	});
+
+	it.each([
+		{ borrowed: "10.004", shown: "10.01" },
+		{ borrowed: "10.01", shown: "10.01" },
+	])("never shows a debt of $borrowed smaller than it is", ({ borrowed, shown }) => {
+		render("repay", 0, createUsdcData({ borrowed }));
+		expect(container.textContent).toContain(`Total Borrowed${shown} USDC`);
 	});
 
 	it("keeps Max exact when liquidity misses the full supply by less than one atomic unit", async () => {
