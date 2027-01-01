@@ -16,7 +16,7 @@ import {
 import { act, type ButtonHTMLAttributes, createElement, type ReactNode, useSyncExternalStore } from "react";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-toast";
+import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-host";
 import { GlobalModals } from "@/components/trade/components/global-modals";
 import { MobileBalancesTab } from "@/components/trade/mobile/mobile-balances-tab";
 import { BalancesTab } from "@/components/trade/positions/balances-tab";

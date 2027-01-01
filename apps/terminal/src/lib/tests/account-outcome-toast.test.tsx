@@ -4,7 +4,8 @@ import { act, createContext, useContext } from "react";
 import type { Root } from "react-dom/client";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountOutcomeHost, accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
+import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-host";
+import { accountOutcomeToast } from "@/components/funds-action/account-outcome-toast";
 import { Toaster } from "@/components/ui/sonner";
 import { createI18nRoot } from "./harness/react";
 

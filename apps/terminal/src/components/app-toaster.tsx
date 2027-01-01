@@ -1,4 +1,4 @@
-import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-toast";
+import { AccountOutcomeHost } from "@/components/funds-action/account-outcome-host";
 import { FundsActionRecoveryHost } from "@/components/funds-action/funds-action-recovery-host";
 import { OrderNotificationGate } from "@/components/trade/order-notification-gate";
 import { CctpDepositTrackingNotifier } from "@/components/trade/tradebox/cctp-deposit-tracking-notifier";

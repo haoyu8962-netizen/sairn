@@ -42,7 +42,7 @@ vi.mock("@/components/trade/order-notification-gate", () => ({ OrderNotification
 vi.mock("@/components/trade/tradebox/cctp-deposit-tracking-notifier", () => ({
 	CctpDepositTrackingNotifier: () => null,
 }));
-vi.mock("@/components/funds-action/account-outcome-toast", () => ({ AccountOutcomeHost: () => null }));
+vi.mock("@/components/funds-action/account-outcome-host", () => ({ AccountOutcomeHost: () => null }));
 vi.mock("@/components/funds-action/funds-action-recovery-host", () => ({ FundsActionRecoveryHost: () => null }));
 vi.mock("@privy-io/react-auth", () => ({
 	useFiatOnramp: () => ({ fund: sdk.fund }),
