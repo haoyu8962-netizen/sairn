@@ -10,8 +10,9 @@ interface Options {
 	canRequest: () => boolean;
 	fetchFrom: (time: number) => Promise<Bar[]>;
 	// The time of the newest bar that the exchange has shown. It outlives the series: a device behind the exchange
-	// ends its next load too early, and only this tells.
-	seen?: { time: number };
+	// ends its next load too early, and only this tells. An answer that comes too late to be used calls `resume`, that of
+	// the series opened last, which may have to fetch the bar itself.
+	seen?: { time: number; resume?: () => void };
 }
 
 export type CandleSeries = ReturnType<typeof createCandleSeries>;
@@ -27,7 +28,7 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 	let confirmed = false;
 	let stale = false;
 	let attempt = 0;
-	let requested = 0;
+	let requested: number | undefined;
 	let isReloadDue = false;
 	let behindDelayMs = BEHIND_RETRY_MS;
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,6 +60,14 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 		isReloadDue = false;
 		sink.onReload();
 	};
+	const isBehind = () => sink !== undefined && loadedAt !== undefined && seen.time > (last?.time ?? 0);
+	const resume = () => {
+		if (isReloadDue) reload();
+		else if ((stale || isBehind()) && timer === undefined && requested !== attempt) {
+			confirmed = false;
+			catchUp();
+		}
+	};
 
 	function catchUp() {
 		clearTimeout(timer);
@@ -73,7 +82,10 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 			(bars) => {
 				const newest = bars.at(-1);
 				seen.time = Math.max(seen.time, newest?.time ?? 0);
-				if (attempt !== current) return;
+				if (attempt !== current) {
+					seen.resume?.();
+					return;
+				}
 				// The library ends a full reload one minute after the device's present, which may lie behind the exchange's. To
 				// close a gap the reload has to reach the first bar after it. To spare the library a long list it has to reach
 				// the newest bar, or the same list would follow every reload.
@@ -133,18 +145,16 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 		},
 		open: (onBar: (bar: Bar) => void, onReload: () => void) => {
 			sink = { onBar, onReload };
+			seen.resume = resume;
 			if (isReloadDue) setTimeout(reload, 0);
 			if (isReloadDue || loadedAt === undefined) return;
-			if (stale || seen.time > (last?.time ?? 0) || Date.now() - loadedAt > LOAD_FRESH_MS) catchUp();
+			if (stale || isBehind() || Date.now() - loadedAt > LOAD_FRESH_MS) catchUp();
 		},
 		push,
 		// For a load that failed and was answered without candles all the same.
 		reloadOnceOpen: () => {
 			isReloadDue = true;
 		},
-		resume: () => {
-			if (isReloadDue) reload();
-			else if (stale && timer === undefined && requested !== attempt) catchUp();
-		},
+		resume,
 	};
 }

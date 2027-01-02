@@ -822,7 +822,9 @@ mobile regressions.
   - The datafeed remembers, per symbol and resolution, the time of the newest bar
     that the exchange has shown in any frame or repair. It outlives a reload and a
     visit to another market. A load that ends before that bar is repaired as soon as
-    the library subscribes, without waiting for a trade.
+    the library subscribes, without waiting for a trade. A repair that an earlier
+    visit asked for may answer after that; if it shows a newer bar, the open series
+    is repaired once more.
   - A first load always asks the exchange. An empty answer is remembered only for
     the ranges before it, and a first load that finds candles forgets it: a market
     may have had its first trade since, and the library's range follows the device
