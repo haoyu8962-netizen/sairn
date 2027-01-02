@@ -203,6 +203,10 @@ export class TradingViewOverlayController {
 		return retryAt;
 	}
 
+	forgetFailedCreations() {
+		this.creationRetries.clear();
+	}
+
 	handleDrawingRemoved(id: EntityId): boolean {
 		if (this.removalsInFlight.has(id)) return false;
 		for (const [key, entry] of this.entries) {

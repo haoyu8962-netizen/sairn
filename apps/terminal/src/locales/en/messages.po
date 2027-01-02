@@ -303,10 +303,6 @@ msgstr "A newer order link was opened, so this AI draft no longer applies. Clear
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "A position may be liquidated when the mark price reaches its liquidation price."
 
-#: src/lib/errors/exchange-error-text.ts
-msgid "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-msgstr "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
 msgstr "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
@@ -1496,17 +1492,8 @@ msgid "Chart"
 msgstr "Chart"
 
 #: src/components/trade/chart/datafeed.ts
-#: src/components/trade/chart/datafeed.ts
 msgid "Chart data could not be loaded"
 msgstr "Chart data could not be loaded"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart data is temporarily rate limited"
-msgstr "Chart data is temporarily rate limited"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart history request timed out"
-msgstr "Chart history request timed out"
 
 #: src/components/trade/chart/chart-panel.tsx
 msgid "Chart views"
@@ -2086,6 +2073,10 @@ msgstr "Connect the selected master wallet before linking a mobile device."
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "Connect the verified owner wallet to withdraw Vault equity."
+
+#: src/hooks/wallet/use-wallet-session.ts
+msgid "Connect the wallet with address {walletAddress}"
+msgstr "Connect the wallet with address {walletAddress}"
 
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Connect to view authorized API wallets"
@@ -3186,10 +3177,6 @@ msgstr "Estimated time"
 msgid "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 msgstr "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-msgstr "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-
 #: src/lib/errors/definitions/order-input.ts
 msgid "Exceeds max size"
 msgstr "Exceeds max size"
@@ -3204,10 +3191,6 @@ msgstr "Executed Size"
 #: src/components/trade/components/historical-order-price.tsx
 msgid "Execution"
 msgstr "Execution"
-
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Execution Interval"
-msgstr "Execution Interval"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Execution is not guaranteed due to order book slippage. If slippage exceeds {DEFAULT_SWAP_SLIPPAGE_PERCENT}%, the swap may be partially filled."
@@ -6178,6 +6161,10 @@ msgstr "Positive PNL"
 #: src/domain/trade/order-confirmation.ts
 msgid "Post Only"
 msgstr "Post Only"
+
+#: src/lib/errors/exchange-error-text.ts
+msgid "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
+msgstr "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Powered by <0/>"

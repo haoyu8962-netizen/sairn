@@ -3,6 +3,7 @@ import type { AllMidsResponse, MetaResponse } from "@nktkas/hyperliquid";
 import { CHART_HISTORY_REQUEST_TIMEOUT_MS } from "@/config/time";
 import { candleSnapshotToBar, filterAndSortBars } from "@/lib/chart/candle";
 import { CandleRateLimitError, requestCandleSnapshot } from "@/lib/chart/candle-gate";
+import { type CandleSeries, createCandleSeries } from "@/lib/chart/candle-series";
 import { type ChartPriceFormat, getChartPriceFormat } from "@/lib/chart/price-format";
 import {
 	type CandleInterval,
@@ -18,7 +19,6 @@ import {
 	symbolFromCoin,
 } from "@/lib/chart/symbol";
 import { getInfoClient } from "@/lib/hyperliquid";
-import { getHttpStatus } from "@/lib/query-retry";
 import type {
 	Bar,
 	DatafeedConfiguration,
@@ -42,43 +42,36 @@ import {
 	TIMEZONE,
 } from "./constants";
 
-let metaCache: { value: MetaResponse; fetchedAt: number } | undefined;
 let metaPromise: Promise<MetaResponse> | undefined;
 
-async function getMeta(): Promise<MetaResponse> {
-	if (metaCache) return metaCache.value;
-	if (metaPromise) return metaPromise;
-
-	metaPromise = getInfoClient()
+function getMeta(): Promise<MetaResponse> {
+	metaPromise ??= getInfoClient()
 		.meta()
-		.then((meta) => {
-			metaCache = { value: meta, fetchedAt: Date.now() };
-			return meta;
-		})
-		.finally(() => {
+		.catch((error: unknown) => {
 			metaPromise = undefined;
+			throw error;
 		});
-
 	return metaPromise;
 }
 
 const allMidsCache = new Map<string, { value: AllMidsResponse; fetchedAt: number }>();
 const allMidsPromise = new Map<string, Promise<AllMidsResponse>>();
 const HYPERLIQUID_MAX_CANDLES = 5_000;
+// Asks for everything up to the newest candle: a device behind the exchange cannot name its time.
+const NEWEST_CANDLE_END_MS = Date.UTC(2100, 0);
 const CHART_HISTORY_INLINE_RATE_LIMIT_TIMEOUT_MS = 25_000;
+const INDICATOR_HISTORY_RETRY_MS = 5_000;
 let datafeedInstanceCount = 0;
 
 export interface HistoryRequestIdentity {
 	requestId: number;
-	streamGeneration: number;
 	streamKey: string;
 	targetGeneration: number;
 }
 
 type ActiveHistoryRequest = {
-	identity: HistoryRequestIdentity;
 	reject: (reason: unknown) => void;
-	timeoutId: ReturnType<typeof setTimeout> | null;
+	timeoutId?: ReturnType<typeof setTimeout>;
 };
 
 type HistoryRequestContext = {
@@ -89,10 +82,7 @@ type HistoryRequestContext = {
 type FetchBarsResult = {
 	bars: Bar[];
 	rawCount: number;
-};
-
-type HistoryCallbackState = {
-	settled: boolean;
+	sentAt: number;
 };
 
 function createHistoryTimeoutError(): Error {
@@ -101,18 +91,11 @@ function createHistoryTimeoutError(): Error {
 	return error;
 }
 
-function createDatafeedDestroyedError(): Error {
-	const error = new Error("Chart datafeed destroyed");
+// The datafeed was destroyed, or the market was left before the chart was ready.
+function createHistoryAbortedError(): Error {
+	const error = new Error("Chart history request aborted");
 	error.name = "AbortError";
 	return error;
-}
-
-function cloneBar(bar: Bar): Bar {
-	return { ...bar };
-}
-
-function cloneBars(bars: Bar[]): Bar[] {
-	return bars.map(cloneBar);
 }
 
 function getDexForCoin(coin: string): string | undefined {
@@ -179,17 +162,13 @@ async function fetchBars(
 	fromMs: number,
 	toMs: number,
 	requestContext: HistoryRequestContext,
-	identity: HistoryRequestIdentity,
 	timeoutMs = CHART_HISTORY_REQUEST_TIMEOUT_MS,
+	canJoin = true,
 ): Promise<FetchBarsResult> {
-	if (requestContext.isDestroyed()) throw createDatafeedDestroyedError();
+	if (requestContext.isDestroyed()) throw createHistoryAbortedError();
 	if (timeoutMs <= 0) throw createHistoryTimeoutError();
 
-	const activeRequest: ActiveHistoryRequest = {
-		identity,
-		reject: () => undefined,
-		timeoutId: null,
-	};
+	const activeRequest: ActiveHistoryRequest = { reject: () => undefined };
 	const cancellation = new Promise<never>((_resolve, reject) => {
 		activeRequest.reject = reject;
 	});
@@ -199,49 +178,33 @@ async function fetchBars(
 	}, timeoutMs);
 
 	try {
-		const request = requestCandleSnapshot({ coin, interval, startTime: fromMs, endTime: toMs });
-		const candles = await Promise.race([request, cancellation]);
+		const request = requestCandleSnapshot({ coin, interval, startTime: fromMs, endTime: toMs }, canJoin);
+		const { candles, sentAt } = await Promise.race([request, cancellation]);
 		return {
 			bars: filterAndSortBars(candles.map(candleSnapshotToBar), fromMs, toMs),
 			rawCount: candles.length,
+			sentAt,
 		};
 	} finally {
-		if (activeRequest.timeoutId !== null) clearTimeout(activeRequest.timeoutId);
-		activeRequest.timeoutId = null;
+		clearTimeout(activeRequest.timeoutId);
 		requestContext.activeRequests.delete(activeRequest);
 	}
 }
 
-async function waitForHistoryRetry(
-	waitMs: number,
-	requestContext: HistoryRequestContext,
-	identity: HistoryRequestIdentity,
-): Promise<void> {
-	if (requestContext.isDestroyed()) throw createDatafeedDestroyedError();
+async function waitForHistoryRetry(waitMs: number, requestContext: HistoryRequestContext): Promise<void> {
+	if (requestContext.isDestroyed()) throw createHistoryAbortedError();
 	if (waitMs <= 0) return;
 
 	await new Promise<void>((resolve, reject) => {
 		const activeRequest: ActiveHistoryRequest = {
-			identity,
 			reject,
-			timeoutId: null,
+			timeoutId: setTimeout(() => {
+				requestContext.activeRequests.delete(activeRequest);
+				resolve();
+			}, waitMs),
 		};
 		requestContext.activeRequests.add(activeRequest);
-		activeRequest.timeoutId = setTimeout(() => {
-			activeRequest.timeoutId = null;
-			requestContext.activeRequests.delete(activeRequest);
-			resolve();
-		}, waitMs);
 	});
-}
-
-// TradingView shows this reason in the chart legend, so it is never a transport message.
-function describeHistoryError(error: unknown): string {
-	if (error instanceof CandleRateLimitError || getHttpStatus(error) === 429) {
-		return t`Chart data is temporarily rate limited`;
-	}
-	if (error instanceof Error && error.name === "TimeoutError") return t`Chart history request timed out`;
-	return t`Chart data could not be loaded`;
 }
 
 function clampCountBack(periodParams: PeriodParams): number {
@@ -249,9 +212,7 @@ function clampCountBack(periodParams: PeriodParams): number {
 }
 
 function getHistoryRequestFromMs(fromMs: number, toMs: number, barMs: number, countBack: number): number {
-	const earliestCountBackBarMs = Math.max(0, toMs - countBack * barMs);
-	const earliestApiBarMs = Math.max(0, toMs - HYPERLIQUID_MAX_CANDLES * barMs);
-	return Math.max(earliestApiBarMs, Math.min(fromMs, earliestCountBackBarMs));
+	return Math.max(0, Math.min(fromMs, toMs - countBack * barMs));
 }
 
 function selectHistoryBars(bars: Bar[], fromMs: number, countBack: number): Bar[] {
@@ -269,6 +230,8 @@ const configuration: DatafeedConfiguration = {
 };
 
 interface DatafeedOptions {
+	canRequest?: () => boolean;
+	isChartReady?: () => boolean;
 	getHistoryTargetGeneration?: () => number;
 	getHistoryTarget?: () => { coin: string; resolution: ResolutionString };
 	isKnownCoin?: (coin: string) => boolean | undefined;
@@ -285,7 +248,6 @@ interface DatafeedOptions {
 		  }
 		| undefined;
 	onRealtimeReset?: () => void;
-	requestRealtimeReset?: () => void;
 	onHistoryError?: (error: unknown, historyStreamKey?: string, identity?: HistoryRequestIdentity) => void;
 	onHistoryRateLimit?: (
 		error: CandleRateLimitError,
@@ -298,7 +260,8 @@ interface DatafeedOptions {
 type ActiveRealtimeSubscription = {
 	streamKey: string;
 	storeListenerId: string;
-	cacheKey: string;
+	seriesKey: string;
+	series: CandleSeries;
 	coin: string;
 	resolution: ResolutionString;
 	onResetCache: () => void;
@@ -306,7 +269,9 @@ type ActiveRealtimeSubscription = {
 
 export interface ChartDatafeed extends IBasicDataFeed {
 	destroy(): void;
-	invalidateHistoryRequests(): void;
+	handleConnectionLoss(): void;
+	resume(): boolean;
+	giveUpHistory(): boolean;
 	resetRealtimeCache(historyStreamKey?: string): boolean;
 }
 
@@ -319,109 +284,42 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const activeHistoryRequests = new Set<ActiveHistoryRequest>();
 	const pendingCallbacks = new Set<ReturnType<typeof setTimeout>>();
 	const exhaustedHistoryByStream = new Map<string, number>();
+	const seriesByKey = new Map<string, CandleSeries>();
+	const seenByKey = new Map<string, { bar?: Bar }>();
+	const parkedHistoryRequests = new Map<
+		() => void,
+		{ coin: string; resolution: ResolutionString; skip?: () => void }
+	>();
+	const canRequest = options.canRequest ?? (() => true);
+	const isChartReady = options.isChartReady ?? (() => true);
 	let destroyed = false;
-	let currentHistoryStreamKey: string | null = null;
-	let currentHistoryTargetGeneration: number | null = null;
-	let historyStreamGeneration = 0;
 	let nextHistoryRequestId = 0;
 	const historyRequestContext: HistoryRequestContext = {
 		activeRequests: activeHistoryRequests,
 		isDestroyed: () => destroyed,
 	};
-	const resolveAsync = (callback: () => void) => {
+	const resolveAsync = (callback: () => void, delayMs = 0) => {
 		if (destroyed) return;
 		const timeoutId = setTimeout(() => {
 			pendingCallbacks.delete(timeoutId);
 			if (!destroyed) callback();
-		}, 0);
+		}, delayMs);
 		pendingCallbacks.add(timeoutId);
 	};
 	const getHistoryTargetGeneration = () => options.getHistoryTargetGeneration?.() ?? 0;
+	const isTargetMarket = (coin: string) => {
+		const target = options.getHistoryTarget?.();
+		return !target || normalizeChartSymbolKey(coin) === normalizeChartSymbolKey(target.coin);
+	};
+	// Until its first load is answered the chart keeps the market and the interval it was built with.
+	const builtTargetGeneration = getHistoryTargetGeneration();
+	const isHoldingChartBack = () => !isChartReady() && getHistoryTargetGeneration() !== builtTargetGeneration;
 	const matchesHistoryTarget = (coin: string, resolution: ResolutionString) => {
 		const target = options.getHistoryTarget?.();
-		if (!target) return true;
 		return (
-			normalizeChartSymbolKey(coin) === normalizeChartSymbolKey(target.coin) &&
-			String(resolution) === getDatafeedRequestResolution(String(target.resolution))
+			isTargetMarket(coin) &&
+			(!target || String(resolution) === getDatafeedRequestResolution(String(target.resolution)))
 		);
-	};
-	const isCurrentHistoryRequest = (identity: HistoryRequestIdentity) =>
-		identity.targetGeneration === getHistoryTargetGeneration() &&
-		identity.targetGeneration === currentHistoryTargetGeneration &&
-		identity.streamGeneration === historyStreamGeneration &&
-		identity.streamKey === currentHistoryStreamKey;
-	const cancelStaleHistoryRequests = () => {
-		const cancellationError = createDatafeedDestroyedError();
-		for (const request of [...activeHistoryRequests]) {
-			if (isCurrentHistoryRequest(request.identity)) continue;
-			if (request.timeoutId !== null) clearTimeout(request.timeoutId);
-			request.timeoutId = null;
-			activeHistoryRequests.delete(request);
-			request.reject(cancellationError);
-		}
-	};
-	const beginHistoryRequest = (historyStreamKey: string): HistoryRequestIdentity => {
-		const targetGeneration = getHistoryTargetGeneration();
-		if (currentHistoryTargetGeneration !== targetGeneration || currentHistoryStreamKey !== historyStreamKey) {
-			currentHistoryTargetGeneration = targetGeneration;
-			currentHistoryStreamKey = historyStreamKey;
-			historyStreamGeneration += 1;
-		}
-		nextHistoryRequestId += 1;
-		const identity = {
-			requestId: nextHistoryRequestId,
-			streamGeneration: historyStreamGeneration,
-			streamKey: historyStreamKey,
-			targetGeneration,
-		};
-		cancelStaleHistoryRequests();
-		return identity;
-	};
-	const resolveHistoryCancellation = (onResult: HistoryCallback, callbackState: HistoryCallbackState) => {
-		resolveAsync(() => {
-			if (callbackState.settled) return;
-			callbackState.settled = true;
-			onResult([], { noData: false });
-		});
-	};
-	const resolveHistoryResult = (
-		callback: () => void,
-		onResult: HistoryCallback,
-		identity: HistoryRequestIdentity,
-		callbackState: HistoryCallbackState,
-	) => {
-		resolveAsync(() => {
-			if (callbackState.settled) return;
-			callbackState.settled = true;
-			if (!isCurrentHistoryRequest(identity)) {
-				onResult([], { noData: false });
-				return;
-			}
-			try {
-				options.onHistorySuccess?.(identity.streamKey, identity);
-			} catch {}
-			callback();
-		});
-	};
-	const resolveHistoryError = (
-		error: unknown,
-		onResult: HistoryCallback,
-		onError: DatafeedErrorCallback,
-		identity: HistoryRequestIdentity,
-		callbackState: HistoryCallbackState,
-	) => {
-		resolveAsync(() => {
-			if (callbackState.settled) return;
-			callbackState.settled = true;
-			if (!isCurrentHistoryRequest(identity)) {
-				onResult([], { noData: false });
-				return;
-			}
-			try {
-				options.onHistoryError?.(error, identity.streamKey, identity);
-			} catch {}
-			onError(describeHistoryError(error));
-		});
 	};
 	const rememberResolvedCoin = (rawSymbolName: string, symbolInfo: LibrarySymbolInfo) => {
 		const apiTicker = symbolInfo.ticker;
@@ -446,10 +344,20 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		return undefined;
 	};
 
-	const resetSubscription = (subscription: ActiveRealtimeSubscription) => {
-		store.getState().invalidateStream(subscription.streamKey);
-		store.getState().clearLastBar(subscription.cacheKey);
-		subscription.onResetCache();
+	const getSeries = (key: string, coin: string, interval: CandleInterval): CandleSeries => {
+		let series = seriesByKey.get(key);
+		if (!series) {
+			const seen = seenByKey.get(key) ?? {};
+			seenByKey.set(key, seen);
+			series = createCandleSeries({
+				canRequest,
+				seen,
+				fetchFrom: async (time) =>
+					(await fetchBars(coin, interval, time, NEWEST_CANDLE_END_MS, historyRequestContext, undefined, false)).bars,
+			});
+			seriesByKey.set(key, series);
+		}
+		return series;
 	};
 
 	const datafeed: ChartDatafeed = {
@@ -460,25 +368,57 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			for (const timeoutId of pendingCallbacks) clearTimeout(timeoutId);
 			pendingCallbacks.clear();
 
-			const destroyedError = createDatafeedDestroyedError();
+			const destroyedError = createHistoryAbortedError();
 			for (const request of activeHistoryRequests) {
-				if (request.timeoutId !== null) clearTimeout(request.timeoutId);
-				request.timeoutId = null;
+				clearTimeout(request.timeoutId);
 				request.reject(destroyedError);
 			}
 			activeHistoryRequests.clear();
 
 			for (const subscription of realtimeSubscriptions.values()) {
+				subscription.series.close();
 				store.getState().unsubscribe(subscription.streamKey, subscription.storeListenerId);
 			}
 			realtimeSubscriptions.clear();
+			seriesByKey.clear();
+			parkedHistoryRequests.clear();
 			resolvedCoinBySymbol.clear();
 			exhaustedHistoryByStream.clear();
 		},
 
-		invalidateHistoryRequests: () => {
-			if (destroyed) return;
-			cancelStaleHistoryRequests();
+		handleConnectionLoss: () => {
+			for (const key of Object.keys(store.getState().streams)) store.getState().invalidateStream(key);
+			for (const series of seriesByKey.values()) series.interrupt();
+		},
+
+		resume: () => {
+			if (isHoldingChartBack()) {
+				for (const request of activeHistoryRequests) request.reject(createHistoryAbortedError());
+			}
+			if (!canRequest()) return false;
+			for (const series of seriesByKey.values()) series.resume();
+			let didRetry = false;
+			for (const [retry, { coin }] of [...parkedHistoryRequests]) {
+				if (!isTargetMarket(coin)) continue;
+				parkedHistoryRequests.delete(retry);
+				retry();
+				didRetry = true;
+			}
+			return didRetry;
+		},
+
+		giveUpHistory: () => {
+			let isFirstLoadMissing = false;
+			for (const [retry, { coin, resolution, skip }] of [...parkedHistoryRequests]) {
+				if (!isTargetMarket(coin)) continue;
+				if (skip) {
+					parkedHistoryRequests.delete(retry);
+					skip();
+				} else if (matchesHistoryTarget(coin, resolution)) {
+					isFirstLoadMissing = true;
+				}
+			}
+			return isFirstLoadMissing;
 		},
 
 		resetRealtimeCache: (historyStreamKey) => {
@@ -488,7 +428,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 				if (!matchesHistoryTarget(subscription.coin, subscription.resolution)) continue;
 				if (historyStreamKey && subscription.streamKey !== historyStreamKey) continue;
 				try {
-					resetSubscription(subscription);
+					subscription.onResetCache();
 					didReset = true;
 				} catch {}
 			}
@@ -571,131 +511,116 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			onError: DatafeedErrorCallback,
 		) => {
 			if (destroyed) return;
-			let identity: HistoryRequestIdentity | undefined;
-			const callbackState = { settled: false };
-			void (async () => {
-				const interval = resolutionToInterval(resolution);
-				const barMs = resolutionToBarMs(resolution);
-				if (!interval || !barMs) {
-					resolveAsync(() => onError(t`Unsupported resolution: ${String(resolution)}`));
-					return;
-				}
+			const interval = resolutionToInterval(resolution);
+			const barMs = resolutionToBarMs(resolution);
+			if (!interval || !barMs) {
+				resolveAsync(() => onError(t`Unsupported resolution: ${String(resolution)}`));
+				return;
+			}
+			const coin = coinFromLibrarySymbol(symbolInfo);
+			if (!coin) {
+				resolveAsync(() => onError(t`Unknown symbol: ${symbolInfo.ticker ?? symbolInfo.name}`));
+				return;
+			}
 
-				const coin = coinFromLibrarySymbol(symbolInfo);
-				if (!coin) {
-					resolveAsync(() => onError(t`Unknown symbol: ${symbolInfo.ticker ?? symbolInfo.name}`));
-					return;
-				}
-				if (!matchesHistoryTarget(coin, resolution)) {
-					resolveHistoryCancellation(onResult, callbackState);
-					return;
-				}
-				const historyStreamKey = streamKey(coin, interval);
-				const requestIdentity = beginHistoryRequest(historyStreamKey);
-				identity = requestIdentity;
+			const historyStreamKey = streamKey(coin, interval);
+			const seriesKey = cacheKey(symbolInfo, resolution);
+			if (periodParams.firstDataRequest) seriesByKey.delete(seriesKey);
+			const series = getSeries(seriesKey, coin, interval);
+			// The library empties a series it has left or reloads, and asks for it again only once this request is answered.
+			// Older bars would then stand as the newest ones, and "no data" would mark the empty series as complete.
+			const isEmptied = () => !periodParams.firstDataRequest && seriesByKey.get(seriesKey) !== series;
+			const calledAt = Date.now();
+			nextHistoryRequestId += 1;
+			const requestId = nextHistoryRequestId;
+			const report = (callback: (identity: HistoryRequestIdentity) => void) => {
+				if (!matchesHistoryTarget(coin, resolution)) return;
+				try {
+					callback({ requestId, streamKey: historyStreamKey, targetGeneration: getHistoryTargetGeneration() });
+				} catch {}
+			};
+
+			const load = async (): Promise<{ bars: Bar[]; noData: boolean; sentAt: number }> => {
+				if (isHoldingChartBack()) throw createHistoryAbortedError();
 				const fromMs = Math.max(0, Math.floor(periodParams.from * 1000));
-				const toMs = Math.max(0, Math.floor(periodParams.to * 1000));
-
-				if (toMs <= fromMs) {
-					resolveHistoryResult(() => onResult([], { noData: false }), onResult, requestIdentity, callbackState);
-					return;
-				}
-				if (toMs <= (exhaustedHistoryByStream.get(historyStreamKey) ?? 0)) {
-					resolveHistoryResult(() => onResult([], { noData: true }), onResult, requestIdentity, callbackState);
-					return;
-				}
+				// A first load ends at the present, which has moved on when a parked one is sent again. In whole seconds, as in
+				// the library's range, so that two charts that ask for the same range at once share one request.
+				const elapsedMs = periodParams.firstDataRequest ? Math.floor((Date.now() - calledAt) / 1_000) * 1_000 : 0;
+				const toMs = Math.max(0, Math.floor(periodParams.to * 1000)) + elapsedMs;
+				// A first load always asks: a market may have traded since, and its range follows the device clock.
+				const emptyUntilMs = periodParams.firstDataRequest ? 0 : (exhaustedHistoryByStream.get(historyStreamKey) ?? 0);
+				if (toMs <= fromMs) return { bars: [], noData: false, sentAt: 0 };
+				if (toMs <= emptyUntilMs) return { bars: [], noData: true, sentAt: 0 };
 
 				const countBack = clampCountBack(periodParams);
 				const requestFromMs = getHistoryRequestFromMs(fromMs, toMs, barMs, countBack);
 				let rateLimitDeadline: number | null = null;
 				const fetchHistorySnapshot = async (startTime: number, endTime: number) => {
 					for (;;) {
-						if (!isCurrentHistoryRequest(requestIdentity)) {
-							throw createDatafeedDestroyedError();
-						}
 						const timeoutMs =
 							rateLimitDeadline === null
 								? CHART_HISTORY_REQUEST_TIMEOUT_MS
 								: Math.min(CHART_HISTORY_REQUEST_TIMEOUT_MS, rateLimitDeadline - Date.now());
 						try {
-							return await fetchBars(
-								coin,
-								interval,
-								startTime,
-								endTime,
-								historyRequestContext,
-								requestIdentity,
-								timeoutMs,
-							);
+							return await fetchBars(coin, interval, startTime, endTime, historyRequestContext, timeoutMs);
 						} catch (error) {
 							if (!(error instanceof CandleRateLimitError)) throw error;
-							if (!isCurrentHistoryRequest(requestIdentity)) throw createDatafeedDestroyedError();
 							rateLimitDeadline ??= Date.now() + CHART_HISTORY_INLINE_RATE_LIMIT_TIMEOUT_MS;
-							try {
-								options.onHistoryRateLimit?.(error, requestIdentity.streamKey, requestIdentity);
-							} catch {}
-							if (error.retryAt >= rateLimitDeadline) throw error;
-							await waitForHistoryRetry(
-								Math.min(error.retryAt, rateLimitDeadline) - Date.now(),
-								historyRequestContext,
-								requestIdentity,
-							);
+							report((identity) => options.onHistoryRateLimit?.(error, historyStreamKey, identity));
+							if (error.retryAt >= rateLimitDeadline || !matchesHistoryTarget(coin, resolution)) throw error;
+							await waitForHistoryRetry(Math.min(error.retryAt, rateLimitDeadline) - Date.now(), historyRequestContext);
+							if (!matchesHistoryTarget(coin, resolution) || !canRequest()) throw error;
 						}
 					}
 				};
-				let snapshot = await fetchHistorySnapshot(requestFromMs, toMs);
-				if (destroyed) return;
-				if (!isCurrentHistoryRequest(requestIdentity)) {
-					resolveHistoryCancellation(onResult, callbackState);
-					return;
+				// Older candles say nothing about the newest ones, so the age of a load is that of its newest range.
+				let { bars, rawCount, sentAt } = await fetchHistorySnapshot(requestFromMs, toMs);
+				if (rawCount === 0 && requestFromMs > emptyUntilMs) {
+					({ bars, rawCount } = await fetchHistorySnapshot(0, requestFromMs));
 				}
-				let noData = requestFromMs === 0 && snapshot.rawCount === 0;
-				if (snapshot.rawCount === 0 && requestFromMs > 0) {
-					const probe = await fetchHistorySnapshot(0, requestFromMs);
-					if (destroyed) return;
-					if (!isCurrentHistoryRequest(requestIdentity)) {
-						resolveHistoryCancellation(onResult, callbackState);
-						return;
-					}
-					if (probe.rawCount === 0) {
-						noData = true;
-						exhaustedHistoryByStream.set(
-							historyStreamKey,
-							Math.max(exhaustedHistoryByStream.get(historyStreamKey) ?? 0, toMs),
-						);
-					} else {
-						snapshot = probe;
-					}
-				} else if (noData) {
-					exhaustedHistoryByStream.set(
-						historyStreamKey,
-						Math.max(exhaustedHistoryByStream.get(historyStreamKey) ?? 0, toMs),
-					);
-				}
-				const key = cacheKey(symbolInfo, resolution);
-				const resultBars = selectHistoryBars(snapshot.bars, fromMs, countBack);
+				if (rawCount === 0) exhaustedHistoryByStream.set(historyStreamKey, toMs);
+				else if (periodParams.firstDataRequest) exhaustedHistoryByStream.delete(historyStreamKey);
+				return { bars: selectHistoryBars(bars, fromMs, countBack), noData: rawCount === 0, sentAt };
+			};
 
-				const lastBar = resultBars.at(-1);
-				if (!lastBar) {
-					resolveHistoryResult(() => onResult([], { noData }), onResult, requestIdentity, callbackState);
-					return;
-				}
-
-				const cachedLastBar = store.getState().getLastBar(key);
-				if (!cachedLastBar || lastBar.time >= cachedLastBar.time) {
-					store.getState().setLastBar(key, cloneBar(lastBar));
-				}
-
-				const callbackBars = cloneBars(resultBars);
-				resolveHistoryResult(() => onResult(callbackBars, { noData: false }), onResult, requestIdentity, callbackState);
-			})().catch((error) => {
-				if (!identity || destroyed) return;
-				if (!isCurrentHistoryRequest(identity)) {
-					resolveHistoryCancellation(onResult, callbackState);
-					return;
-				}
-				resolveHistoryError(error, onResult, onError, identity, callbackState);
-			});
+			const run = () => {
+				load().then(
+					({ bars, noData, sentAt }) => {
+						resolveAsync(() => {
+							report((identity) => options.onHistorySuccess?.(historyStreamKey, identity));
+							if (isEmptied()) {
+								onResult([], { noData: false });
+								return;
+							}
+							const lastBar = bars.at(-1);
+							if (lastBar || periodParams.firstDataRequest) series.load(lastBar && { ...lastBar }, sentAt);
+							onResult(bars, { noData });
+						});
+					},
+					(error: unknown) => {
+						if (destroyed) return;
+						// Until its first load is answered the chart is not ready: it keeps the studies and drawings it was given to
+						// itself and takes no other market. So it gets an empty answer, and the series loads again once it is used.
+						const skip = () => onResult([], { noData: !isEmptied() });
+						if (!isChartReady()) {
+							series.reloadOnceOpen();
+							resolveAsync(skip);
+							return;
+						}
+						const parked = { coin, resolution, skip: periodParams.firstDataRequest ? undefined : skip };
+						parkedHistoryRequests.set(run, parked);
+						report((identity) => options.onHistoryError?.(error, historyStreamKey, identity));
+						if (matchesHistoryTarget(coin, resolution)) return;
+						// Until an indicator has its data, the chart asks for at most one more range of its own older history.
+						resolveAsync(() => {
+							if (!canRequest() || !isTargetMarket(coin) || parkedHistoryRequests.get(run) !== parked) return;
+							parkedHistoryRequests.delete(run);
+							run();
+						}, INDICATOR_HISTORY_RETRY_MS);
+					},
+				);
+			};
+			run();
 		},
 
 		subscribeBars: (
@@ -711,62 +636,39 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 
 			const coin = coinFromLibrarySymbol(symbolInfo);
 			if (!coin) return;
-			if (!matchesHistoryTarget(coin, resolution)) return;
 
-			const existingSubscription = realtimeSubscriptions.get(listenerGuid);
-			if (existingSubscription) {
-				store.getState().unsubscribe(existingSubscription.streamKey, existingSubscription.storeListenerId);
-			}
-			const symbolCacheKey = cacheKey(symbolInfo, resolution);
+			datafeed.unsubscribeBars(listenerGuid);
+			const seriesKey = cacheKey(symbolInfo, resolution);
 			const key = streamKey(coin, interval);
+			const series = getSeries(seriesKey, coin, interval);
 
 			const realtimeSubscription: ActiveRealtimeSubscription = {
 				streamKey: key,
 				storeListenerId: `${listenerNamespace}:${listenerGuid}`,
-				cacheKey: symbolCacheKey,
+				seriesKey,
+				series,
 				coin,
 				resolution,
 				onResetCache: onResetCacheNeededCallback,
 			};
 			realtimeSubscriptions.set(listenerGuid, realtimeSubscription);
 
-			const wrappedOnTick = (bar: Bar) => {
-				if (
-					destroyed ||
-					realtimeSubscriptions.get(listenerGuid) !== realtimeSubscription ||
-					!matchesHistoryTarget(coin, resolution)
-				) {
-					return;
-				}
-				const lastBar = store.getState().getLastBar(symbolCacheKey);
-				if (lastBar && bar.time < lastBar.time) return;
-
-				store.getState().setLastBar(symbolCacheKey, cloneBar(bar));
-				onTick(cloneBar(bar));
-			};
-
-			store.getState().subscribe(key, coin, interval, realtimeSubscription.storeListenerId, wrappedOnTick, () => {
-				if (
-					realtimeSubscriptions.get(listenerGuid) !== realtimeSubscription ||
-					!matchesHistoryTarget(coin, resolution)
-				) {
-					return;
-				}
-				if (options.requestRealtimeReset) {
-					options.requestRealtimeReset();
-					return;
-				}
-				resetSubscription(realtimeSubscription);
-				options.onRealtimeReset?.();
+			store
+				.getState()
+				.subscribe(key, coin, interval, realtimeSubscription.storeListenerId, series.push, series.interrupt);
+			series.open(onTick, () => {
+				onResetCacheNeededCallback();
+				if (isTargetMarket(coin)) options.onRealtimeReset?.();
 			});
 		},
 
 		unsubscribeBars: (listenerGuid: string) => {
 			const subscription = realtimeSubscriptions.get(listenerGuid);
-			if (subscription) {
-				store.getState().unsubscribe(subscription.streamKey, subscription.storeListenerId);
-				realtimeSubscriptions.delete(listenerGuid);
-			}
+			if (!subscription) return;
+			subscription.series.close();
+			if (seriesByKey.get(subscription.seriesKey) === subscription.series) seriesByKey.delete(subscription.seriesKey);
+			store.getState().unsubscribe(subscription.streamKey, subscription.storeListenerId);
+			realtimeSubscriptions.delete(listenerGuid);
 		},
 	};
 

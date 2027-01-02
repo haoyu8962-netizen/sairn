@@ -303,10 +303,6 @@ msgstr "Un lien d’ordre plus récent a été ouvert, ce brouillon IA ne s’ap
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "Une position peut être liquidée lorsque le prix mark atteint son prix de liquidation."
 
-#: src/lib/errors/exchange-error-text.ts
-msgid "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-msgstr "Un ordre Post Only aurait été exécuté immédiatement. Meilleurs prix acheteur et vendeur : {bbo}."
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
 msgstr "Un dépôt CCTP précédent est toujours en cours de suivi. Ne renvoyez pas le même transfert."
@@ -1496,17 +1492,8 @@ msgid "Chart"
 msgstr "Graphique"
 
 #: src/components/trade/chart/datafeed.ts
-#: src/components/trade/chart/datafeed.ts
 msgid "Chart data could not be loaded"
 msgstr "Impossible de charger les données du graphique"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart data is temporarily rate limited"
-msgstr "Les données du graphique sont temporairement limitées"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart history request timed out"
-msgstr "La requête d’historique du graphique a expiré"
 
 #: src/components/trade/chart/chart-panel.tsx
 msgid "Chart views"
@@ -2086,6 +2073,10 @@ msgstr "Connectez le portefeuille principal sélectionné avant de lier un appar
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "Connectez le portefeuille du propriétaire vérifié pour retirer les fonds propres du coffre."
+
+#: src/hooks/wallet/use-wallet-session.ts
+msgid "Connect the wallet with address {walletAddress}"
+msgstr "Connectez le portefeuille avec l'adresse {walletAddress}"
 
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Connect to view authorized API wallets"
@@ -3186,10 +3177,6 @@ msgstr "Temps estimé"
 msgid "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 msgstr "Ethereum est une blockchain programmable pour les contrats intelligents et les applications décentralisées."
 
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-msgstr "Toutes les {TWAP_SUBORDER_INTERVAL_SECONDS} secondes"
-
 #: src/lib/errors/definitions/order-input.ts
 msgid "Exceeds max size"
 msgstr "Dépasse la taille max"
@@ -3204,10 +3191,6 @@ msgstr "Taille exécutée"
 #: src/components/trade/components/historical-order-price.tsx
 msgid "Execution"
 msgstr "Exécution"
-
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Execution Interval"
-msgstr "Intervalle d’exécution"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Execution is not guaranteed due to order book slippage. If slippage exceeds {DEFAULT_SWAP_SLIPPAGE_PERCENT}%, the swap may be partially filled."
@@ -6178,6 +6161,10 @@ msgstr "PnL positif"
 #: src/domain/trade/order-confirmation.ts
 msgid "Post Only"
 msgstr "Post Only"
+
+#: src/lib/errors/exchange-error-text.ts
+msgid "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
+msgstr "Les ordres Post Only et les ordres limite modifiés ne peuvent que rester dans le carnet d'ordres. À ce prix, l'ordre aurait été exécuté immédiatement. Meilleurs prix acheteur et vendeur : {bbo}."
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Powered by <0/>"

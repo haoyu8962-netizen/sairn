@@ -22,12 +22,6 @@ vi.mock("@/lib/hyperliquid", () => ({
 
 let createCandleStore: typeof createCandleStoreType;
 
-function flushAsyncWork() {
-	return new Promise<void>((resolve) => {
-		setTimeout(resolve, 0);
-	});
-}
-
 async function flushMicrotasks() {
 	await Promise.resolve();
 	await Promise.resolve();
@@ -105,7 +99,7 @@ describe("chart candle store subscriptions", () => {
 
 		expect(ticksA).toEqual([expectedBar()]);
 		expect(ticksB).toEqual([expectedBar()]);
-		expect(store.getState().streams["ETH:1m"]?.status).toBe("active");
+		expect(store.getState().streams["ETH:1m"]?.lastBar).toEqual(expectedBar());
 
 		store.getState().unsubscribe("ETH:1m", "listener-a");
 		expect(testState.unsubscribe).not.toHaveBeenCalled();
@@ -224,7 +218,7 @@ describe("chart candle store subscriptions", () => {
 		pending[1]?.listener(nextCandle({ t: 180_000 }));
 
 		expect(ticks).toEqual([expectedBar({ time: 180_000 })]);
-		expect(store.getState().streams["ETH:1m"]?.status).toBe("active");
+		expect(store.getState().streams["ETH:1m"]?.lastBar).toEqual(expectedBar({ time: 180_000 }));
 
 		store.getState().unsubscribe("ETH:1m", "listener-b");
 		await vi.advanceTimersByTimeAsync(5_000);
@@ -292,14 +286,15 @@ describe("chart candle store subscriptions", () => {
 		expect(ticks).toEqual([expectedBar({ time: 300_000 })]);
 		expect(reset).not.toHaveBeenCalled();
 		expect(testState.unsubscribe).not.toHaveBeenCalled();
-		expect(store.getState().streams["BTC:5m"]?.status).toBe("error");
+		expect(store.getState().streams["BTC:5m"]?.lastBar).toBeUndefined();
 
 		await vi.advanceTimersByTimeAsync(250);
 		await flushMicrotasks();
 
 		expect(testState.candle).toHaveBeenCalledTimes(2);
 		expect(reset).toHaveBeenCalledTimes(1);
-		expect(store.getState().streams["BTC:5m"]?.status).toBe("active");
+		testState.listener?.(nextCandle({ t: 600_000 }));
+		expect(ticks).toEqual([expectedBar({ time: 300_000 }), expectedBar({ time: 600_000 })]);
 
 		testState.onError?.(new Error("socket dropped again"));
 		await flushMicrotasks();
@@ -337,7 +332,6 @@ describe("chart candle store subscriptions", () => {
 		expect(testState.candle).toHaveBeenCalledTimes(2);
 		expect(throwingReset).toHaveBeenCalledTimes(1);
 		expect(healthyReset).toHaveBeenCalledTimes(1);
-		expect(store.getState().streams["BTC:5m"]?.status).toBe("active");
 
 		testState.listener?.(nextCandle({ t: 300_000 }));
 		await vi.advanceTimersByTimeAsync(5_000);
@@ -417,6 +411,31 @@ describe("chart candle store subscriptions", () => {
 		vi.useRealTimers();
 	});
 
+	it("does not replay a bar from before a failure to a listener that joins while resubscribing", async () => {
+		vi.useFakeTimers();
+		vi.spyOn(Math, "random").mockReturnValue(0);
+		const store = createCandleStore();
+		store.getState().subscribe("BTC:5m", "BTC", "5m", "listener-a", vi.fn(), vi.fn());
+		await flushMicrotasks();
+		testState.listener?.(nextCandle({ t: 300_000 }));
+
+		testState.candle.mockReturnValueOnce(new Promise<ISubscription>(() => {}));
+		testState.onError?.(new Error("socket dropped"));
+		await vi.advanceTimersByTimeAsync(250);
+		expect(testState.candle).toHaveBeenCalledTimes(2);
+
+		const ticks: Bar[] = [];
+		store.getState().subscribe("BTC:5m", "BTC", "5m", "listener-b", (bar) => ticks.push(bar), vi.fn());
+		await vi.advanceTimersByTimeAsync(0);
+		expect(ticks).toEqual([]);
+
+		store.getState().unsubscribe("BTC:5m", "listener-a");
+		store.getState().unsubscribe("BTC:5m", "listener-b");
+		await vi.advanceTimersByTimeAsync(5_000);
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
 	it("retries after the SDK reports a subscription failure", async () => {
 		vi.useFakeTimers();
 		vi.spyOn(Math, "random").mockReturnValue(0);
@@ -439,7 +458,8 @@ describe("chart candle store subscriptions", () => {
 		);
 
 		const store = createCandleStore();
-		store.getState().subscribe("HYPE:1m", "HYPE", "1m", "listener", vi.fn(), vi.fn());
+		const onTick = vi.fn();
+		store.getState().subscribe("HYPE:1m", "HYPE", "1m", "listener", onTick, vi.fn());
 		await flushMicrotasks();
 
 		onErrors[0]?.(new Error("resubscribe failed"));
@@ -450,7 +470,8 @@ describe("chart candle store subscriptions", () => {
 		await flushMicrotasks();
 
 		expect(testState.candle).toHaveBeenCalledTimes(2);
-		expect(store.getState().streams["HYPE:1m"]?.status).toBe("active");
+		testState.listener?.(nextCandle());
+		expect(onTick).toHaveBeenCalledExactlyOnceWith(expectedBar());
 
 		store.getState().unsubscribe("HYPE:1m", "listener");
 		await vi.advanceTimersByTimeAsync(5_000);
@@ -460,20 +481,27 @@ describe("chart candle store subscriptions", () => {
 		vi.useRealTimers();
 	});
 
-	it("drops stale stream and history bars before a REST backfill", async () => {
+	it("does not replay a bar from before an invalidation to a listener that joins later", async () => {
+		vi.useFakeTimers();
 		const store = createCandleStore();
-		store.getState().subscribe("HYPE:1h", "HYPE", "1h", "listener", vi.fn(), vi.fn());
-		await flushAsyncWork();
-
+		store.getState().subscribe("HYPE:1h", "HYPE", "1h", "listener-a", vi.fn(), vi.fn());
+		await flushMicrotasks();
 		testState.listener?.(nextCandle({ t: 3_600_000, c: "65" }));
-		store.getState().setLastBar("HYPE:60", expectedBar({ time: 3_600_000, close: 65 }));
 
 		store.getState().invalidateStream("HYPE:1h");
-		store.getState().clearLastBar("HYPE:60");
-
 		expect(store.getState().streams["HYPE:1h"]?.lastBar).toBeUndefined();
-		expect(store.getState().getLastBar("HYPE:60")).toBeUndefined();
 
-		store.getState().unsubscribe("HYPE:1h", "listener");
+		const ticks: Bar[] = [];
+		store.getState().subscribe("HYPE:1h", "HYPE", "1h", "listener-b", (bar) => ticks.push(bar), vi.fn());
+		await vi.advanceTimersByTimeAsync(0);
+		expect(ticks).toEqual([]);
+
+		testState.listener?.(nextCandle({ t: 3_600_000, c: "66" }));
+		expect(ticks).toEqual([expectedBar({ time: 3_600_000, close: 66 })]);
+
+		store.getState().unsubscribe("HYPE:1h", "listener-a");
+		store.getState().unsubscribe("HYPE:1h", "listener-b");
+		await vi.advanceTimersByTimeAsync(5_000);
+		vi.useRealTimers();
 	});
 });

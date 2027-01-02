@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import {
 	useWalletSession,
 } from "@/hooks/wallet/use-wallet-session";
 import { getPrivyLoginIntentStorageKey, recordPrivyLoginMethod } from "@/lib/wallet/privy-login-method";
+import { loadCatalogMessages } from "./harness/catalog-messages";
 
 const USER_ADDRESS = "0x1111111111111111111111111111111111111111";
 const AGENT_STORAGE_KEY = `hyperliquid_agent_Mainnet_${USER_ADDRESS}`;
@@ -966,7 +968,7 @@ describe("useDisconnectWallet", () => {
 		expect(testState.connectWallet).not.toHaveBeenCalled();
 	});
 
-	it("opens Privy's EVM wallet connector when no connected wallet can be restored", async () => {
+	async function reconnectWithoutConnectedWallet() {
 		testState.selectedWallet = undefined;
 		testState.wallets = [];
 		act(() => {
@@ -976,12 +978,33 @@ describe("useDisconnectWallet", () => {
 			container.querySelector("button")?.click();
 		});
 		await flushAsyncWork();
-
 		expect(testState.setActiveWallet).not.toHaveBeenCalled();
-		expect(testState.connectWallet).toHaveBeenCalledWith({
-			walletChainType: "ethereum-only",
-			suggestedAddress: USER_ADDRESS,
+	}
+
+	it("opens Privy's EVM wallet connector with the expected address in its checksummed form", async () => {
+		testState.externalWalletIntentAddress = "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed";
+		await reconnectWithoutConnectedWallet();
+
+		expect(testState.connectWallet.mock.calls).toStrictEqual([
+			[{ walletChainType: "ethereum-only", description: "Connect the wallet with address 0x5aAe...eAed" }],
+		]);
+	});
+
+	it("names the expected address in the interface language of the click", async () => {
+		testState.externalWalletIntentAddress = USER_ADDRESS;
+		i18n.loadAndActivate({
+			locale: "zh",
+			messages: loadCatalogMessages("zh", [["Connect the wallet with address {walletAddress}", ""]]),
 		});
+		try {
+			await reconnectWithoutConnectedWallet();
+		} finally {
+			i18n.loadAndActivate({ locale: "en", messages: {} });
+		}
+
+		expect(testState.connectWallet.mock.calls).toStrictEqual([
+			[{ walletChainType: "ethereum-only", description: "请连接地址为 0x1111...1111 的钱包" }],
+		]);
 	});
 
 	it("does not open an external connector for an email session with no exact embedded wallet", async () => {

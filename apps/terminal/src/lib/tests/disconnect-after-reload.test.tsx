@@ -95,7 +95,9 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 
 const { LegalAcceptanceModal } = await import("@/components/trade/components/legal-acceptance-modal");
 const { useLegalGate } = await import("@/hooks/trade/use-legal-gate");
-const { clearVerifiedExternalWalletOwner, useDisconnectWallet } = await import("@/hooks/wallet/use-wallet-session");
+const { clearVerifiedExternalWalletOwner, useDisconnectWallet, useReconnectWallet } = await import(
+	"@/hooks/wallet/use-wallet-session"
+);
 const { getPrivyLoginIntent, recordPrivyLoginMethod } = await import("@/lib/wallet/privy-login-method");
 
 function PolicyGate() {
@@ -114,6 +116,11 @@ function PolicyGate() {
 function MenuDisconnect() {
 	const { disconnectWallet } = useDisconnectWallet();
 	return createElement("button", { onClick: () => void disconnectWallet(), type: "button" }, "Disconnect");
+}
+
+function Reconnect() {
+	const { reconnectWallet } = useReconnectWallet();
+	return createElement("button", { onClick: () => void reconnectWallet(), type: "button" }, "Reconnect");
 }
 
 function walletAccount(address: string, embedded = false) {
@@ -162,16 +169,14 @@ describe("Disconnect after a page load that never saw the login wallet", () => {
 		await act(async () => root.render(createElement(component as never)));
 	}
 
-	function disconnectButton() {
-		const buttons = [...document.querySelectorAll("button")].filter(
-			(button) => button.textContent?.trim() === "Disconnect",
-		);
+	function buttonNamed(name: string) {
+		const buttons = [...document.querySelectorAll("button")].filter((button) => button.textContent?.trim() === name);
 		expect(buttons).toHaveLength(1);
 		return buttons[0] as HTMLButtonElement;
 	}
 
 	async function pressDisconnect() {
-		await act(async () => disconnectButton().click());
+		await act(async () => buttonNamed("Disconnect").click());
 	}
 
 	function expectDisconnected(owner: string) {
@@ -219,6 +224,43 @@ describe("Disconnect after a page load that never saw the login wallet", () => {
 		await pressDisconnect();
 
 		expectDisconnected(LOGIN_WALLET);
+	});
+
+	it("names the login wallet, not the connected or the embedded one, when the policy dialog reconnects", async () => {
+		state.linkedAccounts = [
+			walletAccount(EMBEDDED_WALLET, true),
+			walletAccount(OTHER_WALLET),
+			walletAccount(LOGIN_WALLET),
+		];
+		state.connected = OTHER_WALLET;
+		recordPrivyLoginMethod(USER_ID, "siwe", LOGIN_WALLET);
+
+		await render(PolicyGate);
+		await act(async () => buttonNamed("Reconnect wallet").click());
+
+		expect(state.connectWallet.mock.calls).toStrictEqual([
+			[{ walletChainType: "ethereum-only", description: "Connect the wallet with address 0x1111...1111" }],
+		]);
+		expect(state.setActiveWallet).not.toHaveBeenCalled();
+		expect(state.toastError).not.toHaveBeenCalled();
+	});
+
+	it("opens no wallet window until the login wallet is linked again", async () => {
+		state.linkedAccounts = [walletAccount(OTHER_WALLET)];
+		recordPrivyLoginMethod(USER_ID, "siwe", LOGIN_WALLET);
+		await render(Reconnect);
+		await act(async () => buttonNamed("Reconnect").click());
+		expectNoWalletRequest();
+		expect(state.toastError).toHaveBeenCalledTimes(1);
+
+		state.linkedAccounts = [walletAccount(OTHER_WALLET), walletAccount(LOGIN_WALLET.replace("0x", "0X"))];
+		await render(Reconnect);
+		await act(async () => buttonNamed("Reconnect").click());
+
+		expect(state.connectWallet.mock.calls).toStrictEqual([
+			[{ walletChainType: "ethereum-only", description: "Connect the wallet with address 0x1111...1111" }],
+		]);
+		expect(state.toastError).toHaveBeenCalledTimes(1);
 	});
 
 	it.each([

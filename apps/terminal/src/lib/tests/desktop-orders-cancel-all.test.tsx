@@ -662,6 +662,51 @@ describe("desktop cancel all orders confirmation", () => {
 		});
 	});
 
+	it("tells that an edited limit order only rests when the exchange refuses a price that would match at once", async () => {
+		mocks.orders = [{ ...order, reduceOnly: false } as OpenOrder];
+		mocks.modifyOrders.mockImplementationOnce(async (params: unknown) => {
+			mocks.batchModifyGuard?.(params);
+			mocks.batchModifyGuard?.(params);
+			throw new ApiRequestError({
+				status: "ok",
+				response: {
+					type: "order",
+					data: {
+						statuses: [{ error: "Post only order would have immediately matched, bbo was 150@150.1." }],
+					},
+				},
+			} as never);
+		});
+		act(() => root.render(<ReviewedOrders />));
+		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Edit xyz:ORCL order price"]')?.click());
+		await act(async () => {
+			const input = container.querySelector<HTMLInputElement>('input[aria-label="Edit xyz:ORCL order price"]');
+			if (!input) throw new Error("Order price editor did not open");
+			changeInput(input, "150.5");
+			pressKey(input, "Enter");
+			await Promise.resolve();
+		});
+
+		expect(mocks.modifyOrders.mock.calls).toEqual([
+			[
+				{
+					modifies: [
+						{
+							oid: 42,
+							order: { a: 120_001, b: true, p: "150.5", s: "2", r: false, t: { limit: { tif: "Gtc" } } },
+						},
+					],
+				},
+			],
+		]);
+		expect(mocks.modifyOrders.mock.calls[0]?.[0]).not.toHaveProperty("a");
+		expect(getPendingTradingActionSnapshot().modifications).toEqual([]);
+		expect(queueItems.at(-1)).toMatchObject({ status: "failed" });
+		expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+			"Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: 150@150.1.",
+		);
+	});
+
 	it("changes the trigger price of a reduce-only stop with the always-place flag", async () => {
 		mocks.markPriceLive = true;
 		mocks.orders = [triggerOrder];

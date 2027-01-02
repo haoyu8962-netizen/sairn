@@ -4,7 +4,7 @@ import { useSetActiveWallet } from "@privy-io/wagmi";
 import { markExchangeIdentityReplaced } from "@sairn/hl-react/internal/exchange/request-scheduler";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { type Address, isAddress, zeroAddress } from "viem";
+import { type Address, getAddress, isAddress, zeroAddress } from "viem";
 import { useConnection } from "wagmi";
 import { useEmailEmbeddedWallet } from "@/hooks/wallet/use-email-embedded-wallet";
 import {
@@ -243,12 +243,17 @@ export function useReconnectWallet() {
 				return;
 			}
 
+			const expectedAddress = getExternalWalletIntentAddress(user, loginIntent);
+			if (!expectedAddress) {
+				notifyWalletConnectionFailure();
+				return;
+			}
+			// Not shortenAddress: lib/format would join every startup chunk that uses the wallet session.
+			const checksumAddress = getAddress(expectedAddress);
+			const walletAddress = `${checksumAddress.slice(0, 6)}...${checksumAddress.slice(-4)}`;
 			connectWallet({
 				walletChainType: "ethereum-only",
-				suggestedAddress:
-					loginIntent?.method === "wallet" && loginIntent.walletAddress
-						? loginIntent.walletAddress
-						: user?.wallet?.address,
+				description: t`Connect the wallet with address ${walletAddress}`,
 			});
 		} catch {
 			if (walletIntent === "embedded" || (walletIntent === "ambiguous" && !!getPrivyEmailAddress(user))) {

@@ -273,7 +273,7 @@ describe("desktop TWAP toolbar", () => {
 		expect(container.textContent).toContain("No active TWAP orders.");
 	});
 
-	it("renders the seven design columns from SDK state and Big.js-derived metrics", () => {
+	it("renders six columns from SDK state and Big.js-derived metrics, and states no execution interval", () => {
 		render();
 
 		expect(useSubscription).toHaveBeenCalledWith("twapStates", { user: "0x1234", dex: "ALL_DEXS" }, { enabled: true });
@@ -282,7 +282,6 @@ describe("desktop TWAP toolbar", () => {
 			"Direction",
 			"Execution Progress",
 			"Average Fill Price",
-			"Execution Interval",
 			"Remaining Time",
 			"Actions",
 		]);
@@ -291,7 +290,8 @@ describe("desktop TWAP toolbar", () => {
 		expect(container.textContent).toContain("6.13 / 15.33 GOOGL");
 		expect(container.textContent).toContain("40.0%");
 		expect(container.textContent).toContain("$374.88");
-		expect(container.textContent).toContain("Every 30 seconds");
+		expect(container.querySelectorAll("tbody td")).toHaveLength(6);
+		expect(container.textContent).not.toMatch(/Execution Interval|Every \d+ seconds/);
 		expect(container.textContent).toContain("00:15:00");
 
 		const progress = container.querySelector<HTMLElement>('[role="progressbar"]');

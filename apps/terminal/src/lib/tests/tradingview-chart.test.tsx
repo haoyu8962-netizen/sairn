@@ -17,8 +17,11 @@ const testState = vi.hoisted(() => ({
 	datafeedDestroys: [] as ReturnType<typeof vi.fn>[],
 	datafeedOptions: [] as unknown[],
 	datafeedResets: [] as ReturnType<typeof vi.fn>[],
+	datafeedConnectionLosses: [] as ReturnType<typeof vi.fn>[],
+	datafeedResumes: [] as ReturnType<typeof vi.fn>[],
 	reconnectListener: undefined as ((generation: number) => void) | undefined,
 	gateRetryAt: null as number | null,
+	isFirstLoadMissing: true,
 	gateListeners: new Set<() => void>(),
 }));
 
@@ -29,7 +32,7 @@ type MockDatafeedOptions = {
 	onHistoryRateLimit?: (error: { retryAt: number }, historyStreamKey: string, identity: HistoryRequestIdentity) => void;
 	onHistorySuccess?: (historyStreamKey?: string, identity?: HistoryRequestIdentity) => void;
 	onRealtimeReset?: () => void;
-	requestRealtimeReset?: () => void;
+	canRequest?: () => boolean;
 	getSymbolInfo?: (symbolName: string, coin: string) => { ticker: string } | undefined;
 };
 
@@ -46,7 +49,6 @@ function historyRequestIdentity(
 ): HistoryRequestIdentity {
 	return {
 		targetGeneration: getHistoryTargetGeneration(options),
-		streamGeneration: 1,
 		requestId: 1,
 		streamKey,
 		...overrides,
@@ -100,7 +102,17 @@ vi.mock("@/components/trade/chart/datafeed", () => ({
 		});
 		testState.datafeedDestroys.push(destroy);
 		testState.datafeedResets.push(resetRealtimeCache);
-		return { destroy, resetRealtimeCache };
+		const handleConnectionLoss = vi.fn();
+		const resume = vi.fn(() => false);
+		testState.datafeedConnectionLosses.push(handleConnectionLoss);
+		testState.datafeedResumes.push(resume);
+		return {
+			destroy,
+			giveUpHistory: () => testState.isFirstLoadMissing,
+			handleConnectionLoss,
+			resetRealtimeCache,
+			resume,
+		};
 	},
 }));
 
@@ -237,8 +249,11 @@ describe("TradingViewChart", () => {
 		testState.datafeedDestroys = [];
 		testState.datafeedOptions = [];
 		testState.datafeedResets = [];
+		testState.datafeedConnectionLosses = [];
+		testState.datafeedResumes = [];
 		testState.reconnectListener = undefined;
 		testState.gateRetryAt = null;
+		testState.isFirstLoadMissing = true;
 		testState.gateListeners.clear();
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -1003,20 +1018,21 @@ describe("TradingViewChart", () => {
 		expect(options.getSymbolInfo?.("CXMT", "CXMT")).toBeUndefined();
 	});
 
-	it("backfills TradingView data after a shared WebSocket reconnect without rebuilding the widget", async () => {
+	it("repairs the series after a shared WebSocket reconnect without resetting data or rebuilding the widget", async () => {
 		act(() => {
 			root.render(createElement(TradingViewChart, { symbol: "HYPE", interval: "60", theme: "dark" }));
 		});
 		await flushChartEffects();
 
 		expect(testState.reconnectListener).toBeTypeOf("function");
-		expect(testState.datafeedResets).toHaveLength(1);
+		expect(testState.datafeedConnectionLosses).toHaveLength(1);
 
 		act(() => testState.reconnectListener?.(1));
 		await flushChartEffects();
 
-		expect(testState.datafeedResets[0]).toHaveBeenCalledTimes(1);
-		expect(widgets[0]?.resetData).toHaveBeenCalledTimes(1);
+		expect(testState.datafeedConnectionLosses[0]).toHaveBeenCalledTimes(1);
+		expect(testState.datafeedResets[0]).not.toHaveBeenCalled();
+		expect(widgets[0]?.resetData).not.toHaveBeenCalled();
 		expect(widgets[0]?.remove).not.toHaveBeenCalled();
 		expect(widgetConstructor).toHaveBeenCalledTimes(1);
 	});
@@ -1031,19 +1047,21 @@ describe("TradingViewChart", () => {
 		act(() => testState.reconnectListener?.(1));
 		await flushChartEffects();
 
-		expect(testState.datafeedResets[0]).toHaveBeenCalledTimes(1);
+		expect(testState.datafeedConnectionLosses[0]).toHaveBeenCalledTimes(1);
 
 		act(() => testState.reconnectListener?.(2));
 		await flushChartEffects();
 
-		expect(testState.datafeedResets[0]).toHaveBeenCalledTimes(2);
+		expect(testState.datafeedConnectionLosses[0]).toHaveBeenCalledTimes(2);
 	});
 
-	it("shows the rate-limit notice, defers recovery while the gate is open, and refreshes after it closes", async () => {
+	it("shows the rate-limit notice, forbids requests while the gate is open, and resumes after it closes", async () => {
 		act(() => {
 			root.render(createElement(TradingViewChart, { symbol: "HYPE", interval: "60", theme: "dark" }));
 		});
 		await flushChartEffects();
+		const options = testState.datafeedOptions[0] as MockDatafeedOptions;
+		expect(options.canRequest?.()).toBe(true);
 
 		act(() => {
 			testState.gateRetryAt = Date.now() + 10_000;
@@ -1052,11 +1070,12 @@ describe("TradingViewChart", () => {
 		await flushChartEffects();
 
 		expect(container.querySelector("[data-chart-rate-limited]")).not.toBeNull();
-		expect(widgets[0]?.resetData).not.toHaveBeenCalled();
+		expect(options.canRequest?.()).toBe(false);
 
 		act(() => testState.reconnectListener?.(1));
 		await flushChartEffects();
-		expect(testState.datafeedResets[0]).not.toHaveBeenCalled();
+		expect(testState.datafeedConnectionLosses[0]).toHaveBeenCalledTimes(1);
+		testState.datafeedResumes[0]?.mockClear();
 
 		act(() => {
 			testState.gateRetryAt = null;
@@ -1065,8 +1084,10 @@ describe("TradingViewChart", () => {
 		await flushChartEffects();
 
 		expect(container.querySelector("[data-chart-rate-limited]")).toBeNull();
-		expect(testState.datafeedResets[0]).toHaveBeenCalledTimes(1);
-		expect(widgets[0]?.resetData).toHaveBeenCalledTimes(1);
+		expect(options.canRequest?.()).toBe(true);
+		expect(testState.datafeedResumes[0]).toHaveBeenCalledTimes(1);
+		expect(testState.datafeedResets[0]).not.toHaveBeenCalled();
+		expect(widgets[0]?.resetData).not.toHaveBeenCalled();
 		expect(widgets[0]?.remove).not.toHaveBeenCalled();
 	});
 
@@ -1145,6 +1166,27 @@ describe("TradingViewChart", () => {
 		expect(recoveringNotice?.classList.contains("bottom-2")).toBe(false);
 	});
 
+	it("moves the notice to the corner at the next rate limit once an older request has brought candles", async () => {
+		act(() => {
+			root.render(createElement(TradingViewChart, { symbol: "HYPE", interval: "60", theme: "dark" }));
+		});
+		await flushChartEffects();
+		const options = testState.datafeedOptions[0] as MockDatafeedOptions;
+		const [older, limited, limitedAgain] = [1, 2, 3].map((requestId) =>
+			historyRequestIdentity(options, "HYPE:1h", { requestId }),
+		) as [HistoryRequestIdentity, HistoryRequestIdentity, HistoryRequestIdentity];
+		const retryAt = Date.now() + 10_000;
+
+		act(() => options.onHistoryRateLimit?.({ retryAt }, "HYPE:1h", limited));
+		expect(container.querySelector("[data-chart-rate-limited]")?.classList.contains("inset-0")).toBe(true);
+		act(() => options.onHistorySuccess?.("HYPE:1h", older));
+		act(() => options.onHistoryRateLimit?.({ retryAt }, "HYPE:1h", limitedAgain));
+
+		const notice = container.querySelector("[data-chart-rate-limited]");
+		expect(notice?.classList.contains("inset-0")).toBe(false);
+		expect(notice?.classList.contains("bottom-2")).toBe(true);
+	});
+
 	it("removes the blocking rate-limit layer when loaded-history recovery is exhausted", async () => {
 		vi.useFakeTimers();
 		act(() => {
@@ -1155,6 +1197,7 @@ describe("TradingViewChart", () => {
 		const loadedIdentity = historyRequestIdentity(options, "HYPE:1h");
 		const limitedIdentity = historyRequestIdentity(options, "HYPE:1h", { requestId: 2 });
 
+		testState.isFirstLoadMissing = false;
 		act(() => options.onHistorySuccess?.("HYPE:1h", loadedIdentity));
 		act(() => {
 			options.onHistoryRateLimit?.({ retryAt: Date.now() + 10_000 }, "HYPE:1h", limitedIdentity);
@@ -1217,7 +1260,7 @@ describe("TradingViewChart", () => {
 			root.render(createElement(TradingViewChart, { symbol: "ETH", interval: "60", theme: "dark" }));
 		});
 		await flushChartEffects();
-		const ethIdentity = historyRequestIdentity(options, "ETH:1h", { requestId: 2, streamGeneration: 2 });
+		const ethIdentity = historyRequestIdentity(options, "ETH:1h", { requestId: 2 });
 		act(() => options.onHistoryRateLimit?.({ retryAt: Date.now() + 10_000 }, "ETH:1h", ethIdentity));
 		await flushChartEffects();
 		expect(container.querySelector("[data-chart-rate-limited]")).not.toBeNull();
@@ -1339,11 +1382,7 @@ describe("TradingViewChart", () => {
 		await flushChartEffects();
 
 		act(() =>
-			options.onHistoryError?.(
-				new Error("ETH history failed"),
-				"ETH:1h",
-				historyRequestIdentity(options, "ETH:1h", { streamGeneration: 2 }),
-			),
+			options.onHistoryError?.(new Error("ETH history failed"), "ETH:1h", historyRequestIdentity(options, "ETH:1h")),
 		);
 		act(() =>
 			options.onHistoryError?.(
@@ -1379,11 +1418,7 @@ describe("TradingViewChart", () => {
 		await flushChartEffects();
 
 		act(() =>
-			options.onHistoryError?.(
-				new Error("ETH history failed"),
-				"ETH:1h",
-				historyRequestIdentity(options, "ETH:1h", { streamGeneration: 2 }),
-			),
+			options.onHistoryError?.(new Error("ETH history failed"), "ETH:1h", historyRequestIdentity(options, "ETH:1h")),
 		);
 		await act(async () => {
 			await vi.advanceTimersByTimeAsync(CHART_HISTORY_RECOVERY_DELAYS_MS[0]);
@@ -1404,7 +1439,7 @@ describe("TradingViewChart", () => {
 			options.onHistoryError?.(
 				new Error("ETH history failed again"),
 				"ETH:1h",
-				historyRequestIdentity(options, "ETH:1h", { requestId: 2, streamGeneration: 2 }),
+				historyRequestIdentity(options, "ETH:1h", { requestId: 2 }),
 			),
 		);
 		await act(async () => {
@@ -1417,7 +1452,7 @@ describe("TradingViewChart", () => {
 			options.onHistoryError?.(
 				new Error("ETH history still failed"),
 				"ETH:1h",
-				historyRequestIdentity(options, "ETH:1h", { requestId: 3, streamGeneration: 2 }),
+				historyRequestIdentity(options, "ETH:1h", { requestId: 3 }),
 			),
 		);
 		await act(async () => {
@@ -1430,7 +1465,7 @@ describe("TradingViewChart", () => {
 			options.onHistoryError?.(
 				new Error("ETH history recovery exhausted"),
 				"ETH:1h",
-				historyRequestIdentity(options, "ETH:1h", { requestId: 4, streamGeneration: 2 }),
+				historyRequestIdentity(options, "ETH:1h", { requestId: 4 }),
 			),
 		);
 
@@ -1459,7 +1494,6 @@ describe("TradingViewChart", () => {
 					"ETH:1h",
 					historyRequestIdentity(options, "ETH:1h", {
 						requestId: index + 1,
-						streamGeneration: 2,
 					}),
 				),
 			);
@@ -1472,7 +1506,7 @@ describe("TradingViewChart", () => {
 			options.onHistoryError?.(
 				new Error("ETH history recovery exhausted"),
 				"ETH:1h",
-				historyRequestIdentity(options, "ETH:1h", { requestId: 4, streamGeneration: 2 }),
+				historyRequestIdentity(options, "ETH:1h", { requestId: 4 }),
 			),
 		);
 
@@ -1554,7 +1588,6 @@ describe("TradingViewChart", () => {
 		const oldOptions = testState.datafeedOptions[0] as MockDatafeedOptions;
 		const oldIdentity = historyRequestIdentity(oldOptions, "HYPE:1h", {
 			requestId: 7,
-			streamGeneration: 3,
 		});
 		testState.datafeedResets[0]?.mockReturnValueOnce(false);
 
@@ -1643,11 +1676,13 @@ describe("TradingViewChart", () => {
 		expect(container.textContent).toContain("Retry");
 	});
 
-	it("defers a realtime reset while the page is hidden and flushes it when visible again", async () => {
+	it("forbids requests while the page is hidden and resumes the datafeed when it is visible again", async () => {
 		act(() => {
 			root.render(createElement(TradingViewChart, { symbol: "HYPE", interval: "60", theme: "dark" }));
 		});
 		await flushChartEffects();
+		const options = testState.datafeedOptions[0] as MockDatafeedOptions;
+		expect(options.canRequest?.()).toBe(true);
 
 		act(() => {
 			Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
@@ -1656,8 +1691,10 @@ describe("TradingViewChart", () => {
 		act(() => testState.reconnectListener?.(1));
 		await flushChartEffects();
 
-		expect(testState.datafeedResets[0]).not.toHaveBeenCalled();
+		expect(options.canRequest?.()).toBe(false);
+		expect(testState.datafeedConnectionLosses[0]).toHaveBeenCalledTimes(1);
 		expect(widgets[0]?.resetData).not.toHaveBeenCalled();
+		testState.datafeedResumes[0]?.mockClear();
 
 		act(() => {
 			Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
@@ -1665,8 +1702,10 @@ describe("TradingViewChart", () => {
 		});
 		await flushChartEffects();
 
-		expect(testState.datafeedResets[0]).toHaveBeenCalledTimes(1);
-		expect(widgets[0]?.resetData).toHaveBeenCalledTimes(1);
+		expect(options.canRequest?.()).toBe(true);
+		expect(testState.datafeedResumes[0]).toHaveBeenCalledTimes(1);
+		expect(testState.datafeedResets[0]).not.toHaveBeenCalled();
+		expect(widgets[0]?.resetData).not.toHaveBeenCalled();
 	});
 
 	it("defers symbol switching while the chart is inactive", async () => {

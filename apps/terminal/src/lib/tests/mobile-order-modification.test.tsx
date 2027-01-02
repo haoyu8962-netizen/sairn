@@ -554,6 +554,49 @@ describe("mobile order modification", () => {
 		expect(getPendingTradingActionSnapshot().modifications[0]).toMatchObject({ oid: 42, phase: "unconfirmed" });
 	});
 
+	it("tells that an edited limit order only rests when the exchange refuses a price that would match at once", async () => {
+		mocks.orders = [{ ...triggerOrder, reduceOnly: false } as OpenOrder];
+		mocks.modifyOrders.mockImplementationOnce(async (params: unknown) => {
+			mocks.batchModifyGuard?.(params);
+			mocks.batchModifyGuard?.(params);
+			throw new ApiRequestError({
+				status: "ok",
+				response: {
+					type: "order",
+					data: {
+						statuses: [{ error: "Post only order would have immediately matched, bbo was 170@170.5." }],
+					},
+				},
+			} as never);
+		});
+		const { price } = openEditor();
+		await act(async () => {
+			if (!price) throw new Error("Order price editor did not open");
+			changeInput(price, "171.5");
+			document.body.querySelector<HTMLButtonElement>('form button[type="submit"]')?.click();
+			await Promise.resolve();
+		});
+
+		expect(mocks.modifyOrders.mock.calls).toEqual([
+			[
+				{
+					modifies: [
+						{
+							oid: 42,
+							order: { a: 120_001, b: true, p: "171.5", s: "2", r: false, t: { limit: { tif: "Gtc" } } },
+						},
+					],
+				},
+			],
+		]);
+		expect(mocks.modifyOrders.mock.calls[0]?.[0]).not.toHaveProperty("a");
+		expect(getPendingTradingActionSnapshot().modifications).toEqual([]);
+		expect(queueItems.at(-1)).toMatchObject({ status: "failed" });
+		expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+			"Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: 170@170.5.",
+		);
+	});
+
 	it("keeps a modification unconfirmed when the error belongs to a reply of another type", async () => {
 		mocks.modifyOrders.mockImplementationOnce(async (params: unknown) => {
 			mocks.batchModifyGuard?.(params);

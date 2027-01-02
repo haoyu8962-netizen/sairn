@@ -71,12 +71,21 @@ function event(status: string, minutesAgo: number, twapId = 42) {
 
 type Listener = (event: unknown) => void;
 
+function readDesktopRemainingTime(container: HTMLElement) {
+	const column = [...container.querySelectorAll("th")].findIndex((cell) => cell.textContent === "Remaining Time");
+	return container.querySelectorAll("tbody td")[column]?.textContent ?? "";
+}
+
+function readText(container: HTMLElement) {
+	return container.textContent ?? "";
+}
+
 describe.each([
-	["desktop", TwapTab, "Every 30 seconds—"],
-	["phone", MobileTwapTab, "Remaining -"],
-] as [string, ComponentType, string][])(
+	["desktop", TwapTab, readDesktopRemainingTime, "—"],
+	["phone", MobileTwapTab, readText, "Remaining -"],
+] as [string, ComponentType, (container: HTMLElement) => string, string][])(
 	"trigger TWAP in the %s list across a reconnect",
-	(_surface, Tab, unknownTime) => {
+	(_surface, Tab, readRemainingTime, unknownTime) => {
 		let container: HTMLDivElement;
 		let root: Root;
 		let store: HyperliquidStore;
@@ -156,7 +165,7 @@ describe.each([
 		function expectUnknown(text: string) {
 			expect(text).not.toContain("Activates when");
 			expect(text).not.toMatch(COUNTDOWN);
-			expect(text).toContain(unknownTime);
+			expect(readRemainingTime(container)).toContain(unknownTime);
 		}
 
 		it("does not take an event that arrives before the first full history as proof that it still waits", async () => {

@@ -578,7 +578,12 @@ describe("get_account", () => {
 	test("an unsupported mode adds nothing up", async () => {
 		const session = await connect({ routes: { userAbstraction: () => "dexAbstraction" } });
 		const { structured } = await callOk(session, "get_account", WHOLE_ACCOUNT);
-		expect(structured?.summary).toMatchObject({ equityBasis: "unavailable", equityUsdc: null });
+		expect(structured).toMatchObject({ accountMode: "dexAbstraction", untrustedText: null });
+		expect(structured?.summary).toMatchObject({
+			equityBasis: "unavailable",
+			equityUsdc: null,
+			note: expect.stringContaining("does not combine balances for this account mode"),
+		});
 		await session.close();
 	});
 

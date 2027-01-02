@@ -25,12 +25,18 @@ export class CandleRateLimitError extends Error {
 	}
 }
 
+// A caller that joins a request under way gets the candles of that moment, not of its own.
+export interface CandleSnapshot {
+	candles: CandleSnapshotResponse;
+	sentAt: number;
+}
+
 type CandleGate = {
 	retryAt: number;
 	backoffIndex: number;
 	probeInFlight: boolean;
 	episode: number;
-	inflight: Map<string, Promise<CandleSnapshotResponse>>;
+	inflight: Map<string, Promise<CandleSnapshot>>;
 };
 
 const gates = new Map<string, CandleGate>();
@@ -89,11 +95,11 @@ export function subscribeCandleGate(listener: () => void): () => void {
 	};
 }
 
-export function requestCandleSnapshot(params: CandleSnapshotParams): Promise<CandleSnapshotResponse> {
+export function requestCandleSnapshot(params: CandleSnapshotParams, canJoin = true): Promise<CandleSnapshot> {
 	const gate = getGate();
 	const inflightKey = `${params.coin}|${params.interval}|${params.startTime}|${params.endTime}`;
 	const pending = gate.inflight.get(inflightKey);
-	if (pending) return pending;
+	if (pending && canJoin) return pending;
 
 	const now = Date.now();
 	if (gate.retryAt > now) {
@@ -125,7 +131,7 @@ export function requestCandleSnapshot(params: CandleSnapshotParams): Promise<Can
 	const request = transportRequest
 		.then((candles) => {
 			if (gate.episode === issuedEpisode) closeGate(gate);
-			return candles;
+			return { candles, sentAt: now };
 		})
 		.catch((error: unknown) => {
 			if (error instanceof Error && getHttpStatus(error) === 429) {
@@ -136,7 +142,7 @@ export function requestCandleSnapshot(params: CandleSnapshotParams): Promise<Can
 		})
 		.finally(() => {
 			if (isProbe) gate.probeInFlight = false;
-			gate.inflight.delete(inflightKey);
+			if (gate.inflight.get(inflightKey) === request) gate.inflight.delete(inflightKey);
 		});
 
 	request.catch(() => {});

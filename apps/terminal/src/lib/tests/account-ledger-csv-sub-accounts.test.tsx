@@ -144,6 +144,39 @@ describe("account ledger CSV export", () => {
 		expect(rows.map((row) => [row[1], row[change]])).toEqual(Array.from({ length: 3 }, () => ["Liquidated", "--"]));
 	});
 
+	it("exports reserved request weight as a cost paid from the perps balance", async () => {
+		mocks.subAccounts.mockResolvedValue([]);
+		mocks.userNonFundingLedgerUpdates.mockResolvedValue([
+			{
+				delta: { type: "reserveRequestWeight", weight: 1000, usdc: "0.5" },
+				hash: `0x${"d".repeat(64)}`,
+				time: 1_000,
+			},
+			{
+				delta: { type: "reserveRequestWeight", weight: 2000, usdc: "-1" },
+				hash: `0x${"e".repeat(64)}`,
+				time: 1_000,
+			},
+			{
+				delta: { type: "reserveRequestWeight", weight: 3000, usdc: "0" },
+				hash: `0x${"f".repeat(64)}`,
+				time: 1_000,
+			},
+		]);
+
+		await act(async () => {
+			await exportCsv?.();
+		});
+
+		const [headers, ...rows] = mocks.downloadCsv.mock.calls.at(-1)?.[1] as string[][];
+		expect(headers?.slice(1)).toEqual(["Action", "Source", "Destination", "Account Value Change", "Fee"]);
+		expect(rows.map((row) => row.slice(1))).toEqual([
+			["Other Ledger Update (reserveRequestWeight)", "Perps", "Perps", "-0.5 USDC", "--"],
+			["Other Ledger Update (reserveRequestWeight)", "Perps", "Perps", "-1 USDC", "--"],
+			["Other Ledger Update (reserveRequestWeight)", "Perps", "Perps", "0 USDC", "--"],
+		]);
+	});
+
 	it("paces ledger pages at the documented base weight within the shared history budget", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
 		mocks.subAccounts.mockResolvedValue([]);

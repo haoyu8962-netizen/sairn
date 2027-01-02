@@ -177,7 +177,9 @@ describe("exchange rejection texts", () => {
 		);
 		expect(
 			formatExchangeErrorText("Post only order would have immediately matched, bbo was 100.5@101.", translate),
-		).toBe("A Post Only order would have matched immediately. Best bid and offer: 100.5@101.");
+		).toBe(
+			"Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: 100.5@101.",
+		);
 	});
 
 	it("shows an unknown exchange text unchanged and in full", () => {

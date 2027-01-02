@@ -277,7 +277,7 @@ async function openView(page: Page, width: number, view: View) {
  */
 const MEASURED_COLUMNS: Partial<Record<string, readonly { index: number; lines: number }[]>> = {
 	positions: [{ index: 10, lines: 1 }],
-	"twap-current": [{ index: 6, lines: 1 }],
+	"twap-current": [{ index: 5, lines: 1 }],
 	"orders-history": [
 		{ index: 0, lines: 1 },
 		{ index: 2, lines: 1 },
@@ -403,7 +403,7 @@ function desktopTwapWaitingProblems(root: string) {
 		(row) => row.getBoundingClientRect().width > 0,
 	);
 	const waiting = rows.flatMap((row) => {
-		const text = row.querySelectorAll("td")[5]?.querySelector("span.whitespace-normal");
+		const text = row.querySelectorAll("td")[4]?.querySelector("span.whitespace-normal");
 		return text ? [{ row: row.getBoundingClientRect(), text: text.getBoundingClientRect(), label: text.textContent ?? "" }] : [];
 	});
 	if (waiting.length !== 1) return [`${waiting.length} waiting TWAP rows, expected 1`];

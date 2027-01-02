@@ -52,14 +52,14 @@ import { useTradingViewOverlayLines } from "./use-tradingview-overlay-lines";
 
 const CHART_READY_TIMEOUT_MS = 15_000;
 const CHART_READY_MAX_AUTO_RETRIES = 1;
+const HISTORY_RECOVERY_EXHAUSTED = "history-recovery-exhausted";
 const SYMBOL_SWITCH_RETRY_TIMEOUT_MS = 8_000;
 const SYMBOL_SWITCH_MAX_RETRIES = 1;
 const THEME_SWITCH_TIMEOUT_MS = 5_000;
 const LOCALE_STATE_SAVE_TIMEOUT_MS = 2_000;
 
-interface HistoryRateLimitState extends HistoryRequestIdentity {
+interface HistoryRateLimit {
 	phase: "recovering" | "waiting";
-	retryAt: number;
 }
 
 function cloneChartState(state: object): object | null {
@@ -126,8 +126,6 @@ export function TradingViewChart({
 	const chartReadyRef = useRef(false);
 	const hasCompletedInitialWidgetLoadRef = useRef(false);
 	const pendingDataResetRef = useRef(false);
-	const pendingRealtimeResetRef = useRef(false);
-	const failedHistoryStreamKeyRef = useRef<string | null>(null);
 	const hasLoadedHistoryRef = useRef(false);
 	const historyRecoveryExhaustedRef = useRef(false);
 	const historyTargetKeyRef = useRef(`${widgetSymbol}\u0000${interval}`);
@@ -214,7 +212,6 @@ export function TradingViewChart({
 	const requestLocaleSwitchRef = useRef<() => void>(() => {});
 	const requestNumericFormatSwitchRef = useRef<() => void>(() => {});
 	const requestDataResetRef = useRef<() => void>(() => {});
-	const requestRealtimeResetRef = useRef<() => void>(() => {});
 	const flushPendingRealtimeResetRef = useRef<() => void>(() => {});
 	const flushHistoryRecoveryRef = useRef<() => void>(() => {});
 	const reportDataResetFailureRef = useRef<() => void>(() => {});
@@ -225,8 +222,8 @@ export function TradingViewChart({
 	const [isInitializing, setIsInitializing] = useState(true);
 	const [retryNonce, setRetryNonce] = useState(0);
 	const [rateLimitedUntil, setRateLimitedUntil] = useState<number | null>(null);
-	const [historyRateLimit, setHistoryRateLimit] = useState<HistoryRateLimitState | null>(null);
-	const historyRateLimitRef = useRef<HistoryRateLimitState | null>(null);
+	const [historyRateLimit, setHistoryRateLimit] = useState<HistoryRateLimit | null>(null);
+	const historyRateLimitRef = useRef<HistoryRateLimit | null>(null);
 	if (!overlayControllerRef.current) overlayControllerRef.current = new TradingViewOverlayController();
 
 	useLayoutEffect(() => {
@@ -245,13 +242,10 @@ export function TradingViewChart({
 
 		const latest = latestHistoryRequestRef.current;
 		if (latest) {
-			if (identity.streamGeneration < latest.streamGeneration) return "stale";
-			if (identity.streamGeneration === latest.streamGeneration) {
-				if (identity.streamKey !== latest.streamKey) return "stale";
-				if (identity.requestId < latest.requestId) return "superseded";
+			if (identity.requestId < latest.requestId) {
+				return identity.streamKey === latest.streamKey ? "superseded" : "stale";
 			}
-			if (identity.streamGeneration > latest.streamGeneration) {
-				failedHistoryStreamKeyRef.current = null;
+			if (identity.streamKey !== latest.streamKey) {
 				hasLoadedHistoryRef.current = false;
 				historyRateLimitRef.current = null;
 				setHistoryRateLimit(null);
@@ -270,12 +264,11 @@ export function TradingViewChart({
 		historyTargetKeyRef.current = nextTargetKey;
 		historyTargetGenerationRef.current += 1;
 		latestHistoryRequestRef.current = null;
-		failedHistoryStreamKeyRef.current = null;
 		hasLoadedHistoryRef.current = false;
 		historyRateLimitRef.current = null;
 		setHistoryRateLimit(null);
 		resetHistoryRecoveryRef.current();
-		datafeedRef.current?.invalidateHistoryRequests?.();
+		datafeedRef.current?.resume();
 		resumeReadyWatchdogRef.current();
 	}, []);
 
@@ -412,6 +405,12 @@ export function TradingViewChart({
 			Math.max(0, attemptAtMs - Date.now()),
 		);
 		overlayRetryRef.current = { at: attemptAtMs, widgetEpoch, timeout };
+	};
+
+	const redrawMissingOverlays = () => {
+		if (!widgetRef.current) return;
+		overlayControllerRef.current?.forgetFailedCreations();
+		scheduleOverlayRetry(widgetRef.current, Date.now());
 	};
 
 	syncOverlaysRef.current = () => {
@@ -905,19 +904,9 @@ export function TradingViewChart({
 	const canRunRealtimeReset = () =>
 		activeRef.current && document.visibilityState !== "hidden" && navigator.onLine && getCandleGateRetryAt() === null;
 
-	requestRealtimeResetRef.current = () => {
-		if (!datafeedRef.current) return;
-		if (!canRunRealtimeReset()) {
-			pendingRealtimeResetRef.current = true;
-			return;
-		}
-		pendingRealtimeResetRef.current = false;
-		datafeedRef.current.resetRealtimeCache();
-	};
-
 	flushPendingRealtimeResetRef.current = () => {
 		flushHistoryRecoveryRef.current();
-		if (pendingRealtimeResetRef.current) requestRealtimeResetRef.current();
+		datafeedRef.current?.resume();
 		if (pendingDataResetRef.current && canRunRealtimeReset()) requestDataResetRef.current();
 	};
 
@@ -926,7 +915,7 @@ export function TradingViewChart({
 			subscribeWsReconnect((generation) => {
 				if (generation <= wsReconnectGenerationRef.current) return;
 				wsReconnectGenerationRef.current = generation;
-				requestRealtimeResetRef.current();
+				datafeedRef.current?.handleConnectionLoss();
 			}),
 		[],
 	);
@@ -1084,8 +1073,6 @@ export function TradingViewChart({
 			}
 			chartReadyRef.current = false;
 			pendingDataResetRef.current = false;
-			pendingRealtimeResetRef.current = false;
-			failedHistoryStreamKeyRef.current = null;
 			hasLoadedHistoryRef.current = false;
 			latestHistoryRequestRef.current = null;
 			historyRateLimitRef.current = null;
@@ -1120,17 +1107,14 @@ export function TradingViewChart({
 		};
 		const historyRecovery = createHistoryRecoveryController({
 			canRetry: () =>
-				!disposed &&
-				widgetEpochRef.current === widgetEpoch &&
-				widgetRef.current !== null &&
-				chartReadyRef.current &&
-				canRunRealtimeReset(),
+				!disposed && widgetEpochRef.current === widgetEpoch && widgetRef.current !== null && canRunRealtimeReset(),
 			onExhausted: () => {
 				historyRecoveryExhaustedRef.current = true;
-				if (!hasLoadedHistoryRef.current) {
-					handleFinalFailure("history-recovery-exhausted");
+				if (datafeedRef.current?.giveUpHistory()) {
+					handleFinalFailure(HISTORY_RECOVERY_EXHAUSTED);
 					return;
 				}
+				redrawMissingOverlays();
 				pendingDataResetRef.current = false;
 				historyRateLimitRef.current = null;
 				setHistoryRateLimit(null);
@@ -1138,8 +1122,8 @@ export function TradingViewChart({
 			},
 			onRetry: () => {
 				pendingDataResetRef.current = false;
-				pendingRealtimeResetRef.current = false;
-				if (datafeedRef.current?.resetRealtimeCache(failedHistoryStreamKeyRef.current ?? undefined)) return;
+				if (datafeedRef.current?.resume()) return;
+				if (datafeedRef.current?.resetRealtimeCache(latestHistoryRequestRef.current?.streamKey)) return;
 				const widget = widgetRef.current;
 				if (!widget) {
 					reportDataResetFailureRef.current();
@@ -1333,49 +1317,24 @@ export function TradingViewChart({
 						};
 					},
 					onRealtimeReset: () => requestDataResetRef.current(),
-					requestRealtimeReset: () => requestRealtimeResetRef.current(),
+					canRequest: canRunRealtimeReset,
+					isChartReady: () => chartReadyRef.current,
 					onHistoryError: (_error, historyStreamKey, identity) => {
 						if (datafeedRef.current !== datafeed) return;
 						if (classifyHistoryRequest(historyStreamKey, identity) !== "current") return;
 						if (historyRecoveryExhaustedRef.current) resetHistoryRecoveryRef.current();
-						failedHistoryStreamKeyRef.current = historyStreamKey ?? null;
-						const limitedRequest = historyRateLimitRef.current;
-						if (
-							identity &&
-							limitedRequest &&
-							limitedRequest.targetGeneration === identity.targetGeneration &&
-							limitedRequest.streamGeneration === identity.streamGeneration &&
-							limitedRequest.streamKey === identity.streamKey &&
-							identity.requestId >= limitedRequest.requestId
-						) {
-							const recoveringState = {
-								...limitedRequest,
-								requestId: identity.requestId,
-								phase: "recovering" as const,
-							};
-							historyRateLimitRef.current = recoveringState;
-							setHistoryRateLimit(recoveringState);
-							pendingDataResetRef.current = true;
+						if (historyRateLimitRef.current) {
+							historyRateLimitRef.current = { phase: "recovering" };
+							setHistoryRateLimit(historyRateLimitRef.current);
 						}
 						historyRecovery.handleFailure();
 					},
-					onHistoryRateLimit: (error, historyStreamKey, identity) => {
+					onHistoryRateLimit: (_error, historyStreamKey, identity) => {
 						if (datafeedRef.current !== datafeed) return;
 						if (classifyHistoryRequest(historyStreamKey, identity) !== "current") return;
 						if (historyRecoveryExhaustedRef.current) resetHistoryRecoveryRef.current();
-						const limitedRequest = historyRateLimitRef.current;
-						if (
-							limitedRequest &&
-							limitedRequest.targetGeneration === identity.targetGeneration &&
-							limitedRequest.streamGeneration === identity.streamGeneration &&
-							limitedRequest.streamKey === identity.streamKey &&
-							limitedRequest.requestId > identity.requestId
-						) {
-							return;
-						}
-						const waitingState = { ...identity, phase: "waiting" as const, retryAt: error.retryAt };
-						historyRateLimitRef.current = waitingState;
-						setHistoryRateLimit(waitingState);
+						historyRateLimitRef.current = { phase: "waiting" };
+						setHistoryRateLimit(historyRateLimitRef.current);
 						pauseReadyWatchdog();
 					},
 					onHistorySuccess: (historyStreamKey, identity) => {
@@ -1383,25 +1342,15 @@ export function TradingViewChart({
 						const requestState = classifyHistoryRequest(historyStreamKey, identity);
 						if (requestState === "stale") return;
 						hasLoadedHistoryRef.current = true;
+						redrawMissingOverlays();
 						if (requestState === "superseded") return;
-						const limitedRequest = historyRateLimitRef.current;
-						if (
-							identity &&
-							limitedRequest &&
-							limitedRequest.targetGeneration === identity.targetGeneration &&
-							limitedRequest.streamGeneration === identity.streamGeneration &&
-							limitedRequest.streamKey === identity.streamKey &&
-							identity.requestId >= limitedRequest.requestId
-						) {
+						if (historyRateLimitRef.current) {
 							historyRateLimitRef.current = null;
 							setHistoryRateLimit(null);
 							handlePageLifecycleChange();
 						}
-						if (failedHistoryStreamKeyRef.current !== null && historyStreamKey !== failedHistoryStreamKeyRef.current) {
-							return;
-						}
-						failedHistoryStreamKeyRef.current = null;
 						historyRecoveryExhaustedRef.current = false;
+						setInitError(null);
 						historyRecovery.handleSuccess();
 					},
 				});
@@ -1644,7 +1593,13 @@ export function TradingViewChart({
 						type="button"
 						className="rounded-xs border border-stroke-weak px-3 py-1.5 text-xs font-medium text-fg hover:bg-fill-hover"
 						onClick={() => {
-							beginWidgetRebuild();
+							if (initError !== HISTORY_RECOVERY_EXHAUSTED) {
+								beginWidgetRebuild();
+								return;
+							}
+							setInitError(null);
+							resetHistoryRecoveryRef.current();
+							datafeedRef.current?.resume();
 						}}
 					>
 						{t`Retry`}

@@ -303,10 +303,6 @@ msgstr "已開啟較新的訂單連結，這份 AI 草稿不再適用。請先�
 msgid "A position may be liquidated when the mark price reaches its liquidation price."
 msgstr "當標記價格達到強平價格時，部位可能會遭到強制平倉。"
 
-#: src/lib/errors/exchange-error-text.ts
-msgid "A Post Only order would have matched immediately. Best bid and offer: {bbo}."
-msgstr "此僅掛單委託因會立即成交而遭拒絕。最佳買賣價：{bbo}。"
-
 #: src/components/trade/tradebox/deposit/deposit-form.tsx
 msgid "A previous CCTP deposit is still being tracked. Do not resubmit the same transfer."
 msgstr "先前的 CCTP 存入仍在追蹤中。請勿重複送出同一筆轉帳。"
@@ -1496,17 +1492,8 @@ msgid "Chart"
 msgstr "圖表"
 
 #: src/components/trade/chart/datafeed.ts
-#: src/components/trade/chart/datafeed.ts
 msgid "Chart data could not be loaded"
 msgstr "無法載入圖表資料"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart data is temporarily rate limited"
-msgstr "圖表資料暫時受到速率限制"
-
-#: src/components/trade/chart/datafeed.ts
-msgid "Chart history request timed out"
-msgstr "圖表歷史資料請求逾時"
 
 #: src/components/trade/chart/chart-panel.tsx
 msgid "Chart views"
@@ -2086,6 +2073,10 @@ msgstr "連結行動裝置前，請先連結所選的主錢包。"
 #: src/components/vaults/vault-detail-view.tsx
 msgid "Connect the verified owner wallet to withdraw Vault equity."
 msgstr "請連結已驗證的所有者錢包以提領金庫淨值。"
+
+#: src/hooks/wallet/use-wallet-session.ts
+msgid "Connect the wallet with address {walletAddress}"
+msgstr "請連結地址為 {walletAddress} 的錢包"
 
 #: src/components/api-wallet/api-wallet-list.tsx
 msgid "Connect to view authorized API wallets"
@@ -3186,10 +3177,6 @@ msgstr "預估時間"
 msgid "Ethereum is a programmable blockchain for smart contracts and decentralized applications."
 msgstr "Ethereum 是用於智慧合約與去中心化應用程式的可程式化區塊鏈。"
 
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Every {TWAP_SUBORDER_INTERVAL_SECONDS} seconds"
-msgstr "每 {TWAP_SUBORDER_INTERVAL_SECONDS} 秒"
-
 #: src/lib/errors/definitions/order-input.ts
 msgid "Exceeds max size"
 msgstr "超過最大數量"
@@ -3204,10 +3191,6 @@ msgstr "已執行數量"
 #: src/components/trade/components/historical-order-price.tsx
 msgid "Execution"
 msgstr "執行"
-
-#: src/components/trade/positions/twap-tab.tsx
-msgid "Execution Interval"
-msgstr "執行間隔"
 
 #: src/components/trade/components/spot-swap-modal.tsx
 msgid "Execution is not guaranteed due to order book slippage. If slippage exceeds {DEFAULT_SWAP_SLIPPAGE_PERCENT}%, the swap may be partially filled."
@@ -6178,6 +6161,10 @@ msgstr "損益為正"
 #: src/domain/trade/order-confirmation.ts
 msgid "Post Only"
 msgstr "僅掛單"
+
+#: src/lib/errors/exchange-error-text.ts
+msgid "Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: {bbo}."
+msgstr "僅掛單委託與修改後的限價委託只能掛在訂單簿上。此價格會立即成交。最佳買賣價：{bbo}。"
 
 #: src/components/trade/tradebox/bridge/shared-ui.tsx
 msgid "Powered by <0/>"

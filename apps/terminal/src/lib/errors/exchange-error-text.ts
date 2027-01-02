@@ -66,7 +66,7 @@ const RULES: readonly ExchangeErrorRule[] = [
 		pattern: /^Post only order would have immediately matched, bbo was (.+?)\.?$/i,
 		describe: (match) => {
 			const bbo = match[1];
-			return msg`A Post Only order would have matched immediately. Best bid and offer: ${bbo}.`;
+			return msg`Post Only orders and edited limit orders can only rest in the order book. This price would have matched immediately. Best bid and offer: ${bbo}.`;
 		},
 	},
 	{

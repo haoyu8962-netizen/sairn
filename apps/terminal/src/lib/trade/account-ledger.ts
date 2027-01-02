@@ -601,6 +601,14 @@ function buildRuntimeAccountLedgerRow(
 	if (delta.type === "hip3LiquidatorWithdraw" || delta.type === "hip3LiquidatorWithdrawal") {
 		return createRuntimeRow(base, "hip3LiquidatorWithdrawal", amount, token, location);
 	}
+	if (delta.type === "reserveRequestWeight") {
+		// Always a cost, while the docs do not say which sign its amount carries.
+		const cost = negate(amount.replace("-", ""));
+		return {
+			...createRuntimeRow(base, "other", cost, token, PERPS_LOCATION),
+			rawType: "reserveRequestWeight",
+		};
+	}
 	return null;
 }
 
