@@ -1064,6 +1064,27 @@ describe("recovery of chart series", () => {
 			},
 		);
 
+		it.each([
+			["come after 8 seconds", 8_000],
+			["never come", Number.POSITIVE_INFINITY],
+		])("draws the lines of a position with the candles when the bar its first load lacks %s", async (_when, ms) => {
+			exchange.overlayLines = [{ key: "position", kind: "position", label: "Long", price: 61_000, side: "buy" }];
+			await show("BTC", "1");
+			const failsUntil = Date.now() + ms;
+			exchange.failure = (params) => (Date.now() < failsUntil ? failOlder(params) : undefined);
+			await show("HYPE", "1");
+			expect(FakeLibrary.current.cachedBars).toHaveLength(FIRST_LOAD_BARS - 1);
+			expect(FakeLibrary.current.shownBars).toEqual([]);
+
+			for (let waited = 0; waited < 30_000 && FakeLibrary.current.shownBars.length === 0; waited += 100) {
+				await advance(100);
+			}
+			await advance(20);
+
+			expect(FakeLibrary.current.shownBars.length).toBeGreaterThanOrEqual(FIRST_LOAD_BARS - 1);
+			expect(FakeLibrary.current.lines).toEqual(["Long"]);
+		});
+
 		it("shows a series the chart left meanwhile without waiting for its older bars for good", async () => {
 			await show("BTC", "1");
 			exchange.failure = failOlder;

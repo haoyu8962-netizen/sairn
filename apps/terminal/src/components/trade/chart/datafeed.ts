@@ -99,24 +99,11 @@ function createHistoryTimeoutError(): Error {
 	return error;
 }
 
-function createDatafeedDestroyedError(): Error {
-	const error = new Error("Chart datafeed destroyed");
+// The datafeed was destroyed, or the market was left before the chart was ready.
+function createHistoryAbortedError(): Error {
+	const error = new Error("Chart history request aborted");
 	error.name = "AbortError";
 	return error;
-}
-
-function createHistoryTargetLeftError(): Error {
-	const error = new Error("Chart market or interval left");
-	error.name = "AbortError";
-	return error;
-}
-
-function cloneBar(bar: Bar): Bar {
-	return { ...bar };
-}
-
-function cloneBars(bars: Bar[]): Bar[] {
-	return bars.map(cloneBar);
 }
 
 function getDexForCoin(coin: string): string | undefined {
@@ -186,7 +173,7 @@ async function fetchBars(
 	timeoutMs = CHART_HISTORY_REQUEST_TIMEOUT_MS,
 	canJoin = true,
 ): Promise<FetchBarsResult> {
-	if (requestContext.isDestroyed()) throw createDatafeedDestroyedError();
+	if (requestContext.isDestroyed()) throw createHistoryAbortedError();
 	if (timeoutMs <= 0) throw createHistoryTimeoutError();
 
 	const activeRequest: ActiveHistoryRequest = {
@@ -217,7 +204,7 @@ async function fetchBars(
 }
 
 async function waitForHistoryRetry(waitMs: number, requestContext: HistoryRequestContext): Promise<void> {
-	if (requestContext.isDestroyed()) throw createDatafeedDestroyedError();
+	if (requestContext.isDestroyed()) throw createHistoryAbortedError();
 	if (waitMs <= 0) return;
 
 	await new Promise<void>((resolve, reject) => {
@@ -395,7 +382,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			for (const timeoutId of pendingCallbacks) clearTimeout(timeoutId);
 			pendingCallbacks.clear();
 
-			const destroyedError = createDatafeedDestroyedError();
+			const destroyedError = createHistoryAbortedError();
 			for (const request of activeHistoryRequests) {
 				if (request.timeoutId !== null) clearTimeout(request.timeoutId);
 				request.timeoutId = null;
@@ -421,7 +408,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 
 		resume: () => {
 			if (isHoldingChartBack()) {
-				for (const request of activeHistoryRequests) request.reject(createHistoryTargetLeftError());
+				for (const request of activeHistoryRequests) request.reject(createHistoryAbortedError());
 			}
 			if (!canRequest()) return false;
 			for (const series of seriesByKey.values()) series.resume();
@@ -569,7 +556,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			};
 
 			const load = async (): Promise<{ bars: Bar[]; noData: boolean; sentAt: number }> => {
-				if (isHoldingChartBack()) throw createHistoryTargetLeftError();
+				if (isHoldingChartBack()) throw createHistoryAbortedError();
 				const fromMs = Math.max(0, Math.floor(periodParams.from * 1000));
 				// A first load ends at the present, which has moved on when a parked one is sent again. In whole seconds, as in
 				// the library's range, so that two charts that ask for the same range at once share one request.
@@ -622,7 +609,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 							}
 							const lastBar = bars.at(-1);
 							if (lastBar || periodParams.firstDataRequest) series.load(lastBar && { ...lastBar }, sentAt);
-							onResult(cloneBars(bars), { noData });
+							onResult(bars, { noData });
 						});
 					},
 					(error: unknown) => {
@@ -660,8 +647,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		) => {
 			if (destroyed) return;
 			const interval = resolutionToInterval(resolution);
-			const barMs = resolutionToBarMs(resolution);
-			if (!interval || !barMs) return;
+			if (!interval) return;
 
 			const coin = coinFromLibrarySymbol(symbolInfo);
 			if (!coin) return;
