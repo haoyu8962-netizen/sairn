@@ -46,6 +46,7 @@ function setup(seen?: { time: number }) {
 		exchange: (...bars: Bar[]) => {
 			for (const item of bars) exchange.set(item.time, item);
 		},
+		exchanges: exchange,
 		fetchFrom,
 		library,
 		load: (...bars: Bar[]) => {
@@ -753,6 +754,99 @@ describe("candle series", () => {
 			expect(current.fetchFrom).not.toHaveBeenCalled();
 		},
 	);
+
+	it.each([
+		["had one bar", 1],
+		["was empty", 0],
+	])("repairs an open chart that %s when the answer to an earlier series shows a newer bar", async (_state, loaded) => {
+		const seen = { time: 0 };
+		const candles = [bar(0, 101, 1), bar(1, 110, 1), bar(2, 120, 1)];
+		const earlier = setup(seen);
+		earlier.exchange(...candles);
+		earlier.load(...candles.slice(0, loaded));
+		earlier.open();
+		earlier.series.interrupt();
+		earlier.series.close();
+
+		const chart = setup(seen);
+		chart.exchange(...candles);
+		chart.load(...candles.slice(0, loaded));
+		chart.open();
+		expect(chart.requests).toHaveLength(0);
+		chart.state.canRequest = false;
+		await earlier.requests[0]?.answer();
+		expect(chart.requests).toHaveLength(0);
+		chart.state.canRequest = true;
+		chart.series.resume();
+		chart.series.resume();
+		expect(chart.requests).toHaveLength(1);
+		await chart.requests[0]?.answer();
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+		expect(chart.library).toEqual(candles);
+		expect(chart.requests).toHaveLength(1);
+		chart.series.resume();
+		expect(chart.requests).toHaveLength(1);
+	});
+
+	it("repairs a chart whose first repair answers last and shows a bar the second one lacked", async () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.exchange(bar(0, 101, 1), bar(1, 110, 1));
+		chart.series.interrupt();
+		chart.exchanges.delete(bar(1, 0, 0).time);
+		chart.series.interrupt();
+		chart.exchange(bar(1, 110, 1));
+		await chart.requests[1]?.answer();
+		expect(chart.library).toEqual([bar(0, 101, 1)]);
+
+		await chart.requests[0]?.answer();
+		await chart.requests[2]?.answer();
+		expect(chart.library).toEqual([bar(0, 101, 1), bar(1, 110, 1)]);
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+		expect(chart.requests).toHaveLength(3);
+	});
+
+	it("keeps the order of the bars when a frame follows the late answer of an earlier series", async () => {
+		const seen = { time: 0 };
+		const earlier = setup(seen);
+		earlier.exchange(bar(0, 101, 1), bar(1, 110, 1));
+		earlier.load(bar(0, 101, 1));
+		earlier.open();
+		earlier.series.interrupt();
+		earlier.series.close();
+
+		const chart = setup(seen);
+		chart.exchange(bar(0, 105, 2), bar(1, 110, 1));
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.series.push(bar(0, 102, 1));
+		await earlier.requests[0]?.answer();
+		chart.series.push(bar(1, 111, 2));
+		expect(chart.library).toEqual([bar(0, 102, 1)]);
+		await chart.requests[0]?.answer();
+
+		expect(chart.library).toEqual([bar(0, 105, 2), bar(1, 111, 2)]);
+		expect(chart.requests).toHaveLength(1);
+	});
+
+	it("asks nothing when the late answer of an earlier series shows nothing newer", async () => {
+		const seen = { time: 0 };
+		const earlier = setup(seen);
+		earlier.exchange(bar(0, 101, 1));
+		earlier.load(bar(0, 101, 1));
+		earlier.open();
+		earlier.series.interrupt();
+		earlier.series.close();
+		const chart = setup(seen);
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		await earlier.requests[0]?.answer();
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+		expect(chart.fetchFrom).not.toHaveBeenCalled();
+	});
 
 	it.each([0, 1, 3])(
 		"goes on after the library throws on candle %i, as an indicator without its own data does",

@@ -534,6 +534,26 @@ const scenarios = {
 		await hasNoError("no error covers the chart");
 	},
 
+	"a slow device opens a market again before the repair of its last visit is answered": async (chart) => {
+		const { call, hasNoError, loaded, sends, showsNewest } = chart;
+		await call("setDeviceLead", -20 * MINUTE);
+		await call("setMarket", "HYPE");
+		await loaded("HYPE", "1");
+		// The library still holds the market it left, and releases it 10 s after that.
+		await pause(6_000);
+		await call("setHeld", { coin: "BTC" });
+		await sends("the reconnect asks for the missing bars", () => call("reconnect"));
+		await pause(6_000);
+		await call("setHeld");
+		await sends("the return loads the market again", () => call("setMarket", "BTC"));
+		const { newest } = await loaded("BTC", "1");
+		const bar = await call("openBar", "1m");
+		check(newest < bar - 15 * MINUTE, "the slow device ends its load too early", { newest, bar });
+		await call("release");
+		await showsNewest("the newest candle is there without a trade", bar, QUIET);
+		await hasNoError("no error covers the chart");
+	},
+
 	"the chart is built again without candles and another market is picked": leaveAfterFailedRebuild(() => pause(500)),
 
 	"the chart is built again without candles and another market is picked after the error": leaveAfterFailedRebuild(

@@ -3249,6 +3249,36 @@ describe("TradingView datafeed recovery", () => {
 		},
 	);
 
+	it.each(["before", "after"])(
+		"adds the candles a slow device missed when the repair of an earlier visit answers %s the chart is open again",
+		async (order) => {
+			const coin = nextMarket();
+			const { datafeed } = createChart();
+			const symbol = await resolveMarket(datafeed, coin);
+			load(datafeed, symbol);
+			await requests[0]?.answer(minute(0, 101, 1));
+			subscribe(datafeed, symbol);
+			vi.setSystemTime(start + minuteMs);
+			datafeed.handleConnectionLoss();
+			datafeed.unsubscribeBars("main");
+			const candles = Array.from({ length: 21 }, (_, index) => minute(index + 1, 102 + index, 2));
+			const answerEarlierVisit = () => requests[1]?.answer(minute(0, 101, 1), ...candles);
+			if (order === "before") await answerEarlierVisit();
+
+			const to = start / 1_000 + 120;
+			load(datafeed, symbol, { ...firstLoad, from: to - 60, to });
+			await requests[2]?.answer(minute(1, 102, 2));
+			const view = subscribe(datafeed, symbol);
+			if (order === "after") await answerEarlierVisit();
+			expect(requests[3]).toMatchObject({ startTime: start + minuteMs });
+			await requests[3]?.answer(...candles);
+			await vi.advanceTimersByTimeAsync(minuteMs);
+
+			expect(view.bars).toEqual(candles.map((_, index) => minuteBar(index + 1, 102 + index, 2)));
+			expect(requests).toHaveLength(4);
+		},
+	);
+
 	it("holds one parked first load per market, however often it is opened and fails", async () => {
 		const coins = Array.from({ length: 20 }, nextMarket);
 		let shown = "OTHER";
