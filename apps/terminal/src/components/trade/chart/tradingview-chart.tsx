@@ -126,7 +126,6 @@ export function TradingViewChart({
 	const chartReadyRef = useRef(false);
 	const hasCompletedInitialWidgetLoadRef = useRef(false);
 	const pendingDataResetRef = useRef(false);
-	const failedHistoryStreamKeyRef = useRef<string | null>(null);
 	const hasLoadedHistoryRef = useRef(false);
 	const historyRecoveryExhaustedRef = useRef(false);
 	const historyTargetKeyRef = useRef(`${widgetSymbol}\u0000${interval}`);
@@ -247,7 +246,6 @@ export function TradingViewChart({
 				return identity.streamKey === latest.streamKey ? "superseded" : "stale";
 			}
 			if (identity.streamKey !== latest.streamKey) {
-				failedHistoryStreamKeyRef.current = null;
 				hasLoadedHistoryRef.current = false;
 				historyRateLimitRef.current = null;
 				setHistoryRateLimit(null);
@@ -266,7 +264,6 @@ export function TradingViewChart({
 		historyTargetKeyRef.current = nextTargetKey;
 		historyTargetGenerationRef.current += 1;
 		latestHistoryRequestRef.current = null;
-		failedHistoryStreamKeyRef.current = null;
 		hasLoadedHistoryRef.current = false;
 		historyRateLimitRef.current = null;
 		setHistoryRateLimit(null);
@@ -408,6 +405,12 @@ export function TradingViewChart({
 			Math.max(0, attemptAtMs - Date.now()),
 		);
 		overlayRetryRef.current = { at: attemptAtMs, widgetEpoch, timeout };
+	};
+
+	const redrawMissingOverlays = () => {
+		if (!widgetRef.current) return;
+		overlayControllerRef.current?.forgetFailedCreations();
+		scheduleOverlayRetry(widgetRef.current, Date.now());
 	};
 
 	syncOverlaysRef.current = () => {
@@ -1070,7 +1073,6 @@ export function TradingViewChart({
 			}
 			chartReadyRef.current = false;
 			pendingDataResetRef.current = false;
-			failedHistoryStreamKeyRef.current = null;
 			hasLoadedHistoryRef.current = false;
 			latestHistoryRequestRef.current = null;
 			historyRateLimitRef.current = null;
@@ -1112,6 +1114,7 @@ export function TradingViewChart({
 					handleFinalFailure(HISTORY_RECOVERY_EXHAUSTED);
 					return;
 				}
+				redrawMissingOverlays();
 				pendingDataResetRef.current = false;
 				historyRateLimitRef.current = null;
 				setHistoryRateLimit(null);
@@ -1120,7 +1123,7 @@ export function TradingViewChart({
 			onRetry: () => {
 				pendingDataResetRef.current = false;
 				if (datafeedRef.current?.resume()) return;
-				if (datafeedRef.current?.resetRealtimeCache(failedHistoryStreamKeyRef.current ?? undefined)) return;
+				if (datafeedRef.current?.resetRealtimeCache(latestHistoryRequestRef.current?.streamKey)) return;
 				const widget = widgetRef.current;
 				if (!widget) {
 					reportDataResetFailureRef.current();
@@ -1320,7 +1323,6 @@ export function TradingViewChart({
 						if (datafeedRef.current !== datafeed) return;
 						if (classifyHistoryRequest(historyStreamKey, identity) !== "current") return;
 						if (historyRecoveryExhaustedRef.current) resetHistoryRecoveryRef.current();
-						failedHistoryStreamKeyRef.current = historyStreamKey ?? null;
 						if (historyRateLimitRef.current) {
 							historyRateLimitRef.current = { phase: "recovering" };
 							setHistoryRateLimit(historyRateLimitRef.current);
@@ -1339,21 +1341,14 @@ export function TradingViewChart({
 						if (datafeedRef.current !== datafeed) return;
 						const requestState = classifyHistoryRequest(historyStreamKey, identity);
 						if (requestState === "stale") return;
-						if (!hasLoadedHistoryRef.current && widgetRef.current) {
-							overlayControllerRef.current?.forgetFailedCreations();
-							scheduleOverlayRetry(widgetRef.current, Date.now());
-						}
 						hasLoadedHistoryRef.current = true;
+						redrawMissingOverlays();
 						if (requestState === "superseded") return;
 						if (historyRateLimitRef.current) {
 							historyRateLimitRef.current = null;
 							setHistoryRateLimit(null);
 							handlePageLifecycleChange();
 						}
-						if (failedHistoryStreamKeyRef.current !== null && historyStreamKey !== failedHistoryStreamKeyRef.current) {
-							return;
-						}
-						failedHistoryStreamKeyRef.current = null;
 						historyRecoveryExhaustedRef.current = false;
 						setInitError(null);
 						historyRecovery.handleSuccess();

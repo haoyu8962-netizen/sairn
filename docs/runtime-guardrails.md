@@ -867,8 +867,9 @@ mobile regressions.
     indicators and drawings nor takes another market, so a chart built
     again for a new language or number format would lose unsaved work when its market
     fails to load. For the same reason a request is answered with "no data" at once
-    when the user picks another market before the chart is ready: waiting for it would
-    keep the new market blank for up to the 12 seconds of its timeout.
+    when the user picks another market before the chart is ready, also after picking
+    the first one again: waiting for it would keep the new market blank for up to the
+    12 seconds of its timeout.
     Only a chart whose first load gets no answer at all within 15 seconds is rebuilt,
     once.
   - A parked first load of a market that is left stays until that market is shown
@@ -878,7 +879,10 @@ mobile regressions.
   - Limits: live bars stand still while an older-history request is being retried,
     because the chart waits for the older bars and shows both together; once it is
     given up, scrolling left loads nothing more until the series is dropped
-    (about ten seconds after leaving it) or the page reloads. A series left during
+    (about ten seconds after leaving it) or the page reloads. A first load that
+    brings fewer candles than the library asked for, as always on 1 minute, is drawn
+    only after the older-history request that follows it: while that one fails, the
+    chart is empty, for about 20 seconds, and then shows what it has. A series left during
     such a request is dropped only after it is shown and left again, and costs one
     snapshot per reconnect until then.
     A trade between the snapshot and the start of the stream, when they are less
@@ -896,10 +900,11 @@ mobile regressions.
   It starts its own server, needs the installed library and a Playwright browser,
   reaches nothing beyond loopback, exits non-zero on a failure and is not in CI.
 - The library draws no shape while its main series has no candle, so a line that
-  could not be drawn is tried again after longer and longer waits. The first history
-  that loads for a market ends those waits (`forgetFailedCreations`): position,
-  liquidation and order lines come back with the candles, not up to half a minute
-  later.
+  could not be drawn is tried again after longer and longer waits. Every history
+  answer for the market on screen ends those waits (`forgetFailedCreations`), and so
+  does giving up its older history: position, liquidation and order lines come back
+  with the candles, not up to half a minute later. The first answer alone is not
+  enough, because on 1 minute the library draws nothing before the second.
 - Overlay line text comes from translated labels and the number formatters
   (`use-tradingview-overlay-lines.ts`); the position size goes through
   `formatDecimalString`, never `Big#toString`.

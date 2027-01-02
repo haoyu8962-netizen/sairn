@@ -28,18 +28,13 @@ export type SubscribeContext = {
 	onResetListeners: () => void;
 };
 
-export function clearReconnectTimer(runtime: StreamRuntime): void {
-	if (runtime.reconnectTimer) {
-		clearTimeout(runtime.reconnectTimer);
-		runtime.reconnectTimer = undefined;
-	}
-}
-
-export function clearCooldownTimer(runtime: StreamRuntime): void {
-	if (runtime.cooldownTimer) {
-		clearTimeout(runtime.cooldownTimer);
-		runtime.cooldownTimer = undefined;
-	}
+export function clearTimers(runtime: StreamRuntime): void {
+	clearTimeout(runtime.reconnectTimer);
+	clearTimeout(runtime.cooldownTimer);
+	clearTimeout(runtime.releaseTimer);
+	runtime.reconnectTimer = undefined;
+	runtime.cooldownTimer = undefined;
+	runtime.releaseTimer = undefined;
 }
 
 export function runUnsubscribe(subscription?: ISubscription): void {

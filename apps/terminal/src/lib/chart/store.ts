@@ -2,8 +2,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Bar, SubscribeBarsCallback } from "@/types/charting_library";
 import type { CandleInterval } from "./resolution";
 import {
-	clearCooldownTimer,
-	clearReconnectTimer,
+	clearTimers,
 	runUnsubscribe,
 	type StreamRuntime,
 	type SubscribeContext,
@@ -45,13 +44,6 @@ function streamKey(coin: string, interval: CandleInterval): string {
 export function createCandleStore(): CandleStore {
 	const runtime = new Map<string, StreamRuntime>();
 
-	const clearReleaseTimer = (entry: StreamRuntime) => {
-		if (entry.releaseTimer) {
-			clearTimeout(entry.releaseTimer);
-			entry.releaseTimer = undefined;
-		}
-	};
-
 	return createStore<CandleStoreState>((set, get) => {
 		const releaseStream = (key: string) => {
 			const stream = get().streams[key];
@@ -67,9 +59,7 @@ export function createCandleStore(): CandleStore {
 			const runtimeEntry = runtime.get(key);
 			if (!runtimeEntry) return;
 
-			clearReleaseTimer(runtimeEntry);
-			clearReconnectTimer(runtimeEntry);
-			clearCooldownTimer(runtimeEntry);
+			clearTimers(runtimeEntry);
 
 			const subscription = runtimeEntry.subscription;
 			runtimeEntry.subscription = undefined;
@@ -105,9 +95,7 @@ export function createCandleStore(): CandleStore {
 					runtime.set(key, runtimeEntry);
 				}
 
-				clearReleaseTimer(runtimeEntry);
-				clearReconnectTimer(runtimeEntry);
-				clearCooldownTimer(runtimeEntry);
+				clearTimers(runtimeEntry);
 
 				const ctx: SubscribeContext = {
 					key,
@@ -139,9 +127,7 @@ export function createCandleStore(): CandleStore {
 				if (runtimeEntry.subscription || runtimeEntry.promise) {
 					setTimeout(() => {
 						const stream = get().streams[key];
-						const current = stream?.listeners.get(listenerId);
-						if (!stream || !current || current.onTick !== onTick || current.onResetCache !== onResetCache) return;
-						if (stream.lastBar) current.onTick(stream.lastBar);
+						if (stream?.lastBar && stream.listeners.get(listenerId)?.onTick === onTick) onTick(stream.lastBar);
 					}, 0);
 					return;
 				}
@@ -161,9 +147,7 @@ export function createCandleStore(): CandleStore {
 
 				const runtimeEntry = runtime.get(key);
 				if (!runtimeEntry) return;
-				clearReconnectTimer(runtimeEntry);
-				clearCooldownTimer(runtimeEntry);
-				clearReleaseTimer(runtimeEntry);
+				clearTimers(runtimeEntry);
 				runtimeEntry.releaseTimer = setTimeout(() => releaseStream(key), STREAM_RELEASE_DELAY_MS);
 			},
 

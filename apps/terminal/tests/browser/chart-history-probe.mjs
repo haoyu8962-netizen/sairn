@@ -606,6 +606,29 @@ const scenarios = {
 		);
 	},
 
+	// On one minute the library always lacks one bar after a first load, and draws nothing until it has an answer for it.
+	"the line of a position follows the candles when the bar a first load lacks never comes": async (chart) => {
+		const { call, hasNoError, loaded } = chart;
+		await call("setPositionLine", QUIET_HYPE[3]);
+		await call("setFailing", { coin: "HYPE", older: true });
+		await call("setMarket", "HYPE");
+		await until(
+			"the candles of the first load are drawn",
+			() => call("readBars"),
+			({ market, size }) => market === "HYPE" && size > 0,
+			ERROR_TIMEOUT_MS,
+		);
+		await until(
+			"the line is drawn",
+			() => call("countWork"),
+			([, drawings]) => drawings === 1,
+			1_500,
+		);
+		await call("setFailing");
+		await loaded("HYPE", "1");
+		await hasNoError("no error covers the chart");
+	},
+
 	"Retry is pressed just after the page came back and failed again": async (chart) => {
 		const { addWork, call, failed, hasNoError, keepsWork, loaded, page, retry } = chart;
 		await addWork();
