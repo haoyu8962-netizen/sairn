@@ -18,6 +18,7 @@ const YEAR_HIGH_STUDY = "52 Week High/Low";
 const frames = new Set<Element>();
 let selectMarket: (name: string) => void = () => {};
 let selectLocale: (locale: "en" | "zh") => void = () => {};
+let showChart: (isShown: boolean) => void = () => {};
 
 new MutationObserver(() => {
 	for (const frame of document.querySelectorAll('iframe[id^="tradingview_"]')) frames.add(frame);
@@ -97,6 +98,7 @@ const probe = {
 			.setVisibleRange(range)
 			.catch(() => {});
 	},
+	setActive: (isShown: boolean) => showChart(isShown),
 	setLocale: (locale: "en" | "zh") => selectLocale(locale),
 	setMarket: (name: string) => selectMarket(name),
 	setResolution: (resolution: string) => void getChart().setResolution(resolution as ResolutionString),
@@ -112,11 +114,14 @@ window.chartProbe = probe;
 function Fixture() {
 	const [name, setName] = useState("BTC");
 	const [locale, setLocale] = useState<"en" | "zh">("en");
+	const [active, setActive] = useState(true);
 	selectMarket = setName;
 	selectLocale = setLocale;
+	showChart = setActive;
 	return (
 		<div style={{ width: 1200, height: 700 }}>
 			<TradingViewChart
+				active={active}
 				symbol={MARKETS[name].name}
 				market={MARKETS[name]}
 				interval="1"

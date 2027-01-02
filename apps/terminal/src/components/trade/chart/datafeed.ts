@@ -105,6 +105,12 @@ function createDatafeedDestroyedError(): Error {
 	return error;
 }
 
+function createHistoryTargetLeftError(): Error {
+	const error = new Error("Chart market or interval left");
+	error.name = "AbortError";
+	return error;
+}
+
 function cloneBar(bar: Bar): Bar {
 	return { ...bar };
 }
@@ -233,9 +239,7 @@ function clampCountBack(periodParams: PeriodParams): number {
 }
 
 function getHistoryRequestFromMs(fromMs: number, toMs: number, barMs: number, countBack: number): number {
-	const earliestCountBackBarMs = Math.max(0, toMs - countBack * barMs);
-	const earliestApiBarMs = Math.max(0, toMs - HYPERLIQUID_MAX_CANDLES * barMs);
-	return Math.max(earliestApiBarMs, Math.min(fromMs, earliestCountBackBarMs));
+	return Math.max(0, Math.min(fromMs, toMs - countBack * barMs));
 }
 
 function selectHistoryBars(bars: Bar[], fromMs: number, countBack: number): Bar[] {
@@ -308,6 +312,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const pendingCallbacks = new Set<ReturnType<typeof setTimeout>>();
 	const exhaustedHistoryByStream = new Map<string, number>();
 	const seriesByKey = new Map<string, CandleSeries>();
+	const seenByKey = new Map<string, { time: number }>();
 	const parkedHistoryRequests = new Map<
 		() => void,
 		{ coin: string; resolution: ResolutionString; skip?: () => void }
@@ -333,6 +338,9 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		const target = options.getHistoryTarget?.();
 		return !target || normalizeChartSymbolKey(coin) === normalizeChartSymbolKey(target.coin);
 	};
+	// Until its first load is answered the chart keeps the market and the interval it was built with.
+	const builtTargetGeneration = getHistoryTargetGeneration();
+	const isHoldingChartBack = () => !isChartReady() && getHistoryTargetGeneration() !== builtTargetGeneration;
 	const matchesHistoryTarget = (coin: string, resolution: ResolutionString) => {
 		const target = options.getHistoryTarget?.();
 		return (
@@ -366,8 +374,11 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const getSeries = (key: string, coin: string, interval: CandleInterval): CandleSeries => {
 		let series = seriesByKey.get(key);
 		if (!series) {
+			const seen = seenByKey.get(key) ?? { time: 0 };
+			seenByKey.set(key, seen);
 			series = createCandleSeries({
 				canRequest,
+				seen,
 				fetchFrom: async (time) =>
 					(await fetchBars(coin, interval, time, NEWEST_CANDLE_END_MS, historyRequestContext, undefined, false)).bars,
 			});
@@ -409,11 +420,14 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		},
 
 		resume: () => {
+			if (isHoldingChartBack()) {
+				for (const request of activeHistoryRequests) request.reject(createHistoryTargetLeftError());
+			}
 			if (!canRequest()) return false;
 			for (const series of seriesByKey.values()) series.resume();
 			let didRetry = false;
 			for (const [retry, { coin }] of [...parkedHistoryRequests]) {
-				if (isChartReady() && !isTargetMarket(coin)) continue;
+				if (!isTargetMarket(coin)) continue;
 				parkedHistoryRequests.delete(retry);
 				retry();
 				didRetry = true;
@@ -424,11 +438,11 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		giveUpHistory: () => {
 			let isFirstLoadMissing = false;
 			for (const [retry, { coin, resolution, skip }] of [...parkedHistoryRequests]) {
-				if (isChartReady() && !isTargetMarket(coin)) continue;
+				if (!isTargetMarket(coin)) continue;
 				if (skip) {
 					parkedHistoryRequests.delete(retry);
 					skip();
-				} else if (!isChartReady() || matchesHistoryTarget(coin, resolution)) {
+				} else if (matchesHistoryTarget(coin, resolution)) {
 					isFirstLoadMissing = true;
 				}
 			}
@@ -548,13 +562,14 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			nextHistoryRequestId += 1;
 			const requestId = nextHistoryRequestId;
 			const report = (callback: (identity: HistoryRequestIdentity) => void) => {
-				if (isChartReady() && !matchesHistoryTarget(coin, resolution)) return;
+				if (!matchesHistoryTarget(coin, resolution)) return;
 				try {
 					callback({ requestId, streamKey: historyStreamKey, targetGeneration: getHistoryTargetGeneration() });
 				} catch {}
 			};
 
 			const load = async (): Promise<{ bars: Bar[]; noData: boolean; sentAt: number }> => {
+				if (isHoldingChartBack()) throw createHistoryTargetLeftError();
 				const fromMs = Math.max(0, Math.floor(periodParams.from * 1000));
 				// A first load ends at the present, which has moved on when a parked one is sent again. In whole seconds, as in
 				// the library's range, so that two charts that ask for the same range at once share one request.
@@ -612,14 +627,18 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 					},
 					(error: unknown) => {
 						if (destroyed) return;
-						const parked = {
-							coin,
-							resolution,
-							skip: periodParams.firstDataRequest ? undefined : () => onResult([], { noData: !isEmptied() }),
-						};
+						// Until its first load is answered the chart is not ready: it keeps the studies and drawings it was given to
+						// itself and takes no other market. So it gets an empty answer, and the series loads again once it is used.
+						const skip = () => onResult([], { noData: !isEmptied() });
+						if (!isChartReady()) {
+							series.reloadOnceOpen();
+							resolveAsync(skip);
+							return;
+						}
+						const parked = { coin, resolution, skip: periodParams.firstDataRequest ? undefined : skip };
 						parkedHistoryRequests.set(run, parked);
 						report((identity) => options.onHistoryError?.(error, historyStreamKey, identity));
-						if (!isChartReady() || matchesHistoryTarget(coin, resolution)) return;
+						if (matchesHistoryTarget(coin, resolution)) return;
 						// Until an indicator has its data, the chart asks for at most one more range of its own older history.
 						resolveAsync(() => {
 							if (!canRequest() || !isTargetMarket(coin) || parkedHistoryRequests.get(run) !== parked) return;

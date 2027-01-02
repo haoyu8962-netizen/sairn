@@ -178,14 +178,14 @@ async function openChart(outsideRequests) {
 				([studies, drawings]) => studies === 2 && drawings === 1,
 			);
 		},
-		keepsWork: async () => {
+		keepsWork: async (built = 1) => {
 			await until(
 				"the study and the drawing are kept",
 				() => call("countWork"),
 				([studies, drawings]) => studies === 2 && drawings === 1,
 			);
 			const widgets = await call("countWidgets");
-			check(widgets === 1, "one widget lives through the whole scenario", widgets);
+			check(widgets === built, "no other widget was built", widgets);
 		},
 		retry: () => page.getByRole("alert").getByRole("button", { name: "Retry" }).click({ timeout: ERROR_TIMEOUT_MS }),
 		hasNoError: async (step) => {
@@ -221,6 +221,25 @@ function returnSoonAfterEmptyLoad(resolution, interval, barMs) {
 		const asked = (await call("requests")).filter((request) => request === `HYPE ${interval}`).length;
 		check(asked === 3, "the market is asked about once more", asked);
 		await hasNoError("no error covers the chart");
+	};
+}
+
+// A new language builds the chart again with its saved studies and drawings, and its first load then fails.
+function leaveAfterFailedRebuild(leavesAt) {
+	return async (chart) => {
+		const { addWork, call, failed, hasNoError, keepsWork, loaded } = chart;
+		await addWork();
+		await call("setFailing", { coin: "BTC" });
+		await call("setLocale", "zh");
+		await failed(1);
+		await leavesAt(chart);
+		await call("setMarket", "HYPE");
+		await loaded("HYPE", "1");
+		await hasNoError("no error covers the other market");
+		await call("setFailing");
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await keepsWork(2);
 	};
 }
 
@@ -502,6 +521,111 @@ const scenarios = {
 		await pause(5_000);
 		check((await call("requests")).length === asked, "nothing is loaded again", await call("requests"));
 		await hasNoError("no error covers the chart");
+	},
+
+	"a slow device clock and an outage longer than one snapshot": async (chart) => {
+		const { advance, call, hasNoError, showsNewest } = chart;
+		await call("setDeviceLead", -20 * MINUTE);
+		await call("setOffline", true);
+		await advance(5_020 * MINUTE);
+		await call("setOffline", false);
+		await call("reconnect");
+		await showsNewest("the newest candle is there without a trade", await call("openBar", "1m"), QUIET);
+		await hasNoError("no error covers the chart");
+	},
+
+	"the chart is built again without candles and another market is picked": leaveAfterFailedRebuild(() => pause(500)),
+
+	"the chart is built again without candles and another market is picked after the error": leaveAfterFailedRebuild(
+		({ page }) => page.getByRole("alert").waitFor({ timeout: ERROR_TIMEOUT_MS }),
+	),
+
+	"another market is picked before the first load of a rebuilt chart is answered": async (chart) => {
+		const { addWork, call, keepsWork, loadedToNow, sends } = chart;
+		await addWork();
+		await call("setHeld", { coin: "BTC" });
+		await sends("the new chart asks for its history", () => call("setLocale", "zh"));
+		const pickedAt = Date.now();
+		await call("setMarket", "HYPE");
+		await loadedToNow("HYPE", "1");
+		check(Date.now() - pickedAt < 5_000, "the other market does not wait for the first one", Date.now() - pickedAt);
+		await call("release");
+		await call("setMarket", "BTC");
+		await loadedToNow("BTC", "1");
+		await keepsWork(2);
+	},
+
+	"a market is left and picked again while a rebuilt chart loads and is not shown": async (chart) => {
+		const { addWork, call, keepsWork, loadedToNow, sends } = chart;
+		await addWork();
+		await call("setHeld", { coin: "BTC" });
+		await sends("the new chart asks for its history", () => call("setLocale", "zh"));
+		await call("setActive", false);
+		await call("setMarket", "HYPE");
+		await pause(1_500);
+		await call("setMarket", "BTC");
+		await call("release");
+		await pause(500);
+		await call("setActive", true);
+		await loadedToNow("BTC", "1");
+		await keepsWork(2);
+	},
+
+	"a market is left and picked again while it is repaired after 510 bars and not shown": async (chart) => {
+		const { addWork, advance, call, keepsWork, loadedToNow, sends } = chart;
+		await addWork();
+		await call("setOffline", true);
+		await advance(510 * MINUTE);
+		await call("setOffline", false);
+		await call("setHeld", { coin: "BTC" });
+		await sends("the reconnect asks for the missing bars", () => call("reconnect"));
+		await call("setActive", false);
+		await call("setMarket", "HYPE");
+		await pause(500);
+		await call("release");
+		await pause(500);
+		await call("setMarket", "BTC");
+		await call("setActive", true);
+		await loadedToNow("BTC", "1");
+		await keepsWork();
+	},
+
+	"the line of a position follows the candles of a load that kept failing": async (chart) => {
+		const { call, loaded } = chart;
+		await call("setPositionLine", QUIET_HYPE[3]);
+		await call("setFailing", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await pause(9_000);
+		await call("setFailing");
+		await loaded("HYPE", "1");
+		await until(
+			"the line is drawn",
+			() => call("countWork"),
+			([, drawings]) => drawings === 1,
+			3_000,
+		);
+	},
+
+	"Retry is pressed just after the page came back and failed again": async (chart) => {
+		const { addWork, call, failed, hasNoError, keepsWork, loaded, page, retry } = chart;
+		await addWork();
+		await call("setFailing", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await page.getByRole("alert").waitFor({ timeout: ERROR_TIMEOUT_MS });
+		const failures = await call("failures");
+		await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+		await failed(failures + 1);
+		await call("setFailing");
+		const asked = (await call("requests")).length;
+		await retry();
+		await loaded("HYPE", "1");
+		await pause(4_000);
+		const requests = (await call("requests")).slice(asked);
+		check(requests.every((request) => request === "HYPE 1m") && requests.length <= 2, "nothing loads twice", requests);
+		await hasNoError("the error is gone");
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await keepsWork();
 	},
 
 	"a market whose first load failed loads on return": async (chart) => {

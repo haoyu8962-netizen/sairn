@@ -9,6 +9,9 @@ const LIBRARY_FIRST_LOAD_LEAD_MS = 60_000;
 interface Options {
 	canRequest: () => boolean;
 	fetchFrom: (time: number) => Promise<Bar[]>;
+	// The time of the newest bar that the exchange has shown. It outlives the series: a device behind the exchange
+	// ends its next load too early, and only this tells.
+	seen?: { time: number };
 }
 
 export type CandleSeries = ReturnType<typeof createCandleSeries>;
@@ -17,15 +20,15 @@ export type CandleSeries = ReturnType<typeof createCandleSeries>;
 // bar only after one of its frames has confirmed the newest bar the library holds; until then the bars in between
 // come from a snapshot that starts at that bar. A series whose history came back empty holds no bar at all: its first
 // frame confirms nothing, and its snapshot starts at the beginning.
-export function createCandleSeries({ canRequest, fetchFrom }: Options) {
+export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }: Options) {
 	let last: Bar | undefined;
 	let loadedAt: number | undefined;
 	let ahead: Bar | undefined;
-	let seenTime = 0;
 	let confirmed = false;
 	let stale = false;
 	let attempt = 0;
 	let requested = 0;
+	let isReloadDue = false;
 	let behindDelayMs = BEHIND_RETRY_MS;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let sink: { onBar: (bar: Bar) => void; onReload: () => void } | undefined;
@@ -51,6 +54,11 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 	const retry = (delayMs: number) => {
 		timer = setTimeout(catchUp, delayMs);
 	};
+	const reload = () => {
+		if (!isReloadDue || !sink || !canRequest()) return;
+		isReloadDue = false;
+		sink.onReload();
+	};
 
 	function catchUp() {
 		clearTimeout(timer);
@@ -63,8 +71,9 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 		requested = current;
 		fetchFrom(from ?? 0).then(
 			(bars) => {
-				if (attempt !== current) return;
 				const newest = bars.at(-1);
+				seen.time = Math.max(seen.time, newest?.time ?? 0);
+				if (attempt !== current) return;
 				// The library ends a full reload one minute after the device's present, which may lie behind the exchange's. To
 				// close a gap the reload has to reach the first bar after it. To spare the library a long list it has to reach
 				// the newest bar, or the same list would follow every reload.
@@ -73,11 +82,12 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 				const isReachable = wanted !== undefined && wanted.time < Date.now() + LIBRARY_FIRST_LOAD_LEAD_MS;
 				if (isReachable && (isCutOff || bars.length > MAX_CATCH_UP_BARS)) {
 					settle();
-					sink?.onReload();
+					isReloadDue = true;
+					reload();
 					return;
 				}
 				for (const bar of bars) deliver(bar);
-				if (seenTime > (newest?.time ?? 0)) {
+				if (seen.time > (newest?.time ?? 0)) {
 					retry(behindDelayMs);
 					behindDelayMs = Math.min(behindDelayMs * 2, RETRY_MS);
 					return;
@@ -93,8 +103,8 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 	}
 
 	function push(bar: Bar) {
-		seenTime = Math.max(seenTime, bar.time);
-		if (last && bar.time < last.time) return;
+		seen.time = Math.max(seen.time, bar.time);
+		if (isReloadDue || (last && bar.time < last.time)) return;
 		if (!confirmed && loadedAt !== undefined && bar.time > (last?.time ?? 0)) {
 			ahead = bar;
 			if (!stale) catchUp();
@@ -118,16 +128,23 @@ export function createCandleSeries({ canRequest, fetchFrom }: Options) {
 		load: (bar: Bar | undefined, sentAt: number) => {
 			if (last) return;
 			last = bar;
-			seenTime = Math.max(seenTime, bar?.time ?? 0);
+			seen.time = Math.max(seen.time, bar?.time ?? 0);
 			loadedAt = sentAt;
 		},
 		open: (onBar: (bar: Bar) => void, onReload: () => void) => {
 			sink = { onBar, onReload };
-			if (loadedAt !== undefined && (stale || Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
+			if (isReloadDue) setTimeout(reload, 0);
+			if (isReloadDue || loadedAt === undefined) return;
+			if (stale || seen.time > (last?.time ?? 0) || Date.now() - loadedAt > LOAD_FRESH_MS) catchUp();
 		},
 		push,
+		// For a load that failed and was answered without candles all the same.
+		reloadOnceOpen: () => {
+			isReloadDue = true;
+		},
 		resume: () => {
-			if (stale && timer === undefined && requested !== attempt) catchUp();
+			if (isReloadDue) reload();
+			else if (stale && timer === undefined && requested !== attempt) catchUp();
 		},
 	};
 }

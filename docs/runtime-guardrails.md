@@ -754,10 +754,7 @@ mobile regressions.
   interval on screen) decides only what may change the chart's rate-limit notice,
   its error and its retry state, which request waits inline for the rate limit,
   which parked requests are sent now and whether a reloaded series resets the
-  chart. Until the chart is ready every request counts for these, except that only
-  the target's waits inline and only the target market's series resets the chart,
-  because the library may still be loading the market it was created with. The
-  target is compared with the resolution the library asks for
+  chart. The target is compared with the resolution the library asks for
   (`getDatafeedRequestResolution`: `1D` for daily, weekly and monthly charts),
   never with the chart's own resolution: with `1W` or `1M` a failure on those
   charts would never be retried or shown (the same mismatch dropped their
@@ -824,6 +821,20 @@ mobile regressions.
     reloaded when the reload reaches its first bar: adding it in place would keep
     the gap. A first load never asks beyond the library's range, because TradingView
     wants bars in `[from, to)` only.
+  - A reload runs only while requests are allowed: the page visible and online, the
+    chart panel shown and the rate-limit gate open. Until then the series remembers
+    that it is due and takes no frame. The library empties a series at once when it
+    is told to reload, so a reload whose reset and request cannot follow would leave
+    old candles standing when the user goes to another market and back meanwhile.
+  - A request starts where the library's range starts, also when that is more than
+    5,000 bar times before its end. The exchange keeps the newest 5,000 candles of an
+    interval and has none for a time without trades, so a quiet market has candles
+    further back. Cut to 5,000 bar times, the answer would leave a hole that the
+    library takes for loaded.
+  - The datafeed remembers, per symbol and resolution, the time of the newest bar
+    that the exchange has shown in any frame or repair. It outlives a reload and a
+    visit to another market. A load that ends before that bar is repaired as soon as
+    the library subscribes, without waiting for a trade.
   - A first load always asks the exchange. An empty answer is remembered only for
     the ranges before it, and a first load that finds candles forgets it: a market
     may have had its first trade since, and the library's range follows the device
@@ -834,11 +845,12 @@ mobile regressions.
     corrected down and which closed before a frame confirmed it keeps the old
     values until the series loads again. After the confirmation every frame
     replaces the bar.
-- A `getBars` call whose candles do not arrive is left unanswered, never passed to
-  `onError`: the library keeps that error with the series and hands it to later
-  subscribers without asking again until it drops or resets the series. The
-  datafeed parks the request and sends it again. A first load then ends at the
-  present, not at the moment of the first attempt, which can be hours old:
+- Once the chart is ready, a `getBars` call whose candles do not arrive is left
+  unanswered, never passed to `onError`: the library keeps that error with the
+  series and hands it to later subscribers without asking again until it drops or
+  resets the series. The datafeed parks the request and sends it again. A first
+  load then ends at the present, not at the moment of the first attempt, which can
+  be hours old:
   - 2, 5 and 10 seconds after a failure of the chart's own request
     (`history-recovery.ts`), and every five seconds for any other request of the
     market on screen: an indicator's daily candles, or the older history of an
@@ -850,18 +862,27 @@ mobile regressions.
     the rate-limit gate opens, when the chart panel is shown again, when the market
     or interval changes, and on Retry.
   - Each of these, except the five-second retry, which sends only its own request,
-    sends all parked requests of the market on screen (before the chart is ready, of
-    any market). One of another market waits until that market is shown again.
+    sends all parked requests of the market on screen. One of another market waits
+    until that market is shown again.
   - After the third retry fails, `giveUpHistory` ends the older-history requests
     of the market on screen with "no data", so live bars continue, and the error
     with Retry appears only when that market's own first load is missing and
     nothing is drawn, also when it is the full reload of a chart that had bars.
     Retry sends the parked requests again in the same widget, so indicators and
-    drawings stay; failed history rebuilds only a chart that never became ready. A
-    market picked before the chart is ready gets its own automatic retry, and one
-    picked after the chart has given up starts a new chart without Retry. While the chart
-    is ready, a parked request of another market neither hides that error nor is
-    ended by it.
+    drawings stay, and cancels an automatic retry that still waits for its time: that
+    one would find nothing to send again and reset or rebuild the chart. A parked
+    request of another market neither hides that error nor is ended by it.
+  - Before the chart is ready a failed request is answered with "no data" instead,
+    and the series is reloaded once as soon as the library uses it and requests are
+    allowed; that reload is parked like any other when it fails. The library is ready
+    only after its first load is answered. Until then it neither hands over its
+    indicators and drawings nor takes another market, so a chart built
+    again for a new language or number format would lose unsaved work when its market
+    fails to load. For the same reason a request is answered with "no data" at once
+    when the user picks another market before the chart is ready: waiting for it would
+    keep the new market blank for up to the 12 seconds of its timeout.
+    Only a chart whose first load gets no answer at all within 15 seconds is rebuilt,
+    once.
   - A parked first load of a market that is left stays until that market is shown
     again or the chart closes, at most one per market and interval. The library
     sends no signal when it drops a series it never subscribed to, and it may still
@@ -876,15 +897,21 @@ mobile regressions.
     than five seconds apart, appears with the market's next trade, also the first
     trade of a market. That first trade is shown after one round trip, not at once.
     A first load ends where the library says, one minute after the device's present,
-    so on a device more than a minute slow the newest candles wait for the next
-    trade too, which brings all of them. Trades that the candle stream itself leaves
-    out of a closing bar stay missing until the series loads again (ADR 0087).
+    so on a device more than a minute slow the newest candles that this chart was
+    never told about wait for the next trade too, which brings all of them. Trades
+    that the candle stream itself leaves out of a closing bar stay missing until the
+    series loads again (ADR 0087).
 - These two rules rely on library behavior that TradingView does not document;
   ADR 0087 lists it for 28.3.0. After every library upgrade, or a change to
   `candle-series.ts`, `datafeed.ts` or the recovery in `tradingview-chart.tsx`, run
   `node apps/terminal/tests/browser/chart-history-probe.mjs [chromium|webkit]`.
   It starts its own server, needs the installed library and a Playwright browser,
   reaches nothing beyond loopback, exits non-zero on a failure and is not in CI.
+- The library draws no shape while its main series has no candle, so a line that
+  could not be drawn is tried again after longer and longer waits. The first history
+  that loads for a market ends those waits (`forgetFailedCreations`): position,
+  liquidation and order lines come back with the candles, not up to half a minute
+  later.
 - Overlay line text comes from translated labels and the number formatters
   (`use-tradingview-overlay-lines.ts`); the position size goes through
   `formatDecimalString`, never `Big#toString`.

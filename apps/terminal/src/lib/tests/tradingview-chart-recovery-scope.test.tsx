@@ -3,7 +3,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import type { CandleWsEvent } from "@nktkas/hyperliquid";
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TradingViewChart } from "@/components/trade/chart/tradingview-chart";
@@ -26,6 +26,7 @@ const exchange = vi.hoisted(() => ({
 	streams: new Set<unknown>(),
 	isConnected: true,
 	reconnectListener: undefined as ((generation: number) => void) | undefined,
+	overlayLines: [] as unknown[],
 }));
 
 // A snapshot is frozen when its request is sent, whenever its answer arrives.
@@ -58,7 +59,9 @@ vi.mock("@/lib/hyperliquid", () => ({
 	}),
 }));
 
-vi.mock("@/components/trade/chart/use-tradingview-overlay-lines", () => ({ useTradingViewOverlayLines: () => [] }));
+vi.mock("@/components/trade/chart/use-tradingview-overlay-lines", () => ({
+	useTradingViewOverlayLines: () => exchange.overlayLines,
+}));
 vi.mock("@/lib/chart/load-tradingview", () => ({ loadTradingViewScript: async () => {} }));
 vi.mock("@/lib/chart/theme-colors", () => ({
 	buildChartOverrides: () => ({}),
@@ -270,6 +273,7 @@ class FakeLibrary {
 	studies: string[] = [];
 	drawings: string[] = [];
 	dataResets = 0;
+	lines: string[] = [];
 	private readonly series = new Map<string, LibrarySeries>();
 	private readonly datafeed: IBasicDataFeed;
 	private readyCallback: (() => void) | undefined;
@@ -279,6 +283,24 @@ class FakeLibrary {
 	private symbolInfo: LibrarySymbolInfo | undefined;
 	private main: { series: LibrarySeries; reader: Reader } | undefined;
 	private study: { series: LibrarySeries; reader: Reader } | undefined;
+	private readonly chart = {
+		createShape: (_point: object, { text }: { text: string }) => {
+			if (this.shownBars.length === 0) return null;
+			this.lines.push(text);
+			return text;
+		},
+		onIntervalChanged: () => ({ subscribe: () => {}, unsubscribe: () => {} }),
+		onSymbolChanged: () => ({ subscribe: () => {}, unsubscribe: () => {} }),
+		removeEntity: (id: string) => {
+			this.lines = this.lines.filter((line) => line !== id);
+		},
+		resetData: () => {
+			this.dataResets += 1;
+			if (this.main) this.read(this.main.series, FIRST_LOAD_BARS);
+		},
+		resolution: () => this.resolutionName,
+		symbol: () => this.symbolName,
+	};
 
 	constructor(options: {
 		datafeed: IBasicDataFeed;
@@ -365,17 +387,7 @@ class FakeLibrary {
 	}
 
 	activeChart() {
-		const noSubscription = () => ({ subscribe: () => {}, unsubscribe: () => {} });
-		return {
-			onIntervalChanged: noSubscription,
-			onSymbolChanged: noSubscription,
-			resetData: () => {
-				this.dataResets += 1;
-				if (this.main) this.read(this.main.series, FIRST_LOAD_BARS);
-			},
-			resolution: () => this.resolutionName,
-			symbol: () => this.symbolName,
-		};
+		return this.chart;
 	}
 
 	onChartReady(callback: () => void) {
@@ -408,11 +420,15 @@ describe("recovery of chart series", () => {
 			await vi.advanceTimersByTimeAsync(ms);
 		});
 	const advanceTo = (time: number) => advance(time - Date.now());
-	const render = (coin: string, interval: string) =>
+	const render = (
+		coin: string,
+		interval: string,
+		settings: Pick<ComponentProps<typeof TradingViewChart>, "active" | "locale" | "numberFormatLocale"> = {},
+	) =>
 		act(() =>
 			root.render(
 				<I18nProvider i18n={i18n}>
-					<TradingViewChart symbol={coin} market={market(coin)} interval={interval} theme="dark" />
+					<TradingViewChart symbol={coin} market={market(coin)} interval={interval} theme="dark" {...settings} />
 				</I18nProvider>,
 			),
 		);
@@ -440,8 +456,8 @@ describe("recovery of chart series", () => {
 		FakeLibrary.current.studies.push("MA");
 		FakeLibrary.current.drawings.push("trend");
 	};
-	const expectWorkKept = () => {
-		expect(FakeLibrary.created).toBe(1);
+	const expectWorkKept = (built = 1) => {
+		expect(FakeLibrary.created).toBe(built);
 		expect(FakeLibrary.current.studies).toEqual(["MA"]);
 		expect(FakeLibrary.current.drawings).toEqual(["trend"]);
 	};
@@ -493,6 +509,7 @@ describe("recovery of chart series", () => {
 		exchange.failure = undefined;
 		exchange.held = undefined;
 		exchange.isConnected = true;
+		exchange.overlayLines = [];
 		FakeLibrary.created = 0;
 		Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
 		Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
@@ -639,14 +656,14 @@ describe("recovery of chart series", () => {
 			for (let index = 0; index <= 510; index += 1) trade("BTC", "1", MIDNIGHT + index * barMs("1"), closedValues);
 			await advanceTo(MIDNIGHT + 510 * barMs("1") + 1_000);
 			exchange.requests = [];
-			exchange.failure = () => (exchange.requests.length > 1 ? offline() : undefined);
-			await reconnect();
-			await advance(20);
 		};
 		const newestBar = MIDNIGHT + 510 * barMs("1");
 
 		it("offers Retry when the reload keeps failing, and Retry loads the present", async () => {
 			await missFiveHundredBars();
+			exchange.failure = () => (exchange.requests.length > 1 ? offline() : undefined);
+			await reconnect();
+			await advance(20);
 			expect(FakeLibrary.current.shownBars).toEqual([]);
 			expect(retryButton()).toBeNull();
 			await advance(18_000);
@@ -658,6 +675,21 @@ describe("recovery of chart series", () => {
 
 			expect(retryButton()).toBeNull();
 			expect(shownCandle(newestBar)).toEqual(closedValues);
+			await expectLive("BTC", "1", newestBar, [61_000, 61_600, 60_400, 60_500, 12]);
+			expectWorkKept();
+		});
+
+		it("is up to date after another market was selected and left again while the chart was not shown", async () => {
+			await missFiveHundredBars();
+			exchange.held = [];
+			await reconnect();
+			render("BTC", "1", { active: false });
+			render("HYPE", "1", { active: false });
+			await releaseAnswers();
+			render("BTC", "1", { active: false });
+			render("BTC", "1");
+			await advance(1_000);
+
 			await expectLive("BTC", "1", newestBar, [61_000, 61_600, 60_400, 60_500, 12]);
 			expectWorkKept();
 		});
@@ -746,6 +778,59 @@ describe("recovery of chart series", () => {
 			expectWorkKept();
 		});
 
+		it.each(
+			[false, true].flatMap((isSlow) => [
+				{ event: "the browser is online", isSlow, lose: () => setOnline(false), regain: () => setOnline(true) },
+				{
+					event: "the page is visible",
+					isSlow,
+					lose: () => setVisibility("hidden"),
+					regain: () => setVisibility("visible"),
+				},
+			]),
+		)(
+			"loads once from the Retry button although it just failed again when $event again (slow answer: $isSlow)",
+			async ({ isSlow, lose, regain }) => {
+				await show("BTC", "1");
+				exchange.failure = failsFor("HYPE", "1m");
+				await show("HYPE", "1");
+				await advance(17_100);
+				act(lose);
+				act(regain);
+				await advance(500);
+				expect(retryButton()).not.toBeNull();
+				exchange.failure = undefined;
+				exchange.requests = [];
+				if (isSlow) exchange.held = [];
+
+				act(() => retryButton()?.click());
+				await advance(3_000);
+				await releaseAnswers();
+				await advance(20_000);
+
+				expect(retryButton()).toBeNull();
+				await expectLive("HYPE", "1", closingBar, closedValues);
+				expect(exchange.requests).toEqual(["HYPE 1m", "HYPE 1m older"]);
+				expect(FakeLibrary.current.dataResets).toBe(0);
+				expect(FakeLibrary.created).toBe(1);
+			},
+		);
+
+		it("draws the lines of a position within about a second after the candles are there", async () => {
+			exchange.overlayLines = [{ key: "position", kind: "position", label: "Long", price: 61_000, side: "buy" }];
+			exchange.failure = failsFor("BTC", "1m");
+			await show("BTC", "1");
+			await advance(8_000);
+			expect(FakeLibrary.current.lines).toEqual([]);
+			exchange.failure = undefined;
+			await advance(9_020);
+			expect(FakeLibrary.current.shownBars).toHaveLength(FIRST_LOAD_BARS);
+			await advance(1_000);
+
+			await expectLive("BTC", "1", closingBar, closedValues);
+			expect(FakeLibrary.current.lines).toEqual(["Long"]);
+		});
+
 		it("loads and drops the error by itself when the browser is online again", async () => {
 			await show("BTC", "1");
 			addWork();
@@ -795,15 +880,87 @@ describe("recovery of chart series", () => {
 			},
 		);
 
-		it("offers Retry after 30 seconds when the only market keeps failing", async () => {
+		it("offers Retry in the same widget when the market it opened with keeps failing", async () => {
 			exchange.failure = failsFor("BTC", "1m");
 			await show("BTC", "1");
-			await advance(29_000);
+			expect(container.firstElementChild?.getAttribute("aria-busy")).toBe("false");
+			await advance(16_900);
 			expect(retryButton()).toBeNull();
-			await advance(1_500);
-
+			await advance(200);
 			expect(retryButton()).not.toBeNull();
-			expect(FakeLibrary.created).toBe(2);
+
+			exchange.failure = undefined;
+			act(() => retryButton()?.click());
+			await advance(20);
+			expect(retryButton()).toBeNull();
+			await expectLive("BTC", "1", closingBar, closedValues);
+			expect(FakeLibrary.created).toBe(1);
+		});
+
+		it.each([
+			["language", "fails at once", 1_000],
+			["language", "fails for good", 31_000],
+			["language", "does not answer", 13_000],
+			["language", "has not answered yet", 2_000],
+			["number format", "fails at once", 1_000],
+			["number format", "fails for good", 31_000],
+		] as const)(
+			"keeps studies and drawings when a new %s builds the chart again, its first load %s and another market is picked",
+			async (setting, outcome, leftAfterMs) => {
+				await show("BTC", "1");
+				addWork();
+				if (outcome.includes("answer")) exchange.held = [];
+				else exchange.failure = failsFor("BTC", "1m");
+				const settings =
+					setting === "language" ? ({ locale: "zh" } as const) : ({ numberFormatLocale: "de-DE" } as const);
+				render("BTC", "1", settings);
+				await advance(leftAfterMs);
+				exchange.held = undefined;
+				render("HYPE", "1", settings);
+				await advance(1_000);
+				expect(retryButton()).toBeNull();
+				await expectLive("HYPE", "1", closingBar, closedValues);
+				exchange.failure = undefined;
+				await advance(11_000);
+				render("BTC", "1", settings);
+				await advance(1_000);
+
+				await expectLive("BTC", "1", closingBar, closedValues);
+				expectWorkKept(2);
+				expect(retryButton()).toBeNull();
+			},
+		);
+
+		it.each([
+			["market", "HYPE", "1"],
+			["interval", "BTC", "5"],
+		] as const)("loads the %s picked while the first load has not answered yet", async (_choice, coin, interval) => {
+			exchange.held = [];
+			await show("BTC", "1");
+			await advance(1_000);
+			exchange.held = undefined;
+			await show(coin, interval);
+			await advance(500);
+
+			await expectLive(coin, interval, MIDNIGHT - barMs(interval), closedValues);
+			expect(container.firstElementChild?.getAttribute("aria-busy")).toBe("false");
+			expect(FakeLibrary.created).toBe(1);
+		});
+
+		it("loads a market that was left and picked again while the chart was not shown and had no answer yet", async () => {
+			exchange.held = [];
+			render("BTC", "1", { active: false });
+			await advance(1_000);
+			render("HYPE", "1", { active: false });
+			await advance(1_000);
+			render("BTC", "1", { active: false });
+			await advance(1_000);
+			exchange.held = undefined;
+			render("BTC", "1");
+			await advance(1_000);
+
+			await expectLive("BTC", "1", closingBar, closedValues);
+			expect(FakeLibrary.created).toBe(1);
 		});
 
 		it("loads a market picked after the first one failed while the browser was offline once it is online again", async () => {
@@ -1007,6 +1164,27 @@ describe("recovery of chart series", () => {
 			expect(shownCandle(closingBar)).toEqual(closedValues);
 			expect(exchange.requests).toEqual(["BTC 1m"]);
 			expect(FakeLibrary.created).toBe(1);
+		});
+
+		it("does not retry the failed load of the market it opened with, then asks exactly once", async () => {
+			exchange.failure = offline;
+			exchange.held = [];
+			render("BTC", "1");
+			await advance(10);
+			act(pause);
+			await releaseAnswers();
+			expect(exchange.requests.filter((request) => request.startsWith("BTC"))).toEqual(["BTC 1m"]);
+			exchange.failure = undefined;
+			exchange.requests = [];
+
+			await resumeAfter(PAUSE_MS);
+
+			expect(exchange.requests).toEqual(["BTC 1m", "BTC 1m older"]);
+			await expectLive("BTC", "1", closingBar, closedValues);
+			await advance(20_000);
+			expect(exchange.requests).toEqual(["BTC 1m", "BTC 1m older"]);
+			expect(FakeLibrary.created).toBe(1);
+			expect(retryButton()).toBeNull();
 		});
 
 		it("does not retry a failed first load, then asks exactly once", async () => {
