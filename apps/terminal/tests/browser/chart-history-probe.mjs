@@ -21,6 +21,7 @@ const DAY = 1_440 * MINUTE;
 const QUIET = [60_000, 60_002, 59_998, 60_001, 5];
 const OPEN = [61_000, 61_010, 60_990, 61_005, 10];
 const CLOSED = [61_000, 61_500, 60_400, 60_450, 90];
+const CORRECTED = [61_000, 61_500, 60_400, 60_470, 85];
 const SECOND_OPEN = [60_450, 60_460, 60_440, 60_455, 10];
 const SECOND = [60_450, 60_700, 60_300, 60_600, 80];
 const THIRD_OPEN = [60_600, 60_650, 60_550, 60_610, 7];
@@ -573,6 +574,43 @@ const scenarios = {
 		await closeBar();
 		await call("trade", "BTC", "1m", bar + 2 * MINUTE, THIRD);
 		await shows("the stream goes on", [bar + MINUTE, bar + 2 * MINUTE], [SECOND, THIRD]);
+		await hasNoError("no error covers the chart");
+	},
+
+	"the stream takes volume back before the answer to the reconnect comes": async (chart) => {
+		const { call, closeBar, hasNoError, sends, shows } = chart;
+		const bar = await call("openBar", "1m");
+		await call("setHeld", { coin: "BTC" });
+		await call("setOffline", true);
+		await call("trade", "BTC", "1m", bar, CLOSED);
+		await call("setOffline", false);
+		await sends("the reconnect asks for the missing bars", () => call("reconnect"));
+		await call("trade", "BTC", "1m", bar, CLOSED);
+		await call("trade", "BTC", "1m", bar, CORRECTED);
+		await call("release");
+		await pause(1_000);
+		await shows("the candle stays as the stream corrected it", [bar], [CORRECTED]);
+		await closeBar();
+		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
+		await shows("the stream goes on", [bar, bar + MINUTE], [CORRECTED, SECOND]);
+		await hasNoError("no error covers the chart");
+	},
+
+	"the answer to a reconnect is a moment ahead of the stream": async (chart) => {
+		const { call, hasNoError, sends, shows } = chart;
+		const bar = await call("openBar", "1m");
+		await call("setHeld", { coin: "BTC" });
+		await call("setOffline", true);
+		await call("trade", "BTC", "1m", bar, CLOSED);
+		await call("setOffline", false);
+		await sends("the reconnect asks for the missing bars", () => call("reconnect"));
+		await call("trade", "BTC", "1m", bar, OPEN);
+		const asked = (await call("requests")).length;
+		await call("release");
+		await shows("the chart takes the answer", [bar], [CLOSED]);
+		await pause(1_000);
+		const askedNow = (await call("requests")).length;
+		check(askedNow === asked, "nothing is asked for again", askedNow - asked);
 		await hasNoError("no error covers the chart");
 	},
 
