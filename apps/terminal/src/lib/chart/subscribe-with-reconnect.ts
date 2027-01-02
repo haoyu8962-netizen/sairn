@@ -12,8 +12,7 @@ export type StreamRuntime = {
 	cooldownTimer?: ReturnType<typeof setTimeout>;
 	releaseTimer?: ReturnType<typeof setTimeout>;
 	reconnectAttempts: number;
-	recoveryGeneration: number;
-	recoveredGeneration: number;
+	isRecovering: boolean;
 	awaitingFirstCandle: boolean;
 	coin: string;
 	interval: CandleInterval;
@@ -63,11 +62,6 @@ export function scheduleReconnect(ctx: SubscribeContext): void {
 			if (!entry) return;
 			entry.cooldownTimer = undefined;
 			entry.reconnectAttempts = 0;
-
-			if (!ctx.hasListeners()) {
-				return;
-			}
-
 			startSubscription(ctx);
 		}, WS_RELIABILITY_LIMITS.reconnect.cooldownMs);
 		return;
@@ -78,11 +72,6 @@ export function scheduleReconnect(ctx: SubscribeContext): void {
 		const entry = ctx.runtime.get(ctx.key);
 		if (!entry) return;
 		entry.reconnectTimer = undefined;
-
-		if (!ctx.hasListeners()) {
-			return;
-		}
-
 		startSubscription(ctx);
 	}, delay);
 }
@@ -102,18 +91,20 @@ export function startSubscription(ctx: SubscribeContext): void {
 	// The SDK fires onError at most once, only after a confirmed subscription fails, and
 	// removes the subscription itself — identity guards keep stale epochs from acting.
 	// Failures only mark a pending recovery; listeners are reset once per recovery
-	// generation after the server confirms the resubscription, and the failure streak
+	// after the server confirms the resubscription, and the failure streak
 	// clears only when the first candle proves the stream is actually delivering data.
 	let activeSubscription: ISubscription | undefined;
+	const fail = () => {
+		owner.isRecovering = true;
+		ctx.onError();
+		scheduleReconnect(ctx);
+	};
 	const onSubscriptionError = () => {
 		if (ctx.runtime.get(ctx.key) !== owner) return;
 		if (!activeSubscription || owner.subscription !== activeSubscription) return;
 		owner.subscription = undefined;
 		owner.awaitingFirstCandle = false;
-		owner.recoveryGeneration += 1;
-
-		ctx.onError();
-		scheduleReconnect(ctx);
+		fail();
 	};
 
 	owner.promise = getSubscriptionClient()
@@ -142,14 +133,11 @@ export function startSubscription(ctx: SubscribeContext): void {
 			activeSubscription = subscription;
 			owner.awaitingFirstCandle = true;
 
-			// Listener callbacks can reach third-party TradingView code; their exceptions
-			// must not fall into the .catch below and misclassify a live subscription as failed.
-			try {
-				if (owner.recoveryGeneration > owner.recoveredGeneration) {
-					ctx.onResetListeners();
-					owner.recoveredGeneration = owner.recoveryGeneration;
-				}
-			} catch {}
+			// The store keeps what a listener throws: in the .catch below it would count as a failed subscription.
+			if (owner.isRecovering) {
+				ctx.onResetListeners();
+				owner.isRecovering = false;
+			}
 
 			return subscription;
 		})
@@ -157,12 +145,7 @@ export function startSubscription(ctx: SubscribeContext): void {
 			if (ctx.runtime.get(ctx.key) !== owner) return undefined;
 
 			owner.promise = undefined;
-			owner.subscription = undefined;
-			owner.awaitingFirstCandle = false;
-			owner.recoveryGeneration += 1;
-
-			ctx.onError();
-			scheduleReconnect(ctx);
+			fail();
 			return undefined;
 		});
 }
