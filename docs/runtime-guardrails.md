@@ -786,9 +786,10 @@ mobile regressions.
     already under way, and an interruption voids the one under way: an answer
     from before the interruption says nothing about what was missed during it. A
     repair ends when a frame confirms the library's newest bar or its snapshot
-    reaches the newest bar any frame has shown. An indicator that throws while it
-    takes a bar does not stop the repair; the error goes to `reportError`, so the
-    console and the client error report still have it.
+    reaches the newest bar any frame has shown; when the snapshot has an older
+    reading of that bar, the chart takes the one the frame gave. An indicator that
+    throws while it takes a bar does not stop the repair; the error goes to
+    `reportError`, so the console and the client error report still have it.
   - A subscription that starts more than five seconds after the newest part of its
     history was requested is repaired the same way, which covers an interval left
     while it was loading and a slow answer. The look back for older candles, sent
@@ -831,12 +832,16 @@ mobile regressions.
     interval and has none for a time without trades, so a quiet market has candles
     further back. Cut to 5,000 bar times, the answer would leave a hole that the
     library takes for loaded.
-  - The datafeed remembers, per symbol and resolution, the time of the newest bar
-    that the exchange has shown in any frame or repair. It outlives a reload and a
-    visit to another market. A load that ends before that bar is repaired as soon as
-    the library subscribes, without waiting for a trade. A repair that an earlier
-    visit asked for may answer after that; if it shows a newer bar, the open series
-    is repaired once more.
+  - The datafeed remembers, per symbol and resolution, the newest bar that the
+    exchange has shown in any frame or repair: the whole bar, not only its time,
+    because a snapshot can be older than a frame. It outlives a reload and a visit
+    to another market. Of two readings of one bar the one with the larger volume is
+    the newer. A load that ends before that bar, or has an older reading of it, is
+    repaired as soon as the library subscribes, without waiting for a trade. A
+    repair that an earlier visit asked for may answer after that; if it shows
+    something newer, the open series is repaired once more. A repair asks again only
+    while the bar is missing. When its snapshot merely has an older reading, the
+    remembered bar goes on the chart and nothing more is asked.
   - A first load always asks the exchange. An empty answer is remembered only for
     the ranges before it, and a first load that finds candles forgets it: a market
     may have had its first trade since, and the library's range follows the device
@@ -844,9 +849,9 @@ mobile regressions.
   - Until a frame confirms the newest bar, a bar with its time and a smaller
     volume is ignored as older. This relies on the volume of a candle never
     falling, which the exchange does not document: a bar whose volume was
-    corrected down and which closed before a frame confirmed it keeps the old
-    values until the series loads again. After the confirmation every frame
-    replaces the bar.
+    corrected down keeps the old values until the frame after the confirmation, or,
+    when it closed before a frame confirmed it, until the series loads again. After
+    the confirmation every frame replaces the bar and the remembered one.
 - Once the chart is ready, a `getBars` call whose candles do not arrive is left
   unanswered, never passed to `onError`: the library keeps that error with the
   series and hands it to later subscribers without asking again until it drops or
@@ -904,9 +909,10 @@ mobile regressions.
     trade of a market. That first trade is shown after one round trip, not at once.
     A first load ends where the library says, one minute after the device's present,
     so on a device more than a minute slow the newest candles that this chart was
-    never told about wait for the next trade too, which brings all of them. Trades
-    that the candle stream itself leaves out of a closing bar stay missing until the
-    series loads again (ADR 0087).
+    never told about wait for the next trade too, which brings all of them. So do
+    trades of an interruption when the snapshot that repairs it lags behind the
+    exchange and no frame brought them. Trades that the candle stream itself leaves
+    out of a closing bar stay missing until the series loads again (ADR 0087).
 - These two rules rely on library behavior that TradingView does not document;
   ADR 0087 lists it for 28.3.0. After every library upgrade, or a change to
   `candle-series.ts`, `datafeed.ts` or the recovery in `tradingview-chart.tsx`, run

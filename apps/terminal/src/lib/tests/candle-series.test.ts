@@ -11,7 +11,7 @@ function bar(minute: number, close: number, volume: number): Bar {
 
 // The library keeps its own list: a bar with the newest time replaces it, a newer one is appended, an older one is
 // refused. The exchange answers with what it knew when the request was sent.
-function setup(seen?: { time: number }) {
+function setup(seen?: Parameters<typeof createCandleSeries>[0]["seen"]) {
 	const exchange = new Map<number, Bar>();
 	const library: Bar[] = [];
 	const requests: Array<{ from: number; answer: () => Promise<void>; fail: () => Promise<void> }> = [];
@@ -723,7 +723,7 @@ describe("candle series", () => {
 	it.each(["a frame", "a snapshot", "a snapshot that arrives after it was closed"])(
 		"repairs a load that ends before a bar the exchange has shown an earlier series in %s",
 		async (source) => {
-			const seen = { time: 0 };
+			const seen = {};
 			const earlier = setup(seen);
 			earlier.load(bar(0, 101, 1));
 			earlier.open();
@@ -759,7 +759,7 @@ describe("candle series", () => {
 		["had one bar", 1],
 		["was empty", 0],
 	])("repairs an open chart that %s when the answer to an earlier series shows a newer bar", async (_state, loaded) => {
-		const seen = { time: 0 };
+		const seen = {};
 		const candles = [bar(0, 101, 1), bar(1, 110, 1), bar(2, 120, 1)];
 		const earlier = setup(seen);
 		earlier.exchange(...candles);
@@ -809,7 +809,7 @@ describe("candle series", () => {
 	});
 
 	it("keeps the order of the bars when a frame follows the late answer of an earlier series", async () => {
-		const seen = { time: 0 };
+		const seen = {};
 		const earlier = setup(seen);
 		earlier.exchange(bar(0, 101, 1), bar(1, 110, 1));
 		earlier.load(bar(0, 101, 1));
@@ -832,7 +832,7 @@ describe("candle series", () => {
 	});
 
 	it("asks nothing when the late answer of an earlier series shows nothing newer", async () => {
-		const seen = { time: 0 };
+		const seen = {};
 		const earlier = setup(seen);
 		earlier.exchange(bar(0, 101, 1));
 		earlier.load(bar(0, 101, 1));
@@ -846,6 +846,87 @@ describe("candle series", () => {
 		await vi.advanceTimersByTimeAsync(MINUTE_MS);
 
 		expect(chart.fetchFrom).not.toHaveBeenCalled();
+	});
+
+	// The server answers with an older reading of the newest candle than the stream has already shown.
+	it.each(["in a frame", "in an answer that a second interruption voided"])(
+		"keeps the newest candle %s when a second interruption finds the server behind and nothing trades any more",
+		async (source) => {
+			for (const answersInOrder of [true, false]) {
+				const chart = setup();
+				chart.load(bar(0, 101, 1));
+				chart.open();
+				chart.exchange(bar(0, 105, 4), bar(1, 102, 1));
+				if (source === "in a frame") chart.series.push(bar(1, 109, 2));
+				else {
+					chart.exchange(bar(1, 109, 2));
+					chart.series.interrupt();
+					chart.exchange(bar(1, 102, 1));
+				}
+				chart.series.interrupt();
+				chart.series.push(bar(1, 102, 1));
+				for (const index of answersInOrder ? [0, 1] : [1, 0]) await chart.requests[index]?.answer();
+				await chart.requests[2]?.answer();
+				await vi.advanceTimersByTimeAsync(MINUTE_MS);
+				chart.series.resume();
+
+				expect(chart.library).toEqual([bar(0, 105, 4), bar(1, 109, 2)]);
+				expect(chart.requests.length).toBeLessThanOrEqual(3);
+				expect(vi.getTimerCount()).toBe(0);
+				chart.series.push(bar(1, 110, 3));
+				chart.series.push(bar(1, 103, 1));
+				expect(chart.library.at(-1)).toEqual(bar(1, 103, 1));
+			}
+		},
+	);
+
+	it.each([
+		["a frame", "one bar"],
+		["a frame", "no bar"],
+		["a late answer", "one bar"],
+		["a late answer", "no bar"],
+	])("shows the newest candle as %s gave it to an earlier series when the load has %s", async (source, loaded) => {
+		const seen = {};
+		const earlier = setup(seen);
+		earlier.exchange(bar(0, 109, 2));
+		earlier.load(bar(0, 101, 1));
+		earlier.open();
+		earlier.series.interrupt();
+		if (source === "a frame") earlier.series.push(bar(0, 109, 2));
+		earlier.series.close();
+
+		const chart = setup(seen);
+		chart.exchange(bar(0, 101, 1));
+		chart.load(...(loaded === "one bar" ? [bar(0, 101, 1)] : []));
+		chart.open();
+		await earlier.requests[0]?.answer();
+		await chart.requests[0]?.answer();
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+		chart.series.resume();
+
+		expect(chart.library).toEqual([bar(0, 109, 2)]);
+		expect(chart.requests).toHaveLength(1);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("keeps what the stream corrected downwards through an interruption and a new load", async () => {
+		const seen = {};
+		const chart = setup(seen);
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.series.push(bar(0, 109, 5));
+		chart.series.push(bar(0, 104, 4));
+		chart.exchange(bar(0, 104, 4));
+		chart.series.interrupt();
+		await chart.requests[0]?.answer();
+		expect(chart.library).toEqual([bar(0, 104, 4)]);
+		chart.series.close();
+
+		const next = setup(seen);
+		next.load(bar(0, 104, 4));
+		next.open();
+		expect(next.library).toEqual([bar(0, 104, 4)]);
+		expect(next.fetchFrom).not.toHaveBeenCalled();
 	});
 
 	it.each([0, 1, 3])(

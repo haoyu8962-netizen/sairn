@@ -299,7 +299,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const pendingCallbacks = new Set<ReturnType<typeof setTimeout>>();
 	const exhaustedHistoryByStream = new Map<string, number>();
 	const seriesByKey = new Map<string, CandleSeries>();
-	const seenByKey = new Map<string, { time: number }>();
+	const seenByKey = new Map<string, { bar?: Bar }>();
 	const parkedHistoryRequests = new Map<
 		() => void,
 		{ coin: string; resolution: ResolutionString; skip?: () => void }
@@ -361,7 +361,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const getSeries = (key: string, coin: string, interval: CandleInterval): CandleSeries => {
 		let series = seriesByKey.get(key);
 		if (!series) {
-			const seen = seenByKey.get(key) ?? { time: 0 };
+			const seen = seenByKey.get(key) ?? {};
 			seenByKey.set(key, seen);
 			series = createCandleSeries({
 				canRequest,
