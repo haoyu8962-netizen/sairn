@@ -1,3 +1,5 @@
+import type { TradingViewOverlayLine } from "@/lib/chart/tradingview-overlays";
+
 // The exchange behind chart-history-probe.mjs. It owns the true candles: a trade changes them and reaches the
 // chart only while the connection is up, and a snapshot is frozen when it is requested, however late it answers.
 export type Candle = [open: number, high: number, low: number, close: number, volume: number];
@@ -42,6 +44,7 @@ let failures = 0;
 let generation = 0;
 let isOffline = false;
 let deviceLeadMs = 0;
+let positionLines: TradingViewOverlayLine[] = [];
 
 const now = () => Date.now() - deviceLeadMs;
 
@@ -96,6 +99,10 @@ export const exchange = {
 	setOffline: (value: boolean) => {
 		isOffline = value;
 	},
+	// The chart draws it with its next render, for instance of another market.
+	setPositionLine: (price: number) => {
+		positionLines = [{ key: "position", kind: "position", label: "Long", price, side: "buy" }];
+	},
 	// From this moment the market has only the candles that `trade` gives it.
 	setUntraded: (coin: string, since: number) => void untradedSince.set(coin, since),
 	trade: (coin: string, interval: string, time: number, candle: Candle) => {
@@ -149,5 +156,5 @@ export function subscribeWsReconnect(listener: (generation: number) => void) {
 }
 
 export function useTradingViewOverlayLines() {
-	return [];
+	return positionLines;
 }

@@ -28,6 +28,7 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 	let stale = false;
 	let attempt = 0;
 	let requested = 0;
+	let isReloadDue = false;
 	let behindDelayMs = BEHIND_RETRY_MS;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let sink: { onBar: (bar: Bar) => void; onReload: () => void } | undefined;
@@ -53,6 +54,11 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 	const retry = (delayMs: number) => {
 		timer = setTimeout(catchUp, delayMs);
 	};
+	const reload = () => {
+		if (!isReloadDue || !sink || !canRequest()) return;
+		isReloadDue = false;
+		sink.onReload();
+	};
 
 	function catchUp() {
 		clearTimeout(timer);
@@ -76,7 +82,8 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 				const isReachable = wanted !== undefined && wanted.time < Date.now() + LIBRARY_FIRST_LOAD_LEAD_MS;
 				if (isReachable && (isCutOff || bars.length > MAX_CATCH_UP_BARS)) {
 					settle();
-					sink?.onReload();
+					isReloadDue = true;
+					reload();
 					return;
 				}
 				for (const bar of bars) deliver(bar);
@@ -97,7 +104,7 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 
 	function push(bar: Bar) {
 		seen.time = Math.max(seen.time, bar.time);
-		if (last && bar.time < last.time) return;
+		if (isReloadDue || (last && bar.time < last.time)) return;
 		if (!confirmed && loadedAt !== undefined && bar.time > (last?.time ?? 0)) {
 			ahead = bar;
 			if (!stale) catchUp();
@@ -126,12 +133,18 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = { time: 0 } }
 		},
 		open: (onBar: (bar: Bar) => void, onReload: () => void) => {
 			sink = { onBar, onReload };
-			if (loadedAt === undefined) return;
+			if (isReloadDue) setTimeout(reload, 0);
+			if (isReloadDue || loadedAt === undefined) return;
 			if (stale || seen.time > (last?.time ?? 0) || Date.now() - loadedAt > LOAD_FRESH_MS) catchUp();
 		},
 		push,
+		// For a load that failed and was answered without candles all the same.
+		reloadOnceOpen: () => {
+			isReloadDue = true;
+		},
 		resume: () => {
-			if (stale && timer === undefined && requested !== attempt) catchUp();
+			if (isReloadDue) reload();
+			else if (stale && timer === undefined && requested !== attempt) catchUp();
 		},
 	};
 }

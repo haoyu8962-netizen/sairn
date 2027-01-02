@@ -1339,6 +1339,10 @@ export function TradingViewChart({
 						if (datafeedRef.current !== datafeed) return;
 						const requestState = classifyHistoryRequest(historyStreamKey, identity);
 						if (requestState === "stale") return;
+						if (!hasLoadedHistoryRef.current && widgetRef.current) {
+							overlayControllerRef.current?.forgetFailedCreations();
+							scheduleOverlayRetry(widgetRef.current, Date.now());
+						}
 						hasLoadedHistoryRef.current = true;
 						if (requestState === "superseded") return;
 						if (historyRateLimitRef.current) {
@@ -1599,6 +1603,7 @@ export function TradingViewChart({
 								return;
 							}
 							setInitError(null);
+							resetHistoryRecoveryRef.current();
 							datafeedRef.current?.resume();
 						}}
 					>

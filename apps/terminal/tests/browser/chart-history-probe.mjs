@@ -540,6 +540,94 @@ const scenarios = {
 		({ page }) => page.getByRole("alert").waitFor({ timeout: ERROR_TIMEOUT_MS }),
 	),
 
+	"another market is picked before the first load of a rebuilt chart is answered": async (chart) => {
+		const { addWork, call, keepsWork, loadedToNow, sends } = chart;
+		await addWork();
+		await call("setHeld", { coin: "BTC" });
+		await sends("the new chart asks for its history", () => call("setLocale", "zh"));
+		const pickedAt = Date.now();
+		await call("setMarket", "HYPE");
+		await loadedToNow("HYPE", "1");
+		check(Date.now() - pickedAt < 5_000, "the other market does not wait for the first one", Date.now() - pickedAt);
+		await call("release");
+		await call("setMarket", "BTC");
+		await loadedToNow("BTC", "1");
+		await keepsWork(2);
+	},
+
+	"a market is left and picked again while a rebuilt chart loads and is not shown": async (chart) => {
+		const { addWork, call, keepsWork, loadedToNow, sends } = chart;
+		await addWork();
+		await call("setHeld", { coin: "BTC" });
+		await sends("the new chart asks for its history", () => call("setLocale", "zh"));
+		await call("setActive", false);
+		await call("setMarket", "HYPE");
+		await pause(1_500);
+		await call("setMarket", "BTC");
+		await call("release");
+		await pause(500);
+		await call("setActive", true);
+		await loadedToNow("BTC", "1");
+		await keepsWork(2);
+	},
+
+	"a market is left and picked again while it is repaired after 510 bars and not shown": async (chart) => {
+		const { addWork, advance, call, keepsWork, loadedToNow, sends } = chart;
+		await addWork();
+		await call("setOffline", true);
+		await advance(510 * MINUTE);
+		await call("setOffline", false);
+		await call("setHeld", { coin: "BTC" });
+		await sends("the reconnect asks for the missing bars", () => call("reconnect"));
+		await call("setActive", false);
+		await call("setMarket", "HYPE");
+		await pause(500);
+		await call("release");
+		await pause(500);
+		await call("setMarket", "BTC");
+		await call("setActive", true);
+		await loadedToNow("BTC", "1");
+		await keepsWork();
+	},
+
+	"the line of a position follows the candles of a load that kept failing": async (chart) => {
+		const { call, loaded } = chart;
+		await call("setPositionLine", QUIET_HYPE[3]);
+		await call("setFailing", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await pause(9_000);
+		await call("setFailing");
+		await loaded("HYPE", "1");
+		await until(
+			"the line is drawn",
+			() => call("countWork"),
+			([, drawings]) => drawings === 1,
+			3_000,
+		);
+	},
+
+	"Retry is pressed just after the page came back and failed again": async (chart) => {
+		const { addWork, call, failed, hasNoError, keepsWork, loaded, page, retry } = chart;
+		await addWork();
+		await call("setFailing", { coin: "HYPE" });
+		await call("setMarket", "HYPE");
+		await page.getByRole("alert").waitFor({ timeout: ERROR_TIMEOUT_MS });
+		const failures = await call("failures");
+		await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+		await failed(failures + 1);
+		await call("setFailing");
+		const asked = (await call("requests")).length;
+		await retry();
+		await loaded("HYPE", "1");
+		await pause(4_000);
+		const requests = (await call("requests")).slice(asked);
+		check(requests.every((request) => request === "HYPE 1m") && requests.length <= 2, "nothing loads twice", requests);
+		await hasNoError("the error is gone");
+		await call("setMarket", "BTC");
+		await loaded("BTC", "1");
+		await keepsWork();
+	},
+
 	"a market whose first load failed loads on return": async (chart) => {
 		const { addWork, call, failed, keepsWork, loaded } = chart;
 		await addWork();

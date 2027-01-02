@@ -1377,6 +1377,58 @@ describe("TradingView datafeed", () => {
 		);
 	});
 
+	it.each(["a first load sent again after four days", "older history far back"])(
+		"leaves no hole in %s of a market that trades every other minute",
+		async (load) => {
+			const minuteMs = 60_000;
+			const nowMs = Date.UTC(2026, 7, 11, 12);
+			const fromMs = nowMs - 300 * minuteMs;
+			let isOnline = load === "older history far back";
+			const endMs = nowMs + 4 * 1_440 * minuteMs;
+			infoClient.candleSnapshot.mockImplementation(async ({ startTime, endTime }) => {
+				if (!isOnline) throw new Error("network down");
+				const candles = [];
+				for (let t = Math.ceil(startTime / (2 * minuteMs)) * 2 * minuteMs; t <= endTime; t += 2 * minuteMs) {
+					candles.push(snapshotCandle(t, 101, 1));
+				}
+				return candles.slice(-5_000);
+			});
+			const datafeed = createDatafeed({
+				getSymbolInfo: (name) => ({ name, ticker: name, description: name, pricescale: 100 }),
+			});
+			const symbol = await resolveDatafeedSymbol(datafeed, "SPARSE");
+			vi.useFakeTimers({ now: nowMs });
+			const onResult = vi.fn();
+
+			datafeed.getBars(
+				symbol,
+				"1" as ResolutionString,
+				{
+					countBack: 300,
+					firstDataRequest: !isOnline,
+					from: fromMs / 1_000,
+					to: (isOnline ? endMs : nowMs) / 1_000,
+				},
+				onResult,
+				vi.fn(),
+			);
+			await vi.advanceTimersByTimeAsync(1);
+			if (!isOnline) {
+				expect(onResult).not.toHaveBeenCalled();
+				vi.setSystemTime(endMs);
+				isOnline = true;
+				datafeed.resume();
+				await vi.advanceTimersByTimeAsync(1);
+			}
+
+			const times = (onResult.mock.calls[0]?.[0] as Bar[]).map(({ time }) => time);
+			expect(times[0]).toBe(fromMs);
+			expect(times).toEqual(times.map((_, index) => fromMs + index * 2 * minuteMs));
+			expect(times.at(-1)).toBe(endMs - 2 * minuteMs);
+			datafeed.destroy();
+		},
+	);
+
 	it("isolates historical cache bars from TradingView callback mutation", async () => {
 		const candleTime = Date.UTC(2026, 7, 11, 12);
 		infoClient.candleSnapshot.mockResolvedValueOnce([
@@ -3035,10 +3087,11 @@ describe("TradingView datafeed recovery", () => {
 		async (range, shown) => {
 			const coin = nextMarket();
 			const isOnScreen = shown === "the market on screen";
+			let target = coin;
 			let isChartReady = false;
 			const { datafeed, onHistoryError, onRealtimeReset } = createChart({
 				isChartReady: () => isChartReady,
-				getHistoryTarget: () => ({ coin: isOnScreen ? coin : "OTHER", resolution: "1" as ResolutionString }),
+				getHistoryTarget: () => ({ coin: target, resolution: "1" as ResolutionString }),
 			});
 			const symbol = await resolveMarket(datafeed, coin);
 			if (range === "older") {
@@ -3046,6 +3099,7 @@ describe("TradingView datafeed recovery", () => {
 				await requests[0]?.answer(minute(0, 101, 1));
 			}
 			const history = load(datafeed, symbol, range === "first" ? firstLoad : olderLoad);
+			if (!isOnScreen) target = "OTHER";
 			await requests.at(-1)?.fail();
 
 			expect(history.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
@@ -3071,10 +3125,72 @@ describe("TradingView datafeed recovery", () => {
 		},
 	);
 
-	it("parks the failed older load of a series the library subscribed to before the chart is ready", async () => {
+	it.each(
+		[
+			["before its request", 0],
+			["while its first request is open", 2],
+			["while its second request is open", 3],
+		].flatMap(([moment, sent]) => [
+			[moment, "market", sent],
+			[moment, "interval", sent],
+		]) as [string, string, number][],
+	)(
+		"answers a load that %s is left for another %s at once while the chart is not ready",
+		async (moment, choice, sent) => {
+			const coin = nextMarket();
+			const built = { coin, resolution: "1" as ResolutionString };
+			const picked = choice === "market" ? { ...built, coin: "OTHER" } : { coin, resolution: "15" as ResolutionString };
+			let target = built;
+			let generation = 1;
+			let canRequest = true;
+			const { datafeed, onHistoryError, onRealtimeReset } = createChart({
+				canRequest: () => canRequest,
+				isChartReady: () => false,
+				getHistoryTarget: () => target,
+				getHistoryTargetGeneration: () => generation,
+			});
+			const pick = () => {
+				target = picked;
+				generation = 2;
+			};
+			const symbol = await resolveMarket(datafeed, coin);
+			if (moment === "before its request") pick();
+			const history = load(datafeed, symbol);
+			const daily = load(datafeed, symbol, { ...firstLoad, to: firstLoad.to + 86_400 }, "1D");
+			if (moment === "while its second request is open") await requests[0]?.answer();
+			await settle();
+			expect(history.onResult).toHaveBeenCalledTimes(moment === "before its request" ? 1 : 0);
+
+			pick();
+			canRequest = false;
+			datafeed.resume();
+			datafeed.resume();
+			await settle();
+			for (const request of requests) await request.answer(minute(0, 101, 1));
+			await vi.advanceTimersByTimeAsync(minuteMs);
+
+			for (const { onResult, onError } of [history, daily]) {
+				expect(onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+				expect(onError).not.toHaveBeenCalled();
+			}
+			expect(onHistoryError).not.toHaveBeenCalled();
+			expect(requests).toHaveLength(sent);
+			const { onReset } = subscribe(datafeed, symbol);
+			await settle();
+			expect(onReset).not.toHaveBeenCalled();
+			canRequest = true;
+			datafeed.resume();
+			datafeed.resume();
+			expect(onReset).toHaveBeenCalledOnce();
+			expect(onRealtimeReset).toHaveBeenCalledTimes(choice === "market" ? 0 : 1);
+		},
+	);
+
+	it("answers the failed older load of a series the library has before the chart is ready, and loads the series again once", async () => {
 		const coin = nextMarket();
-		const { datafeed, onHistoryError } = createChart({
-			isChartReady: () => false,
+		let isChartReady = false;
+		const { datafeed, onHistoryError, onRealtimeReset } = createChart({
+			isChartReady: () => isChartReady,
 			getHistoryTarget: () => ({ coin, resolution: "1" as ResolutionString }),
 		});
 		const symbol = await resolveMarket(datafeed, coin);
@@ -3084,12 +3200,15 @@ describe("TradingView datafeed recovery", () => {
 		const older = load(datafeed, symbol, olderLoad);
 		await requests[1]?.fail();
 
-		expect(older.onResult).not.toHaveBeenCalled();
-		expect(onHistoryError).toHaveBeenCalledOnce();
-		expect(onReset).not.toHaveBeenCalled();
-		expect(datafeed.resume()).toBe(true);
-		await requests[2]?.answer(minute(-1, 99, 9));
-		expect(older.onResult).toHaveBeenCalledExactlyOnceWith([minuteBar(-1, 99, 9)], { noData: false });
+		expect(older.onResult).toHaveBeenCalledExactlyOnceWith([], { noData: true });
+		expect(older.onError).not.toHaveBeenCalled();
+		expect(onHistoryError).not.toHaveBeenCalled();
+		isChartReady = true;
+		expect(datafeed.resume()).toBe(false);
+		expect(datafeed.resume()).toBe(false);
+		expect(onReset).toHaveBeenCalledOnce();
+		expect(onRealtimeReset).toHaveBeenCalledOnce();
+		expect(requests).toHaveLength(2);
 	});
 
 	// The reload of a slow device ends one minute after its own present, and the market does not trade again.

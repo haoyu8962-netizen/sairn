@@ -105,6 +105,12 @@ function createDatafeedDestroyedError(): Error {
 	return error;
 }
 
+function createHistoryTargetLeftError(): Error {
+	const error = new Error("Chart market or interval left");
+	error.name = "AbortError";
+	return error;
+}
+
 function cloneBar(bar: Bar): Bar {
 	return { ...bar };
 }
@@ -233,9 +239,7 @@ function clampCountBack(periodParams: PeriodParams): number {
 }
 
 function getHistoryRequestFromMs(fromMs: number, toMs: number, barMs: number, countBack: number): number {
-	const earliestCountBackBarMs = Math.max(0, toMs - countBack * barMs);
-	const earliestApiBarMs = Math.max(0, toMs - HYPERLIQUID_MAX_CANDLES * barMs);
-	return Math.max(earliestApiBarMs, Math.min(fromMs, earliestCountBackBarMs));
+	return Math.max(0, Math.min(fromMs, toMs - countBack * barMs));
 }
 
 function selectHistoryBars(bars: Bar[], fromMs: number, countBack: number): Bar[] {
@@ -309,7 +313,6 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 	const exhaustedHistoryByStream = new Map<string, number>();
 	const seriesByKey = new Map<string, CandleSeries>();
 	const seenByKey = new Map<string, { time: number }>();
-	const unloadedSeries = new Set<CandleSeries>();
 	const parkedHistoryRequests = new Map<
 		() => void,
 		{ coin: string; resolution: ResolutionString; skip?: () => void }
@@ -335,6 +338,9 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		const target = options.getHistoryTarget?.();
 		return !target || normalizeChartSymbolKey(coin) === normalizeChartSymbolKey(target.coin);
 	};
+	// Until its first load is answered the chart keeps the market and the interval it was built with.
+	const builtTargetGeneration = getHistoryTargetGeneration();
+	const isHoldingChartBack = () => !isChartReady() && getHistoryTargetGeneration() !== builtTargetGeneration;
 	const matchesHistoryTarget = (coin: string, resolution: ResolutionString) => {
 		const target = options.getHistoryTarget?.();
 		return (
@@ -414,6 +420,9 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 		},
 
 		resume: () => {
+			if (isHoldingChartBack()) {
+				for (const request of activeHistoryRequests) request.reject(createHistoryTargetLeftError());
+			}
 			if (!canRequest()) return false;
 			for (const series of seriesByKey.values()) series.resume();
 			let didRetry = false;
@@ -560,6 +569,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			};
 
 			const load = async (): Promise<{ bars: Bar[]; noData: boolean; sentAt: number }> => {
+				if (isHoldingChartBack()) throw createHistoryTargetLeftError();
 				const fromMs = Math.max(0, Math.floor(periodParams.from * 1000));
 				// A first load ends at the present, which has moved on when a parked one is sent again. In whole seconds, as in
 				// the library's range, so that two charts that ask for the same range at once share one request.
@@ -617,11 +627,11 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 					},
 					(error: unknown) => {
 						if (destroyed) return;
-						// Until its first candles are answered the chart is not ready: it keeps the studies and drawings it was given
-						// to itself and takes no other market. So it gets an empty answer, and the series loads again once subscribed.
+						// Until its first load is answered the chart is not ready: it keeps the studies and drawings it was given to
+						// itself and takes no other market. So it gets an empty answer, and the series loads again once it is used.
 						const skip = () => onResult([], { noData: !isEmptied() });
-						if (!isChartReady() && ![...realtimeSubscriptions.values()].some((entry) => entry.series === series)) {
-							unloadedSeries.add(series);
+						if (!isChartReady()) {
+							series.reloadOnceOpen();
 							resolveAsync(skip);
 							return;
 						}
@@ -675,12 +685,10 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 			store
 				.getState()
 				.subscribe(key, coin, interval, realtimeSubscription.storeListenerId, series.push, series.interrupt);
-			const reload = () => {
+			series.open(onTick, () => {
 				onResetCacheNeededCallback();
 				if (isTargetMarket(coin)) options.onRealtimeReset?.();
-			};
-			series.open(onTick, reload);
-			if (unloadedSeries.delete(series)) resolveAsync(reload);
+			});
 		},
 
 		unsubscribeBars: (listenerGuid: string) => {

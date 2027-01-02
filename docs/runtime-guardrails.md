@@ -809,6 +809,16 @@ mobile regressions.
     reloaded when the reload reaches its first bar: adding it in place would keep
     the gap. A first load never asks beyond the library's range, because TradingView
     wants bars in `[from, to)` only.
+  - A reload runs only while requests are allowed: the page visible and online, the
+    chart panel shown and the rate-limit gate open. Until then the series remembers
+    that it is due and takes no frame. The library empties a series at once when it
+    is told to reload, so a reload whose reset and request cannot follow would leave
+    old candles standing when the user goes to another market and back meanwhile.
+  - A request starts where the library's range starts, also when that is more than
+    5,000 bar times before its end. The exchange keeps the newest 5,000 candles of an
+    interval and has none for a time without trades, so a quiet market has candles
+    further back. Cut to 5,000 bar times, the answer would leave a hole that the
+    library takes for loaded.
   - The datafeed remembers, per symbol and resolution, the time of the newest bar
     that the exchange has shown in any frame or repair. It outlives a reload and a
     visit to another market. A load that ends before that bar is repaired as soon as
@@ -847,15 +857,20 @@ mobile regressions.
     with Retry appears only when that market's own first load is missing and
     nothing is drawn, also when it is the full reload of a chart that had bars.
     Retry sends the parked requests again in the same widget, so indicators and
-    drawings stay. A parked request of another market neither hides that error nor is
-    ended by it.
+    drawings stay, and cancels an automatic retry that still waits for its time: that
+    one would find nothing to send again and reset or rebuild the chart. A parked
+    request of another market neither hides that error nor is ended by it.
   - Before the chart is ready a failed request is answered with "no data" instead,
-    and the series is reloaded as soon as the library subscribes to it; that reload
-    is parked like any other when it fails. The library is ready only after its first
-    load is answered. Until then it neither hands over its indicators and drawings nor
-    takes another market, so a chart built again for a new language or number format
-    would lose unsaved work when its market fails to load. Only a chart whose first
-    load gets no answer at all within 15 seconds is rebuilt, once.
+    and the series is reloaded once as soon as the library uses it and requests are
+    allowed; that reload is parked like any other when it fails. The library is ready
+    only after its first load is answered. Until then it neither hands over its
+    indicators and drawings nor takes another market, so a chart built
+    again for a new language or number format would lose unsaved work when its market
+    fails to load. For the same reason a request is answered with "no data" at once
+    when the user picks another market before the chart is ready: waiting for it would
+    keep the new market blank for up to the 12 seconds of its timeout.
+    Only a chart whose first load gets no answer at all within 15 seconds is rebuilt,
+    once.
   - A parked first load of a market that is left stays until that market is shown
     again or the chart closes, at most one per market and interval. The library
     sends no signal when it drops a series it never subscribed to, and it may still
@@ -880,6 +895,11 @@ mobile regressions.
   `node apps/terminal/tests/browser/chart-history-probe.mjs [chromium|webkit]`.
   It starts its own server, needs the installed library and a Playwright browser,
   reaches nothing beyond loopback, exits non-zero on a failure and is not in CI.
+- The library draws no shape while its main series has no candle, so a line that
+  could not be drawn is tried again after longer and longer waits. The first history
+  that loads for a market ends those waits (`forgetFailedCreations`): position,
+  liquidation and order lines come back with the candles, not up to half a minute
+  later.
 - Overlay line text comes from translated labels and the number formatters
   (`use-tradingview-overlay-lines.ts`); the position size goes through
   `formatDecimalString`, never `Big#toString`.

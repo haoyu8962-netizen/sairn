@@ -16,7 +16,8 @@ changes, not evidence that a build has been deployed or accepted on real devices
 - Switching market or interval while the chart is loading no longer leaves missing hours or a blank chart when you come
   back.
 - A market whose candles failed to load no longer stays blank when you come back to it, and Retry keeps your indicators
-  and drawings. When older candles fail to load, the ones already shown stay.
+  and drawings. When older candles fail to load, the ones already shown stay. Going far back in a market that trades rarely
+  no longer skips candles.
 - Indicators that use daily prices, such as 52 Week High/Low, now draw on shorter intervals, where they stayed empty.
 - Token balances and available amounts are never shown higher than what you hold. Small differences used to round up, so
   9.993 could read 10 and an order for 10 was rejected. This covers the order form, Balances, swaps, deposits, withdrawals,

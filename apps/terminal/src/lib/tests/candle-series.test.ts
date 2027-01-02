@@ -316,6 +316,20 @@ describe("candle series", () => {
 		expect(chart.requests.map((request) => request.from)).toEqual([START]);
 	});
 
+	it("repairs a load that the stream was interrupted in, before its chart has opened", async () => {
+		const chart = setup();
+		chart.exchange(bar(0, 109, 8), bar(1, 110, 1));
+		chart.series.interrupt();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.series.push(bar(1, 110, 1));
+
+		expect(chart.requests.map((request) => request.from)).toEqual([START]);
+		await chart.requests[0]?.answer();
+
+		expect(chart.library).toEqual([bar(0, 109, 8), bar(1, 110, 1)]);
+	});
+
 	it("does not take a frame from before the interruption as a confirmation", async () => {
 		const chart = setup();
 		chart.load(bar(0, 101, 1));
@@ -444,6 +458,45 @@ describe("candle series", () => {
 		expect(reloaded.onReload).toHaveBeenCalledOnce();
 		expect(reloaded.library).toEqual([bar(0, 101, 1)]);
 		expect(reloaded.fetchFrom).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks for a reload only while requests are allowed, because the chart on screen has to follow it", async () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.exchange(...Array.from({ length: 501 }, (_, index) => bar(index, 101, 9)));
+		vi.setSystemTime(START + 501 * MINUTE_MS);
+		chart.series.interrupt();
+		chart.state.canRequest = false;
+		await chart.requests[0]?.answer();
+		chart.series.push(bar(500, 102, 10));
+		chart.series.push(bar(501, 103, 1));
+		chart.series.interrupt();
+		chart.series.resume();
+		expect(chart.onReload).not.toHaveBeenCalled();
+		expect(chart.library).toEqual([bar(0, 101, 1)]);
+
+		chart.state.canRequest = true;
+		chart.series.resume();
+		expect(chart.onReload).toHaveBeenCalledOnce();
+		chart.series.close();
+		chart.series.resume();
+
+		expect(chart.onReload).toHaveBeenCalledOnce();
+		expect(chart.requests).toHaveLength(1);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("reloads once a series without its load that is opened while another event lets it reload", async () => {
+		const chart = setup();
+		chart.series.reloadOnceOpen();
+		chart.open();
+		expect(chart.onReload).not.toHaveBeenCalled();
+		chart.series.resume();
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+		expect(chart.onReload).toHaveBeenCalledOnce();
+		expect(chart.fetchFrom).not.toHaveBeenCalled();
 	});
 
 	it("reloads once when the exchange no longer has the newest loaded bar", async () => {
@@ -686,6 +739,13 @@ describe("candle series", () => {
 			chart.open();
 			await chart.requests[0]?.answer();
 			expect(chart.library).toEqual([bar(0, 101, 1), bar(1, 110, 1), bar(2, 120, 1)]);
+
+			const empty = setup(seen);
+			empty.exchange(bar(1, 110, 1), bar(2, 120, 1));
+			empty.load();
+			empty.open();
+			await empty.requests[0]?.answer();
+			expect(empty.library).toEqual([bar(1, 110, 1), bar(2, 120, 1)]);
 
 			const current = setup(seen);
 			current.load(bar(2, 120, 1));
