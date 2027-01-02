@@ -424,7 +424,10 @@ const budgets = {
 		// 2026-12-01 against main 9a1b4e8e at +530 (docs/terminal-performance-baseline.md).
 		// Raised 2026-12-18 by +4,584 for Sairn for Agents stage 1 (see the total above): flags on 136,647 minus main
 		// 42098936b's 132,063 (flags off +3,036: 135,104 minus 132,068), so flags on keeps main's 809.
-		{ name: "trade-terminal-page", baselineGzipBytes: 133_456, allowedIncreaseBytes: 4_000 },
+		// Raised 2027-01-02 by +300 before release p53, by the operator's decision: the p53 release precheck read 137,477
+		// (+4,021, 21 over), 581 more than release p52's 136,896, from PR #156 and PR #157. Release room becomes 279
+		// (docs/terminal-performance-baseline.md).
+		{ name: "trade-terminal-page", baselineGzipBytes: 133_756, allowedIncreaseBytes: 4_000 },
 		// Raised 2026-11-27 by +866 for the same fixes (selector busy and retry states, favourites highlight, row
 		// accessibility): pairing on 16,275 minus main ce3259b6's 15,409 (pairing off +847).
 		{ name: "token-selector-popup", baselineGzipBytes: 15_221, allowedIncreaseBytes: 1_500 },

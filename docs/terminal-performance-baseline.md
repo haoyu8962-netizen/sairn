@@ -436,6 +436,40 @@ The sixth round (commit `4af147fd`) changed one classification function in the d
 3,286,638 in total (+16), 1,626,663 static trade startup, 117,769 mobile and 201,070 desktop, with the desktop runtime
 increment 918 bytes under its allowance. Later commits on the branch change tests and documents only.
 
+## Trade-page re-baseline before release p53 (2027-01-02)
+
+The release precheck for p53 built `main` `7be07f0fc` in the release worktree `sairn-release-p53-0102` with the release
+settings: pairing and both agents flags on, the production `.env.local`, Node 22.15.0, pnpm 10.21.0 and the release
+identity `cloudfront-2027-01-02-p53`. It stopped at the budget check: `trade-terminal-page` read 137,477, +4,021 over its
+133,456 baseline against the 4,000-byte allowance, 21 bytes over. The precheck also asks for 200 bytes of room
+(`docs/agent-handbook.md` §8), so 221 bytes were missing.
+
+The kept output of release p52 (`ff486296c`, the same settings) reads 136,896 for this chunk, so PR #156 and PR #157
+added 581 together. The increase was not split between the two, and the code was not searched for bytes to cut. The
+operator chose on 2027-01-02 to raise this one limit by 300 bytes before p53 rather than cut code.
+
+The protocol column is one build of the same source with only this limit changed: no `apps/terminal/.env.local`,
+`NITRO_PRESET=node-server`, the command and fixed identity of the reproduction protocol, all three flags on. The
+flags-off state was not built locally.
+
+| Metric | p53 precheck | Protocol, flags on | Limit | Precheck room |
+| --- | ---: | ---: | ---: | ---: |
+| Client chunks (cycle check) | 489 | 489 | | |
+| All client JS + CSS | 3,741,161 | 3,741,065 | 3,843,650 | 102,489 |
+| Static trade startup (109 assets) | 1,707,581 | 1,707,153 | 1,712,290 | 4,709 |
+| Mobile runtime increment (17 assets) | 125,851 | 125,864 | 126,127 | 276 |
+| Desktop runtime increment (34 assets) | 216,660 | 216,709 | 216,929 | 269 |
+| `trade-terminal-page` | 137,477 | 137,349 | 137,456 before, 137,756 after | −21 before, 279 after |
+| `token-selector-popup` | 16,416 | 16,417 | 16,721 | 305 |
+| `vaults-page` | 31,530 | 31,526 | 31,883 | 353 |
+
+Change: the `trade-terminal-page` baseline is raised by +300, from 133,456 to 133,756; the allowance stays 4,000. No
+other budget changes. The release configuration reads 128 above the protocol build here (157 before p43).
+
+These are byte measurements, not browser timings. The +300 is room for the release, not a measured code change, so a
+later change that grows the page needs its own paired measurement. Both runtime increments are close to the 200 bytes a
+precheck needs; the next change that adds startup code has to cut first.
+
 ## Total re-baseline for the trading dialog and phone order form layout fixes (2026-12-31)
 
 PR #151 repairs the layout of the trading dialogs and the phone order form (issues #146, #147 and #148;
