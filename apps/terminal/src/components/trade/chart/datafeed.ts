@@ -42,23 +42,15 @@ import {
 	TIMEZONE,
 } from "./constants";
 
-let metaCache: { value: MetaResponse; fetchedAt: number } | undefined;
 let metaPromise: Promise<MetaResponse> | undefined;
 
-async function getMeta(): Promise<MetaResponse> {
-	if (metaCache) return metaCache.value;
-	if (metaPromise) return metaPromise;
-
-	metaPromise = getInfoClient()
+function getMeta(): Promise<MetaResponse> {
+	metaPromise ??= getInfoClient()
 		.meta()
-		.then((meta) => {
-			metaCache = { value: meta, fetchedAt: Date.now() };
-			return meta;
-		})
-		.finally(() => {
+		.catch((error: unknown) => {
 			metaPromise = undefined;
+			throw error;
 		});
-
 	return metaPromise;
 }
 
@@ -79,7 +71,7 @@ export interface HistoryRequestIdentity {
 
 type ActiveHistoryRequest = {
 	reject: (reason: unknown) => void;
-	timeoutId: ReturnType<typeof setTimeout> | null;
+	timeoutId?: ReturnType<typeof setTimeout>;
 };
 
 type HistoryRequestContext = {
@@ -176,10 +168,7 @@ async function fetchBars(
 	if (requestContext.isDestroyed()) throw createHistoryAbortedError();
 	if (timeoutMs <= 0) throw createHistoryTimeoutError();
 
-	const activeRequest: ActiveHistoryRequest = {
-		reject: () => undefined,
-		timeoutId: null,
-	};
+	const activeRequest: ActiveHistoryRequest = { reject: () => undefined };
 	const cancellation = new Promise<never>((_resolve, reject) => {
 		activeRequest.reject = reject;
 	});
@@ -197,8 +186,7 @@ async function fetchBars(
 			sentAt,
 		};
 	} finally {
-		if (activeRequest.timeoutId !== null) clearTimeout(activeRequest.timeoutId);
-		activeRequest.timeoutId = null;
+		clearTimeout(activeRequest.timeoutId);
 		requestContext.activeRequests.delete(activeRequest);
 	}
 }
@@ -210,14 +198,12 @@ async function waitForHistoryRetry(waitMs: number, requestContext: HistoryReques
 	await new Promise<void>((resolve, reject) => {
 		const activeRequest: ActiveHistoryRequest = {
 			reject,
-			timeoutId: null,
+			timeoutId: setTimeout(() => {
+				requestContext.activeRequests.delete(activeRequest);
+				resolve();
+			}, waitMs),
 		};
 		requestContext.activeRequests.add(activeRequest);
-		activeRequest.timeoutId = setTimeout(() => {
-			activeRequest.timeoutId = null;
-			requestContext.activeRequests.delete(activeRequest);
-			resolve();
-		}, waitMs);
 	});
 }
 
@@ -384,8 +370,7 @@ export function createDatafeed(options: DatafeedOptions = {}): ChartDatafeed {
 
 			const destroyedError = createHistoryAbortedError();
 			for (const request of activeHistoryRequests) {
-				if (request.timeoutId !== null) clearTimeout(request.timeoutId);
-				request.timeoutId = null;
+				clearTimeout(request.timeoutId);
 				request.reject(destroyedError);
 			}
 			activeHistoryRequests.clear();

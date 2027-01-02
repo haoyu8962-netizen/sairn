@@ -10,9 +10,10 @@ interface Options {
 	canRequest: () => boolean;
 	fetchFrom: (time: number) => Promise<Bar[]>;
 	// The newest bar that the exchange has shown. It outlives the series: a device behind the exchange ends its next load
-	// too early, and a snapshot may be older than a frame; only this tells. An answer that comes too late to be used
-	// calls `resume`, that of the series opened last, which may have to fetch the bar itself.
-	seen?: { bar?: Bar; resume?: () => void };
+	// too early, and a snapshot may be older than a frame; only this tells. `corrected` is the last frame that took volume
+	// back. An answer that comes too late to be used calls `resume`, that of the series opened last, which may have to
+	// fetch the bar itself.
+	seen?: { bar?: Bar; corrected?: Bar; resume?: () => void };
 }
 
 export type CandleSeries = ReturnType<typeof createCandleSeries>;
@@ -30,7 +31,7 @@ function isNewer(bar: Bar | undefined, than: Bar | undefined) {
 export function createCandleSeries({ canRequest, fetchFrom, seen = {} }: Options) {
 	let last: Bar | undefined;
 	let loadedAt: number | undefined;
-	let ahead: Bar | undefined;
+	let isAhead = false;
 	let confirmed = false;
 	let stale = false;
 	let attempt = 0;
@@ -45,7 +46,7 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = {} }: Options
 		timer = undefined;
 		attempt += 1;
 		stale = false;
-		ahead = undefined;
+		isAhead = false;
 		behindDelayMs = BEHIND_RETRY_MS;
 	};
 	const deliver = (bar: Bar) => {
@@ -86,21 +87,28 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = {} }: Options
 		if (!sink || !canRequest()) return;
 		const from = last?.time;
 		const current = attempt;
+		const { corrected } = seen;
 		requested = current;
 		fetchFrom(from ?? 0).then(
 			(bars) => {
 				const newest = bars.at(-1);
-				see(newest);
+				const isCutOff = from !== undefined && bars[0]?.time !== from;
+				// What was asked for before a correction may show the volume it took back.
+				if (corrected === seen.corrected || newest?.time !== seen.bar?.time) see(newest);
 				if (attempt !== current) {
+					// A frame came first, and the answer may be a moment ahead of it. To ask for the same again would repeat with
+					// every trade of a busy market.
+					if (confirmed && !isCutOff && corrected === seen.corrected) {
+						for (const bar of bars) if (isNewer(bar, last)) deliver(bar);
+					}
 					seen.resume?.();
 					return;
 				}
 				// The library ends a full reload one minute after the device's present, which may lie behind the exchange's. To
 				// close a gap the reload has to reach the first bar after it. To spare the library a long list it has to reach
 				// the newest bar, or the same list would follow every reload.
-				const isCutOff = bars[0]?.time !== (from ?? bars[0]?.time);
 				const wanted = isCutOff ? bars[0] : newest;
-				const isReachable = wanted !== undefined && wanted.time < Date.now() + LIBRARY_FIRST_LOAD_LEAD_MS;
+				const isReachable = wanted && wanted.time < Date.now() + LIBRARY_FIRST_LOAD_LEAD_MS;
 				if (isReachable && (isCutOff || bars.length > MAX_CATCH_UP_BARS)) {
 					settle();
 					isReloadDue = true;
@@ -113,10 +121,9 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = {} }: Options
 					behindDelayMs = Math.min(behindDelayMs * 2, RETRY_MS);
 					return;
 				}
-				const waiting = ahead;
+				confirmed ||= isAhead;
 				settle();
-				if (waiting) push(waiting);
-				if (seen.bar && isNewer(seen.bar, last)) deliver(seen.bar);
+				if (seen.bar && isBehind()) deliver(seen.bar);
 			},
 			() => {
 				if (attempt === current) retry(RETRY_MS);
@@ -128,12 +135,12 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = {} }: Options
 		see(bar);
 		if (isReloadDue || (last && bar.time < last.time)) return;
 		if (!confirmed && loadedAt !== undefined && bar.time > (last?.time ?? 0)) {
-			ahead = bar;
+			isAhead = true;
 			if (!stale) catchUp();
 			return;
 		}
-		if (confirmed) seen.bar = bar;
-		else settle();
+		if (!confirmed) settle();
+		else if (seen.bar !== bar) seen.bar = seen.corrected = bar;
 		deliver(bar);
 		confirmed = true;
 	}
@@ -145,7 +152,7 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = {} }: Options
 		},
 		interrupt: () => {
 			confirmed = false;
-			ahead = undefined;
+			isAhead = false;
 			catchUp();
 		},
 		load: (bar: Bar | undefined, sentAt: number) => {
@@ -158,8 +165,7 @@ export function createCandleSeries({ canRequest, fetchFrom, seen = {} }: Options
 			sink = { onBar, onReload };
 			seen.resume = resume;
 			if (isReloadDue) setTimeout(reload, 0);
-			if (isReloadDue || loadedAt === undefined) return;
-			if (stale || isBehind() || Date.now() - loadedAt > LOAD_FRESH_MS) catchUp();
+			else if (loadedAt !== undefined && (stale || isBehind() || Date.now() - loadedAt > LOAD_FRESH_MS)) catchUp();
 		},
 		push,
 		// For a load that failed and was answered without candles all the same.

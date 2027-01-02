@@ -836,12 +836,19 @@ mobile regressions.
     exchange has shown in any frame or repair: the whole bar, not only its time,
     because a snapshot can be older than a frame. It outlives a reload and a visit
     to another market. Of two readings of one bar the one with the larger volume is
-    the newer. A load that ends before that bar, or has an older reading of it, is
+    the newer. Once a frame has taken volume back, an answer asked for before that
+    frame no longer counts for that bar; later bars in it still do. A load that ends
+    before the remembered bar, or has an older reading of it, is
     repaired as soon as the library subscribes, without waiting for a trade. A
     repair that an earlier visit asked for may answer after that; if it shows
     something newer, the open series is repaired once more. A repair asks again only
     while the bar is missing. When its snapshot merely has an older reading, the
     remembered bar goes on the chart and nothing more is asked.
+  - An answer that comes after a frame has confirmed the series is not asked for
+    again. What it has beyond the chart is added, unless it leaves a gap or the
+    stream took volume back meanwhile. A snapshot can be a moment ahead of the
+    stream, in a busy market every time, and asking again would then repeat with
+    every trade until the exchange limits the requests.
   - A first load always asks the exchange. An empty answer is remembered only for
     the ranges before it, and a first load that finds candles forgets it: a market
     may have had its first trade since, and the library's range follows the device

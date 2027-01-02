@@ -50,8 +50,6 @@ export function createCandleStore(): CandleStore {
 			if (stream && stream.listeners.size > 0) return;
 
 			set((state) => {
-				const current = state.streams[key];
-				if (current && current.listeners.size > 0) return state;
 				const { [key]: _, ...rest } = state.streams;
 				return { streams: rest };
 			});
@@ -60,16 +58,8 @@ export function createCandleStore(): CandleStore {
 			if (!runtimeEntry) return;
 
 			clearTimers(runtimeEntry);
-
-			const subscription = runtimeEntry.subscription;
-			runtimeEntry.subscription = undefined;
-			runtimeEntry.promise = undefined;
-
 			runtime.delete(key);
-
-			if (subscription) {
-				runUnsubscribe(subscription);
-			}
+			runUnsubscribe(runtimeEntry.subscription);
 		};
 
 		return {
@@ -86,8 +76,7 @@ export function createCandleStore(): CandleStore {
 				if (!runtimeEntry) {
 					runtimeEntry = {
 						reconnectAttempts: 0,
-						recoveryGeneration: 0,
-						recoveredGeneration: 0,
+						isRecovering: false,
 						awaitingFirstCandle: false,
 						coin,
 						interval,

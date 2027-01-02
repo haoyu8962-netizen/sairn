@@ -909,6 +909,45 @@ describe("candle series", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it("asks once after an interruption in a busy market, where every answer is a little newer than the last frame", async () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.exchange(bar(0, 103, 3));
+		chart.series.interrupt();
+		const shown: unknown[] = [];
+		for (let volume = 2; volume < 40; volume += 2) {
+			chart.exchange(bar(0, 103 + volume, volume + 3));
+			chart.series.push(bar(0, 100 + volume, volume));
+			await chart.requests.at(-1)?.answer();
+			shown.push(chart.library.at(-1)?.volume);
+		}
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+		expect(chart.requests).toHaveLength(1);
+		expect(shown.slice(0, 3)).toEqual([3, 4, 6]);
+		expect(chart.library).toEqual([bar(0, 138, 38)]);
+	});
+
+	it("takes a candle that opened during the repair from the answer when the frames of the last one still arrive", async () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.exchange(bar(0, 105, 4), bar(1, 106, 1));
+		chart.series.interrupt();
+		chart.series.push(bar(0, 102, 2));
+		await chart.requests[0]?.answer();
+		expect(chart.library).toEqual([bar(0, 105, 4), bar(1, 106, 1)]);
+		chart.series.push(bar(0, 103, 3));
+		chart.series.push(bar(0, 105, 4));
+		chart.series.push(bar(1, 106, 1));
+		chart.series.push(bar(2, 107, 1));
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+		expect(chart.library).toEqual([bar(0, 105, 4), bar(1, 106, 1), bar(2, 107, 1)]);
+		expect(chart.requests).toHaveLength(1);
+	});
+
 	it("keeps what the stream corrected downwards through an interruption and a new load", async () => {
 		const seen = {};
 		const chart = setup(seen);
@@ -927,6 +966,71 @@ describe("candle series", () => {
 		next.open();
 		expect(next.library).toEqual([bar(0, 104, 4)]);
 		expect(next.fetchFrom).not.toHaveBeenCalled();
+	});
+
+	it.each(["open", "opened again"])(
+		"keeps what the stream corrected downwards in a chart that is %s when an answer asked for before arrives late",
+		async (state) => {
+			const seen = {};
+			const earlier = setup(seen);
+			earlier.load(bar(0, 101, 1));
+			earlier.open();
+			earlier.exchange(bar(0, 109, 5));
+			earlier.series.interrupt();
+			earlier.series.push(bar(0, 109, 5));
+			earlier.series.push(bar(0, 104, 4));
+			earlier.exchange(bar(0, 104, 4));
+			let chart = earlier;
+			if (state === "opened again") {
+				earlier.series.close();
+				chart = setup(seen);
+				chart.exchange(bar(0, 104, 4));
+				chart.load(bar(0, 104, 4));
+				chart.open();
+			}
+			await earlier.requests[0]?.answer();
+			await chart.requests.at(-1)?.answer();
+			await vi.advanceTimersByTimeAsync(MINUTE_MS);
+			chart.series.resume();
+
+			expect(chart.library).toEqual([bar(0, 104, 4)]);
+			expect(earlier.requests).toHaveLength(1);
+			expect(vi.getTimerCount()).toBe(0);
+		},
+	);
+
+	it("takes a newer candle from an answer asked for before the stream corrected the last one downwards", async () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.exchange(bar(0, 109, 5), bar(1, 110, 1));
+		chart.series.interrupt();
+		chart.series.push(bar(0, 109, 5));
+		chart.series.push(bar(0, 104, 4));
+		chart.exchange(bar(0, 104, 4));
+		await chart.requests[0]?.answer();
+		await chart.requests[1]?.answer();
+
+		expect(chart.library).toEqual([bar(0, 104, 4), bar(1, 110, 1)]);
+		expect(chart.requests).toHaveLength(2);
+	});
+
+	it("takes trades after a downward correction from an answer asked for since, also from one that came to nothing", async () => {
+		const chart = setup();
+		chart.load(bar(0, 101, 1));
+		chart.open();
+		chart.series.push(bar(0, 109, 5));
+		chart.series.push(bar(0, 104, 4));
+		chart.exchange(bar(0, 111, 6));
+		chart.series.interrupt();
+		chart.exchange(bar(0, 104, 4));
+		chart.series.interrupt();
+		await chart.requests[0]?.answer();
+		await chart.requests[1]?.answer();
+		await vi.advanceTimersByTimeAsync(MINUTE_MS);
+
+		expect(chart.library).toEqual([bar(0, 111, 6)]);
+		expect(chart.requests).toHaveLength(2);
 	});
 
 	it.each([0, 1, 3])(
