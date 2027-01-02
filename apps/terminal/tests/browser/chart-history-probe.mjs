@@ -554,6 +554,28 @@ const scenarios = {
 		await hasNoError("no error covers the chart");
 	},
 
+	"a second reconnect is answered with an older reading than the stream gave": async (chart) => {
+		const { call, closeBar, hasNoError, sends, shows } = chart;
+		const bar = await call("openBar", "1m");
+		await closeBar();
+		await call("setHeld", { coin: "BTC" });
+		await sends("the reconnect asks for the missing bars", () => call("reconnect"));
+		await call("trade", "BTC", "1m", bar + MINUTE, SECOND);
+		// No frame brings this: only the snapshot falls behind the stream.
+		await call("setOffline", true);
+		await call("trade", "BTC", "1m", bar + MINUTE, SECOND_OPEN);
+		await call("setOffline", false);
+		await call("setHeld");
+		await sends("the second reconnect asks again", () => call("reconnect"));
+		await call("release");
+		await pause(1_000);
+		await shows("the candle stays as the stream gave it", [bar, bar + MINUTE], [QUIET, SECOND]);
+		await closeBar();
+		await call("trade", "BTC", "1m", bar + 2 * MINUTE, THIRD);
+		await shows("the stream goes on", [bar + MINUTE, bar + 2 * MINUTE], [SECOND, THIRD]);
+		await hasNoError("no error covers the chart");
+	},
+
 	"the chart is built again without candles and another market is picked": leaveAfterFailedRebuild(() => pause(500)),
 
 	"the chart is built again without candles and another market is picked after the error": leaveAfterFailedRebuild(
