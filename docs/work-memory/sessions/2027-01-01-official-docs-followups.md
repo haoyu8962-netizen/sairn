@@ -170,7 +170,7 @@
 
 ## 后续与替代关系
 
-- 没有推送、没有合入、没有发布；分支为 `fix/official-docs-followups`（含 `fix/chart-history-recovery` 与 `fix/docs-mismatches`）。
+- 分支为 `fix/official-docs-followups`（含 `fix/chart-history-recovery` 与 `fix/docs-mismatches`）。2027-01-02 运营方批准开 PR，并在 CI 通过后合入 `main`；写这条记录时还没有推送，结果以 PR 为准。没有发布，发布要另行批准。
 - 旧分支 `fix/dr0101-chart`（`544916b10`）由本次的图表方案取代，不再继续。
 - Earn 存入上限与低 LTV 阈值没有改代码，复核条件写在 [earn.md](../../earn.md)。
 - AI 下单链接证据（PR #154）属于另一个会话，本次没有改动它的分支。
